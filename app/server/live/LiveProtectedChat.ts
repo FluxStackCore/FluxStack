@@ -9,7 +9,7 @@
 //   import type { LiveProtectedChat as _Client } from '@client/src/live/ProtectedChat'
 
 import { LiveComponent } from '@core/types/types'
-import type { LiveComponentAuth, LiveActionAuthMap } from '@core/types/types'
+import type { LiveComponentAuth, LiveActionAuthMap, FluxStackWebSocket } from '@core/types/types'
 
 interface ChatMessage {
   id: number
@@ -52,7 +52,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
 
   constructor(
     initialState: Partial<ProtectedChatState>,
-    ws: any,
+    ws: FluxStackWebSocket,
     options?: { room?: string; userId?: string }
   ) {
     super(initialState, ws, options)
@@ -72,7 +72,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
    * Entra na sala e configura info do usuário autenticado
    */
   async join(payload: { room: string }) {
-    this.$room(payload.room).join()
+    await this.$room(payload.room).join()
 
     // 🔒 Usar $auth para identificar o usuário
     const userId = this.$auth.session?.id || this.userId || 'anonymous'

@@ -69,7 +69,7 @@ export function getCallerInfo(): CallerInfo {
         break
       }
     }
-  } catch (error) {
+  } catch {
     // Silently fail - return default caller info
   }
 

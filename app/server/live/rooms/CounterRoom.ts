@@ -17,7 +17,7 @@ interface CounterEvents {
   'presence:changed': { onlineCount: number }
 }
 
-export class CounterRoom extends LiveRoom<CounterState, {}, CounterEvents> {
+export class CounterRoom extends LiveRoom<CounterState, Record<string, never>, CounterEvents> {
   static roomName = 'counter'
   static defaultState: CounterState = { count: 0, lastUpdatedBy: null, onlineCount: 0 }
   static defaultMeta = {}

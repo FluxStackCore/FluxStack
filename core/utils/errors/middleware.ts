@@ -1,6 +1,7 @@
 import { Elysia } from 'elysia'
 import { EnhancedErrorHandler, type ErrorHandlerContext, type ErrorHandlerOptions, type ErrorMetricsCollector } from './handlers'
 import type { Logger } from '../logger/index'
+import { resolveClientIP, isTrustProxyEnabled } from '../client-ip'
 
 export interface ErrorMiddlewareOptions extends ErrorHandlerOptions {
   logger?: Logger
@@ -24,9 +25,8 @@ export const errorMiddleware = (options: ErrorMiddlewareOptions = {}) => {
         correlationId: request.headers.get('x-correlation-id') || undefined,
         userId: request.headers.get('x-user-id') || undefined,
         userAgent: request.headers.get('user-agent') || undefined,
-        ip: request.headers.get('x-forwarded-for') || 
-            request.headers.get('x-real-ip') || 
-            'unknown',
+        // Headers de proxy só com TRUST_PROXY=true (forjáveis pelo cliente)
+        ip: resolveClientIP(request, { trustProxy: isTrustProxyEnabled() }),
         metricsCollector: options.metricsCollector
       }
 
@@ -86,23 +86,30 @@ export const correlationIdMiddleware = () => {
     })
 }
 
-// Request context middleware to extract and store request information
+/** Informações da request disponíveis para handlers/logs (NUNCA ecoadas na resposta). */
+export interface RequestContextInfo {
+  ip: string
+  userAgent?: string
+}
+
+/**
+ * Expõe `requestContext` (IP do cliente + user-agent) no contexto do Elysia.
+ *
+ * Antes, gravava `x-internal-ip`/`x-internal-user-agent` nos headers da
+ * RESPOSTA — vazava o IP visto pelo servidor (e, com TRUST_PROXY, a topologia
+ * de proxies) para qualquer cliente. Agora fica só no contexto interno.
+ */
 export const requestContextMiddleware = () => {
   return new Elysia({ name: 'request-context' })
-    .onRequest(({ request, set }) => {
-      // Extract useful request information and store in headers for error handling
-      const userAgent = request.headers.get('user-agent')
-      const ip = request.headers.get('x-forwarded-for') || 
-                 request.headers.get('x-real-ip') || 
-                 'unknown'
-      
-      // Store in custom headers for error handler access
-      // In a real implementation, this would use request-scoped storage
-      if (userAgent) {
-        set.headers['x-internal-user-agent'] = userAgent
-      }
-      set.headers['x-internal-ip'] = ip
-    })
+    .derive({ as: 'global' }, ({ request, server }): { requestContext: RequestContextInfo } => ({
+      requestContext: {
+        ip: resolveClientIP(request, {
+          trustProxy: isTrustProxyEnabled(),
+          socketAddress: server?.requestIP(request)?.address,
+        }),
+        userAgent: request.headers.get('user-agent') ?? undefined,
+      },
+    }))
 }
 
 // Combined error handling middleware with all features

@@ -12,10 +12,22 @@ test.describe('Homepage', () => {
     await expect(page.getByRole('heading', { name: 'Live Components' })).toBeVisible()
   })
 
-  test('should show API status as online', async ({ page }) => {
+  // O badge "API Online" (health check no client) só existe na HomePage do SPA
+  // legado. No RSC a home é server component, sem fetch no client.
+  test('should show API status as online (SPA legado)', async ({ page }) => {
+    test.skip(process.env.RSC_ENABLED !== 'false', 'só no modo SPA (RSC_ENABLED=false)')
     await page.goto('/')
-
-    // Wait for the health check to resolve (proxied to backend)
     await expect(page.getByText('API Online')).toBeVisible({ timeout: 15_000 })
+  })
+
+  test('should render as server component and navigate to a Live page (RSC)', async ({ page }) => {
+    test.skip(process.env.RSC_ENABLED === 'false', 'só no modo RSC')
+    await page.goto('/')
+    await expect(page.getByText('Server Rendered (RSC)')).toBeVisible()
+
+    // Navegação pela navbar (file-based routing) chega numa página Live que conecta.
+    await page.getByRole('navigation').getByRole('link', { name: 'Counters' }).click()
+    await expect(page).toHaveURL(/\/counter$/)
+    await expect(page.getByText('Connected').first()).toBeVisible({ timeout: 30_000 })
   })
 })

@@ -11,6 +11,9 @@
 > **Em qualquer conflito, as specs vencem.** As seções abaixo permanecem como
 > referência histórica/parcial.
 
+> ℹ️ Este `CLAUDE.md` e a pasta `LLMD/` **não são copiados** para projetos novos: o gerador
+> (`core/templates/create-project.ts`) escreve um `CLAUDE.md` curto e atualizado no projeto criado.
+
 > **NOTA original**: Esta documentação foi reorganizada para suporte a LLMs (pasta `LLMD/`).
 
 ## 📖 **Nova Documentação AI (LLMD)**

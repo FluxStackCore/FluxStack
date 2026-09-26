@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures'
+import { sharedValue } from './transport/helpers'
 
 test.describe('Shared Counter', () => {
   test('should render shared counter with room info', async ({ page }) => {
@@ -6,22 +7,21 @@ test.describe('Shared Counter', () => {
 
     await expect(page.getByRole('heading', { name: 'Contador Compartilhado' })).toBeVisible()
 
-    // Wait for WS connection (may take a moment during parallel tests)
+    // Espera a conexão Live (pode levar um instante com testes em paralelo)
     await expect(page.getByText('Conectado')).toBeVisible({ timeout: 25_000 })
   })
 
   test('should increment shared counter', async ({ page }) => {
     await page.goto('/shared-counter')
 
-    // Wait for WS connection
+    // Espera a conexão Live
     await expect(page.getByText('Conectado')).toBeVisible({ timeout: 25_000 })
-    await page.waitForTimeout(1_000)
+    const before = await sharedValue(page)
 
-    // Click + button
+    // Click + button: o valor sobe (contador global; outro teste pode mexer ao
+    // mesmo tempo, então basta mudar para cima).
     await page.getByRole('button', { name: '+' }).click()
-
-    // Wait for state sync
-    await page.waitForTimeout(2_000)
+    await expect.poll(() => sharedValue(page)).toBeGreaterThan(before)
 
     // Verify the page is still functional (no crash, no error)
     await expect(page.getByRole('heading', { name: 'Contador Compartilhado' })).toBeVisible()

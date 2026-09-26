@@ -30,7 +30,7 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     super(initialState, ws, options)
 
     const room = this.$room(PingRoom, 'global')
-    room.join()
+    room.join().catch((err: unknown) => console.error('[LivePingPong] falha ao entrar na sala:', err))
 
     // Sync room state on join
     this.setState({

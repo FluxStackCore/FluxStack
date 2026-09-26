@@ -1,7 +1,21 @@
-import type { FluxStack, PluginContext, CliCommand, Plugin } from "../../plugins/types"
+import type { PluginContext, Plugin } from "../../plugins/types"
 import { logger } from "@core/utils/logger"
 
-// Database plugin with CLI commands
+/**
+ * STUB — plugin de banco NÃO implementado.
+ *
+ * Os comandos abaixo existem só como esqueleto da API de CLI de plugins. Antes
+ * eles SIMULAVAM migrations/seed com setTimeout e logavam "completed", o que
+ * enganava quem rodava. Agora falham explicitamente com "não implementado".
+ * Não é registrado em lugar nenhum; implemente com o seu ORM/driver ou remova.
+ */
+function notImplemented(command: string): never {
+  const msg = `database:${command} não implementado — core/server/plugins/database.ts é um stub (nenhuma operação foi executada).`
+  logger.error(msg)
+  throw new Error(msg)
+}
+
+// Database plugin with CLI commands (stub)
 export const databasePlugin: Plugin = {
   name: "database",
   description: "Database management plugin with CLI commands",
@@ -9,7 +23,7 @@ export const databasePlugin: Plugin = {
   category: "data",
 
   setup: (context: PluginContext) => {
-    context.logger.info("Database plugin initialized")
+    context.logger.warn("Database plugin é um STUB (não implementado) — comandos database:* falham de propósito")
   },
 
   commands: [
@@ -41,27 +55,8 @@ export const databasePlugin: Plugin = {
           type: "boolean"
         }
       ],
-      handler: async (args, options, context) => {
-        if (options["dry-run"]) {
-          logger.info("Dry run mode - showing planned migrations:")
-        }
-
-        if (options.rollback) {
-          logger.info("Rolling back last migration...")
-          // Simulate rollback
-          await new Promise(resolve => setTimeout(resolve, 1000))
-          logger.info("Rollback completed")
-        } else if (options.to) {
-          logger.info(`Migrating to version: ${options.to}`)
-          // Simulate migration to version
-          await new Promise(resolve => setTimeout(resolve, 1500))
-          logger.info(`Migrated to version ${options.to}`)
-        } else {
-          logger.info("Running all pending migrations...")
-          // Simulate migration
-          await new Promise(resolve => setTimeout(resolve, 2000))
-          logger.info("All migrations completed")
-        }
+      handler: async () => {
+        notImplemented("migrate")
       }
     },
     {
@@ -89,19 +84,8 @@ export const databasePlugin: Plugin = {
           type: "boolean"
         }
       ],
-      handler: async (args, options, context) => {
-        const [seeder] = args
-
-        if (seeder) {
-          logger.info(`Running seeder: ${seeder}`)
-          logger.info(`   Force mode: ${options.force ? 'ON' : 'OFF'}`)
-        } else {
-          logger.info("Running all seeders...")
-        }
-
-        // Simulate seeding
-        await new Promise(resolve => setTimeout(resolve, 1500))
-        logger.info("Database seeded successfully")
+      handler: async () => {
+        notImplemented("seed")
       }
     },
     {
@@ -126,25 +110,8 @@ export const databasePlugin: Plugin = {
           type: "boolean"
         }
       ],
-      handler: async (args, options, context) => {
-        if (!options.confirm) {
-          logger.warn("WARNING: This will delete all data in the database!")
-          logger.info("Use --confirm to skip this prompt.")
-          return
-        }
-
-        logger.info("Dropping all tables...")
-        await new Promise(resolve => setTimeout(resolve, 1000))
-
-        logger.info("Running migrations...")
-        await new Promise(resolve => setTimeout(resolve, 1500))
-
-        if (options.seed) {
-          logger.info("Running seeders...")
-          await new Promise(resolve => setTimeout(resolve, 1000))
-        }
-
-        logger.info("Database reset completed")
+      handler: async () => {
+        notImplemented("reset")
       }
     },
     {
@@ -152,31 +119,22 @@ export const databasePlugin: Plugin = {
       description: "Show database migration status",
       category: "Database",
       aliases: ["info"],
-      handler: async (args, options, context) => {
-        logger.info("Database Status:")
-        logger.info("------------------")
-        logger.info("Connected: Yes")
-        logger.info("Tables: 15")
-        logger.info("Last migration: 2024_01_15_create_users_table")
-        logger.info("Pending migrations: 2")
-        logger.info("Database size: 2.3 MB")
+      handler: async () => {
+        notImplemented("status")
       }
     }
   ]
 }
 
-// Utility functions that could be used by the plugin
-export async function runMigration(version?: string): Promise<void> {
-  // Actual migration logic would go here
-  logger.info(`Running migration ${version || 'all'}`)
+// Utilitários (stubs) — mantidos pela assinatura pública; lançam "não implementado".
+export async function runMigration(_version?: string): Promise<void> {
+  notImplemented("migrate")
 }
 
 export async function rollbackMigration(): Promise<void> {
-  // Actual rollback logic would go here
-  logger.info("Rolling back migration")
+  notImplemented("migrate --rollback")
 }
 
-export async function seedDatabase(seeder?: string): Promise<void> {
-  // Actual seeding logic would go here
-  logger.info(`Seeding database ${seeder || 'all'}`)
+export async function seedDatabase(_seeder?: string): Promise<void> {
+  notImplemented("seed")
 }

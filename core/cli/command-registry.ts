@@ -1,4 +1,4 @@
-import type { CliCommand, CliContext, CliArgument, CliOption, PluginConfigSchema } from "../plugins/types"
+import type { CliCommand, CliContext, PluginConfigSchema } from "../plugins/types"
 import { fluxStackConfig } from "@config"
 import { logger } from "@core/utils/logger"
 import { buildLogger } from "@core/utils/build-logger"

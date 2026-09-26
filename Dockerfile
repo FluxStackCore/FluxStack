@@ -40,6 +40,8 @@ WORKDIR /app
 
 # Set production environment
 ENV NODE_ENV=production
+# Em produção o boot FALHA sem JWT_SECRET e APP_SESSION_SECRET não-default.
+# Passe-os em runtime (docker run -e / secrets do orquestrador), nunca na imagem.
 ENV PORT=3000
 
 # Create non-root user for security

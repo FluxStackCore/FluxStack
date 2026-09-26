@@ -4,6 +4,7 @@ import { LiveServer, RoomRegistry } from '@fluxstack/live'
 import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
 import { ElysiaTransport } from '@fluxstack/live-elysia'
 import type { Plugin, PluginContext } from '@core/plugins/types'
+import { pluginsConfig } from '@config'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
 import { readdirSync, existsSync } from 'fs'
@@ -65,6 +66,10 @@ export const liveComponentsPlugin: Plugin = {
       ...(isProd ? {} : { componentsPath }),
       wsPath: '/api/live/ws',
       httpPrefix: '/api/live',
+      // Transporte SSE (fallback para redes que bloqueiam WebSocket).
+      sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse' } : false,
+      // Transporte HTTP puro (long-polling): passa em qualquer rede.
+      http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http' } : false,
       rooms: [...discoveredRooms, ...pendingRoomClasses],
       components: liveComponentClasses,
     })

@@ -2,8 +2,8 @@
  * FluxStack RSC Plugin
  *
  * Serve React Server Components pelo proxy interno do FluxStack (Elysia), em vez
- * do middleware próprio do @vitejs/plugin-rsc. Prioridade 860 > ssr (850) >
- * vite (800): intercepta rotas de página antes deles. Só age se RSC_ENABLED=true.
+ * do middleware próprio do @vitejs/plugin-rsc. Prioridade 860 > vite (800):
+ * intercepta rotas de página antes dele. Só age se RSC_ENABLED=true.
  *
  * DEV: chama o handler do ambiente Vite `rsc` via runner (Vite dev server).
  * PROD: importa o handler RSC BUILDADO (app/client/dist/rsc/index.js, default) e
@@ -16,12 +16,23 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
-import { clientConfig, pluginsConfig } from '@config'
+import { clientConfig, pluginsConfig, sessionConfig } from '@config'
 import { isRunnableDevEnvironment } from 'vite'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { createHash } from 'crypto'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+// Contrato + helpers do cache de página e o gerador do cookie CSRF moram no CORE
+// (antes vinham de @server/cache e @client/src/framework/csrf — dependência
+// invertida core→app). O app injeta o storage via setRscCacheDriver().
+import { MemoryPageStore, type RscCacheStore } from './cache'
+import { servePage, type RscHandler } from './serve'
+
+export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
+export {
+  normalizeCacheKey, computeEtag, makeCachedPage, parseCacheDirective,
+  isRequestCacheable, hasSessionCookie, MemoryPageStore, PAGE_CACHE_PREFIX,
+} from './cache'
 
 /**
  * Hash of the registered plugin client-hooks, computed HERE in the Elysia
@@ -37,9 +48,42 @@ function pluginHooksHash(): string {
 }
 
 type Plugin = FluxStack.Plugin
-type RscHandler = (request: Request) => Promise<Response>
 
-const PLUGIN_PRIORITY = 860 // > ssr (850) > vite (800)
+// ── Page cache (SSR/RSC) — storage delegated to the pluggable CacheDriver ────
+const pcfg = pluginsConfig as Record<string, unknown>
+const CACHE_ENABLED = (pcfg.rscCacheEnabled ?? true) === true && !isDevelopment() // off in dev (HMR)
+const CACHE_TTL = Number(pcfg.rscCacheTtl ?? 60)             // segundos (server + s-maxage CDN)
+const CDN_MAX_AGE = CACHE_TTL
+const SWR = Number(pcfg.rscCacheSwr ?? CDN_MAX_AGE)          // stale-while-revalidate
+const BROWSER_MAX_AGE = Number(pcfg.rscCacheBrowserMaxAge ?? 0)
+const MAX_ENTRY_BYTES = Number(pcfg.rscCacheMaxEntryBytes ?? 1_000_000)
+
+/**
+ * Driver programado pelo dev. O FluxStack só define o CONTRATO (`CacheDriver`,
+ * em core/types/cache.ts); o dev implementa o storage que quiser e o injeta:
+ *
+ *   import { setRscCacheDriver } from '@core/plugins/built-in/rsc'
+ *   setRscCacheDriver(new MeuDriver())   // antes de framework.use(rscPlugin)
+ *
+ * Sem injeção, usa um store em memória do próprio core (MemoryPageStore). O app
+ * padrão injeta o driver default do seu cacheManager em app/server/index.ts.
+ */
+let customDriver: RscCacheStore | null = null
+const fallbackStore = new MemoryPageStore()
+
+/** Programa o driver de cache de página. Aceita qualquer `CacheDriver` (ou `null` p/ resetar). */
+export function setRscCacheDriver(driver: RscCacheStore | null): void {
+  customDriver = driver
+}
+
+/** Resolve o driver: o programado pelo app/dev, senão o store em memória do core. */
+function pageStore(): RscCacheStore {
+  return customDriver ?? fallbackStore
+}
+
+const SESSION_COOKIE = (sessionConfig as { cookieName?: string }).cookieName ?? 'fluxstack_session'
+
+const PLUGIN_PRIORITY = 860 // > vite (800)
 const IS_DEV = isDevelopment()
 
 /** id do entry rsc no runner (dev) — relativo ao root app/client */
@@ -144,28 +188,27 @@ export const rscPlugin: Plugin = {
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 
-      // Cold-start (dev): a 1ª render pode suspender enquanto o grafo client
-      // carrega; um retry cobre. Em prod o handler já está pronto (1 tentativa).
-      const attempts = IS_DEV ? 2 : 1
-      let response: Response | null = null
-      for (let i = 0; i < attempts; i++) {
-        try {
-          // Pass the trusted plugin-hooks hash (computed in THIS process where the
-          // hooks are registered) so the RSC entry can embed it for SRI-style
-          // integrity, despite running in an isolated module environment.
-          const headers = new Headers(ctx.request.headers)
-          headers.set('x-plugin-hooks-hash', pluginHooksHash())
-          const request = new Request(absoluteUrl(ctx), { method: ctx.method, headers })
-          response = await handler(request)
-          break
-        } catch (e) {
-          if (i === attempts - 1) throw e
-        }
-      }
-      if (response) {
-        ctx.handled = true
-        ctx.response = response
-      }
+      // Regras de cache/Set-Cookie/Vary/status: ver ./serve.ts
+      const response = await servePage(new Request(absoluteUrl(ctx), {
+        method: ctx.method,
+        headers: ctx.request.headers,
+      }), handler, {
+        store: pageStore(),
+        cacheEnabled: CACHE_ENABLED,
+        ttl: CACHE_TTL,
+        swr: SWR,
+        browserMaxAge: BROWSER_MAX_AGE,
+        maxEntryBytes: MAX_ENTRY_BYTES,
+        sessionCookie: SESSION_COOKIE,
+        // Hash confiável dos plugin client-hooks (calculado NESTE processo, onde
+        // os hooks são registrados) — o entry RSC roda em ambiente isolado.
+        handlerHeaders: { 'x-plugin-hooks-hash': pluginHooksHash() },
+        // Cold-start (dev): a 1ª render pode suspender enquanto o grafo client
+        // carrega; um retry cobre. Em prod o handler já está pronto.
+        attempts: IS_DEV ? 2 : 1,
+      })
+      ctx.handled = true
+      ctx.response = response
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.error(`[RSC] render failed for ${ctx.path}, falling back: ${msg}`)

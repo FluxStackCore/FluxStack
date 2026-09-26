@@ -7,16 +7,18 @@
  *
  * Frontend-only roda direto do core (core/client/standalone-entry.ts)
  *
- * 📖 Docs: ai-context/reference/plugin-security.md
+ * 📖 Docs: specs/01-backend.md (backend), specs/03-plugin-system.md (plugins),
+ *          specs/02-frontend-rsc.md (RSC/SSR)
  */
 
 import { FluxStackFramework } from "@core/server"
 import { vitePlugin } from "@core/plugins/built-in/vite"
-import { rscPlugin } from "@core/plugins/built-in/rsc"
+import { rscPlugin, setRscCacheDriver } from "@core/plugins/built-in/rsc"
 import { swaggerPlugin } from "@core/plugins/built-in/swagger"
 import { liveComponentsPlugin, registerAuthProvider } from "@core/server/live"
 import { appInstance } from "@server/app"
 import { appConfig } from "@config"
+import { cacheManager } from "@server/cache"
 
 // 🔒 External plugins — registered explicitly via .use() so the bundler
 // includes them statically. Auto-discovery via node_modules/ was removed
@@ -26,14 +28,19 @@ import { appConfig } from "@config"
 import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
 
 // 🔒 Auth provider para Live Components
-import { DevAuthProvider } from "./auth/DevAuthProvider"
+import { DevAuthProvider, shouldEnableDevAuth } from "./auth/DevAuthProvider"
 
 // 🔐 Auth system (Guard + Provider, Laravel-inspired)
 import { initAuth } from "@server/auth"
 
-// Registrar provider de desenvolvimento (tokens simples para testes)
-registerAuthProvider(new DevAuthProvider())
-if (process.env.NODE_ENV !== 'production') console.log('🔓 DevAuthProvider registered')
+// Provider de desenvolvimento (tokens estáticos admin-token/user-token/mod-token).
+// NUNCA em produção (NODE_ENV=production desliga sem override); em dev/test pode
+// ser desligado com DEV_AUTH_ENABLED=false. Projetos gerados pelo create-fluxstack
+// copiam este arquivo, então herdam a mesma trava.
+if (shouldEnableDevAuth()) {
+  registerAuthProvider(new DevAuthProvider())
+  console.log('🔓 DevAuthProvider registered (dev only — DEV_AUTH_ENABLED=false desliga)')
+}
 
 // Inicializar sistema de autenticação
 initAuth()
@@ -47,6 +54,15 @@ const framework = new FluxStackFramework()
 // de página antes do vite (800); só age se RSC_ENABLED=true. RSC é o modo SSR
 // oficial (o "Caminho A"/AppShell foi descontinuado — ver .ai-notes).
 if (appConfig.mode !== 'backend-only') {
+  // Storage do cache de página é PROGRAMÁVEL: implemente `CacheDriver` (qualquer
+  // storage) e injete-o aqui. O core não conhece os drivers do app: por padrão
+  // injetamos o driver default do cacheManager (memory). Troque à vontade —
+  // exemplos prontos: MemoryCacheDriver, FileCacheDriver, HybridCacheDriver.
+  //
+  //   import { HybridCacheDriver } from '@server/cache'
+  //   setRscCacheDriver(new HybridCacheDriver({ dir: '.cache/pages' }))
+  //
+  setRscCacheDriver(cacheManager.driver())
   framework.use(rscPlugin)
   framework.use(vitePlugin)
 }

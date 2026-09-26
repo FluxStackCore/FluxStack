@@ -1,6 +1,6 @@
-import type { GeneratorContext, GeneratorOptions, Template, TemplateFile, GeneratedFile, TemplateProcessor } from "./types"
+import type { GeneratorContext, GeneratorOptions, Template, GeneratedFile, TemplateProcessor } from "./types"
 import { join, dirname } from "path"
-import { mkdir, writeFile, readFile, stat } from "fs/promises"
+import { mkdir, writeFile } from "fs/promises"
 import { existsSync } from "fs"
 import { buildLogger } from "@core/utils/build-logger"
 
@@ -76,8 +76,8 @@ export class TemplateEngine {
     template: Template,
     context: GeneratorContext,
     options: GeneratorOptions
-  ): Promise<Record<string, any>> {
-    const variables: Record<string, any> = {
+  ): Promise<Record<string, unknown>> {
+    const variables: Record<string, unknown> = {
       // Spread options first so built-in variables take precedence
       ...options,
       // Built-in variables (override any same-named keys from options)
@@ -119,7 +119,7 @@ export class TemplateEngine {
   }
 
   private createTemplateProcessor(): TemplateProcessor {
-    return (template: string, variables: Record<string, any>) => {
+    return (template: string, variables: Record<string, unknown>) => {
       return template.replace(/\{\{(\w+)\}\}/g, (match, key) => {
         return variables[key] !== undefined ? String(variables[key]) : match
       })

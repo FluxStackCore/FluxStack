@@ -31,7 +31,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
 
     // Join the shared counter room
     const room = this.$room(CounterRoom, 'global')
-    room.join()
+    room.join().catch((err: unknown) => console.error('[LiveSharedCounter] falha ao entrar na sala:', err))
 
     // Load current state from room (new joiners see the current value)
     this.setState({

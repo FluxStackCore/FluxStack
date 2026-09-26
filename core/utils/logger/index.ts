@@ -4,9 +4,9 @@
  */
 
 import chalk from 'chalk'
-import { getCallerInfo, formatCallerInfo } from './stack-trace'
-import { getColorForModule } from './colors'
-import { getLoggerForModule } from './winston-logger'
+import { getCallerInfo, formatCallerInfo, clearCallerCache } from './stack-trace'
+import { getColorForModule, clearColorCache } from './colors'
+import { getLoggerForModule, clearLoggerCache } from './winston-logger'
 import {
   formatMessage,
   formatSection,
@@ -222,10 +222,6 @@ export function timeEnd(label: string): void {
  * Clear all caches (useful for testing)
  */
 export function clearCache(): void {
-  const { clearColorCache } = require('./colors')
-  const { clearCallerCache } = require('./stack-trace')
-  const { clearLoggerCache } = require('./winston-logger')
-
   clearColorCache()
   clearCallerCache()
   clearLoggerCache()

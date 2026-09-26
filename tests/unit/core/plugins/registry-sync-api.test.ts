@@ -6,7 +6,7 @@
  * pattern in FluxStackFramework.
  */
 
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
 import { PluginRegistry, type FluxStack } from '@fluxstack/plugin-kit'
 
 function makePlugin(overrides: Partial<FluxStack.Plugin> & { name: string }): FluxStack.Plugin {
@@ -239,6 +239,13 @@ describe('PluginRegistry sync API (#77)', () => {
   })
 
   describe('integration with FluxStackFramework.use()', () => {
+    // Aquecimento: o 1º import de `@core/framework/server` transforma o grafo do
+    // core + source do @fluxstack/live (via tsconfig paths) — 5s+ a frio no
+    // Windows, o que estourava o testTimeout dentro do teste. Pago uma vez aqui.
+    beforeAll(async () => {
+      await import('@core/framework/server')
+    }, 60_000)
+
     it('should work end-to-end through framework use() and start()', async () => {
       // This test imports the framework to ensure registerSync is wired correctly
       const { FluxStackFramework } = await import('@core/framework/server')

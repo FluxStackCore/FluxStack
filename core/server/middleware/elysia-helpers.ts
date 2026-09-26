@@ -4,6 +4,7 @@
  */
 
 import { Elysia } from 'elysia'
+import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
 
 /**
  * Options for creating middleware
@@ -136,10 +137,12 @@ export function createRateLimit(options: {
     name,
     maxRequests,
     windowMs,
-    keyGenerator = ({ request }: { request: Request }) =>
-      request.headers.get('x-forwarded-for') ||
-      request.headers.get('x-real-ip') ||
-      'unknown',
+    // IP do socket; headers de proxy só com TRUST_PROXY=true (são forjáveis).
+    keyGenerator = ({ request, server }: { request: Request; server?: { requestIP?: (r: Request) => { address?: string } | null } | null }) =>
+      resolveClientIP(request, {
+        trustProxy: isTrustProxyEnabled(),
+        socketAddress: server?.requestIP?.(request)?.address,
+      }),
     message = 'Too many requests'
   } = options
 

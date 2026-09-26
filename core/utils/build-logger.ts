@@ -136,7 +136,7 @@ export class BuildLogger {
       return Math.min(maxContentWidth, 40) // Max 40 chars per column
     })
 
-    const totalWidth = widths.reduce((sum, w) => sum + w, 0) + (columns.length - 1) * 3 + 4
+    const _totalWidth = widths.reduce((sum, w) => sum + w, 0) + (columns.length - 1) * 3 + 4
 
     // Print top border
     console.log(
@@ -165,7 +165,7 @@ export class BuildLogger {
     )
 
     // Print rows
-    rows.forEach((row, rowIndex) => {
+    rows.forEach((row, _rowIndex) => {
       const rowContent = columns.map((col, i) => {
         const value = String(row[col.key] || '')
         const content = this.padContent(value, widths[i], col.align || 'left')
@@ -291,10 +291,11 @@ export class BuildLogger {
     switch (align) {
       case 'right':
         return ' '.repeat(padding) + content
-      case 'center':
+      case 'center': {
         const leftPad = Math.floor(padding / 2)
         const rightPad = padding - leftPad
         return ' '.repeat(leftPad) + content + ' '.repeat(rightPad)
+      }
       default:
         return content + ' '.repeat(padding)
     }

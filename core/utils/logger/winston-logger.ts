@@ -5,7 +5,7 @@
 
 import winston from 'winston'
 import DailyRotateFile from 'winston-daily-rotate-file'
-import { join, dirname } from 'path'
+import { join } from 'path'
 import { existsSync, mkdirSync } from 'fs'
 import chalk from 'chalk'
 import { LOGGER_CONFIG } from './config'
@@ -32,7 +32,8 @@ function createConsoleFormat() {
  */
 function createFileFormat() {
   return winston.format.printf(({ timestamp, level, message }) => {
-    // Remove ANSI color codes
+    // Remove ANSI color codes (o ESC  é intencional)
+    // eslint-disable-next-line no-control-regex
     const cleanMessage = String(message).replace(/\u001b\[.*?m/g, '')
     return `[${timestamp}] [${level.toUpperCase()}]: ${cleanMessage}`
   })

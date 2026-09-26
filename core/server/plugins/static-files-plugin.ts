@@ -43,6 +43,8 @@ function generateETag(size: number, lastModified: number): string {
 
 /** Sanitize a filename for use in Content-Disposition header */
 function sanitizeFilename(name: string): string {
+  // Remover caracteres de controle é o objetivo desta regex.
+  // eslint-disable-next-line no-control-regex
   return name.replace(/[/\\:\0\x01-\x1f\x7f]/g, '_').replace(/"/g, '\\"')
 }
 

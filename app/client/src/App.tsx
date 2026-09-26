@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Routes, Route, useLocation } from 'react-router'
 import { api } from './lib/eden-api'
 import { LiveComponentsProvider, useLiveComponents } from '@/core/client'
+import { LIVE_TRANSPORT } from './framework/liveTransport'
 import { executeHook } from './lib/plugin-hooks'
 import { FormDemo } from './live/FormDemo'
 import { CounterDemo } from './live/CounterDemo'
@@ -206,6 +207,7 @@ function App() {
   // (Acessar o Vite cru na 5173 não tem WS Live — entre sempre pela 3000.)
   return (
     <LiveComponentsProvider
+      transport={LIVE_TRANSPORT}
       autoConnect={true}
       reconnectInterval={1000}
       heartbeatInterval={30000}

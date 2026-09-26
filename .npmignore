@@ -106,3 +106,9 @@ examples/
 # Bun lock file (npm users don't need this)
 bun.lock
 bunfig.toml
+# Artefatos de teste/execução (nunca publicar)
+playwright-report/
+test-results/
+chrome_data/
+logs/
+uploads/

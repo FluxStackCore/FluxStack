@@ -3,14 +3,17 @@
  * Type definitions for API endpoints, requests, responses, and HTTP utilities
  */
 
+/** Qualquer função (substitui o tipo `Function`, que aceita até classes). */
+export type AnyFunction = (...args: never[]) => unknown
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'OPTIONS' | 'HEAD'
 
 export interface ApiEndpoint {
   method: HttpMethod
   path: string
-  handler: Function
+  handler: AnyFunction
   schema?: ApiSchema
-  middleware?: Function[]
+  middleware?: AnyFunction[]
   description?: string
   tags?: string[]
   deprecated?: boolean

@@ -10,7 +10,6 @@
 
 import chalk from 'chalk'
 import { LOG } from './index'
-import { FLUXSTACK_VERSION } from '../version'
 
 export interface StartupInfo {
   port: number
@@ -42,10 +41,7 @@ export function displayStartupBanner(info: StartupInfo): void {
   const {
     port,
     host = 'localhost',
-    apiPrefix = '/api',
     environment,
-    pluginCount = 0,
-    vitePort,
     viteEmbedded = false,
     liveComponents = [],
   } = info

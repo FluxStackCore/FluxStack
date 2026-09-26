@@ -1,360 +1,642 @@
-import { spawn } from "bun"
-import { join, resolve } from "path"
-import { mkdir } from "fs/promises"
-import { buildLogger } from "@core/utils/build-logger"
+/**
+ * Gerador de projetos FluxStack — IMPLEMENTAÇÃO ÚNICA.
+ *
+ * Usado pelos dois pontos de entrada:
+ *   - `create-fluxstack.ts` (bin do pacote npm: `bunx create-fluxstack my-app`)
+ *   - `core/cli/commands/create.ts` (`flux create my-app` / `bun run create`)
+ *
+ * Modelo atual: "framework-in-template" — o código do framework (`core/`) é
+ * copiado para o projeto novo junto com `app/`, `config/`, `package.json`,
+ * `bun.lock`, `tsconfig.json`, `vite.config.ts` e `bunfig.toml` REAIS do repo
+ * (versões testadas), em vez de gerar um package.json sintético.
+ *
+ * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (defasados, v1.19 — ver
+ * `specs/README.md`). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
+ *
+ * Módulo sem UI: quem chama injeta um `CreateProjectReporter` (spinner no bin,
+ * buildLogger no comando `create`). Os prompts interativos ficam em
+ * `promptCreateOptions()` para os dois pontos de entrada usarem igual.
+ */
+
+import { basename, join, resolve } from 'path'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs'
+import { fileURLToPath } from 'url'
+import { FLUXSTACK_VERSION } from '../utils/version'
+
+/** Modo de renderização do projeto criado. */
+export type RenderMode = 'spa' | 'ssr'
 
 export interface CreateProjectOptions {
-  name: string
-  targetDir?: string
-  template?: 'basic' | 'full'
+  /** Nome/caminho do projeto; "." (ou caminho terminado em "/" ou "/.") = diretório atual. */
+  projectName: string
+  /** Padrão: 'ssr' (RSC é o modo oficial). */
+  mode?: RenderMode
+  /** Rodar `bun install` (padrão true). */
+  install?: boolean
+  /** `git init` + commit inicial (padrão true). */
+  git?: boolean
+  /** Diretório base para resolver `projectName` (padrão `process.cwd()`). */
+  cwd?: string
+  /** Raiz do framework a copiar (padrão: raiz deste repo). */
+  frameworkRoot?: string
+  reporter?: CreateProjectReporter
 }
 
-export class ProjectCreator {
-  private projectName: string
-  private targetDir: string
+export interface CreateProjectResult {
+  projectPath: string
+  /** Nome usado no package.json. */
+  packageName: string
+  isCurrentDir: boolean
+  mode: RenderMode
+  installed: boolean
+  gitInitialized: boolean
+}
 
-  constructor(options: CreateProjectOptions) {
-    this.projectName = options.name
-    this.targetDir = options.targetDir || resolve(process.cwd(), options.name)
-    // Template option available but basic template is used for now
-    // const template = options.template || 'basic'
+/** Saída de progresso — cada ponto de entrada decide como exibir. */
+export interface CreateProjectReporter {
+  start(message: string): void
+  succeed(message: string): void
+  fail(message: string): void
+  warn(message: string): void
+  info(message: string): void
+}
+
+export class CreateProjectError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CreateProjectError'
+  }
+}
+
+const silentReporter: CreateProjectReporter = {
+  start: () => {},
+  succeed: () => {},
+  fail: () => {},
+  warn: () => {},
+  info: () => {},
+}
+
+/** Raiz do repo FluxStack (este arquivo fica em core/templates/). */
+export const FRAMEWORK_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+/** Itens copiados do repo para o projeto novo. CLAUDE.md/LLMD ficam de fora de propósito. */
+export const FILES_TO_COPY = [
+  'core',
+  'app',
+  'config',
+  'plugins',
+  'bun.lock',
+  'package.json',
+  'tsconfig.json',
+  'vite.config.ts',
+  'bunfig.toml',
+  '.env.example',
+] as const
+
+/** Diretórios nunca copiados (em qualquer nível). */
+const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
+
+/** Scripts do package.json do repo que dependem de arquivos não copiados. */
+const SCRIPTS_TO_DROP = ['typecheck:api', 'test:e2e', 'test:e2e:ui', 'test:e2e:headed', 'check:any'] as const
+
+export function isRenderMode(value: unknown): value is RenderMode {
+  return value === 'spa' || value === 'ssr'
+}
+
+// ─── Resolução do destino ────────────────────────────────────────────────────
+
+export interface ProjectTarget {
+  projectPath: string
+  isCurrentDir: boolean
+  displayName: string
+}
+
+/**
+ * - "."            → diretório atual
+ * - "path/." / "path/" → o próprio path (Bun normaliza "path/." para "path/")
+ * - "my-app"       → ./my-app
+ */
+export function resolveProjectTarget(projectName: string, cwd: string = process.cwd()): ProjectTarget {
+  const hasTrailingSlash = projectName.endsWith('/') || projectName.endsWith('\\')
+  const normalizedName = hasTrailingSlash ? projectName.slice(0, -1) : projectName
+  const isCurrentDir =
+    normalizedName === '.' || projectName.endsWith('/.') || projectName.endsWith('\\.') || hasTrailingSlash
+
+  return {
+    projectPath: resolve(cwd, normalizedName || '.'),
+    isCurrentDir,
+    displayName: isCurrentDir ? 'current directory' : projectName,
+  }
+}
+
+/** Nome válido de pacote npm derivado do nome do diretório. */
+export function toPackageName(dirName: string): string {
+  const cleaned = dirName
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[._-]+/, '')
+    .replace(/-+$/, '')
+  return cleaned || 'fluxstack-app'
+}
+
+// ─── Prompts interativos (compartilhados pelos dois entry points) ────────────
+
+export interface PromptInput {
+  projectName?: string
+  mode?: RenderMode
+}
+
+const MODE_CHOICES = [
+  { title: 'SSR (RSC)', description: 'Server-rendered + React Server Components + ilhas Live (padrão)', value: 'ssr' },
+  { title: 'SPA', description: 'Client-side puro (mais simples)', value: 'spa' },
+]
+
+/**
+ * Comportamento do gerador interativo (release 1.22.0):
+ *   - sem nome        → pergunta nome (+ modo, se `--mode` não veio)
+ *   - com nome, sem modo → pergunta só o modo
+ *   - nome + modo     → não pergunta nada
+ * Ctrl+C cancela (exit 0). SSR é o padrão.
+ */
+export async function promptCreateOptions(
+  input: PromptInput,
+  onCancel: () => never = () => process.exit(0),
+): Promise<{ projectName: string; mode: RenderMode }> {
+  const hasName = typeof input.projectName === 'string' && input.projectName.trim().length > 0
+  if (hasName && input.mode) {
+    return { projectName: input.projectName as string, mode: input.mode }
   }
 
-  async create() {
-    buildLogger.info(`🎉 Creating FluxStack project: ${this.projectName}`)
-    buildLogger.info(`📁 Target directory: ${this.targetDir}`)
-    buildLogger.info('')
-
-    try {
-      // 1. Create project directory
-      await this.createDirectory()
-      
-      // 2. Copy template files
-      await this.copyTemplate()
-      
-      // 3. Generate package.json
-      await this.generatePackageJson()
-      
-      // 4. Generate config files (including .gitignore)
-      await this.generateConfigFiles()
-      
-      // 5. Initialize git (before installing dependencies)
-      await this.initGit()
-      
-      // 6. Install dependencies (last step)
-      await this.installDependencies()
-
-      buildLogger.info('')
-      buildLogger.success("🎉 Project created successfully!")
-      buildLogger.info('')
-      buildLogger.info("Next steps:")
-      buildLogger.info(`  cd ${this.projectName}`)
-      buildLogger.info(`  bun run dev`)
-      buildLogger.info('')
-      buildLogger.info("Happy coding! 🚀")
-
-    } catch (error) {
-      buildLogger.error("❌ Error creating project:", error instanceof Error ? error.message : String(error))
-      process.exit(1)
-    }
-  }
-
-  private async createDirectory() {
-    buildLogger.info("📁 Creating project directory...")
-    await mkdir(this.targetDir, { recursive: true })
-  }
-
-  private async copyTemplate() {
-    buildLogger.info("📋 Copying template files...")
-
-    // Copy files using Bun's built-in functions for better performance
-    const rootDir = join(__dirname, '..', '..')
-    
-    // Copy app structure (exclude node_modules and dist)
-    await this.copyDirectory(
-      join(rootDir, 'app'),
-      join(this.targetDir, 'app'),
-      ['node_modules', 'dist', '.vite']
-    )
-    
-    // Copy core framework (exclude node_modules)
-    await this.copyDirectory(
-      join(rootDir, 'core'),
-      join(this.targetDir, 'core'),
-      ['node_modules']
-    )
-    
-    // Copy config
-    await this.copyDirectory(
-      join(rootDir, 'config'),
-      join(this.targetDir, 'config')
-    )
-
-    // Copy plugins
-    await this.copyDirectory(
-      join(rootDir, 'plugins'),
-      join(this.targetDir, 'plugins')
-    )
-
-  }
-
-  private async copyDirectory(src: string, dest: string, exclude: string[] = []) {
-    await mkdir(dest, { recursive: true })
-    
-    const fs = await import("fs/promises")
-    let entries: Array<{ name: string; isDirectory(): boolean }> = []
-    
-    try {
-      entries = await fs.readdir(src, { withFileTypes: true })
-    } catch (error) {
-      buildLogger.warn(`Warning: Could not read directory ${src}`)
-      return
-    }
-    
-    for (const entry of entries) {
-      if (exclude.includes(entry.name)) continue
-      
-      const srcPath = join(src, entry.name)
-      const destPath = join(dest, entry.name)
-      
-      if (entry.isDirectory()) {
-        await this.copyDirectory(srcPath, destPath, exclude)
-      } else {
-        const content = await Bun.file(srcPath).text()
-        await Bun.write(destPath, content)
-      }
-    }
-  }
-
-  private async generatePackageJson() {
-    buildLogger.info("📦 Generating package.json...")
-
-    const packageJson = {
-      name: this.projectName,
-      version: "1.0.0",
-      description: `FluxStack project: ${this.projectName}`,
-      keywords: ["fluxstack", "full-stack", "typescript", "elysia", "react", "bun"],
-      author: "FluxStack Developer",
-      license: "MIT",
-      module: "app/server/index.ts",
-      type: "module",
-      bin: {
-        flux: "./core/cli/index.ts"
+  const { default: prompts } = await import('prompts')
+  const answers: Record<string, unknown> = await prompts(
+    [
+      {
+        type: hasName ? null : 'text',
+        name: 'projectName',
+        message: 'Nome do projeto (use "." para a pasta atual):',
+        initial: 'my-fluxstack-app',
+        validate: (v: string) => (v && v.trim().length > 0 ? true : 'Informe um nome ou "."'),
       },
-      scripts: {
-        dev: "bun run core/cli/index.ts dev",
-        "dev:frontend": "bun run core/cli/index.ts frontend", 
-        "dev:backend": "bun run core/cli/index.ts backend",
-        "sync-version": "bun run core/utils/sync-version.ts",
-        build: "bun run core/cli/index.ts build",
-        "build:frontend": "bun run core/cli/index.ts build:frontend",
-        "build:backend": "bun run core/cli/index.ts build:backend",
-        start: "bun run core/cli/index.ts start",
-        test: "vitest",
-        "test:ui": "vitest --ui",
-        "test:run": "vitest run",
-        "test:coverage": "vitest run --coverage",
-        "test:watch": "vitest --watch"
+      {
+        type: input.mode ? null : 'select',
+        name: 'mode',
+        message: 'Modo de renderização:',
+        choices: MODE_CHOICES,
+        initial: 0,
       },
-      devDependencies: {
-        "@types/bun": "latest",
-        "@types/react": "^18.2.0",
-        "@types/react-dom": "^18.2.0",
-        "@types/uuid": "^10.0.0",
-        "@testing-library/react": "^14.0.0",
-        "@testing-library/jest-dom": "^6.1.0",
-        "@testing-library/user-event": "^14.5.0",
-        "@vitest/ui": "^1.0.0",
-        "@vitest/coverage-v8": "^1.0.0",
-        "jsdom": "^23.0.0",
-        typescript: "^5.0.0",
-        vitest: "^1.0.0"
-      },
-      dependencies: {
-        "@elysiajs/eden": "^1.3.2",
-        "@sinclair/typebox": "^0.34.41",
-        "@vitejs/plugin-react": "^4.0.0",
-        "chalk": "^5.3.0",
-        "elysia": "latest",
-        "react": "^18.2.0",
-        "react-dom": "^18.2.0",
-        "react-icons": "^5.5.0",
-        "uuid": "^13.0.0",
-        "vite": "^5.0.0",
-        "zustand": "^5.0.8"
-      }
-    }
+    ],
+    { onCancel },
+  )
 
-    await Bun.write(
-      join(this.targetDir, "package.json"),
-      JSON.stringify(packageJson, null, 2)
-    )
+  const projectName = hasName ? (input.projectName as string) : String(answers.projectName ?? '')
+  const mode = input.mode ?? (isRenderMode(answers.mode) ? answers.mode : 'ssr')
+  return { projectName, mode }
+}
+
+// ─── Geração ─────────────────────────────────────────────────────────────────
+
+export async function createProject(options: CreateProjectOptions): Promise<CreateProjectResult> {
+  const reporter = options.reporter ?? silentReporter
+  const frameworkRoot = options.frameworkRoot ?? FRAMEWORK_ROOT
+  const mode: RenderMode = options.mode ?? 'ssr'
+  const target = resolveProjectTarget(options.projectName, options.cwd)
+  const { projectPath, isCurrentDir } = target
+
+  if (!isCurrentDir && existsSync(projectPath)) {
+    throw new CreateProjectError(`Directory ${options.projectName} already exists`)
+  }
+  if (isCurrentDir && existsSync(projectPath)) {
+    const files = readdirSync(projectPath).filter(f => !f.startsWith('.'))
+    if (files.length > 0) {
+      reporter.warn(`Current directory is not empty (${files.length} file(s)). FluxStack will be initialized here.`)
+    }
   }
 
-  private async generateConfigFiles() {
-    buildLogger.info("⚙️ Generating config files...")
+  const packageName = toPackageName(basename(projectPath))
+  const frameworkPkg = readJson(join(frameworkRoot, 'package.json'))
+  const repoUrl = typeof frameworkPkg.homepage === 'string' ? frameworkPkg.homepage : undefined
+  const liveVersion = dependencyVersion(frameworkPkg, '@fluxstack/live')
 
-    // TypeScript config
-    const tsConfig = {
-      compilerOptions: {
-        lib: ["ESNext", "DOM"],
-        target: "ESNext",
-        module: "ESNext",
-        moduleDetection: "force",
-        jsx: "react-jsx",
-        allowJs: true,
-        moduleResolution: "bundler",
-        allowImportingTsExtensions: true,
-        verbatimModuleSyntax: true,
-        noEmit: true,
-        baseUrl: ".",
-        paths: {
-          "@/*": ["./*"],
-          "@core/*": ["./core/*"],
-          "@app/*": ["./app/*"],
-          "@config/*": ["./config/*"],
-          "@shared/*": ["./app/shared/*"]
-        },
-        strict: true,
-        skipLibCheck: true,
-        noFallthroughCasesInSwitch: true,
-        noUnusedLocals: false,
-        noUnusedParameters: false,
-        noPropertyAccessFromIndexSignature: false
-      }
+  reporter.start('Creating project structure...')
+  try {
+    mkdirSync(projectPath, { recursive: true })
+
+    for (const file of FILES_TO_COPY) {
+      const sourcePath = join(frameworkRoot, file)
+      if (!existsSync(sourcePath)) continue
+      cpSync(sourcePath, join(projectPath, file), {
+        recursive: true,
+        filter: src => !COPY_EXCLUDES.has(basename(src)),
+      })
     }
 
-    await Bun.write(
-      join(this.targetDir, "tsconfig.json"),
-      JSON.stringify(tsConfig, null, 2)
+    const pluginsDir = join(projectPath, 'plugins')
+    mkdirSync(pluginsDir, { recursive: true })
+    writeFileSync(join(pluginsDir, 'README.md'), renderPluginsReadme(repoUrl))
+    writeFileSync(join(projectPath, '.gitignore'), GITIGNORE)
+
+    customizePackageJson(join(projectPath, 'package.json'), packageName)
+    customizeTsconfig(join(projectPath, 'tsconfig.json'))
+    writeEnvFiles(projectPath, packageName, mode)
+
+    writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
+    writeFileSync(
+      join(projectPath, 'CLAUDE.md'),
+      renderClaudeMd({ packageName, mode, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
     )
 
-    // Bun config
-    const bunConfig = `# FluxStack Bun Configuration
-[build]
-target = "bun"
+    reporter.succeed('Project structure created!')
+  } catch (error) {
+    reporter.fail('Failed to create project structure')
+    throw error
+  }
 
-[install]
-cache = true
-lockfile = true
+  let installed = false
+  if (options.install !== false) {
+    reporter.start('Installing dependencies with Bun...')
+    installed = await runQuiet(['bun', 'install'], projectPath)
+    if (installed) reporter.succeed('Dependencies installed!')
+    else {
+      reporter.fail('Failed to install dependencies')
+      reporter.info('You can install them manually with: bun install')
+    }
+  }
 
-# Path mapping (alias support)
-[build.alias]
-"@" = "."
-"@core" = "./core"
-"@app" = "./app"
-"@config" = "./config"
-"@shared" = "./app/shared"
+  let gitInitialized = false
+  if (options.git !== false) {
+    reporter.start('Initializing git repository...')
+    gitInitialized =
+      (await runQuiet(['git', 'init', '--quiet'], projectPath)) &&
+      (await runQuiet(['git', 'add', '.'], projectPath)) &&
+      (await runQuiet(['git', 'commit', '--quiet', '-m', `feat: initial ${packageName} with FluxStack`], projectPath))
+    if (gitInitialized) reporter.succeed('Git repository initialized!')
+    else {
+      reporter.fail('Failed to initialize git')
+      reporter.info('You can initialize it manually with: git init')
+    }
+  }
+
+  return { projectPath, packageName, isCurrentDir, mode, installed, gitInitialized }
+}
+
+// ─── Passos de customização ──────────────────────────────────────────────────
+
+type JsonObject = Record<string, unknown>
+
+function isJsonObject(value: unknown): value is JsonObject {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function readJson(path: string): JsonObject {
+  if (!existsSync(path)) return {}
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf-8'))
+  return isJsonObject(parsed) ? parsed : {}
+}
+
+function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
+  const deps = pkg.dependencies
+  if (!isJsonObject(deps)) return undefined
+  const version = deps[name]
+  return typeof version === 'string' ? version : undefined
+}
+
+function customizePackageJson(path: string, packageName: string): void {
+  if (!existsSync(path)) return
+  const pkg = readJson(path)
+  pkg.name = packageName
+  pkg.description = `${packageName} - FluxStack application`
+  pkg.version = '1.0.0'
+  // Metadados do pacote create-fluxstack não pertencem ao projeto do usuário
+  // (o bin aponta para create-fluxstack.ts, que não é copiado).
+  delete pkg.bin
+  delete pkg.homepage
+  delete pkg.repository
+  if (isJsonObject(pkg.scripts)) {
+    for (const script of SCRIPTS_TO_DROP) delete pkg.scripts[script]
+  }
+  writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
+}
+
+/**
+ * O tsconfig do repo aponta `@fluxstack/live*` para o source do monorepo irmão
+ * (`../fluxstack-live/...`), que não existe num projeto novo — lá os pacotes
+ * vêm do node_modules. Remove essas linhas preservando os comentários (JSONC).
+ */
+export function stripMonorepoPaths(tsconfig: string): string {
+  return tsconfig
+    .split(/\r?\n/)
+    .filter(line => !line.includes('../fluxstack-live/'))
+    .join('\n')
+    .replace(/,(\s*\n\s*\})/g, '$1')
+}
+
+function customizeTsconfig(path: string): void {
+  if (!existsSync(path)) return
+  writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
+}
+
+const SECRETS_COMMENT = `# Security — OBRIGATÓRIO em produção (NODE_ENV=production): o boot FALHA com
+# JWT_SECRET vazio/"change-me" ou APP_SESSION_SECRET vazio. Em dev podem ficar vazios.
+# Gere com: openssl rand -hex 32`
+
+/**
+ * `.env.example` de projeto novo: segredos SEMPRE vazios (nunca um placeholder
+ * que pareça válido) com comentário explicando que produção exige valor.
+ */
+export function sanitizeEnvExample(env: string): string {
+  let out = env
+    .replace(/^JWT_SECRET=.*$/m, 'JWT_SECRET=')
+    .replace(/^APP_SESSION_SECRET=.*$/m, 'APP_SESSION_SECRET=')
+
+  if (!/^JWT_SECRET=/m.test(out)) out += '\nJWT_SECRET=\n'
+  if (!/^APP_SESSION_SECRET=/m.test(out)) out = out.replace(/^JWT_SECRET=$/m, 'JWT_SECRET=\nAPP_SESSION_SECRET=')
+
+  // Garante o comentário imediatamente acima de JWT_SECRET.
+  if (!out.includes('openssl rand -hex 32')) {
+    out = out.replace(/^JWT_SECRET=$/m, `${SECRETS_COMMENT}\nJWT_SECRET=`)
+  }
+  return out
+}
+
+function setEnvVar(env: string, key: string, value: string, comment?: string): string {
+  const re = new RegExp(`^${key}=.*$`, 'm')
+  if (re.test(env)) return env.replace(re, `${key}=${value}`)
+  return `${env.replace(/\s*$/, '')}\n${comment ? `\n${comment}\n` : ''}${key}=${value}\n`
+}
+
+function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMode): void {
+  const envExamplePath = join(projectPath, '.env.example')
+  if (!existsSync(envExamplePath)) return
+
+  const rscValue = mode === 'ssr' ? 'true' : 'false'
+  const rscComment = '# Render mode (escolhido na criação): true = RSC/SSR, false = SPA'
+
+  let example = sanitizeEnvExample(readFileSync(envExamplePath, 'utf-8'))
+  example = setEnvVar(example, 'VITE_APP_NAME', packageName)
+  example = setEnvVar(example, 'RSC_ENABLED', rscValue, rscComment)
+  writeFileSync(envExamplePath, example)
+
+  let env = example.replace(/^NODE_ENV=production$/m, 'NODE_ENV=development')
+  env = setEnvVar(env, 'NODE_ENV', 'development')
+  writeFileSync(join(projectPath, '.env'), env)
+}
+
+async function runQuiet(cmd: string[], cwd: string): Promise<boolean> {
+  try {
+    const proc = Bun.spawn(cmd, { cwd, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' })
+    return (await proc.exited) === 0
+  } catch {
+    return false
+  }
+}
+
+// ─── Templates de texto ──────────────────────────────────────────────────────
+
+const LIVE_SPECS_URL = 'https://github.com/FluxStackCore/fluxstack-live/tree/main/specs'
+
+function specsUrl(repoUrl: string | undefined, file = ''): string | undefined {
+  return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/specs/${file}` : undefined
+}
+
+export interface ClaudeMdInput {
+  packageName: string
+  mode: RenderMode
+  frameworkVersion: string
+  liveVersion?: string
+  repoUrl?: string
+}
+
+/** CLAUDE.md curto e correto para o projeto novo (substitui o do repo, defasado). */
+export function renderClaudeMd(input: ClaudeMdInput): string {
+  const fluxSpecs = specsUrl(input.repoUrl, 'README.md')
+  const modeLine =
+    input.mode === 'ssr'
+      ? 'RSC/SSR (`RSC_ENABLED=true`, padrão) — páginas são React Server Components.'
+      : 'SPA (`RSC_ENABLED=false`) — Vite + React Router, sem render no servidor.'
+
+  return `# ${input.packageName} — contexto para IAs
+
+Projeto criado com FluxStack v${input.frameworkVersion}. Modo de renderização: ${modeLine}
+
+## Stack
+- **Runtime:** Bun (>= 1.2)
+- **Backend:** Elysia (HTTP + WebSocket), Swagger em \`/swagger\`
+- **Frontend:** React 19 + Vite + Tailwind CSS 4; RSC via \`@vitejs/plugin-rsc\`
+- **Type safety:** Eden Treaty (tipos do server inferidos no client)
+- **Realtime:** Live Components (\`@fluxstack/live${input.liveVersion ? ` ${input.liveVersion}` : ''}\`) — WebSocket ou SSE, msgpack
+
+## Comandos
+\`\`\`bash
+bun run dev            # full-stack em http://localhost:3000
+bun run dev:backend    # só backend
+bun run dev:frontend   # só frontend (Vite)
+bun run build          # build de produção (dist/)
+bun run start          # roda o build (NODE_ENV=production)
+bunx vitest run        # testes
+bunx tsc --noEmit      # type check
+bun run make:component # scaffold de Live Component
+\`\`\`
+
+## Onde fica cada coisa
+| O quê | Onde |
+|---|---|
+| Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
+| Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
+| Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
+| Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
+| Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
+| Auth (Guard + Provider) | \`app/server/auth/\` |
+| Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
+| Framework (não edite) | \`core/\` |
+| Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
+
+\`App.tsx\`/\`main.tsx\` (React Router) só valem no modo SPA; com RSC ligado as rotas vêm de \`pages/\`.
+
+## Live Components
+\`\`\`ts
+// app/server/live/Counter.ts
+export class Counter extends LiveComponent<{ count: number }> {
+  static componentName = 'Counter'
+  static defaultState = { count: 0 }
+  static publicActions = ['increment'] as const
+  increment() { this.state.count++ }
+}
+// client: const counter = Live.use<Counter>('Counter'); counter.$state.count; counter.increment()
+\`\`\`
+- \`this.state\` sincroniza com o client; \`this.$private\` nunca sai do server; \`this.$auth\` é read-only.
+- Só métodos listados em \`publicActions\` podem ser chamados pelo client.
+
+## Transporte do Live
+- \`VITE_LIVE_TRANSPORT\` (client), definido em \`app/client/src/framework/liveTransport.ts\`:
+  - \`sse\` (padrão): SSE, e cai para HTTP puro se não conectar. Serve para a maioria dos apps.
+  - \`websocket\`: latência mínima (jogos, cursor ao vivo, muitas actions/s); cai para SSE e depois HTTP.
+  - \`http\`: só long-polling + POST.
+- Server: \`LIVE_SSE_ENABLED\` (\`/api/live/sse\`) e \`LIVE_HTTP_ENABLED\` (\`/api/live/http\`), ambos padrão \`true\`.
+  WebSocket sempre ativo em \`/api/live/ws\`.
+
+## Segurança (já configurada)
+- Produção (\`NODE_ENV=production\`) exige \`JWT_SECRET\` e \`APP_SESSION_SECRET\` no \`.env\` — o boot falha sem eles.
+- \`DevAuthProvider\` (tokens de demo) nunca é registrado em produção; em dev, \`DEV_AUTH_ENABLED=false\` desliga.
+- CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`; \`TRUST_PROXY=true\` só atrás de proxy confiável.
+
+## Documentação
+- Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
 `
+}
 
-    await Bun.write(join(this.targetDir, "bunfig.toml"), bunConfig)
+export function renderReadme(packageName: string, repoUrl?: string): string {
+  const fluxSpecs = specsUrl(repoUrl, 'README.md')
+  return `# ${packageName}
 
-    // Vite config
-    const viteConfig = `import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import { resolve } from 'path'
+⚡ **FluxStack Application** - Modern full-stack TypeScript framework
 
-export default defineConfig({
-  plugins: [react()],
-  resolve: {
-    alias: {
-      '@': resolve(__dirname, '.'),
-      '@core': resolve(__dirname, './core'),
-      '@app': resolve(__dirname, './app'),
-      '@config': resolve(__dirname, './config'),
-      '@shared': resolve(__dirname, './app/shared')
+## 🚀 Getting Started
+
+\`\`\`bash
+bun run dev      # development (http://localhost:3000)
+bun run build    # production build
+bun run start    # start production server
+\`\`\`
+
+## 📁 Project Structure
+
+\`\`\`
+${packageName}/
+├── app/
+│   ├── client/src/pages/  # File-based routes (React Server Components)
+│   ├── client/src/live/   # Client components for Live Components
+│   ├── server/            # Elysia API, auth, Live Components (server/live)
+│   └── shared/            # Shared types
+├── config/                # Declarative configuration (reads .env)
+├── core/                  # FluxStack framework (don't modify)
+├── plugins/               # Your local plugins
+└── package.json
+\`\`\`
+
+## 🔥 Features
+
+- **⚡ Bun Runtime** + **Elysia** backend
+- **🔒 Full Type Safety** - Eden Treaty + TypeScript
+- **🎨 React 19 + RSC** - server-rendered pages, Tailwind CSS v4
+- **🔄 Live Components** - server-side state synced over WebSocket or SSE
+- **📋 Auto Documentation** - Swagger UI at \`/swagger\`
+- **🔌 Plugin System** - explicit \`framework.use()\` registration
+
+## 🔌 Plugins
+
+Plugins are registered **explicitly** via \`framework.use()\` in
+\`app/server/index.ts\` — there is no auto-discovery. See \`plugins/README.md\`.
+
+\`\`\`typescript
+import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
+
+framework.use(csrfProtectionPlugin)
+\`\`\`
+
+## 🔐 Production
+
+Set \`JWT_SECRET\` and \`APP_SESSION_SECRET\` in \`.env\` (\`openssl rand -hex 32\`).
+The server refuses to start in production without them.
+
+## 📖 Learn More
+
+- **AI assistants**: \`CLAUDE.md\` has a concise, up-to-date project map
+- **Live Components**: ${LIVE_SPECS_URL}${fluxSpecs ? `\n- **FluxStack specs**: ${fluxSpecs}` : ''}${repoUrl ? `\n- **FluxStack repository**: ${repoUrl}` : ''}
+
+---
+
+Built with ❤️ using FluxStack
+`
+}
+
+export function renderPluginsReadme(repoUrl?: string): string {
+  const pluginSpec = specsUrl(repoUrl, '03-plugin-system.md')
+  return `# Plugins
+
+This folder is where your **custom project-local plugins** live.
+External npm plugins (e.g. \`@fluxstack/plugin-csrf-protection\`) are
+installed via \`bun add\` and imported from \`node_modules\` instead.
+
+## ⚡ How plugins are loaded
+
+FluxStack uses **explicit static registration**. Every plugin must be
+imported and passed to \`framework.use()\` in \`app/server/index.ts\`:
+
+\`\`\`typescript
+// app/server/index.ts
+import { FluxStackFramework } from "@core/server"
+import { swaggerPlugin } from "@core/plugins/built-in/swagger"
+import { myPlugin } from "../../plugins/my-plugin"
+
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(myPlugin)
+\`\`\`
+
+There is **no auto-discovery**. A plugin file sitting in this folder
+is not loaded unless something explicitly imports and registers it.
+This keeps dev and production builds identical and makes the list of
+enabled plugins auditable in one file.
+
+## 🛠️ CLI scaffolding
+
+\`\`\`bash
+bun run cli make:plugin my-plugin                    # basic
+bun run cli make:plugin my-plugin --template full    # server + client
+bun run cli make:plugin my-plugin --template server  # server only
+\`\`\`
+
+The generator does not edit \`app/server/index.ts\` — import and \`.use()\`
+the new plugin yourself.
+
+## 🔌 Writing a plugin
+
+A plugin is a **plain object** implementing \`Plugin\` from \`@fluxstack/plugin-kit\`
+(the class-based form is deprecated):
+
+\`\`\`typescript
+// plugins/my-plugin/index.ts
+import type { Plugin, PluginContext, RequestContext, ErrorContext } from "@fluxstack/plugin-kit"
+
+export const myPlugin: Plugin = {
+  name: 'my-plugin',
+  version: '1.0.0',
+
+  // Once during framework.start(): init resources, mount routes via ctx.app, etc.
+  setup: async (ctx: PluginContext) => {
+    ctx.logger.info('[my-plugin] initialized')
+  },
+
+  // Before routing. Set ctx.handled = true + ctx.response to short-circuit.
+  onBeforeRoute: async (ctx: RequestContext) => {
+    if (ctx.path.startsWith('/api/protected') && !ctx.headers['authorization']) {
+      ctx.handled = true
+      ctx.response = new Response('Unauthorized', { status: 401 })
     }
   },
-  server: {
-    port: 5173,
-    host: 'localhost',
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true
-      }
-    }
+
+  onError: async (ctx: ErrorContext) => {
+    console.error('[my-plugin] handler failed:', ctx.error.message)
   },
-  build: {
-    outDir: 'dist/client',
-    emptyOutDir: true,
-    sourcemap: true
-  }
-})
-`
+}
 
-    await Bun.write(join(this.targetDir, "vite.config.ts"), viteConfig)
+export default myPlugin
+\`\`\`
 
-    // Get FluxStack version dynamically
-    const { FLUXSTACK_VERSION } = await import("../utils/version")
-    
-    // Environment file
-    const envContent = `# FluxStack Environment Variables
+## 💡 Common hook choices
 
-# Development Mode
-NODE_ENV=development
+| You want to... | Use this hook |
+|---|---|
+| Initialize shared state / mount routes | \`setup\` |
+| Intercept incoming requests | \`onRequest\` or \`onBeforeRoute\` |
+| Inspect or transform responses | \`onBeforeResponse\` or \`onResponse\` |
+| Validate requests (auth, CSRF, etc.) | \`onRequestValidation\` |
+| Handle uncaught handler errors | \`onError\` |
+| Run code at server startup | \`onServerStart\` |
+${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
+}
 
-# Server Configuration
-PORT=3000
-HOST=localhost
-
-# Frontend Configuration
-FRONTEND_PORT=5173
-VITE_API_URL=http://localhost:3000
-VITE_APP_NAME=FluxStack
-VITE_APP_VERSION=${FLUXSTACK_VERSION}
-VITE_NODE_ENV=development
-
-# FluxStack Framework Version
-FLUXSTACK_APP_VERSION=${FLUXSTACK_VERSION}
-
-# Backend Configuration
-BACKEND_PORT=3001
-API_URL=http://localhost:3001
-
-# CORS Configuration
-CORS_ORIGINS=http://localhost:3000,http://localhost:5173
-CORS_METHODS=GET,POST,PUT,DELETE,OPTIONS
-CORS_HEADERS=Content-Type,Authorization
-
-# Logging
-LOG_LEVEL=info
-
-# Build Configuration
-BUILD_TARGET=bun
-BUILD_OUTDIR=dist
-
-# Database (optional - uncomment to use)
-# DATABASE_URL=postgresql://user:password@localhost:5432/${this.projectName}
-# DATABASE_HOST=localhost
-# DATABASE_PORT=5432
-# DATABASE_NAME=${this.projectName}
-# DATABASE_USER=user
-# DATABASE_PASSWORD=password
-
-# Authentication (optional - uncomment to use)
-# JWT_SECRET=your-super-secret-jwt-key-here
-# JWT_EXPIRES_IN=24h
-
-# External APIs (optional - uncomment to use)
-# STRIPE_SECRET_KEY=sk_test_...
-# STRIPE_PUBLISHABLE_KEY=pk_test_...
-
-# Email Service (optional - uncomment to use)
-# SMTP_HOST=smtp.gmail.com
-# SMTP_PORT=587
-# SMTP_USER=your-email@gmail.com
-# SMTP_PASS=your-app-password
-
-# File Upload (optional - uncomment to use)
-# UPLOAD_PATH=uploads
-# MAX_FILE_SIZE=10485760
-`
-
-    await Bun.write(join(this.targetDir, ".env"), envContent)
-
-    // .gitignore
-    const gitignoreContent = `# Dependencies
+export const GITIGNORE = `# Dependencies
 node_modules/
 .pnp
 .pnp.js
@@ -362,7 +644,6 @@ node_modules/
 # Production builds
 /dist
 /build
-/.next/
 /out/
 
 # Environment variables
@@ -373,10 +654,11 @@ node_modules/
 .env.production.local
 
 # Logs
+logs/
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-lerna-debug.log*
 .pnpm-debug.log*
 
 # Runtime data
@@ -385,57 +667,22 @@ pids
 *.seed
 *.pid.lock
 
-# Coverage directory used by tools like istanbul
+# Coverage
 coverage/
 *.lcov
-
-# nyc test coverage
 .nyc_output
-
-# Dependency directories
-jspm_packages/
 
 # TypeScript cache
 *.tsbuildinfo
 
-# Optional npm cache directory
+# Caches
 .npm
-
-# Optional eslint cache
 .eslintcache
-
-# Optional stylelint cache
-.stylelintcache
-
-# Microbundle cache
-.rpt2_cache/
-.rts2_cache_cjs/
-.rts2_cache_es/
-.rts2_cache_umd/
-
-# Optional REPL history
-.node_repl_history
-
-# Output of 'npm pack'
-*.tgz
-
-# Yarn Integrity file
-.yarn-integrity
-
-# parcel-bundler cache (https://parceljs.org/)
 .cache
-.parcel-cache
+.vite
 
-# Next.js build output
-.next
-
-# Nuxt.js build / generate output
-.nuxt
-dist
-
-# Storybook build outputs
-.out
-.storybook-out
+# Generated by FluxStack (dev/build)
+core/server/live/auto-generated-components.ts
 
 # Temporary folders
 tmp/
@@ -446,18 +693,10 @@ temp/
 !.vscode/extensions.json
 .idea
 *.suo
-*.ntvs*
-*.njsproj
-*.sln
 *.sw?
 
 # OS generated files
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
 Thumbs.db
 
 # FluxStack specific
@@ -469,135 +708,13 @@ public/uploads/
 bun.lockb
 `
 
-    await Bun.write(join(this.targetDir, ".gitignore"), gitignoreContent)
+// ─── Compat: API antiga baseada em classe ────────────────────────────────────
 
-    // README
-    const readme = `# ${this.projectName}
+/** @deprecated use `createProject()` — mantido para quem importava a classe. */
+export class ProjectCreator {
+  constructor(private readonly options: CreateProjectOptions) {}
 
-Modern full-stack TypeScript application built with FluxStack framework.
-
-## Tech Stack
-
-- **Backend**: Elysia.js (high-performance web framework)
-- **Frontend**: React + Vite (modern development experience)
-- **Runtime**: Bun (ultra-fast JavaScript runtime)
-- **Type Safety**: Eden Treaty (end-to-end type safety)
-
-## Getting Started
-
-### Install Dependencies
-\`\`\`bash
-bun install
-\`\`\`
-
-### Development
-
-#### Full-Stack (Recommended)
-\`\`\`bash
-bun run dev
-# Frontend + Backend integrated at http://localhost:3000
-\`\`\`
-
-#### Separate Development
-\`\`\`bash
-# Terminal 1: Backend API
-bun run dev:backend
-# API at http://localhost:3001
-
-# Terminal 2: Frontend 
-bun run dev:frontend  
-# Frontend at http://localhost:5173
-\`\`\`
-
-### Production
-
-\`\`\`bash
-# Build everything
-bun run build
-
-# Start production server
-bun run start
-\`\`\`
-
-## Project Structure
-
-\`\`\`
-${this.projectName}/
-├── app/                    # Your application code
-│   ├── server/            # Backend (controllers, routes)
-│   ├── client/            # Frontend (React components)
-│   └── shared/            # Shared types
-├── core/                   # FluxStack framework (don't edit)
-├── config/                 # Configuration files
-└── dist/                  # Production build
-\`\`\`
-
-## Available Commands
-
-- \`bun run dev\` - Full-stack development
-- \`bun run dev:frontend\` - Frontend only
-- \`bun run dev:backend\` - Backend only
-- \`bun run build\` - Build for production
-- \`bun run start\` - Start production server
-
-## Health Check
-
-\`\`\`bash
-curl http://localhost:3000/api/health
-\`\`\`
-
-Built with ❤️ using FluxStack framework.
-`
-
-    await Bun.write(join(this.targetDir, "README.md"), readme)
-  }
-
-  private async installDependencies() {
-    buildLogger.info("📦 Installing dependencies...")
-
-    const installProcess = spawn({
-      cmd: ["bun", "install"],
-      cwd: this.targetDir,
-      stdout: "pipe",
-      stderr: "pipe"
-    })
-
-    const exitCode = await installProcess.exited
-    
-    if (exitCode !== 0) {
-      throw new Error("Failed to install dependencies")
-    }
-  }
-
-  private async initGit() {
-    buildLogger.info("🔧 Initializing git repository...")
-
-    try {
-      // Initialize git repository
-      await spawn({
-        cmd: ["git", "init", "--quiet"],
-        cwd: this.targetDir,
-        stdout: "ignore",
-        stderr: "ignore"
-      }).exited
-
-      // Add all files
-      await spawn({
-        cmd: ["git", "add", "."],
-        cwd: this.targetDir,
-        stdout: "ignore",
-        stderr: "ignore"
-      }).exited
-
-      // Initial commit
-      await spawn({
-        cmd: ["git", "commit", "-m", "Initial commit - FluxStack project created", "--quiet"],
-        cwd: this.targetDir,
-        stdout: "ignore",
-        stderr: "ignore"
-      }).exited
-    } catch (error) {
-      buildLogger.warn("⚠️ Git initialization failed (git may not be installed)")
-    }
+  create(): Promise<CreateProjectResult> {
+    return createProject(this.options)
   }
 }

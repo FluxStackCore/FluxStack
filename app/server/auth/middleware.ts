@@ -17,7 +17,8 @@
 
 import { Elysia } from 'elysia'
 import type { AuthManager } from './AuthManager'
-import type { Authenticatable, RequestContext } from './contracts'
+import type { Authenticatable, CookieOptions, RequestContext } from './contracts'
+import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
 
 /** Referência ao AuthManager (setado no boot) */
 let authManagerRef: AuthManager | null = null
@@ -26,42 +27,87 @@ export function setAuthManagerForMiddleware(manager: AuthManager): void {
   authManagerRef = manager
 }
 
+/** Cookie como o Elysia expõe (`Cookie<unknown>`): valor pode vir já parseado. */
+interface ElysiaCookieLike {
+  value: unknown
+  set(config: CookieOptions & { value?: unknown }): unknown
+}
+
+/**
+ * Subconjunto do contexto do Elysia usado pelo auth. Estrutural de propósito:
+ * aceita o `Context` real das rotas e objetos mínimos nos testes.
+ */
+export interface AuthRequestInput {
+  request?: Request
+  headers?: Record<string, string | undefined>
+  cookie?: Record<string, ElysiaCookieLike | undefined>
+  server?: { requestIP(request: Request): { address: string } | null | undefined } | null
+}
+
+function cookieValueToString(value: unknown): string {
+  if (typeof value === 'string') return value
+  if (value === undefined || value === null) return ''
+  return typeof value === 'object' ? JSON.stringify(value) : String(value)
+}
+
+/**
+ * Adapta o cookie jar do Elysia ao contrato `RequestContext['cookie']`
+ * (valor sempre string), lendo sob demanda — o jar do Elysia é um Proxy que
+ * cria o cookie no primeiro acesso, então não dá para copiar as entradas.
+ */
+function adaptCookieJar(jar: AuthRequestInput['cookie']): RequestContext['cookie'] {
+  if (!jar) return {}
+  return new Proxy<RequestContext['cookie']>({}, {
+    get(_target, name) {
+      if (typeof name !== 'string') return undefined
+      const cookie = jar[name]
+      if (!cookie) return undefined
+      return {
+        get value() {
+          return cookieValueToString(cookie.value)
+        },
+        set: (opts: CookieOptions) => {
+          cookie.set(opts)
+        },
+      }
+    },
+  })
+}
+
 /**
  * Extrai RequestContext do context do Elysia.
  */
-function buildRequestContext(ctx: any): RequestContext {
-  const headers: Record<string, string | undefined> = {}
-  if (ctx.headers) {
-    for (const [key, value] of Object.entries(ctx.headers)) {
-      headers[key] = value as string | undefined
-    }
-  }
+function buildRequestContext(ctx: AuthRequestInput): RequestContext {
+  const headers: Record<string, string | undefined> = { ...(ctx.headers ?? {}) }
 
   return {
     headers,
-    cookie: ctx.cookie ?? {},
-    setCookie: (name: string, value: string, options?: any) => {
-      if (ctx.cookie) {
-        ctx.cookie[name].set({
-          value,
-          ...options,
-        })
-      }
+    cookie: adaptCookieJar(ctx.cookie),
+    setCookie: (name: string, value: string, options?: CookieOptions) => {
+      ctx.cookie?.[name]?.set({ value, ...options })
     },
     removeCookie: (name: string) => {
-      if (ctx.cookie) {
-        ctx.cookie[name].set({
-          value: '',
-          maxAge: 0,
-          path: '/',
-        })
-      }
+      ctx.cookie?.[name]?.set({ value: '', maxAge: 0, path: '/' })
     },
-    ip: ctx.request?.headers?.get('x-forwarded-for')
-      ?? ctx.request?.headers?.get('x-real-ip')
-      ?? ctx.server?.requestIP?.(ctx.request)?.address
-      ?? '127.0.0.1',
+    ip: getRequestIP(ctx),
   }
+}
+
+/**
+ * IP do cliente para rate limit/auditoria. Só lê X-Forwarded-For & cia com
+ * TRUST_PROXY=true (proxy confiável na frente); senão usa o IP do socket —
+ * headers de proxy são forjáveis por qualquer cliente.
+ */
+export function getRequestIP(ctx: Pick<AuthRequestInput, 'request' | 'server'>): string {
+  const request = ctx.request
+  if (!request) return '127.0.0.1'
+  let socketAddress: string | undefined
+  try {
+    socketAddress = ctx.server?.requestIP(request)?.address
+  } catch {
+    socketAddress = undefined
+  }
+  return resolveClientIP(request, { trustProxy: isTrustProxyEnabled(), socketAddress })
 }
 
 /**
@@ -88,8 +134,8 @@ export function auth(guardName?: string) {
       }
     })
     .onBeforeHandle(async (ctx) => {
-      if (!(ctx as any).user) {
-        (ctx as any).set.status = 401
+      if (!ctx.user) {
+        ctx.set.status = 401
         return {
           success: false,
           error: 'Unauthenticated',
@@ -124,8 +170,8 @@ export function guest(guardName?: string) {
       }
     })
     .onBeforeHandle(async (ctx) => {
-      if ((ctx as any).user) {
-        (ctx as any).set.status = 409
+      if (ctx.user) {
+        ctx.set.status = 409
         return {
           success: false,
           error: 'AlreadyAuthenticated',

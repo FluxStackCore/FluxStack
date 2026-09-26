@@ -27,6 +27,13 @@ interface ChatEvents {
   'chat:message': ChatMessage
 }
 
+/** Payload de join vem do cliente (unknown): extrai `password` só se for string. */
+function readPassword(payload: unknown): string | undefined {
+  if (typeof payload !== 'object' || payload === null || !('password' in payload)) return undefined
+  const { password } = payload
+  return typeof password === 'string' ? password : undefined
+}
+
 export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
   static roomName = 'chat'
   static defaultState: ChatState = { messages: [], onlineCount: 0, isPrivate: false }
@@ -60,7 +67,7 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
   onJoin(ctx: RoomJoinContext) {
     // Validate password if room is protected
     if (this.meta.password) {
-      const provided = ctx.payload?.password
+      const provided = readPassword(ctx.payload)
       if (!provided || !ChatRoom.verifyPassword(provided, this.meta.password)) {
         return false // Rejected — wrong or missing password
       }

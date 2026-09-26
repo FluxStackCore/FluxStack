@@ -17,7 +17,7 @@ interface PingEvents {
   'pong': { from: string; timestamp: number; seq: number; serverTime: number }
 }
 
-export class PingRoom extends LiveRoom<PingState, {}, PingEvents> {
+export class PingRoom extends LiveRoom<PingState, Record<string, never>, PingEvents> {
   static roomName = 'ping'
   static defaultState: PingState = { onlineCount: 0, totalPings: 0, lastPingBy: null }
   static defaultMeta = {}

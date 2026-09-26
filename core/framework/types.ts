@@ -5,6 +5,7 @@
 
 import type { FluxStackConfig } from "@core/types"
 import type { Logger } from "@core/utils/logger/index"
+import type { AnyFunction } from "@core/types/api"
 
 export interface FluxStackFrameworkOptions {
   config?: Partial<FluxStackConfig>
@@ -41,16 +42,16 @@ export interface FrameworkHooks {
 export interface RouteDefinition {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'OPTIONS' | 'HEAD'
   path: string
-  handler: Function
+  handler: AnyFunction
   schema?: unknown
-  middleware?: Function[]
+  middleware?: AnyFunction[]
   description?: string
   tags?: string[]
 }
 
 export interface MiddlewareDefinition {
   name: string
-  handler: Function
+  handler: AnyFunction
   priority?: number
   routes?: string[]
 }

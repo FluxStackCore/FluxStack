@@ -13,6 +13,7 @@ import { createFromFetch } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot, createRoot, type Root } from 'react-dom/client'
 import { StrictMode, startTransition, type ReactNode } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
+import { LIVE_TRANSPORT } from './liveTransport'
 import { setNavigate } from './navigation'
 
 // createFromFetch retorna o payload RSC desserializado como árvore React,
@@ -41,7 +42,7 @@ async function main() {
   document.body.appendChild(keepAliveEl)
   createRoot(keepAliveEl).render(
     <StrictMode>
-      <LiveComponentsProvider autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
+      <LiveComponentsProvider transport={LIVE_TRANSPORT} autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
         {null}
       </LiveComponentsProvider>
     </StrictMode>,

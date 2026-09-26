@@ -25,7 +25,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
 
     this.roomId = options?.room ?? 'default'
     const room = this.$room(CounterRoom, this.roomId)
-    room.join()
+    room.join().catch((err: unknown) => console.error('[LiveCounter] falha ao entrar na sala:', err))
 
     this.setState({
       count: room.state.count,

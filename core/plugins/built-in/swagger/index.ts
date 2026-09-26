@@ -1,5 +1,6 @@
 import { swagger } from '@elysiajs/swagger'
 import type { FluxStack, PluginContext } from '@core/plugins/types'
+import { getElysiaApp } from "@core/plugins/host-app"
 import { appConfig, serverConfig, pluginsConfig } from '@config'
 
 type Plugin = FluxStack.Plugin
@@ -64,7 +65,7 @@ export const swaggerPlugin: Plugin = {
 
     // Add Basic Auth if enabled
     if (pluginsConfig.swaggerAuthEnabled && pluginsConfig.swaggerAuthPassword) {
-      ;(context.app as Record<string, Function>).onBeforeHandle({ as: 'global' }, ({ request, set, path }: { request: Request; set: { status?: number; headers: Record<string, string> }; path: string }) => {
+      getElysiaApp(context).onBeforeHandle({ as: 'global' }, ({ request, set, path }) => {
         if (!path.startsWith((pluginsConfig.swaggerPath as string) ?? '/swagger')) return
 
         const authHeader = request.headers.get('authorization')
@@ -89,7 +90,7 @@ export const swaggerPlugin: Plugin = {
       context.logger.debug(`Swagger auth enabled (user: ${pluginsConfig.swaggerAuthUsername})`)
     }
 
-    ;(context.app as Record<string, Function>).use(swagger(config))
+    getElysiaApp(context).use(swagger(config))
     context.logger.debug(`Swagger enabled at ${pluginsConfig.swaggerPath}`)
   },
 

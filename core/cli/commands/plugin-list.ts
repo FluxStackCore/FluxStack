@@ -4,7 +4,7 @@
  */
 
 import { Command } from 'commander'
-import { readFileSync, existsSync } from 'fs'
+import { readFileSync, existsSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { buildLogger } from '@core/utils/build-logger'
 
@@ -196,13 +196,11 @@ function getPluginInfo(): PluginInfo {
   // Scan plugins/ directory for project plugins
   const pluginsDir = join(process.cwd(), 'plugins')
   if (existsSync(pluginsDir)) {
-    const fs = require('fs')
     try {
-      const entries = fs.readdirSync(pluginsDir, { withFileTypes: true })
-      info.projectPlugins = entries
-        .filter((entry: { isDirectory(): boolean; name: string }) => entry.isDirectory())
-        .map((entry: { isDirectory(): boolean; name: string }) => entry.name)
-    } catch (error) {
+      info.projectPlugins = readdirSync(pluginsDir, { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => entry.name)
+    } catch {
       // Ignore errors reading directory
     }
   }

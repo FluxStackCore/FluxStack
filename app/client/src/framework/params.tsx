@@ -7,16 +7,11 @@
 // <ParamsProvider> (provido automaticamente por client boundaries como LivePage).
 //
 // Regra: `params` prop em qualquer página; useParams() só em 'use client'.
-import { createContext, useContext } from 'react'
+// useParams() vive em ./params-context (import { useParams } from './params-context').
 import type { ReactNode } from 'react'
 import type { RouteParams } from './routes'
-
-const ParamsContext = createContext<RouteParams>({})
+import { ParamsContext } from './params-context'
 
 export function ParamsProvider({ params, children }: { params: RouteParams; children: ReactNode }) {
   return <ParamsContext.Provider value={params}>{children}</ParamsContext.Provider>
-}
-
-export function useParams<T extends RouteParams = RouteParams>(): T {
-  return useContext(ParamsContext) as T
 }

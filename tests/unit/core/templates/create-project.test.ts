@@ -1,0 +1,107 @@
+import { afterAll, describe, expect, it } from 'vitest'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import {
+  createProject,
+  CreateProjectError,
+  renderClaudeMd,
+  resolveProjectTarget,
+  sanitizeEnvExample,
+  stripMonorepoPaths,
+  toPackageName,
+} from '@core/templates/create-project'
+
+const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-create-'))
+afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }))
+
+describe('create-project helpers', () => {
+  it('resolveProjectTarget reconhece "." e caminhos terminados em barra', () => {
+    expect(resolveProjectTarget('.', '/base').isCurrentDir).toBe(true)
+    expect(resolveProjectTarget('app/', '/base').isCurrentDir).toBe(true)
+    expect(resolveProjectTarget('app/.', '/base').isCurrentDir).toBe(true)
+    expect(resolveProjectTarget('my-app', '/base').isCurrentDir).toBe(false)
+  })
+
+  it('toPackageName gera nome npm válido', () => {
+    expect(toPackageName('My App!')).toBe('my-app')
+    expect(toPackageName('___')).toBe('fluxstack-app')
+  })
+
+  it('sanitizeEnvExample zera segredos e mantém comentário', () => {
+    const out = sanitizeEnvExample('PORT=3000\nJWT_SECRET=change-me\nAPP_SESSION_SECRET=abc\n')
+    expect(out).toMatch(/^JWT_SECRET=$/m)
+    expect(out).toMatch(/^APP_SESSION_SECRET=$/m)
+    expect(out).toContain('openssl rand -hex 32')
+  })
+
+  it('sanitizeEnvExample adiciona segredos ausentes', () => {
+    const out = sanitizeEnvExample('PORT=3000\n')
+    expect(out).toMatch(/^JWT_SECRET=$/m)
+    expect(out).toMatch(/^APP_SESSION_SECRET=$/m)
+  })
+
+  it('stripMonorepoPaths remove aliases para ../fluxstack-live sem deixar vírgula sobrando', () => {
+    const input = `{\n  "paths": {\n    "@/*": ["./*"],\n    "@fluxstack/live": ["../fluxstack-live/packages/core/src/index.ts"]\n  }\n}`
+    const out = stripMonorepoPaths(input)
+    expect(out).not.toContain('fluxstack-live')
+    expect(JSON.parse(out)).toEqual({ paths: { '@/*': ['./*'] } })
+  })
+
+  it('renderClaudeMd cita pastas e variáveis de transporte atuais', () => {
+    const md = renderClaudeMd({ packageName: 'x', mode: 'ssr', frameworkVersion: '9.9.9' })
+    for (const needle of ['app/client/src/pages', 'app/server/live', 'LIVE_SSE_ENABLED', 'VITE_LIVE_TRANSPORT', 'fluxstack-live']) {
+      expect(md).toContain(needle)
+    }
+    expect(md).not.toContain('LLMD')
+  })
+})
+
+describe('createProject', () => {
+  it('gera projeto sem docs defasadas, com CLAUDE.md novo e segredos vazios', async () => {
+    const result = await createProject({
+      projectName: 'app-teste',
+      cwd: tmpRoot,
+      mode: 'spa',
+      install: false,
+      git: false,
+    })
+    const dir = result.projectPath
+
+    expect(result.packageName).toBe('app-teste')
+    for (const f of ['core', 'app', 'config', 'package.json', 'tsconfig.json', 'vite.config.ts', '.env', '.env.example', 'CLAUDE.md', 'README.md', 'plugins/README.md']) {
+      expect(existsSync(join(dir, f)), f).toBe(true)
+    }
+    expect(existsSync(join(dir, 'LLMD'))).toBe(false)
+    expect(existsSync(join(dir, 'node_modules'))).toBe(false)
+
+    const claude = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8')
+    expect(claude).toContain('# app-teste')
+    expect(claude).toContain('RSC_ENABLED=false')
+    expect(claude).not.toContain('v1.19')
+
+    const envExample = readFileSync(join(dir, '.env.example'), 'utf-8')
+    expect(envExample).toMatch(/^JWT_SECRET=$/m)
+    expect(envExample).toMatch(/^APP_SESSION_SECRET=$/m)
+    expect(envExample).toMatch(/^RSC_ENABLED=false$/m)
+    expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
+
+    const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
+    expect(pkg.name).toBe('app-teste')
+    expect(pkg.version).toBe('1.0.0')
+    expect(pkg.bin).toBeUndefined()
+    expect(pkg.scripts['typecheck:api']).toBeUndefined()
+
+    expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
+
+    // DevAuthProvider continua protegido por shouldEnableDevAuth no projeto gerado
+    const serverIndex = readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
+    expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
+  }, 60_000)
+
+  it('recusa diretório existente', async () => {
+    await expect(
+      createProject({ projectName: 'app-teste', cwd: tmpRoot, install: false, git: false }),
+    ).rejects.toBeInstanceOf(CreateProjectError)
+  })
+})

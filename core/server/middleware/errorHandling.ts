@@ -40,7 +40,7 @@ export interface FluxStackError extends Error {
 export function errorHandlingMiddleware(options: ErrorHandlingOptions = {}) {
   const { logger, includeStack = false, customErrorHandler } = options
 
-  return (error: FluxStackError, req: Request, res: Response, next: NextFunction) => {
+  return (error: FluxStackError, req: Request, res: Response, _next: NextFunction) => {
     // Log the error
     if (logger) {
       logger.error('Request error', {
@@ -94,7 +94,7 @@ export function errorHandlingMiddleware(options: ErrorHandlingOptions = {}) {
 export function notFoundMiddleware(options: { logger?: Logger } = {}) {
   const { logger } = options
 
-  return (req: Request, res: Response, next: NextFunction) => {
+  return (req: Request, res: Response, _next: NextFunction) => {
     if (logger) {
       logger.warn('Route not found', {
         url: req.url,
@@ -134,7 +134,7 @@ export function createError(
 /**
  * Async error wrapper
  */
-export function asyncHandler(fn: Function) {
+export function asyncHandler(fn: (req: Request, res: Response, next: NextFunction) => unknown) {
   return (req: Request, res: Response, next: NextFunction) => {
     Promise.resolve(fn(req, res, next)).catch(next)
   }

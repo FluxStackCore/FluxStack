@@ -69,17 +69,17 @@ export type {
 
 // Utility types (FluxStack-specific aliases)
 export type ComponentActions<T> = {
-  [K in keyof T]: T[K] extends (...args: any[]) => any ? T[K] : never
+  [K in keyof T]: T[K] extends (...args: never[]) => unknown ? T[K] : never
 }
 
 export type ComponentProps<T extends import('@fluxstack/live').LiveComponent> =
   T extends import('@fluxstack/live').LiveComponent<infer TState> ? TState : never
 
 export type ActionParameters<T, K extends keyof T> =
-  T[K] extends (...args: infer P) => any ? P : never
+  T[K] extends (...args: infer P) => unknown ? P : never
 
 export type ActionReturnType<T, K extends keyof T> =
-  T[K] extends (...args: any[]) => infer R ? R : never
+  T[K] extends (...args: never[]) => infer R ? R : never
 
 // Deprecated types (backward compat)
 /** @deprecated Use FluxStackWSData instead */

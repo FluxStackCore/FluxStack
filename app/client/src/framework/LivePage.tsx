@@ -7,6 +7,7 @@
 // compartilha a conexão única via connectionPool (keep-alive no entry.browser).
 import type { ReactNode } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
+import { LIVE_TRANSPORT } from './liveTransport'
 import { ClientOnly } from './ClientOnly'
 import { ParamsProvider } from './params'
 import type { RouteParams } from './routes'
@@ -44,7 +45,7 @@ export function LivePage({
         )}
         <ClientOnly fallback={<Loading />}>
           <ParamsProvider params={params}>
-            <LiveComponentsProvider autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
+            <LiveComponentsProvider transport={LIVE_TRANSPORT} autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
               {children}
             </LiveComponentsProvider>
           </ParamsProvider>

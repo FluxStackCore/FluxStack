@@ -2,8 +2,9 @@
 
 import { logger } from "@core/utils/logger"
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- default `any` needed for contravariant handler storage
-type EventHandler<T = any> = (data: T) => void
+// Handlers tipados por evento são armazenados como EventHandler<unknown> (o
+// payload é despachado pelo nome do evento, que casa com o tipo em `on()`).
+type EventHandler<T = unknown> = (data: T) => void
 type Unsubscribe = () => void
 
 // Eventos do sistema (prefixo $)
@@ -112,7 +113,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
     const subscription: Subscription = {
       id: subId,
       event: eventKey,
-      handler
+      handler: handler as EventHandler
     }
 
     this.subscriptions.get(eventKey)!.add(subscription)
@@ -379,10 +380,10 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
       this.globalSubscriptions.set(eventKey, new Set())
     }
 
-    this.globalSubscriptions.get(eventKey)!.add(handler)
+    this.globalSubscriptions.get(eventKey)!.add(handler as EventHandler)
 
     return () => {
-      this.globalSubscriptions.get(eventKey)?.delete(handler)
+      this.globalSubscriptions.get(eventKey)?.delete(handler as EventHandler)
     }
   }
 

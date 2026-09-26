@@ -14,6 +14,8 @@
  * - 'onLiveConnect'  — runs when the LiveComponents WebSocket connects
  */
 
+import { createHmac, randomBytes } from 'crypto'
+
 class PluginClientHookRegistry {
   private hooks = new Map<string, string[]>()
   private _cachedSignature: string | null = null
@@ -64,11 +66,10 @@ class PluginClientHookRegistry {
    */
   getSignature(): string {
     if (this._cachedSignature) return this._cachedSignature
-    const { createHmac, randomBytes } = require('crypto')
     if (!this._secret) this._secret = randomBytes(32)
     const payload = JSON.stringify(this.getHooks())
-    this._cachedSignature = createHmac('sha256', this._secret).update(payload).digest('hex') as string
-    return this._cachedSignature!
+    this._cachedSignature = createHmac('sha256', this._secret).update(payload).digest('hex')
+    return this._cachedSignature
   }
 
   /** @internal Per-process secret for HMAC signing */

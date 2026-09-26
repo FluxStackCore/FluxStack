@@ -21,7 +21,7 @@ interface DirectoryEvents {
   'room:removed': { id: string }
 }
 
-export class DirectoryRoom extends LiveRoom<DirectoryState, {}, DirectoryEvents> {
+export class DirectoryRoom extends LiveRoom<DirectoryState, Record<string, never>, DirectoryEvents> {
   static roomName = 'directory'
   static defaultState: DirectoryState = { rooms: [] }
   static defaultMeta = {}

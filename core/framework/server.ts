@@ -12,6 +12,9 @@ import { createTimer, formatBytes, isProduction, isDevelopment } from "@core/uti
 import { createHash } from "crypto"
 import { createPluginUtils } from "@fluxstack/plugin-kit"
 import { pluginClientHooks } from "@core/server/plugin-client-hooks"
+import { buildCorsHeaders, isPreflight } from "@core/framework/cors"
+import { resolveClientIP, isTrustProxyEnabled } from "@core/utils/client-ip"
+import { assertProductionSecretsFromEnv } from "@core/utils/production-secrets"
 import type { Plugin } from "@core/plugins"
 
 export class FluxStackFramework {
@@ -45,35 +48,17 @@ export class FluxStackFramework {
   }
 
   /**
-   * Extract client IP from request headers (supports proxies)
+   * IP do cliente para logs. Headers de proxy (X-Forwarded-For etc.) só com
+   * TRUST_PROXY=true; senão o IP do socket via `server.requestIP()` do Bun.
    */
   private getClientIP(request: Request): string {
-    // Check common proxy headers in order of priority
-    const xForwardedFor = request.headers.get('x-forwarded-for')
-    if (xForwardedFor) {
-      // x-forwarded-for can contain multiple IPs, take the first (original client)
-      return xForwardedFor.split(',')[0].trim()
+    let socketAddress: string | undefined
+    try {
+      socketAddress = this.app.server?.requestIP(request)?.address
+    } catch {
+      socketAddress = undefined
     }
-
-    const xRealIP = request.headers.get('x-real-ip')
-    if (xRealIP) {
-      return xRealIP.trim()
-    }
-
-    const cfConnectingIP = request.headers.get('cf-connecting-ip')
-    if (cfConnectingIP) {
-      return cfConnectingIP.trim()
-    }
-
-    // Fallback: try to get from Bun's server socket (if available)
-    // This is set by Bun when running in server mode
-    const requestWithSocket = request as Request & { ip?: string; remoteAddress?: string }
-    const socketIP = requestWithSocket.ip || requestWithSocket.remoteAddress
-    if (socketIP) {
-      return socketIP
-    }
-
-    return '127.0.0.1'
+    return resolveClientIP(request, { trustProxy: isTrustProxyEnabled(), socketAddress })
   }
 
   constructor(config?: Partial<FluxStackConfig>) {
@@ -230,28 +215,40 @@ export class FluxStackFramework {
     const cors = this.cfg.cors
 
     this.app
-      .onRequest(({ set }) => {
-        set.headers["Access-Control-Allow-Origin"] = (cors.origins ?? []).join(", ") || "*"
-        set.headers["Access-Control-Allow-Methods"] = (cors.methods ?? []).join(", ") || "*"
-        set.headers["Access-Control-Allow-Headers"] = (cors.headers ?? []).join(", ") || "*"
-        if (cors.credentials) {
-          set.headers["Access-Control-Allow-Credentials"] = "true"
+      .onRequest(({ request, set }) => {
+        // Reflete UM Origin da allowlist + Vary: Origin (ver core/framework/cors.ts).
+        const info = {
+          origin: request.headers.get('origin'),
+          method: request.method,
+          requestMethod: request.headers.get('access-control-request-method'),
+          requestHeaders: request.headers.get('access-control-request-headers'),
+        }
+        const corsHeaders = buildCorsHeaders(info, cors)
+        for (const [k, v] of Object.entries(corsHeaders)) set.headers[k] = v
+
+        // Preflight: responde aqui (204), antes dos hooks de plugin/rotas.
+        if (isPreflight(info)) {
+          // (set.headers já tem os headers CORS; o Elysia os mescla na Response)
+          return new Response(null, { status: 204 })
         }
       })
       .options("*", ({ set }) => {
-        set.status = 200
+        // OPTIONS que não é preflight CORS
+        set.status = 204
         return ""
       })
   }
 
   private setupSecurityHeaders() {
-    // Security headers middleware — protects against common web vulnerabilities
-    this.app.onBeforeHandle(({ set }) => {
+    // Headers de segurança básicos. Em onRequest (não onBeforeHandle) para valer
+    // também nas respostas devolvidas cedo por plugins (onBeforeRoute: RSC, Vite
+    // proxy, static) — o Elysia mescla `set.headers` nessas respostas.
+    // CSP fica a cargo do app (depende de scripts/estilos inline do Vite em dev).
+    this.app.onRequest(({ set }) => {
       set.headers['X-Content-Type-Options'] = 'nosniff'
       set.headers['X-Frame-Options'] = 'DENY'
       set.headers['X-XSS-Protection'] = '0' // Deprecated, CSP is better
       set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
-      // CSP is intentionally not set here — apps should configure it per their needs
     })
   }
 
@@ -293,12 +290,13 @@ export class FluxStackFramework {
 
     // Store original stderr.write to restore if needed
     const originalStderrWrite = process.stderr.write
+    const writeOriginal = originalStderrWrite.bind(process.stderr)
 
     // Override stderr.write to filter Elysia HEAD bug errors
     process.stderr.write = function (
       chunk: string | Uint8Array,
-      encoding?: BufferEncoding | ((error?: Error) => void),
-      callback?: (error?: Error) => void
+      encoding?: BufferEncoding | ((error?: Error | null) => void),
+      callback?: (error?: Error | null) => void
     ): boolean {
       const str = chunk.toString()
 
@@ -317,9 +315,9 @@ export class FluxStackFramework {
 
       // Pass through all other stderr output
       if (typeof encoding === 'function') {
-        return (originalStderrWrite as Function).call(process.stderr, chunk, encoding)
+        return writeOriginal(chunk, encoding)
       } else {
-        return (originalStderrWrite as Function).call(process.stderr, chunk, encoding, callback)
+        return writeOriginal(chunk, encoding, callback)
       }
     }
 
@@ -367,7 +365,7 @@ export class FluxStackFramework {
             requestContext.body = await request.clone().json().catch(() => undefined)
           }
         }
-      } catch (error) {
+      } catch {
         // Ignore body parsing errors for now
       }
 
@@ -545,7 +543,7 @@ export class FluxStackFramework {
       const hookFn = plugin[hookName]
       if (typeof hookFn === 'function') {
         try {
-          await (hookFn as Function)(context)
+          await (hookFn as (hookContext: unknown) => unknown)(context)
         } catch (error) {
           const err = error instanceof Error ? error : new Error(String(error))
           logger.error(`Plugin '${pluginName}' ${hookName} hook failed`, {
@@ -832,6 +830,10 @@ export class FluxStackFramework {
   }
 
   async listen(callback?: () => void) {
+    // Produção: aborta o boot se JWT_SECRET/APP_SESSION_SECRET estiverem com
+    // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
+    assertProductionSecretsFromEnv()
+
     // Start the framework (load plugins)
     await this.start()
 

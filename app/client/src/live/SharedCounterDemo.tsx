@@ -47,6 +47,10 @@ export function SharedCounterDemo() {
       setTimeout(() => setFloats(prev => prev.filter(f => f.id !== id)), 2000)
     })
     return unsub
+    // Inscrição única na sala: o proxy de Live.use() muda a cada update de estado;
+    // depender de `counter` re-inscreveria a cada render (duplicando/perdendo eventos).
+    // O RoomManager por trás de `$room` é estável durante a vida do componente.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const count = counter.$state.count

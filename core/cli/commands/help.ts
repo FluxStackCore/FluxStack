@@ -19,7 +19,7 @@ export const helpCommand: CLICommand = {
       required: false
     }
   ],
-  handler: async (args, options, context) => {
+  handler: async (args, _options, _context) => {
     if (args[0]) {
       const targetCommand = cliRegistry.get(args[0] as string)
       if (targetCommand) {

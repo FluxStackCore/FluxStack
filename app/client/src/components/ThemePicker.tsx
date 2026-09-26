@@ -4,7 +4,8 @@
  */
 import { useState, useCallback, useRef } from 'react'
 import { buildPaletteFromHues, applyPalette, type ColorPalette } from '../lib/theme-clock'
-import { ColorWheel, generateHuesFromMode, type HarmonyMode } from './ColorWheel'
+import { ColorWheel } from './ColorWheel'
+import { generateHuesFromMode, type HarmonyMode } from './colorHarmony'
 import { createPortal } from 'react-dom'
 
 interface ThemePickerProps {
@@ -152,7 +153,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
     const h = hues.map(h => Math.round(h))
     // Calculate relative offset from primary, normalized to -180..+180
     const offset = (target: number) => {
-      let d = ((target - h[0]) % 360 + 540) % 360 - 180
+      const d = ((target - h[0]) % 360 + 540) % 360 - 180
       return d >= 0 ? `+${d}°` : `${d}°`
     }
 

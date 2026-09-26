@@ -115,7 +115,7 @@ export class GeneratorUtils {
     return `${size.toFixed(1)} ${units[unitIndex]}`
   }
 
-  static getTemplateVariables(name: string, additionalVars: Record<string, any> = {}): Record<string, any> {
+  static getTemplateVariables(name: string, additionalVars: Record<string, unknown> = {}): Record<string, unknown> {
     return {
       name,
       Name: this.capitalize(name),

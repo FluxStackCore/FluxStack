@@ -4,6 +4,7 @@
  */
 
 import type { FluxStack, PluginContext, RequestContext, ResponseContext, ErrorContext } from "@core/plugins/types"
+import { isElysiaApp } from "@core/plugins/host-app"
 import { MetricsCollector } from "@core/utils/monitoring"
 import { appConfig, monitoringConfig } from '@config'
 import * as os from 'os'
@@ -543,9 +544,9 @@ function setupMetricsEndpoint(context: PluginContext, _registry: MetricsRegistry
   const endpoint = prometheusExporter.endpoint || '/metrics'
   
   // Add metrics endpoint to the app
-  const app = context.app as Record<string, unknown>
-  if (app && typeof app.get === 'function') {
-    (app.get as Function)(endpoint, () => {
+  const app = context.app
+  if (isElysiaApp(app)) {
+    app.get(endpoint, () => {
       const prometheusData = collector.exportPrometheus()
       return new Response(prometheusData, {
         headers: {

@@ -1,7 +1,6 @@
 import { spawn } from "bun"
 import { existsSync, mkdirSync } from "fs"
 import { join } from "path"
-import type { FluxStackConfig } from "../config"
 import type { BundleResult, BundleOptions } from "../types/build"
 import { buildLogger } from "../utils/build-logger"
 import { generateLiveComponentsFile } from "@fluxstack/live/build"

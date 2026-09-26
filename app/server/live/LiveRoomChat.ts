@@ -33,10 +33,15 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     // Auto-join the directory room so we can see rooms created by others
     const dir = this.$room(DirectoryRoom, 'main')
+    // join() é assíncrono: a instância da sala só existe depois que ele resolve.
     dir.join()
-
-    // Load existing custom rooms from directory state
-    this.setState({ customRooms: dir.state.rooms || [] })
+      .then(() => {
+        // Load existing custom rooms from directory state
+        this.setState({ customRooms: dir.state.rooms || [] })
+      })
+      .catch((error: unknown) => {
+        console.error('[LiveRoomChat] failed to join directory room:', error)
+      })
 
     // Listen for directory events with safe cleanup on error
     const unsubs: (() => void)[] = []
@@ -70,9 +75,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     // Create by joining the room first
     const room = this.$room(ChatRoom, roomId)
-    const result = room.join()
+    // join() é assíncrono: sem await o resultado era uma Promise e a recusa
+    // (senha errada em sala existente) nunca era detectada.
+    const result = await room.join()
 
-    if ('rejected' in result && result.rejected) {
+    if (result.rejected) {
       return { success: false, error: result.reason }
     }
 
@@ -103,7 +110,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
       this.roomListeners.set(roomId, [unsub])
     } catch (error) {
       unsub?.()
-      room.leave()
+      await room.leave()
       throw error
     }
 
@@ -127,9 +134,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     // Use typed room: $room(ChatRoom, instanceId)
     const room = this.$room(ChatRoom, roomId)
-    const result = room.join({ password })
+    // await obrigatório: ChatRoom.onJoin recusa senha errada e o resultado só
+    // existe quando a Promise resolve.
+    const result = await room.join({ password })
 
-    if ('rejected' in result && result.rejected) {
+    if (result.rejected) {
       return { success: false, error: 'Senha incorreta' }
     }
 
@@ -145,7 +154,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
       this.roomListeners.set(roomId, [unsub])
     } catch (error) {
       unsub?.()
-      room.leave()
+      await room.leave()
       throw error
     }
 
@@ -165,7 +174,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // Cleanup listeners
     this.roomListeners.get(roomId)?.forEach(fn => fn())
     this.roomListeners.delete(roomId)
-    this.$room(ChatRoom, roomId).leave()
+    await this.$room(ChatRoom, roomId).leave()
 
     // Update state
     const rooms = this.state.rooms.filter(r => r.id !== roomId)

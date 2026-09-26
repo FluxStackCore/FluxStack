@@ -1,7 +1,17 @@
 /**
  * Tests for Bug 4 (health check) and Bug 5 (security headers)
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeAll } from 'vitest'
+
+// Aquecimento: o 1º import de `@app/server/routes` e `@core/framework/server`
+// transforma um grafo grande (app + core + source do @fluxstack/live, que o
+// vite-tsconfig-paths aponta para ../fluxstack-live/packages/*/src). Esse custo
+// frio (5-8s no Windows com a suíte em paralelo) estourava o testTimeout de 5s
+// dentro do 1º teste. Pagamos uma vez aqui, com timeout próprio.
+beforeAll(async () => {
+  await import('@app/server/routes/index')
+  await import('@core/framework/server')
+}, 60_000)
 
 // ===== Bug 4: Health check should return subsystem info =====
 describe('Bug 4: Health check returns subsystem information', () => {

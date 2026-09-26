@@ -2,6 +2,27 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.23.0] - 2026-09-26
+
+Auditoria de segurança, transportes novos do Live e gerador unificado.
+
+### Segurança
+- `DevAuthProvider` (tokens fixos de admin) nunca liga em produção; projetos gerados herdam a trava.
+- CORS reflete só a origem permitida (`Vary: Origin`); preflight correto.
+- Cache de página RSC não cacheia requisições com sessão/Authorization, nunca envia `Set-Cookie` como `public` e responde 404 de verdade.
+- Boot falha em produção com `JWT_SECRET`/`APP_SESSION_SECRET` no padrão.
+- IP do cliente só vem de `x-forwarded-for` com `TRUST_PROXY=true`; `x-internal-ip` saiu das respostas.
+- Senha de sala no `LiveRoomChat` passa a ser checada.
+
+### Adicionado
+- Live Components com transportes SSE e HTTP (long-polling) além de WebSocket (`@fluxstack/live` 0.11). Padrão do app: SSE → HTTP; `VITE_LIVE_TRANSPORT=websocket` para latência mínima. `LIVE_SSE_ENABLED` / `LIVE_HTTP_ENABLED` no servidor.
+- `bun run check:any` (catraca de tipagem) e E2E Playwright cobrindo os três transportes (`bun run test:e2e`).
+
+### Mudado
+- Um único gerador de projetos (`core/templates/create-project.ts`) para o bin e para `fluxstack create`; projetos novos não recebem mais `CLAUDE.md`/`LLMD/` defasados.
+- Dependências: `@fluxstack/live*` ^0.11.0, `plugin-csrf-protection` ^1.3.0, `plugin-crypto-auth` ^1.1.0, `plugin-kit` ^0.5.0.
+- `core/` e `app/` sem `any`; eslint zerado.
+
 ## [1.19.0] - 2026-04-11
 
 ### Major Refactor: Plugin System Extracted to `@fluxstack/plugin-kit`

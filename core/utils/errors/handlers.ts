@@ -50,7 +50,7 @@ export class EnhancedErrorHandler {
   }
 
   async handle(error: Error, context: ErrorHandlerContext): Promise<ErrorSerializedResponse> {
-    const { logger, isDevelopment, request, path, method, correlationId, userId, userAgent, ip, metricsCollector } = context
+    const { logger, isDevelopment, path, method, correlationId, userId, userAgent, ip, metricsCollector } = context
     
     // Generate correlation ID if not provided and enabled
     const finalCorrelationId = this.options.enableCorrelationId 
@@ -153,7 +153,7 @@ export class EnhancedErrorHandler {
     // If stack is an array of CallSite objects (Bun), format them
     if (Array.isArray(stack)) {
       return stack
-        .map((site: { getFileName?: () => string; getLineNumber?: () => number; getColumnNumber?: () => number; getFunctionName?: () => string }, index: number) => {
+        .map((site: { getFileName?: () => string; getLineNumber?: () => number; getColumnNumber?: () => number; getFunctionName?: () => string }, _index: number) => {
           try {
             const fileName = site.getFileName?.() || 'unknown'
             const lineNumber = site.getLineNumber?.() || 0

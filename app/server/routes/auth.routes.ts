@@ -13,7 +13,6 @@ import {
   getAuthManager,
   getRateLimiter,
   auth,
-  guest,
   buildRequestContext,
 } from '@server/auth'
 import type { Guard, Authenticatable } from '@server/auth'
@@ -81,7 +80,7 @@ export const authRoutes = new Elysia({
 
       // Acessar provider via guard.attempt com credenciais
       // Alternativa: criar user via provider e depois login
-      const guardInstance = authManager.guard()
+      const _guardInstance = authManager.guard()
 
       // Criar user diretamente via provider registrado
       // O provider é acessível via attempt/validate, mas para register

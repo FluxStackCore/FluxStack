@@ -94,6 +94,33 @@ jobs:
           echo ""
           echo "✅ **All critical dependencies verified**"
 
+  # 🔎 Qualidade: lint e catraca de tipagem (não dependem do fluxstack-live)
+  quality:
+    name: 🔎 Lint e tipagem
+    runs-on: ubuntu-latest
+    needs: installation-test
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🚀 Setup Bun
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+
+      - name: 📦 Install dependencies
+        run: bun install
+
+      - name: 🧹 ESLint (core + app)
+        run: bunx eslint core app
+
+      - name: 🔒 Catraca de any (core + app)
+        run: bun run check:any
+
+      # Type-check completo (`bunx tsc --noEmit`) entra aqui quando @fluxstack/live*
+      # 0.11.0 estiver no npm: na CI o app não tem o ../fluxstack-live ao lado e
+      # resolve a versão publicada (0.10.0), que ainda não tem os transportes SSE/HTTP.
+
   # 🧪 Run all 30 tests
   test-suite:
     name: 🧪 Complete Test Suite (30 Tests)
@@ -370,6 +397,10 @@ jobs:
           du -sh dist/
 
       - name: 🚀 Test production server simulation
+        env:
+          # Produção exige secrets não-default (core/utils/production-secrets.ts)
+          JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
+          APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
         run: |
           echo "🌐 Testing production server startup..."
           timeout 15s bun dist/index.js &

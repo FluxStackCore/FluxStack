@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 
 /**
  * Tests for registerAuthProvider (#84).
@@ -9,6 +9,23 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
  */
 
 describe('registerAuthProvider (#84)', () => {
+  // Aquecimento do cache de transform do Vite. Causa real dos timeouts antigos:
+  // `core/server/live/index.ts` importa `@fluxstack/live`, que o
+  // vite-tsconfig-paths resolve para o SOURCE do monorepo (../fluxstack-live/
+  // packages/core/src, ~60 arquivos .ts). Com `vi.resetModules()`, o 1º import
+  // dinâmico transformava esse grafo inteiro DENTRO do teste (5-6s no Windows,
+  // > testTimeout de 5s). O cache de transform sobrevive ao resetModules, então
+  // pagamos o custo uma vez aqui, num hook com timeout próprio, e os testes
+  // medem só o comportamento.
+  beforeAll(async () => {
+    vi.doMock('../../../core/server/live/websocket-plugin', () => ({
+      liveServer: null,
+      pendingAuthProviders: [],
+    }))
+    await import('../../../core/server/live/index')
+    vi.doUnmock('../../../core/server/live/websocket-plugin')
+  }, 60_000)
+
   beforeEach(() => {
     vi.resetModules()
   })

@@ -4,14 +4,14 @@
  */
 
 import { treaty, type Treaty } from '@elysiajs/eden'
-import type { Elysia } from 'elysia'
 
 /**
  * Any Elysia application type
  * Used as constraint for the createEdenClient generic
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyElysiaApp = Elysia<any, any, any, any, any, any, any>
+// Derivado da própria assinatura de `treaty()` (o constraint que o Eden exige),
+// em vez de repetir `Elysia<any, any, ...>` aqui.
+type AnyElysiaApp = Exclude<Parameters<typeof treaty>[0], string>
 
 /**
  * Configuration options for the Eden client

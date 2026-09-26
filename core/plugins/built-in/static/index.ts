@@ -1,6 +1,7 @@
 import { join } from "path"
 import { statSync, existsSync } from "fs"
 import type { Plugin, PluginContext } from "@core/plugins"
+import { getElysiaApp } from "@core/plugins/host-app"
 
 // Default configuration values
 const DEFAULTS = {
@@ -87,7 +88,7 @@ export const staticPlugin: Plugin = {
     }
 
     // Register as catch-all fallback (runs after all other routes)
-    ;(context.app as Record<string, Function>).all('*', staticFallback)
+    getElysiaApp(context).all('*', staticFallback)
   },
 
   onServerStart: async (context: PluginContext) => {

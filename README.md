@@ -639,6 +639,21 @@ bun run sync-version    # Sync version across files
 
 ---
 
+## 🖼️ Rendering: RSC/SSR (default)
+
+Pages are **React Server Components rendered on the server** (via `@vitejs/plugin-rsc`, driven by the Elysia process). Set `RSC_ENABLED=false` to fall back to a plain SPA (Vite + React Router).
+
+- **File-based routing** — every lowercase file in `app/client/src/pages/` is a route: `index.tsx` → `/`, `blog/index.tsx` → `/blog`, `blog/[slug].tsx` → `/blog/:slug`, `docs/[...rest].tsx` → `/docs/*`. The page receives `{ params }`. Optional exports: `title`, `nav` (`false` or a label). PascalCase files are helpers, not routes. Unknown paths render the NotFound page with HTTP **404**.
+- **Page cache** — public GET pages are cached server-side (production only) and served with `Cache-Control: public, s-maxage=…`. Override per page:
+  ```tsx
+  export const cache = false                 // never cache this route
+  export const cache = { revalidate: 120 }   // custom TTL (seconds)
+  ```
+  Requests with `Authorization` or a session cookie always bypass the shared cache (`private, no-store`); responses are sent with `Vary: Cookie, Authorization`. Storage is pluggable: `setRscCacheDriver(driver)` in `app/server/index.ts`.
+- **Interactive / Live pages** — server components ship 0 JS. For client interactivity mark the component `'use client'`; wrap pages that use Live Components in `<LivePage>` (Provider + `ClientOnly`, placeholder during SSR). Use `<ClientOnly>` directly for any browser-only widget.
+
+---
+
 ## 🔀 Frontend Routes
 
 Default routes included in the demo app (React Router v7):
@@ -675,6 +690,10 @@ cp .env.example .env
 | `CORS_ORIGINS` | `localhost:3000,localhost:5173` | Allowed CORS origins |
 | `SWAGGER_ENABLED` | `true` | Enable Swagger UI |
 | `SWAGGER_PATH` | `/swagger` | Swagger UI path |
+| `RSC_ENABLED` | `true` | RSC/SSR pages; `false` = SPA |
+| `JWT_SECRET` / `APP_SESSION_SECRET` | `change-me` / empty | **Required in production** — boot fails with defaults |
+| `TRUST_PROXY` | `false` | Read `X-Forwarded-For` only behind a trusted proxy |
+| `DEV_AUTH_ENABLED` | `true` | Demo Live auth tokens (never registered in production) |
 
 See [`.env.example`](.env.example) for the full list.
 

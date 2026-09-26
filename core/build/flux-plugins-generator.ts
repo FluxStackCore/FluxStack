@@ -2,7 +2,7 @@
 // Automatically generates plugin registration during build time
 
 import { existsSync, readdirSync, writeFileSync, unlinkSync, readFileSync, statSync } from 'fs'
-import { join, extname, basename } from 'path'
+import { join, basename } from 'path'
 import { buildLogger } from '../utils/build-logger'
 
 export interface PluginInfo {
@@ -82,7 +82,7 @@ export class FluxPluginsGenerator {
           buildLogger.warn(`Plugin '${entry}' has no valid entry point`)
         }
       }
-    } catch (error) {
+    } catch {
       // Silently skip directories that can't be scanned
     }
 
@@ -124,7 +124,7 @@ export class FluxPluginsGenerator {
     }
 
     // All discovered plugins are external (built-in are handled by core)
-    const externalPlugins = plugins
+    const _externalPlugins = plugins
 
     // Generate imports
     const imports = plugins

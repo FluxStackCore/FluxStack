@@ -388,7 +388,7 @@ MONITORING_ENABLED=true
       await this.createDockerFiles()
 
       // Generate build manifest
-      const manifest = await this.generateManifest(clientResult, serverResult, optimizationResult)
+      const _manifest = await this.generateManifest(clientResult, serverResult, optimizationResult)
 
       const duration = Date.now() - startTime
 
@@ -463,7 +463,7 @@ MONITORING_ENABLED=true
       // Import and run version sync silently
       const { syncVersion } = await import("../utils/sync-version")
       syncVersion(true) // Pass true for silent mode
-    } catch (error) {
+    } catch {
       // Silently handle pre-build check failures
       // Don't fail the build for pre-build check failures
     }

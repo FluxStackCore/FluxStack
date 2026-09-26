@@ -88,7 +88,7 @@ export class InMemoryUserProvider implements UserProvider {
 
     return this.users.find(user => {
       return Object.entries(searchFields).every(([key, value]) => {
-        return (user as any)[key] === value
+        return key in user && user[key as keyof InMemoryUser] === value
       })
     }) ?? null
   }

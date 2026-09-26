@@ -17,7 +17,6 @@ const helpers = {
   isProduction: () => nodeEnv() === 'production',
   isTest: () => nodeEnv() === 'test',
 }
-import { logger } from '../utils/logger'
 
 // ============================================================================
 // 📦 TYPE RE-EXPORTS (for backward compatibility)

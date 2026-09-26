@@ -43,6 +43,23 @@ const DEV_USERS: Record<string, DevUser> = {
   },
 }
 
+/**
+ * Decide se o DevAuthProvider pode ser registrado.
+ *
+ * - NODE_ENV=production → SEMPRE false (tokens estáticos dariam role admin a
+ *   qualquer um; não há override — nem com DEV_AUTH_ENABLED=true).
+ * - Fora de produção → ligado por padrão, com opt-out explícito via
+ *   DEV_AUTH_ENABLED=false (ou 0/no/off).
+ */
+export function shouldEnableDevAuth(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (env.NODE_ENV === 'production') return false
+  const flag = env.DEV_AUTH_ENABLED?.trim().toLowerCase()
+  if (flag && ['false', '0', 'no', 'off'].includes(flag)) return false
+  return true
+}
+
 export class DevAuthProvider implements LiveAuthProvider {
   readonly name = 'dev'
 

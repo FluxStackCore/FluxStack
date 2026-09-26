@@ -49,7 +49,7 @@ async function registerBuiltInCommands() {
         description: 'Skip confirmation prompt'
       }
     ],
-    handler: async (args, options, context) => {
+    handler: async (args, _options, _context) => {
       const { createPluginAddCommand } = await import('./commands/plugin-add')
       const cmd = createPluginAddCommand()
       await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
@@ -78,7 +78,7 @@ async function registerBuiltInCommands() {
         description: 'Keep plugin installed, only remove from whitelist'
       }
     ],
-    handler: async (args, options, context) => {
+    handler: async (args, _options, _context) => {
       const { createPluginRemoveCommand } = await import('./commands/plugin-remove')
       const cmd = createPluginRemoveCommand()
       await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
@@ -104,7 +104,7 @@ async function registerBuiltInCommands() {
         description: 'Output as JSON'
       }
     ],
-    handler: async (args, options, context) => {
+    handler: async (args, _options, _context) => {
       const { createPluginListCommand } = await import('./commands/plugin-list')
       const cmd = createPluginListCommand()
       await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
@@ -115,7 +115,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:deps',
     description: 'Gerenciar dependências de plugins',
     category: 'Plugins',
-    handler: async (args, options, context) => {
+    handler: async (args, _options, _context) => {
       if (args.length === 0) {
         buildLogger.info(`
 ⚡ FluxStack Plugin Dependencies Manager
@@ -141,30 +141,34 @@ Examples:
       const cmd = createPluginDepsCommand()
 
       switch (subcommand) {
-        case 'install':
+        case 'install': {
           const installCmd = cmd.commands.find(c => c.name() === 'install')
           if (installCmd) {
             await installCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
           }
           break
-        case 'list':
+        }
+        case 'list': {
           const listCmd = cmd.commands.find(c => c.name() === 'list')
           if (listCmd) {
             await listCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
           }
           break
-        case 'check':
+        }
+        case 'check': {
           const checkCmd = cmd.commands.find(c => c.name() === 'check')
           if (checkCmd) {
             await checkCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
           }
           break
-        case 'clean':
+        }
+        case 'clean': {
           const cleanCmd = cmd.commands.find(c => c.name() === 'clean')
           if (cleanCmd) {
             await cleanCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
           }
           break
+        }
         default:
           buildLogger.error(`❌ Unknown subcommand: ${subcommand}`)
           buildLogger.error('Available subcommands: install, list, check, clean')
@@ -175,7 +179,7 @@ Examples:
   // Discover and register plugin-provided commands
   try {
     await pluginDiscovery.discoverAndRegisterCommands()
-  } catch (error) {
+  } catch {
     // Plugin command discovery is optional
     // console.warn('Failed to discover plugin commands:', error)
   }

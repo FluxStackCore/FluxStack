@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync, statSync, readdirSync } from "fs"
 import { join, extname } from "path"
 import { gzipSync } from "zlib"
-import type { OptimizationConfig, OptimizationResult } from "../types/build"
+import type { OptimizationResult } from "../types/build"
 import { buildLogger } from "../utils/build-logger"
 
 export interface OptimizerConfig {
@@ -116,7 +116,7 @@ export class Optimizer {
             writeFileSync(file + '.gz', compressed)
             compressedCount++
           }
-        } catch (error) {
+        } catch {
           // Silently skip files that can't be compressed
         }
       }
@@ -177,7 +177,7 @@ export class Optimizer {
     for (const file of files) {
       try {
         totalSize += statSync(file).size
-      } catch (error) {
+      } catch {
         // Ignore files that can't be read
       }
     }
@@ -200,7 +200,7 @@ export class Optimizer {
           files.push(fullPath)
         }
       }
-    } catch (error) {
+    } catch {
       // Ignore directories that can't be read
     }
     

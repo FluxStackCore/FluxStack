@@ -108,8 +108,8 @@ export function FormDemo() {
                 try {
                   await form.$sync()
                   await form.submit()
-                } catch (err: any) {
-                  alert(err.message || 'Submit failed')
+                } catch (err) {
+                  alert((err instanceof Error && err.message) || 'Submit failed')
                 }
               }}
               disabled={!form.$connected || form.$loading}

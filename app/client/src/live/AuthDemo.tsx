@@ -73,8 +73,8 @@ function AdminPanel() {
       await panel.addUser({ name: newUserName.trim(), role: 'user' })
       setNewUserName('')
       setError(null)
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
     }
   }
 
@@ -82,8 +82,8 @@ function AdminPanel() {
     try {
       await panel.deleteUser({ userId })
       setError(null)
-    } catch (e: any) {
-      setError(e.message)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
     }
   }
 

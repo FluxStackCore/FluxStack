@@ -1,4 +1,5 @@
 import type { FluxStack, PluginContext, RequestContext } from "@core/plugins/types"
+import { getElysiaApp } from "@core/plugins/host-app"
 import { FLUXSTACK_VERSION } from "@core/utils/version"
 import { clientConfig } from '@config'
 import { pluginsConfig } from '@config'
@@ -101,7 +102,7 @@ function createStaticFallback() {
 
     // Decode percent-encoding only if needed
     if (pathname.includes('%')) {
-      try { pathname = decodeURIComponent(pathname) } catch {}
+      try { pathname = decodeURIComponent(pathname) } catch { /* URI malformada: mantém o pathname cru */ }
     }
 
     if (pathname === '/' || pathname === '') {
@@ -234,7 +235,7 @@ export const vitePlugin: Plugin = {
         return
       }
       context.logger.debug("Production mode: static file serving enabled")
-      ;(context.app as Record<string, Function>).all('*', createStaticFallback())
+      getElysiaApp(context).all('*', createStaticFallback())
       return
     }
 

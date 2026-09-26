@@ -1,7 +1,6 @@
 // 🔥 FluxStack Room Broadcaster - WebSocket integration for rooms
 
-import type { ServerWebSocket } from 'bun'
-import type { Room, RoomSystem, SystemEvents } from './RoomSystem'
+import type { Room, RoomSystem } from './RoomSystem'
 import { logger } from "@core/utils/logger"
 
 type WebSocketLike = {

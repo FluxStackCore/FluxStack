@@ -7,8 +7,9 @@
  * - Custom: each dot is independently draggable
  */
 import { useRef, useState, useCallback, useEffect } from 'react'
+import type { HarmonyMode } from './colorHarmony'
 
-export type HarmonyMode = 'analogous' | 'complementary' | 'triadic' | 'split-complementary' | 'square' | 'monochromatic' | 'custom'
+export type { HarmonyMode }
 
 interface ColorWheelProps {
   /** Hues for each point: [primary, secondary, tertiary, complement, accent] */
@@ -20,29 +21,6 @@ interface ColorWheelProps {
 }
 
 const POINT_LABELS = ['P', 'S', 'T', 'C', 'A']
-
-/** Get harmony offsets for preset modes */
-function getHarmonyOffsets(mode: HarmonyMode): number[] {
-  switch (mode) {
-    case 'analogous':           return [0, -30, 30, -60, 60]
-    case 'complementary':       return [0, 180]
-    case 'triadic':             return [0, 120, 240]
-    case 'split-complementary': return [0, 150, 210]
-    case 'square':              return [0, 90, 180, 270]
-    case 'monochromatic':       return [0]
-    case 'custom':              return [0, 40, -30, 180, 120] // defaults, but each is independent
-  }
-}
-
-/** Get number of points for each mode */
-export function getPointCount(mode: HarmonyMode): number {
-  return getHarmonyOffsets(mode).length
-}
-
-/** Generate initial hues from base hue and mode */
-export function generateHuesFromMode(baseHue: number, mode: HarmonyMode): number[] {
-  return getHarmonyOffsets(mode).map(o => ((baseHue + o) % 360 + 360) % 360)
-}
 
 function hueToXY(hue: number, radius: number, cx: number, cy: number) {
   const rad = ((hue - 90) * Math.PI) / 180

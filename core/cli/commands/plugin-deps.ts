@@ -5,8 +5,7 @@
 import { Command } from 'commander'
 import { buildLogger } from '@core/utils/build-logger'
 import { PluginDependencyManager, PluginRegistry } from '@fluxstack/plugin-kit'
-import { existsSync, readFileSync } from 'fs'
-import { join } from 'path'
+import { existsSync } from 'fs'
 
 export function createPluginDepsCommand(): Command {
   const command = new Command('plugin:deps')
