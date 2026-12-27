@@ -2,8 +2,9 @@
 
 All notable changes to FluxStack will be documented in this file.
 
-## [Unreleased]
+## [1.23.2]
 
+- `@fluxstack/live` 0.11.1: a conexão que cai logo depois de entrar numa sala volta dentro dela.
 - Chat do modelo: entrar e sair rápido de uma sala a deixava marcada como aberta sem o componente estar nela, e clicar de novo não fazia nada.
 
 ## [1.23.1]

@@ -1,6 +1,6 @@
 # Live Upload (Chunked Upload)
 
-**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-12-27
+**Version:** @fluxstack/live 0.11.1 | **Updated:** 2026-12-27
 
 ## Overview
 

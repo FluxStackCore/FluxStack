@@ -1,6 +1,6 @@
 # Live Logging
 
-**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-12-27
+**Version:** @fluxstack/live 0.11.1 | **Updated:** 2026-12-27
 
 > **Nota:** O recurso `static logging` é uma feature do `@fluxstack/live`, disponível mas não usada nos componentes de exemplo do FluxStack app.
 
