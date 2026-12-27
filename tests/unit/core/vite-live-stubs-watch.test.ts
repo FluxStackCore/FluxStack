@@ -25,7 +25,7 @@ it('gravar o stub de um Live Component não conta como edição do projeto', asy
     root,
     configFile: false,
     logLevel: 'silent',
-    plugins: [liveStripPlugin({ serverDir: 'app/server/live/LiveX.ts' })],
+    plugins: [liveStripPlugin({ serverDir: 'app/server/live' })],
     server: { middlewareMode: true, ws: false, watch: { ignored: ['**/do-app/**'] } },
     optimizeDeps: { noDiscovery: true },
   })

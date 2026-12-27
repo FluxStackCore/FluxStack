@@ -1,7 +1,7 @@
 {
   "name": "create-fluxstack",
   "version": "1.23.0",
-  "description": "⚡ Revolutionary full-stack TypeScript framework with Declarative Config System, Elysia + React + Bun",
+  "description": "Full-stack TypeScript framework: Bun + Elysia, React pages rendered on the server and real-time Live Components",
   "keywords": [
     "framework",
     "full-stack",
@@ -13,10 +13,10 @@
   ],
   "author": "FluxStack Team",
   "license": "MIT",
-  "homepage": "https://github.com/MarcosBrendonDePaula/FluxStack",
+  "homepage": "https://github.com/FluxStackCore/FluxStack",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/MarcosBrendonDePaula/FluxStack.git"
+    "url": "git+https://github.com/FluxStackCore/FluxStack.git"
   },
   "module": "app/server/index.ts",
   "type": "module",
