@@ -195,24 +195,20 @@ export class FluxStackBuilder {
     const dockerfile = `# FluxStack Production Docker Image
 FROM oven/bun:${bunVersion}-alpine AS production
 
-WORKDIR /app
-
-# Copy package.json first for better caching
-COPY package.json ./
-
-# Only what the built server imports, at the exact versions used in the build
-RUN bun install --production
-
-# Copy built application
-COPY . .
-
 # Create non-root user
 RUN addgroup -g 1001 -S fluxstack && \\
-    adduser -S fluxstack -u 1001
-
-# Set permissions
-RUN chown -R fluxstack:fluxstack /app
+    adduser -S fluxstack -u 1001 -G fluxstack && \\
+    mkdir /app && chown fluxstack:fluxstack /app
 USER fluxstack
+WORKDIR /app
+
+# Only what the built server imports, at the exact versions used in the build.
+# Files are created with the right owner: a chown later would store them twice.
+COPY --chown=fluxstack:fluxstack package.json ./
+RUN bun install --production && rm -rf ~/.bun
+
+# Copy built application
+COPY --chown=fluxstack:fluxstack . .
 
 # Environment variables
 ENV NODE_ENV=production

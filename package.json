@@ -1,6 +1,6 @@
 {
   "name": "create-fluxstack",
-  "version": "1.23.0",
+  "version": "1.23.1",
   "description": "Full-stack TypeScript framework: Bun + Elysia, React pages rendered on the server and real-time Live Components",
   "keywords": [
     "framework",

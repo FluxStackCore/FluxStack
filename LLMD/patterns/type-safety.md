@@ -1,6 +1,6 @@
 # Type Safety Patterns
 
-**Version:** 1.23.0 | **Updated:** 2026-12-27
+**Version:** 1.23.1 | **Updated:** 2026-12-27
 
 ## Quick Facts
 

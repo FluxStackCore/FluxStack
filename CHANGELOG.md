@@ -2,9 +2,9 @@
 
 All notable changes to FluxStack will be documented in this file.
 
-## [Unreleased]
+## [1.23.1]
 
-- Imagem Docker de 560 MB para 207 MB: `bun run build` escreve em `dist/package.json` só as bibliotecas que o servidor pronto importa, nas versões exatas do build.
+- Imagem Docker de um projeto novo com cerca de 160 MB (SSR) ou 135 MB (SPA), e a deste repositório de 560 MB para 207 MB: `bun run build` escreve em `dist/package.json` só as bibliotecas que o servidor pronto importa, nas versões exatas do build.
 - Num projeto criado, `bun run build` não troca mais a versão do framework pela do app em `core/utils/version.ts`.
 - O servidor de produção não importa mais o `vite` ao ligar: ele não precisa estar instalado, e a imagem Docker pode levar só as bibliotecas usadas.
 - O registro de requisições e os hooks de resposta recebem o status certo de `status(422, …)` e de `set.status` por nome; antes vinha 200.

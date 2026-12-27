@@ -1,6 +1,6 @@
 # External Plugins
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.1 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
