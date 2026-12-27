@@ -17,14 +17,21 @@ class Item {
 
 function ItemView() {
   const item = Live.use(Item, { initialState: { id: 7 } })
-  return createElement('p', null, [
-    item.$state.id, item.$state.note, item.$status, item.$connected, item.$ready, item.$componentId,
-  ].join('|'))
+  return createElement(
+    'p',
+    null,
+    [item.$state.id, item.$state.note, item.$status, item.$connected, item.$ready, item.$componentId].join('|'),
+  )
 }
 
-const html = (view: ComponentType, transport = vi.fn()) => renderToString(
-  createElement(StrictMode, null, createElement(LiveComponentsProvider, { transport, children: createElement(view) })),
-)
+const html = (view: ComponentType, transport = vi.fn()) =>
+  renderToString(
+    createElement(
+      StrictMode,
+      null,
+      createElement(LiveComponentsProvider, { transport, children: createElement(view) }),
+    ),
+  )
 
 it('mostra defaultState + initialState, desconectado, sem abrir conexão', async () => {
   expect(typeof window).toBe('undefined')

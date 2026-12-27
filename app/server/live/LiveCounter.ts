@@ -19,7 +19,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
   constructor(
     initialState: Partial<typeof LiveCounter.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 

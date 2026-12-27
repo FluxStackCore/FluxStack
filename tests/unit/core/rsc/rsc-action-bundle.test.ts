@@ -10,12 +10,16 @@ const ROOT = resolve(__dirname, '../../../..')
 const out = mkdtempSync(join(tmpdir(), 'flux-acoes-'))
 
 /** Todo o texto gerado para um ambiente, inclusive source maps. */
-const bundle = (name: string) => readdirSync(join(out, name), { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile()).map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8')).join('\n')
+const bundle = (name: string) =>
+  readdirSync(join(out, name), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
+    .join('\n')
 
 beforeAll(() => {
   execFileSync('bun', ['tests/fixtures/build-pages.ts', out], {
-    cwd: ROOT, stdio: 'pipe',
+    cwd: ROOT,
+    stdio: 'pipe',
     env: { ...process.env, NODE_ENV: 'production', RSC_ENABLED: 'true', FLUXSTACK_PAGES_DIR: 'tests/fixtures/pages' },
   })
 }, 120_000)

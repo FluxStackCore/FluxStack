@@ -28,7 +28,8 @@ const ANY_RE = /(?::\s*any\b|\bas\s+any\b|<any>|\bany\[\]|\bany>|,\s*any\b|\(any
  * `{}` em posição de valor (`config: {}`, `cond ? x : {}`) não conta — regex não
  * distingue de anotação, então só o caso genérico (inequívoco) entra.
  */
-const LOOSE_RE = /(?::\s*Function\b|\bas\s+Function\b|<Function>|,\s*Function\s*>|\bFunction\[\]|<\s*\{\}|\w\s*,\s*\{\}\s*(?=>|,\s*\w+\s*>))/g
+const LOOSE_RE =
+  /(?::\s*Function\b|\bas\s+Function\b|<Function>|,\s*Function\s*>|\bFunction\[\]|<\s*\{\}|\w\s*,\s*\{\}\s*(?=>|,\s*\w+\s*>))/g
 
 function walk(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
@@ -36,7 +37,8 @@ function walk(dir: string, out: string[]): void {
     const full = join(dir, name)
     const st = statSync(full)
     if (st.isDirectory()) walk(full, out)
-    else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec|bench)\.tsx?$/.test(name) && !name.endsWith('.d.ts')) out.push(full)
+    else if (/\.(ts|tsx)$/.test(name) && !/\.(test|spec|bench)\.tsx?$/.test(name) && !name.endsWith('.d.ts'))
+      out.push(full)
   }
 }
 
@@ -88,14 +90,15 @@ if (args[0] === '--list') {
   process.exit(0)
 }
 
-const current = Object.fromEntries(AREAS.map(a => [a, countArea(a)])) as Record<Area, AreaCount>
+const current = Object.fromEntries(AREAS.map((a) => [a, countArea(a)])) as Record<Area, AreaCount>
 const total = AREAS.reduce((sum, a) => sum + current[a].total, 0)
 
 if (args[0] === '--update') {
-  const areas = Object.fromEntries(AREAS.map(a => [a, current[a].total]))
+  const areas = Object.fromEntries(AREAS.map((a) => [a, current[a].total]))
   writeFileSync(BASELINE, JSON.stringify({ total, areas }, null, 2) + '\n')
   console.log(`any-baseline atualizado: ${total} no total`)
-  for (const a of AREAS) console.log(`  ${a.padEnd(6)} ${current[a].total} (any ${current[a].any}, Function/{} ${current[a].loose})`)
+  for (const a of AREAS)
+    console.log(`  ${a.padEnd(6)} ${current[a].total} (any ${current[a].any}, Function/{} ${current[a].loose})`)
   process.exit(0)
 }
 
@@ -117,7 +120,9 @@ for (const a of AREAS) {
   const now = current[a].total
   const mark = now > max ? '✗' : now < max ? '↓' : '✓'
   if (now > max) failed = true
-  console.log(`${mark} ${a.padEnd(6)} ${String(now).padStart(4)} / teto ${max}  (any ${current[a].any}, Function/{} ${current[a].loose})`)
+  console.log(
+    `${mark} ${a.padEnd(6)} ${String(now).padStart(4)} / teto ${max}  (any ${current[a].any}, Function/{} ${current[a].loose})`,
+  )
 }
 console.log(`total: ${total}`)
 if (failed) {

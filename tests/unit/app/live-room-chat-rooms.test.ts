@@ -9,8 +9,12 @@ import { createMockLiveWs, setupLiveRoomContext } from '../../utils/live-room-co
 
 let rooms: ReturnType<typeof setupLiveRoomContext>['roomManager']
 
-beforeEach(() => { rooms = setupLiveRoomContext([ChatRoom, DirectoryRoom, PingRoom]).roomManager })
-afterEach(() => { vi.useRealTimers() })
+beforeEach(() => {
+  rooms = setupLiveRoomContext([ChatRoom, DirectoryRoom, PingRoom]).roomManager
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 const newChat = (state: Partial<typeof LiveRoomChat.defaultState> = {}) =>
   new LiveRoomChat({ username: 'ana', ...state }, createMockLiveWs())

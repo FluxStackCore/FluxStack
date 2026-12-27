@@ -125,15 +125,17 @@ export class FileCacheDriver implements CacheDriver {
     }
     // Varre em paralelo (limitado pelo SO), sem bloquear.
     await Promise.all(
-      files.filter(f => f.endsWith('.json')).map(async f => {
-        const path = join(this.dir, f)
-        try {
-          const entry = JSON.parse(await readFile(path, 'utf8')) as FileEntry
-          if (entry.expiresAt !== null && now > entry.expiresAt) await unlink(path).catch(() => {})
-        } catch {
-          await unlink(path).catch(() => {}) // corrompido → remove
-        }
-      }),
+      files
+        .filter((f) => f.endsWith('.json'))
+        .map(async (f) => {
+          const path = join(this.dir, f)
+          try {
+            const entry = JSON.parse(await readFile(path, 'utf8')) as FileEntry
+            if (entry.expiresAt !== null && now > entry.expiresAt) await unlink(path).catch(() => {})
+          } catch {
+            await unlink(path).catch(() => {}) // corrompido → remove
+          }
+        }),
     )
   }
 }

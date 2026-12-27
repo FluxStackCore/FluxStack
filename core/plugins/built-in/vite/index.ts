@@ -1,16 +1,16 @@
-import type { FluxStack, PluginContext, RequestContext } from "@core/plugins/types"
-import { getElysiaApp } from "@core/plugins/host-app"
-import { FLUXSTACK_VERSION } from "@core/utils/version"
+import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
+import { getElysiaApp } from '@core/plugins/host-app'
+import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { clientConfig } from '@config'
 import { pluginsConfig } from '@config'
-import { isDevelopment } from "@core/utils/helpers"
-import { join } from "path"
-import { existsSync } from "fs"
+import { isDevelopment } from '@core/utils/helpers'
+import { join } from 'path'
+import { existsSync } from 'fs'
 
 type Plugin = FluxStack.Plugin
 
 const PLUGIN_PRIORITY = 800
-const INDEX_FILE = "index.html"
+const INDEX_FILE = 'index.html'
 
 /** Cached at module load — NODE_ENV does not change at runtime */
 const IS_DEV = isDevelopment()
@@ -31,13 +31,12 @@ const HASHED_EXT = /\.[0-9a-f]{8,}\.\w+$/
 function collectFiles(dir: string): Map<string, string> {
   if (!existsSync(dir)) {
     throw new Error(
-      `Static file directory "${dir}" does not exist. ` +
-      `Run the client build first or check your configuration.`
+      `Static file directory "${dir}" does not exist. ` + `Run the client build first or check your configuration.`,
     )
   }
 
   const map = new Map<string, string>()
-  const glob = new Bun.Glob("**/*")
+  const glob = new Bun.Glob('**/*')
 
   for (const relativePath of glob.scanSync({ cwd: dir, onlyFiles: true, dot: true })) {
     // scanSync may return OS-native separators (backslashes on Windows)
@@ -52,9 +51,11 @@ function collectFiles(dir: string): Map<string, string> {
 /** Create static file handler with full in-memory cache */
 function createStaticFallback() {
   // Discover base directory once
-  const baseDir = existsSync('client') ? 'client'
-    : existsSync('dist/client') ? 'dist/client'
-    : (clientConfig.build.outDir as string) ?? 'dist/client'
+  const baseDir = existsSync('client')
+    ? 'client'
+    : existsSync('dist/client')
+      ? 'dist/client'
+      : ((clientConfig.build.outDir as string) ?? 'dist/client')
 
   // Pre-scan all files at startup — O(1) lookup per request
   const fileMap = collectFiles(baseDir)
@@ -87,7 +88,8 @@ function createStaticFallback() {
     const pathPart = qIdx === -1 ? rawUrl : rawUrl.slice(0, qIdx)
 
     // Handle absolute URLs (http://...) vs relative paths
-    if (pathPart.charCodeAt(0) === 47) { // '/'
+    if (pathPart.charCodeAt(0) === 47) {
+      // '/'
       pathname = pathPart
     } else {
       // Absolute URL — find the path after ://host
@@ -102,7 +104,11 @@ function createStaticFallback() {
 
     // Decode percent-encoding only if needed
     if (pathname.includes('%')) {
-      try { pathname = decodeURIComponent(pathname) } catch { /* URI malformada: mantém o pathname cru */ }
+      try {
+        pathname = decodeURIComponent(pathname)
+      } catch {
+        /* URI malformada: mantém o pathname cru */
+      }
     }
 
     if (pathname === '/' || pathname === '') {
@@ -134,7 +140,7 @@ function createStaticFallback() {
           const headers: Record<string, string> = {
             'Content-Encoding': 'gzip',
             'Content-Type': origFile.type || 'application/octet-stream',
-            'Vary': 'Accept-Encoding',
+            Vary: 'Accept-Encoding',
           }
 
           if (HASHED_EXT.test(pathname)) {
@@ -155,8 +161,8 @@ function createStaticFallback() {
       if (HASHED_EXT.test(pathname)) {
         return new Response(file, {
           headers: {
-            'Cache-Control': `public, max-age=${STATIC_MAX_AGE}, immutable`
-          }
+            'Cache-Control': `public, max-age=${STATIC_MAX_AGE}, immutable`,
+          },
         })
       }
 
@@ -169,7 +175,7 @@ function createStaticFallback() {
       return new Response(indexFile, {
         headers: {
           'Cache-Control': 'no-cache',
-        }
+        },
       })
     }
     return undefined
@@ -194,7 +200,7 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
     const response = await fetch(`http://${host}:${port}${ctx.path}${url.search}`, {
       method: ctx.method,
       headers: ctx.headers,
-      ...(ctx.method !== 'GET' && ctx.method !== 'HEAD' && ctx.request.body ? { body: ctx.request.body } : {})
+      ...(ctx.method !== 'GET' && ctx.method !== 'HEAD' && ctx.request.body ? { body: ctx.request.body } : {}),
     })
 
     ctx.handled = true
@@ -202,7 +208,7 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
     ctx.response = new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
-      headers: response.headers
+      headers: response.headers,
     })
   } catch (error) {
     if (clientConfig.vite.enableLogging) {
@@ -212,13 +218,13 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
 }
 
 export const vitePlugin: Plugin = {
-  name: "vite",
+  name: 'vite',
   version: FLUXSTACK_VERSION,
-  description: "Vite integration plugin for FluxStack",
-  author: "FluxStack Team",
+  description: 'Vite integration plugin for FluxStack',
+  author: 'FluxStack Team',
   priority: PLUGIN_PRIORITY,
-  category: "development",
-  tags: ["vite", "development", "hot-reload"],
+  category: 'development',
+  tags: ['vite', 'development', 'hot-reload'],
   dependencies: [],
 
   setup: async (context: PluginContext) => {
@@ -235,7 +241,7 @@ export const vitePlugin: Plugin = {
         context.logger.debug('Production + RSC: static serving handled by rsc plugin')
         return
       }
-      context.logger.debug("Production mode: static file serving enabled")
+      context.logger.debug('Production mode: static file serving enabled')
       getElysiaApp(context).all('*', createStaticFallback())
       return
     }
@@ -258,14 +264,14 @@ export const vitePlugin: Plugin = {
   onBeforeRoute: async (ctx: RequestContext) => {
     if (!IS_DEV) return
 
-    const shouldSkip = pluginsConfig.viteExcludePaths.some((prefix: string) =>
-      ctx.path === prefix || ctx.path.startsWith(prefix + '/')
+    const shouldSkip = pluginsConfig.viteExcludePaths.some(
+      (prefix: string) => ctx.path === prefix || ctx.path.startsWith(prefix + '/'),
     )
 
     if (!shouldSkip) {
       await proxyToVite(ctx)
     }
-  }
+  },
 }
 
 export default vitePlugin

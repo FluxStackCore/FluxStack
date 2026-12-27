@@ -40,7 +40,12 @@ describe('requestContextMiddleware', () => {
 
   it('fullErrorHandlingMiddleware também não vaza o IP em respostas de erro', async () => {
     const app = new Elysia()
-      .use(fullErrorHandlingMiddleware({ isDevelopment: false, logger: { error() {}, warn() {}, info() {}, debug() {} } as never }))
+      .use(
+        fullErrorHandlingMiddleware({
+          isDevelopment: false,
+          logger: { error() {}, warn() {}, info() {}, debug() {} } as never,
+        }),
+      )
       .get('/boom', () => {
         throw new Error('boom')
       })

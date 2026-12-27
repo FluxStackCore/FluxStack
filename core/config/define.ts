@@ -45,9 +45,24 @@ function array(envVar: string, defaultValue?: string[], required = false): Confi
   return base.array(envVar, defaultValue, required)
 }
 
-function oneOf<const T extends readonly string[]>(envVar: string, values: T, defaultValue: T[number], required?: boolean): FieldWithDefault<T[number]>
-function oneOf<const T extends readonly string[]>(envVar: string, values: T, defaultValue?: T[number], required?: boolean): ConfigField<T[number]>
-function oneOf<const T extends readonly string[]>(envVar: string, values: T, defaultValue?: T[number], required = false): ConfigField<T[number]> {
+function oneOf<const T extends readonly string[]>(
+  envVar: string,
+  values: T,
+  defaultValue: T[number],
+  required?: boolean,
+): FieldWithDefault<T[number]>
+function oneOf<const T extends readonly string[]>(
+  envVar: string,
+  values: T,
+  defaultValue?: T[number],
+  required?: boolean,
+): ConfigField<T[number]>
+function oneOf<const T extends readonly string[]>(
+  envVar: string,
+  values: T,
+  defaultValue?: T[number],
+  required = false,
+): ConfigField<T[number]> {
   return base.enum(envVar, values, defaultValue, required)
 }
 

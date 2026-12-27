@@ -166,7 +166,14 @@ async function appendToFile(kind: FileKind, date: string, chunk: string): Promis
   let state = fileStates.get(kind)
   if (!state || state.date !== date) {
     const path = fileName(kind, date, 0)
-    state = { date, part: 0, bytes: 0, ready: currentSize(path).then(size => { state!.bytes = size }) }
+    state = {
+      date,
+      part: 0,
+      bytes: 0,
+      ready: currentSize(path).then((size) => {
+        state!.bytes = size
+      }),
+    }
     fileStates.set(kind, state)
   }
   await state.ready
@@ -182,7 +189,9 @@ async function appendToFile(kind: FileKind, date: string, chunk: string): Promis
 
 type Sink = (chunk: string) => void
 
-const defaultSink: Sink = (chunk) => { process.stdout.write(chunk) }
+const defaultSink: Sink = (chunk) => {
+  process.stdout.write(chunk)
+}
 let consoleSink: Sink = defaultSink
 let consoleBuffer = ''
 const fileBuffers: Record<FileKind, string> = { all: '', errors: '', warnings: '', info: '' }
@@ -254,7 +263,10 @@ export async function flushRequestLog(): Promise<void> {
 export function setRequestLogSink(next: Sink): () => void {
   flush()
   consoleSink = next
-  return () => { flush(); consoleSink = defaultSink }
+  return () => {
+    flush()
+    consoleSink = defaultSink
+  }
 }
 
 // Não perder linhas pendentes de console quando o processo encerra.

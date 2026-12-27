@@ -31,19 +31,19 @@ function createInstallCommand(): Command {
         const dependencyManager = new PluginDependencyManager({
           autoInstall: !options.dryRun,
           packageManager: options.packageManager,
-          logger: createConsoleLogger()
+          logger: createConsoleLogger(),
         })
 
         const registry = new PluginRegistry({
-          logger: createConsoleLogger()
+          logger: createConsoleLogger(),
         })
 
         // Descobrir plugins
         const results = await registry.discoverPlugins({
-          directories: ['plugins', 'core/plugins/built-in']
+          directories: ['plugins', 'core/plugins/built-in'],
         })
 
-        const successfulPlugins = results.filter(r => r.success)
+        const successfulPlugins = results.filter((r) => r.success)
         buildLogger.success(`✅ Encontrados ${successfulPlugins.length} plugins`)
         buildLogger.info('')
 
@@ -87,7 +87,6 @@ function createInstallCommand(): Command {
           await dependencyManager.installPluginDependencies(resolutions)
           buildLogger.success(`✅ ${totalDeps} dependências instaladas com sucesso!`)
         }
-
       } catch (error) {
         buildLogger.error('❌ Erro ao instalar dependências:', error)
         process.exit(1)
@@ -105,16 +104,16 @@ function createListCommand(): Command {
 
       try {
         const registry = new PluginRegistry({
-          logger: createConsoleLogger()
+          logger: createConsoleLogger(),
         })
 
         const results = await registry.discoverPlugins({
-          directories: ['plugins', 'core/plugins/built-in']
+          directories: ['plugins', 'core/plugins/built-in'],
         })
 
         const dependencyManager = new PluginDependencyManager({
           autoInstall: false,
-          logger: createConsoleLogger()
+          logger: createConsoleLogger(),
         })
 
         for (const result of results) {
@@ -146,7 +145,6 @@ function createListCommand(): Command {
             }
           }
         }
-
       } catch (error) {
         buildLogger.error('❌ Erro ao listar dependências:', error)
         process.exit(1)
@@ -155,62 +153,59 @@ function createListCommand(): Command {
 }
 
 function createCheckCommand(): Command {
-  return new Command('check')
-    .description('Verificar conflitos de dependências')
-    .action(async () => {
-      buildLogger.info('🔍 Verificando conflitos de dependências...')
-      buildLogger.info('')
+  return new Command('check').description('Verificar conflitos de dependências').action(async () => {
+    buildLogger.info('🔍 Verificando conflitos de dependências...')
+    buildLogger.info('')
 
-      try {
-        const registry = new PluginRegistry({
-          logger: createConsoleLogger()
-        })
+    try {
+      const registry = new PluginRegistry({
+        logger: createConsoleLogger(),
+      })
 
-        const results = await registry.discoverPlugins({
-          directories: ['plugins', 'core/plugins/built-in']
-        })
+      const results = await registry.discoverPlugins({
+        directories: ['plugins', 'core/plugins/built-in'],
+      })
 
-        const dependencyManager = new PluginDependencyManager({
-          autoInstall: false,
-          logger: createConsoleLogger()
-        })
+      const dependencyManager = new PluginDependencyManager({
+        autoInstall: false,
+        logger: createConsoleLogger(),
+      })
 
-        const resolutions = []
-        for (const result of results) {
-          if (result.success && result.plugin) {
-            const pluginDir = findPluginDirectory(result.plugin.name)
-            if (pluginDir) {
-              const resolution = await dependencyManager.resolvePluginDependencies(pluginDir)
-              resolutions.push(resolution)
-            }
+      const resolutions = []
+      for (const result of results) {
+        if (result.success && result.plugin) {
+          const pluginDir = findPluginDirectory(result.plugin.name)
+          if (pluginDir) {
+            const resolution = await dependencyManager.resolvePluginDependencies(pluginDir)
+            resolutions.push(resolution)
           }
         }
-
-        const allConflicts = resolutions.flatMap(r => r.conflicts)
-
-        if (allConflicts.length === 0) {
-          buildLogger.success('✅ Nenhum conflito de dependências encontrado!')
-        } else {
-          buildLogger.error(`❌ ${allConflicts.length} conflitos encontrados:`)
-          buildLogger.info('')
-
-          for (const conflict of allConflicts) {
-            buildLogger.warn(`⚠️  ${conflict.package}:`)
-            for (const version of conflict.versions) {
-              buildLogger.info(`  ${version.plugin}: ${version.version}`)
-            }
-            if (conflict.resolution) {
-              buildLogger.success(`  Resolução: ${conflict.resolution}`)
-            }
-            buildLogger.info('')
-          }
-        }
-
-      } catch (error) {
-        buildLogger.error('❌ Erro ao verificar conflitos:', error)
-        process.exit(1)
       }
-    })
+
+      const allConflicts = resolutions.flatMap((r) => r.conflicts)
+
+      if (allConflicts.length === 0) {
+        buildLogger.success('✅ Nenhum conflito de dependências encontrado!')
+      } else {
+        buildLogger.error(`❌ ${allConflicts.length} conflitos encontrados:`)
+        buildLogger.info('')
+
+        for (const conflict of allConflicts) {
+          buildLogger.warn(`⚠️  ${conflict.package}:`)
+          for (const version of conflict.versions) {
+            buildLogger.info(`  ${version.plugin}: ${version.version}`)
+          }
+          if (conflict.resolution) {
+            buildLogger.success(`  Resolução: ${conflict.resolution}`)
+          }
+          buildLogger.info('')
+        }
+      }
+    } catch (error) {
+      buildLogger.error('❌ Erro ao verificar conflitos:', error)
+      process.exit(1)
+    }
+  })
 }
 
 function createCleanCommand(): Command {
@@ -231,10 +226,7 @@ function createCleanCommand(): Command {
 }
 
 function findPluginDirectory(pluginName: string): string | null {
-  const possiblePaths = [
-    `plugins/${pluginName}`,
-    `core/plugins/built-in/${pluginName}`
-  ]
+  const possiblePaths = [`plugins/${pluginName}`, `core/plugins/built-in/${pluginName}`]
 
   for (const path of possiblePaths) {
     if (existsSync(path)) {
@@ -279,7 +271,7 @@ function createConsoleLogger(): ConsoleLogger {
     plugin: () => {},
     framework: () => {},
     time: () => {},
-    timeEnd: () => {}
+    timeEnd: () => {},
   }
   return logger
 }

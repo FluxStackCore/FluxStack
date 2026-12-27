@@ -15,12 +15,22 @@ export function CommentForm({ slug }: { slug: string }) {
       <Sending />
       <input type="hidden" name="slug" value={slug} />
       <textarea
-        name="text" required maxLength={500} rows={3} aria-label="Comentário"
-        defaultValue={state.text} className="w-full resize-none input-theme"
+        name="text"
+        required
+        maxLength={500}
+        rows={3}
+        aria-label="Comentário"
+        defaultValue={state.text}
+        className="w-full resize-none input-theme"
       />
       {state.error && (
         <p role="alert" className="text-sm text-red-400">
-          {state.error} {state.needsLogin && <RscLink href="/entrar" className="underline">Entrar</RscLink>}
+          {state.error}{' '}
+          {state.needsLogin && (
+            <RscLink href="/entrar" className="underline">
+              Entrar
+            </RscLink>
+          )}
         </p>
       )}
       <SubmitButton />
@@ -38,7 +48,10 @@ function Sending() {
 function SubmitButton() {
   const { pending } = useFormStatus()
   return (
-    <button disabled={pending} className="h-10 rounded-lg bg-white px-5 text-sm font-semibold text-black disabled:opacity-60">
+    <button
+      disabled={pending}
+      className="h-10 rounded-lg bg-white px-5 text-sm font-semibold text-black disabled:opacity-60"
+    >
       Comentar
     </button>
   )

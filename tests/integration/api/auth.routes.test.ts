@@ -19,7 +19,7 @@ let authManager: AuthManager
 // Mock the auth module: keep real middleware (auth, guest, buildRequestContext),
 // override only the singleton getters that route handlers call directly.
 vi.mock('@server/auth', async (importOriginal) => {
-  const original = await importOriginal() as Record<string, any>
+  const original = (await importOriginal()) as Record<string, any>
   return {
     ...original,
     getAuthManager: () => authManager,
@@ -102,7 +102,7 @@ describe('Auth Routes - Integration', () => {
       })
 
       expect(res.status).toBe(201)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.success).toBe(true)
       expect(data.user).toBeDefined()
       expect(data.user.name).toBe('John Doe')
@@ -114,14 +114,18 @@ describe('Auth Routes - Integration', () => {
 
     it('should reject duplicate email', async () => {
       await req(app, 'POST', '/auth/register', {
-        name: 'John', email: 'john@example.com', password: 'secret123',
+        name: 'John',
+        email: 'john@example.com',
+        password: 'secret123',
       })
       const res = await req(app, 'POST', '/auth/register', {
-        name: 'Jane', email: 'john@example.com', password: 'other123',
+        name: 'Jane',
+        email: 'john@example.com',
+        password: 'other123',
       })
 
       expect(res.status).toBe(422)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.success).toBe(false)
     })
 
@@ -132,7 +136,9 @@ describe('Auth Routes - Integration', () => {
 
     it('should reject short password', async () => {
       const res = await req(app, 'POST', '/auth/register', {
-        name: 'John', email: 'john@example.com', password: '12',
+        name: 'John',
+        email: 'john@example.com',
+        password: '12',
       })
       expect(res.status).toBeGreaterThanOrEqual(400)
     })
@@ -142,17 +148,20 @@ describe('Auth Routes - Integration', () => {
   describe('POST /auth/login', () => {
     beforeEach(async () => {
       await provider.createUser({
-        name: 'John Doe', email: 'john@example.com', password: 'secret123',
+        name: 'John Doe',
+        email: 'john@example.com',
+        password: 'secret123',
       })
     })
 
     it('should login with valid credentials', async () => {
       const res = await req(app, 'POST', '/auth/login', {
-        email: 'john@example.com', password: 'secret123',
+        email: 'john@example.com',
+        password: 'secret123',
       })
 
       expect(res.status).toBe(200)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.success).toBe(true)
       expect(data.user).toBeDefined()
       expect(data.user.email).toBe('john@example.com')
@@ -160,18 +169,20 @@ describe('Auth Routes - Integration', () => {
 
     it('should reject invalid password', async () => {
       const res = await req(app, 'POST', '/auth/login', {
-        email: 'john@example.com', password: 'wrong-password',
+        email: 'john@example.com',
+        password: 'wrong-password',
       })
 
       expect(res.status).toBe(401)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.success).toBe(false)
       expect(data.error).toBe('InvalidCredentials')
     })
 
     it('should reject unknown email', async () => {
       const res = await req(app, 'POST', '/auth/login', {
-        email: 'unknown@example.com', password: 'secret123',
+        email: 'unknown@example.com',
+        password: 'secret123',
       })
 
       expect(res.status).toBe(401)
@@ -180,16 +191,18 @@ describe('Auth Routes - Integration', () => {
     it('should rate limit after too many failed attempts', async () => {
       for (let i = 0; i < 5; i++) {
         await req(app, 'POST', '/auth/login', {
-          email: 'john@example.com', password: 'wrong',
+          email: 'john@example.com',
+          password: 'wrong',
         })
       }
 
       const res = await req(app, 'POST', '/auth/login', {
-        email: 'john@example.com', password: 'secret123',
+        email: 'john@example.com',
+        password: 'secret123',
       })
 
       expect(res.status).toBe(429)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.error).toBe('TooManyAttempts')
     })
   })
@@ -199,7 +212,7 @@ describe('Auth Routes - Integration', () => {
     it('should return 401 when not authenticated', async () => {
       const res = await req(app, 'GET', '/auth/me')
       expect(res.status).toBe(401)
-      const data = await res.json() as any
+      const data = (await res.json()) as any
       expect(data.success).toBe(false)
       expect(data.error).toBe('Unauthenticated')
     })
@@ -218,19 +231,22 @@ describe('Auth Routes - Integration', () => {
     it('should register, then login, verify auth state', async () => {
       // 1. Register
       const registerRes = await req(app, 'POST', '/auth/register', {
-        name: 'Alice', email: 'alice@example.com', password: 'password123',
+        name: 'Alice',
+        email: 'alice@example.com',
+        password: 'password123',
       })
       expect(registerRes.status).toBe(201)
-      const registerData = await registerRes.json() as any
+      const registerData = (await registerRes.json()) as any
       expect(registerData.success).toBe(true)
       expect(registerData.user.name).toBe('Alice')
 
       // 2. Login
       const loginRes = await req(app, 'POST', '/auth/login', {
-        email: 'alice@example.com', password: 'password123',
+        email: 'alice@example.com',
+        password: 'password123',
       })
       expect(loginRes.status).toBe(200)
-      const loginData = await loginRes.json() as any
+      const loginData = (await loginRes.json()) as any
       expect(loginData.success).toBe(true)
       expect(loginData.user.email).toBe('alice@example.com')
 

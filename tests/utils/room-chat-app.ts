@@ -14,7 +14,9 @@ export async function startChatServer() {
 
 export function ChatApp({ net }: { net: MemoryNet }) {
   return createElement(LiveComponentsProvider, {
-    url: 'ws://app.test/api/live/ws', transport: net.client, reconnectInterval: 50,
+    url: 'ws://app.test/api/live/ws',
+    transport: net.client,
+    reconnectInterval: 50,
     children: createElement(RoomChatDemo),
   })
 }

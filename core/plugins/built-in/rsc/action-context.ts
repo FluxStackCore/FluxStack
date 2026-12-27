@@ -48,7 +48,8 @@ const storage = processSingleton('action-request', () => new AsyncLocalStorage<A
 /** A requisição da ação em andamento. Lança fora de uma. */
 export function actionRequest(): ActionRequest {
   const current = storage.getStore()
-  if (!current) throw new Error('actionRequest() só funciona dentro de uma Server Action, não no render nem em cached().')
+  if (!current)
+    throw new Error('actionRequest() só funciona dentro de uma Server Action, não no render nem em cached().')
   return current
 }
 
@@ -70,7 +71,16 @@ function parseCookies(header: string | null): Map<string, string> {
   for (const part of header?.split(';') ?? []) {
     const cut = part.indexOf('=')
     const name = part.slice(0, cut).trim()
-    if (cut > 0 && !jar.has(name)) jar.set(name, decode(part.slice(cut + 1).trim().replace(/^"(.*)"$/, '$1')))
+    if (cut > 0 && !jar.has(name))
+      jar.set(
+        name,
+        decode(
+          part
+            .slice(cut + 1)
+            .trim()
+            .replace(/^"(.*)"$/, '$1'),
+        ),
+      )
   }
   return jar
 }

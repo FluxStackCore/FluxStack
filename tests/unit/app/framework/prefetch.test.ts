@@ -13,7 +13,8 @@ describe('PrefetchCache', () => {
   it('une pedidos repetidos e entrega uma vez só', async () => {
     const load = vi.fn(async (url: string) => page(url))
     const cache = new PrefetchCache(load)
-    cache.add('/a.rsc'); cache.add('/a.rsc')
+    cache.add('/a.rsc')
+    cache.add('/a.rsc')
     expect(load).toHaveBeenCalledOnce()
     expect(await cache.take('/a.rsc')).toEqual(page('/a.rsc'))
     expect(cache.take('/a.rsc')).toBeUndefined()
@@ -22,15 +23,23 @@ describe('PrefetchCache', () => {
   it('vence, tem limite e esquece falhas', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
-      const cache = new PrefetchCache(async (url) => { if (url === '/ruim') throw new Error('rede'); return page(url) })
-      cache.add('/a'); vi.setSystemTime(Date.now() + 31_000)
+      const cache = new PrefetchCache(async (url) => {
+        if (url === '/ruim') throw new Error('rede')
+        return page(url)
+      })
+      cache.add('/a')
+      vi.setSystemTime(Date.now() + 31_000)
       expect(cache.take('/a')).toBeUndefined()
       for (let i = 0; i < 21; i++) cache.add(`/${i}`)
       expect(cache.take('/0')).toBeUndefined()
       expect(cache.take('/20')).toBeDefined()
-      cache.add('/ruim'); await Promise.resolve(); await Promise.resolve()
+      cache.add('/ruim')
+      await Promise.resolve()
+      await Promise.resolve()
       expect(cache.take('/ruim')).toBeUndefined()
-    } finally { vi.useRealTimers() }
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -49,19 +58,27 @@ describe('RscLink', () => {
     window.history.replaceState(null, '', '/')
     window.__rscRouter = { navigate: vi.fn(), refresh: vi.fn(), prefetch, act: vi.fn() }
   })
-  afterEach(() => { cleanup(); connection(undefined); delete window.__rscRouter })
+  afterEach(() => {
+    cleanup()
+    connection(undefined)
+    delete window.__rscRouter
+  })
 
   it('busca ao pousar o mouse, focar e tocar', async () => {
     const a = link()
-    fireEvent.mouseEnter(a); await wait()
+    fireEvent.mouseEnter(a)
+    await wait()
     expect(prefetch).toHaveBeenCalledWith(new URL('/blog?p=2', window.location.href))
-    fireEvent.focus(a); fireEvent.touchStart(a)
+    fireEvent.focus(a)
+    fireEvent.touchStart(a)
     expect(prefetch).toHaveBeenCalledTimes(3)
   })
 
   it('mouse que só passa por cima não busca', async () => {
     const a = link()
-    fireEvent.mouseEnter(a); fireEvent.mouseLeave(a); await wait()
+    fireEvent.mouseEnter(a)
+    fireEvent.mouseLeave(a)
+    await wait()
     expect(prefetch).not.toHaveBeenCalled()
   })
 

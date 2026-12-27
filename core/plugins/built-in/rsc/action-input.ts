@@ -39,10 +39,14 @@ export function parseInput<T extends TObject>(schema: T, input: unknown): Parsed
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return { ok: false, errors: { '': 'Entrada inválida' } }
   }
-  const known = input instanceof FormData
-    ? fromForm(schema, input)
-    : Object.fromEntries(Object.keys(schema.properties).filter((key) => Object.hasOwn(input, key))
-      .map((key) => [key, Reflect.get(input, key)]))
+  const known =
+    input instanceof FormData
+      ? fromForm(schema, input)
+      : Object.fromEntries(
+          Object.keys(schema.properties)
+            .filter((key) => Object.hasOwn(input, key))
+            .map((key) => [key, Reflect.get(input, key)]),
+        )
   const data = Value.Clean(schema, Value.Convert(schema, known))
   if (Value.Check(schema, data)) return { ok: true, data }
 

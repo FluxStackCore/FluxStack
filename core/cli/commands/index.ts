@@ -25,10 +25,4 @@ import { buildCommand } from './build'
 import { createCommand } from './create'
 import { makePluginCommand } from './make-plugin'
 
-export const builtInCommands = [
-  helpCommand,
-  devCommand,
-  buildCommand,
-  createCommand,
-  makePluginCommand,
-]
+export const builtInCommands = [helpCommand, devCommand, buildCommand, createCommand, makePluginCommand]

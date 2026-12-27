@@ -16,22 +16,37 @@ let value: string
 const handler: RscHandler = async () => {
   const scope = currentScope()!
   let controller!: ReadableStreamDefaultController<Uint8Array>
-  const body = new ReadableStream<Uint8Array>({ start(c) { controller = c } })
+  const body = new ReadableStream<Uint8Array>({
+    start(c) {
+      controller = c
+    },
+  })
   controller.enqueue(encoder.encode(`<p>${value}</p>`))
   renders.push({
-    finish: (end = '<p>fim</p>') => { controller.enqueue(encoder.encode(end)); controller.close() },
+    finish: (end = '<p>fim</p>') => {
+      controller.enqueue(encoder.encode(end))
+      controller.close()
+    },
     fail: () => controller.error(new Error('caiu')),
     breakInside: () => runInScope(scope, () => reportRenderError(new Error('quebrou'))),
   })
   return new Response(body, { headers: { 'Content-Type': 'text/html', 'x-rsc-cache-tags': 'posts' } })
 }
 const options = (over: Partial<ServePageOptions> = {}): ServePageOptions => ({
-  store, registry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0,
-  maxEntryBytes: 1_000_000, sessionCookie: 'fluxstack_session', ...over,
+  store,
+  registry,
+  cacheEnabled: true,
+  ttl: 60,
+  swr: 60,
+  browserMaxAge: 0,
+  maxEntryBytes: 1_000_000,
+  sessionCookie: 'fluxstack_session',
+  ...over,
 })
 const visit = (over?: Partial<ServePageOptions>) =>
   servePage(new Request('http://localhost/blog', { headers: { cookie: `${CSRF_COOKIE}=a` } }), handler, options(over))
-const read = async (reader: ReadableStreamDefaultReader<Uint8Array>) => new TextDecoder().decode((await reader.read()).value)
+const read = async (reader: ReadableStreamDefaultReader<Uint8Array>) =>
+  new TextDecoder().decode((await reader.read()).value)
 const stored = () => store.get(`${PAGE_CACHE_PREFIX}html:/blog`)
 const settled = () => new Promise((resolve) => setTimeout(resolve, 5))
 

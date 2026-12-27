@@ -19,16 +19,16 @@ Sempre priorize type safety, separacao de responsabilidades e as convencoes do f
 
 ## Stack Tecnologica
 
-| Camada | Tecnologia | Versao |
-|--------|-----------|--------|
-| Runtime | Bun | >= 1.2.0 |
-| Backend | Elysia.js | 1.4.6 |
-| Frontend | React | 19.1.0 |
-| Bundler | Vite | 7.1.7 |
-| Linguagem | TypeScript | 5.8.3 |
-| Styling | Tailwind CSS | 4.1.13 |
-| Type-safe API | Eden Treaty | 1.3.2 |
-| Testes | Vitest | 3.2.4 |
+| Camada        | Tecnologia   | Versao   |
+| ------------- | ------------ | -------- |
+| Runtime       | Bun          | >= 1.2.0 |
+| Backend       | Elysia.js    | 1.4.6    |
+| Frontend      | React        | 19.1.0   |
+| Bundler       | Vite         | 7.1.7    |
+| Linguagem     | TypeScript   | 5.8.3    |
+| Styling       | Tailwind CSS | 4.1.13   |
+| Type-safe API | Eden Treaty  | 1.3.2    |
+| Testes        | Vitest       | 3.2.4    |
 
 ---
 
@@ -81,6 +81,7 @@ bun run dev
 ```
 
 **Validar que tudo funciona:**
+
 - Backend: http://localhost:3000/api/health
 - Frontend: http://localhost:3000 (o Vite roda por tras do Elysia)
 - Swagger: http://localhost:3000/swagger
@@ -96,53 +97,71 @@ bun run dev
 import { Elysia, t } from 'elysia'
 
 // 1. Definir schemas (reusaveis)
-const ItemSchema = t.Object({
-  id: t.Number(),
-  name: t.String(),
-  status: t.Union([t.Literal('active'), t.Literal('inactive')])
-}, { description: 'Item object' })
+const ItemSchema = t.Object(
+  {
+    id: t.Number(),
+    name: t.String(),
+    status: t.Union([t.Literal('active'), t.Literal('inactive')]),
+  },
+  { description: 'Item object' },
+)
 
-const CreateItemSchema = t.Object({
-  name: t.String({ minLength: 2, description: 'Item name' }),
-  status: t.Optional(t.Union([t.Literal('active'), t.Literal('inactive')]))
-}, { description: 'Create item request' })
+const CreateItemSchema = t.Object(
+  {
+    name: t.String({ minLength: 2, description: 'Item name' }),
+    status: t.Optional(t.Union([t.Literal('active'), t.Literal('inactive')])),
+  },
+  { description: 'Create item request' },
+)
 
 // 2. Definir rotas com response schemas (OBRIGATORIO)
 export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
-  .get('/', async () => {
-    return ItemsController.getAll()
-  }, {
-    detail: { summary: 'List Items', tags: ['Items'] },
-    response: t.Object({
-      success: t.Boolean(),
-      items: t.Array(ItemSchema),
-      count: t.Number()
-    })
-  })
+  .get(
+    '/',
+    async () => {
+      return ItemsController.getAll()
+    },
+    {
+      detail: { summary: 'List Items', tags: ['Items'] },
+      response: t.Object({
+        success: t.Boolean(),
+        items: t.Array(ItemSchema),
+        count: t.Number(),
+      }),
+    },
+  )
 
-  .get('/:id', async ({ params, set }) => {
-    const result = await ItemsController.getById(Number(params.id))
-    if (!result.success) set.status = 404
-    return result
-  }, {
-    params: t.Object({ id: t.String() }),
-    response: {
-      200: t.Object({ success: t.Literal(true), item: ItemSchema }),
-      404: t.Object({ success: t.Literal(false), error: t.String() })
-    }
-  })
+  .get(
+    '/:id',
+    async ({ params, set }) => {
+      const result = await ItemsController.getById(Number(params.id))
+      if (!result.success) set.status = 404
+      return result
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      response: {
+        200: t.Object({ success: t.Literal(true), item: ItemSchema }),
+        404: t.Object({ success: t.Literal(false), error: t.String() }),
+      },
+    },
+  )
 
-  .post('/', async ({ body, set }) => {
-    const result = await ItemsController.create(body)
-    if (result.success) set.status = 201
-    return result
-  }, {
-    body: CreateItemSchema,
-    response: {
-      201: t.Object({ success: t.Literal(true), item: ItemSchema }),
-      400: t.Object({ success: t.Literal(false), error: t.String() })
-    }
-  })
+  .post(
+    '/',
+    async ({ body, set }) => {
+      const result = await ItemsController.create(body)
+      if (result.success) set.status = 201
+      return result
+    },
+    {
+      body: CreateItemSchema,
+      response: {
+        201: t.Object({ success: t.Literal(true), item: ItemSchema }),
+        400: t.Object({ success: t.Literal(false), error: t.String() }),
+      },
+    },
+  )
 ```
 
 **Passo 2 - Criar controller** em `app/server/controllers/`:
@@ -157,12 +176,12 @@ export class ItemsController {
     return {
       success: true as const,
       items: this.items,
-      count: this.items.length
+      count: this.items.length,
     }
   }
 
   static async getById(id: number) {
-    const item = this.items.find(i => i.id === id)
+    const item = this.items.find((i) => i.id === id)
     if (!item) {
       return { success: false as const, error: 'Item not found' }
     }
@@ -173,7 +192,7 @@ export class ItemsController {
     const item: Item = {
       id: this.nextId++,
       name: data.name,
-      status: data.status ?? 'active'
+      status: data.status ?? 'active',
     }
     this.items.push(item)
     return { success: true as const, item }
@@ -187,7 +206,7 @@ export class ItemsController {
 import { itemsRoutes } from './items.routes'
 
 // Na cadeia de apiRoutes, junto de usersRoutes e roomRoutes
-export const apiRoutes = new Elysia({ prefix: "/api" })
+export const apiRoutes = new Elysia({ prefix: '/api' })
   // ...rotas existentes
   .use(itemsRoutes)
 ```
@@ -203,7 +222,7 @@ const { data, error } = await api.items.get()
 
 const { data: created } = await api.items.post({
   name: 'Novo Item',
-  status: 'active'
+  status: 'active',
 })
 // created.item e automaticamente tipado como Item
 ```
@@ -307,20 +326,20 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   static componentName = 'LiveChat'
   static publicActions = ['sendMessage'] as const
   static defaultState = {
-    messages: [] as { user: string; text: string; ts: number }[]
+    messages: [] as { user: string; text: string; ts: number }[],
   }
 
   constructor(
     initialState: Partial<typeof LiveChat.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
     // Escutar eventos de OUTROS usuarios
     this.onRoomEvent<{ user: string; text: string; ts: number }>('NEW_MSG', (msg) => {
       this.setState({
-        messages: [...this.state.messages, msg]
+        messages: [...this.state.messages, msg],
       })
     })
   }
@@ -356,15 +375,10 @@ import { defineConfig, config } from '@core/config/define'
 const myConfigSchema = {
   apiKey: config.string('MY_API_KEY', '', true),
   maxRetries: config.number('MY_MAX_RETRIES', 3),
-  environment: config.enum(
-    'MY_ENV',
-    ['sandbox', 'production'] as const,
-    'sandbox',
-    true
-  ),
+  environment: config.enum('MY_ENV', ['sandbox', 'production'] as const, 'sandbox', true),
   enableCache: config.boolean('MY_ENABLE_CACHE', true),
   allowedOrigins: config.array('MY_ALLOWED_ORIGINS', ['localhost']),
-} as const  // IMPORTANTE: as const para preservar tipos literais
+} as const // IMPORTANTE: as const para preservar tipos literais
 
 export const myConfig = defineConfig(myConfigSchema)
 ```
@@ -424,7 +438,7 @@ const meuPlugin: Plugin = {
 
   onRequest: async (context) => {
     // Middleware em cada request (context.path, context.method, ...)
-  }
+  },
 }
 
 export default meuPlugin
@@ -439,10 +453,7 @@ Nao existe mais auto-discovery de plugins. Importe e registre explicitamente:
 // app/server/index.ts
 import meuPlugin from '../../plugins/meu-plugin'
 
-const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(meuPlugin)           // <-- registro explicito
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(meuPlugin) // <-- registro explicito
 ```
 
 ---
@@ -457,16 +468,20 @@ import { Elysia, t } from 'elysia'
 import { auth } from '@server/auth'
 
 export const protectedRoutes = new Elysia({ prefix: '/protected' })
-  .use(auth())  // Exige login em todas as rotas deste grupo (401 se nao autenticado)
+  .use(auth()) // Exige login em todas as rotas deste grupo (401 se nao autenticado)
 
-  .get('/profile', async ({ user }) => {
-    return { success: true, id: String(user?.getAuthId()) }
-  }, {
-    response: t.Object({
-      success: t.Boolean(),
-      id: t.String()
-    })
-  })
+  .get(
+    '/profile',
+    async ({ user }) => {
+      return { success: true, id: String(user?.getAuthId()) }
+    },
+    {
+      response: t.Object({
+        success: t.Boolean(),
+        id: t.String(),
+      }),
+    },
+  )
 ```
 
 #### Live Components (Declarativo RBAC)
@@ -480,12 +495,12 @@ export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
   // Auth declarativo na classe
   static auth = {
     required: true,
-    roles: ['admin']
+    roles: ['admin'],
   }
 
   // Auth por acao
   static actionAuth = {
-    deleteUser: { permissions: ['users.delete'] }
+    deleteUser: { permissions: ['users.delete'] },
   }
 
   async deleteUser(payload: { userId: string }) {
@@ -806,16 +821,16 @@ Build falha?
 
 ### Quando usar Live Components vs REST API
 
-| Cenario | Usar |
-|---------|------|
-| CRUD simples | REST API (routes + controllers) |
-| Dados que atualizam em tempo real | Live Components |
-| Chat, colaboracao | Live Components + Rooms |
-| Dashboard com metricas ao vivo | Live Components |
-| Formularios com validacao | Live Components ($field) |
-| Upload de arquivos | Live Upload (chunked WebSocket) |
-| API publica/integracao | REST API |
-| Webhook/bot externo | REST API + Room HTTP API |
+| Cenario                           | Usar                            |
+| --------------------------------- | ------------------------------- |
+| CRUD simples                      | REST API (routes + controllers) |
+| Dados que atualizam em tempo real | Live Components                 |
+| Chat, colaboracao                 | Live Components + Rooms         |
+| Dashboard com metricas ao vivo    | Live Components                 |
+| Formularios com validacao         | Live Components ($field)        |
+| Upload de arquivos                | Live Upload (chunked WebSocket) |
+| API publica/integracao            | REST API                        |
+| Webhook/bot externo               | REST API + Room HTTP API        |
 
 ### Quando usar setState vs acesso direto
 
@@ -827,12 +842,13 @@ this.count++
 this.setState({ count: newCount, lastUpdated: now })
 
 // State anterior necessario → setState com funcao
-this.setState(prev => ({ count: prev.count + 1 }))
+this.setState((prev) => ({ count: prev.count + 1 }))
 ```
 
 ### Organizacao de pastas por complexidade
 
 **App simples:**
+
 ```
 app/server/
 ├── controllers/   # Logica de negocio
@@ -840,6 +856,7 @@ app/server/
 ```
 
 **App complexa:**
+
 ```
 app/server/
 ├── controllers/   # Orquestram services

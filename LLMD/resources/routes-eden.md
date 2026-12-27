@@ -15,22 +15,25 @@
 ```typescript
 import { Elysia, t } from 'elysia'
 
-export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
-  .get('/', async () => {
+export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] }).get(
+  '/',
+  async () => {
     // Handler logic
     return { success: true, users: [], count: 0 }
-  }, {
+  },
+  {
     detail: {
       summary: 'Get All Users',
       description: 'Retrieves a list of all registered users',
-      tags: ['Users', 'CRUD']
+      tags: ['Users', 'CRUD'],
     },
     response: t.Object({
       success: t.Boolean(),
       users: t.Array(UserSchema),
-      count: t.Number()
-    })
-  })
+      count: t.Number(),
+    }),
+  },
+)
 ```
 
 ## Schema Definition
@@ -38,20 +41,26 @@ export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
 Define schemas at the top of route files:
 
 ```typescript
-const UserSchema = t.Object({
-  id: t.Number(),
-  name: t.String(),
-  email: t.String()
-}, {
-  description: 'User object'
-})
+const UserSchema = t.Object(
+  {
+    id: t.Number(),
+    name: t.String(),
+    email: t.String(),
+  },
+  {
+    description: 'User object',
+  },
+)
 
-const CreateUserRequestSchema = t.Object({
-  name: t.String({ minLength: 2, description: 'User name (minimum 2 characters)' }),
-  email: t.String({ format: 'email', description: 'Valid email address' })
-}, {
-  description: 'Request body for creating a new user'
-})
+const CreateUserRequestSchema = t.Object(
+  {
+    name: t.String({ minLength: 2, description: 'User name (minimum 2 characters)' }),
+    email: t.String({ format: 'email', description: 'Valid email address' }),
+  },
+  {
+    description: 'Request body for creating a new user',
+  },
+)
 ```
 
 ## Response Schema (REQUIRED!)
@@ -136,9 +145,9 @@ Without response schema, frontend loses type inference.
 
 ```typescript
 // Main API routes with prefix
-export const apiRoutes = new Elysia({ prefix: "/api" })
-  .get("/health", () => ({ status: "ok" }), {
-    response: t.Object({ status: t.String() })
+export const apiRoutes = new Elysia({ prefix: '/api' })
+  .get('/health', () => ({ status: 'ok' }), {
+    response: t.Object({ status: t.String() }),
   })
   // Register sub-routes
   .use(usersRoutes)
@@ -160,7 +169,7 @@ const { data, error } = await api.users.get()
 // POST request - body type inferred from body schema
 const { data, error } = await api.users.post({
   name: 'John Doe',
-  email: 'john@example.com'
+  email: 'john@example.com',
 })
 // TypeScript validates body matches CreateUserRequestSchema
 
@@ -168,8 +177,8 @@ const { data, error } = await api.users.post({
 const { data } = await api.users({ id: '123' }).get()
 
 // Query parameters
-const { data } = await api.users.get({ 
-  query: { page: 1, limit: 10 } 
+const { data } = await api.users.get({
+  query: { page: 1, limit: 10 },
 })
 ```
 
@@ -209,7 +218,7 @@ t.Optional(t.String())
 // Unions (multiple types)
 t.Union([
   t.Object({ success: t.Literal(true), data: t.Unknown() }),
-  t.Object({ success: t.Literal(false), error: t.String() })
+  t.Object({ success: t.Literal(false), error: t.String() }),
 ])
 
 // Enums
@@ -236,12 +245,14 @@ Access Swagger UI at `/swagger` when server is running.
 ## Critical Rules
 
 **ALWAYS:**
+
 - Define response schema for every route
 - Use `t.Object()` for validation
 - Set `set.status` for non-200 responses
 - Define schemas at file top for reusability
 
 **NEVER:**
+
 - Omit response schema (breaks type inference)
 - Use plain objects without `t.Object()`
 - Forget to validate user input

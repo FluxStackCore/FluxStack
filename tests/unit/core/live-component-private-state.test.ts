@@ -24,7 +24,7 @@ setLiveComponentContext({
 })
 
 // WsSendBatcher in v0.3.0 uses queueMicrotask — flush pending sends
-const flush = () => new Promise<void>(r => queueMicrotask(r))
+const flush = () => new Promise<void>((r) => queueMicrotask(r))
 
 // ===== Test Components =====
 
@@ -101,10 +101,10 @@ function createMockWs(): FluxStackWebSocket {
       connectionId: 'test-conn',
       components: new Map(),
       subscriptions: new Set(),
-      connectedAt: new Date()
+      connectedAt: new Date(),
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -240,13 +240,13 @@ describe('$private - Server-Only State', () => {
 
   describe('Security - Remote access blocking', () => {
     it('ATTACK: should block calling $private remotely', async () => {
-      await expect(component.executeAction('$private', {}))
-        .rejects.toThrow("Action '$private' is not callable")
+      await expect(component.executeAction('$private', {})).rejects.toThrow("Action '$private' is not callable")
     })
 
     it('ATTACK: should block calling _privateState remotely', async () => {
-      await expect(component.executeAction('_privateState', {}))
-        .rejects.toThrow("Action '_privateState' is not callable")
+      await expect(component.executeAction('_privateState', {})).rejects.toThrow(
+        "Action '_privateState' is not callable",
+      )
     })
   })
 

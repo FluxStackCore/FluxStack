@@ -11,7 +11,9 @@ async function open(page: Page, path = '/') {
     await page.getByTestId('raiz').click()
     await expect(page.getByTestId('raiz')).not.toHaveText('raiz: 0', { timeout: 200 })
   }).toPass()
-  await page.evaluate(() => { document.documentElement.dataset.marca = 'sim' })
+  await page.evaluate(() => {
+    document.documentElement.dataset.marca = 'sim'
+  })
 }
 const stayed = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-marca', 'sim')
 
@@ -48,7 +50,9 @@ test.describe('status HTTP no primeiro acesso', () => {
 
 test('hidrata sem erros no console', async ({ page }) => {
   const errors: string[] = []
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
   page.on('pageerror', (e) => errors.push(e.message))
   await open(page, '/artigos/a')
   await open(page, '/lento')
@@ -152,7 +156,9 @@ test('laço de redirect não trava a aba', async ({ page }) => {
 test('pousar o mouse busca antes; o clique aproveita sem pedir de novo', async ({ page }) => {
   await open(page)
   const requests: string[] = []
-  page.on('request', (r) => { if (r.url().includes('.rsc')) requests.push(new URL(r.url()).pathname) })
+  page.on('request', (r) => {
+    if (r.url().includes('.rsc')) requests.push(new URL(r.url()).pathname)
+  })
   const link = page.getByRole('link', { name: 'ir /artigos/a', exact: true })
   const response = page.waitForResponse('**/artigos/a.rsc')
   await link.hover()
@@ -163,7 +169,10 @@ test('pousar o mouse busca antes; o clique aproveita sem pedir de novo', async (
   await stayed(page)
 })
 
-test('Live dentro de layout: HTML com o estado inicial; falha do servidor vai para as telas da rota', async ({ page, request }) => {
+test('Live dentro de layout: HTML com o estado inicial; falha do servidor vai para as telas da rota', async ({
+  page,
+  request,
+}) => {
   expect(await (await request.get('/ao-vivo/ok')).text()).toContain('Isolated room')
 
   await open(page)

@@ -59,7 +59,10 @@ export interface BuildStoreOptions {
 }
 
 /** O driver, visto por um build: chaves próprias e as páginas geradas como reserva. */
-export function createBuildStore(driver: RscCacheStore, { rscDir, manifest, hooksHash }: BuildStoreOptions): RscCacheStore {
+export function createBuildStore(
+  driver: RscCacheStore,
+  { rscDir, manifest, hooksHash }: BuildStoreOptions,
+): RscCacheStore {
   const { buildId } = manifest
   const startedAt = Date.now()
   const pages = new Map(manifest.pages.map((page) => [page.key, page]))

@@ -15,7 +15,13 @@ import { LiveComponent, setLiveComponentContext } from '@fluxstack/live'
 import type { GenericWebSocket as FluxStackWebSocket } from '@fluxstack/live'
 import { AuthenticatedContext, AnonymousContext, ANONYMOUS_CONTEXT } from '@fluxstack/live'
 import { LiveAuthManager } from '@fluxstack/live'
-import type { LiveAuthProvider, LiveAuthCredentials, LiveAuthContext, LiveComponentAuth, LiveActionAuthMap } from '@fluxstack/live'
+import type {
+  LiveAuthProvider,
+  LiveAuthCredentials,
+  LiveAuthContext,
+  LiveComponentAuth,
+  LiveActionAuthMap,
+} from '@fluxstack/live'
 import { RoomEventBus } from '@fluxstack/live'
 import { LiveRoomManager } from '@fluxstack/live'
 
@@ -38,10 +44,10 @@ function createMockWs(authContext?: LiveAuthContext): FluxStackWebSocket {
       components: new Map(),
       subscriptions: new Set(),
       connectedAt: new Date(),
-      authContext
+      authContext,
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -239,7 +245,11 @@ describe('LiveAuthManager', () => {
     manager = new LiveAuthManager()
     mockProvider = new MockAuthProvider()
     mockProvider.addUser('valid-token', { id: 'user-1', roles: ['user'], permissions: ['read'] })
-    mockProvider.addUser('admin-token', { id: 'admin-1', roles: ['admin', 'user'], permissions: ['read', 'write', 'admin'] })
+    mockProvider.addUser('admin-token', {
+      id: 'admin-1',
+      roles: ['admin', 'user'],
+      permissions: ['read', 'write', 'admin'],
+    })
   })
 
   describe('Provider Registration', () => {
@@ -385,7 +395,7 @@ describe('LiveAuthManager', () => {
     it('should deny action when user lacks required permissions', async () => {
       const ctx = new AuthenticatedContext({ id: 'user-1', permissions: ['chat.read'] })
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'deleteMessage', {
-        permissions: ['chat.admin']
+        permissions: ['chat.admin'],
       })
       expect(result.allowed).toBe(false)
       expect(result.reason).toContain('Insufficient permissions')
@@ -395,7 +405,7 @@ describe('LiveAuthManager', () => {
     it('should allow action when user has required permissions', async () => {
       const ctx = new AuthenticatedContext({ id: 'user-1', permissions: ['chat.admin'] })
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'deleteMessage', {
-        permissions: ['chat.admin']
+        permissions: ['chat.admin'],
       })
       expect(result.allowed).toBe(true)
     })
@@ -403,7 +413,7 @@ describe('LiveAuthManager', () => {
     it('should deny action when user lacks required role', async () => {
       const ctx = new AuthenticatedContext({ id: 'user-1', roles: ['user'] })
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'banUser', {
-        roles: ['admin', 'moderator']
+        roles: ['admin', 'moderator'],
       })
       expect(result.allowed).toBe(false)
     })
@@ -411,7 +421,7 @@ describe('LiveAuthManager', () => {
     it('should allow action when user has any required role (OR logic)', async () => {
       const ctx = new AuthenticatedContext({ id: 'user-1', roles: ['moderator'] })
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'banUser', {
-        roles: ['admin', 'moderator']
+        roles: ['admin', 'moderator'],
       })
       expect(result.allowed).toBe(true)
     })
@@ -419,7 +429,7 @@ describe('LiveAuthManager', () => {
     it('should deny anonymous for action requiring auth', async () => {
       const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'deleteMessage', {
-        permissions: ['chat.admin']
+        permissions: ['chat.admin'],
       })
       expect(result.allowed).toBe(false)
     })
@@ -486,7 +496,7 @@ describe('LiveComponent $auth Integration', () => {
     const authCtx = new AuthenticatedContext({
       id: 'user-1',
       roles: ['admin', 'user'],
-      permissions: ['chat.read', 'chat.write']
+      permissions: ['chat.read', 'chat.write'],
     })
     component.setAuthContext(authCtx)
 
@@ -522,7 +532,11 @@ describe('ComponentRegistry Auth Integration', () => {
     manager = new LiveAuthManager()
     mockProvider = new MockAuthProvider()
     mockProvider.addUser('user-token', { id: 'user-1', roles: ['user'], permissions: ['chat.read'] })
-    mockProvider.addUser('admin-token', { id: 'admin-1', roles: ['admin', 'user'], permissions: ['chat.read', 'chat.write', 'chat.admin'] })
+    mockProvider.addUser('admin-token', {
+      id: 'admin-1',
+      roles: ['admin', 'user'],
+      permissions: ['chat.read', 'chat.write', 'chat.admin'],
+    })
     manager.register(mockProvider)
   })
 
@@ -574,7 +588,7 @@ describe('ComponentRegistry Auth Integration', () => {
         ANONYMOUS_CONTEXT,
         'ActionAuthComponent',
         'sendMessage',
-        ActionAuthComponent.actionAuth?.sendMessage
+        ActionAuthComponent.actionAuth?.sendMessage,
       )
       expect(result.allowed).toBe(true)
     })
@@ -585,7 +599,7 @@ describe('ComponentRegistry Auth Integration', () => {
         ctx,
         'ActionAuthComponent',
         'deleteMessage',
-        ActionAuthComponent.actionAuth?.deleteMessage
+        ActionAuthComponent.actionAuth?.deleteMessage,
       )
       expect(result.allowed).toBe(false)
     })
@@ -596,7 +610,7 @@ describe('ComponentRegistry Auth Integration', () => {
         ctx,
         'ActionAuthComponent',
         'deleteMessage',
-        ActionAuthComponent.actionAuth?.deleteMessage
+        ActionAuthComponent.actionAuth?.deleteMessage,
       )
       expect(result.allowed).toBe(true)
     })
@@ -607,7 +621,7 @@ describe('ComponentRegistry Auth Integration', () => {
         ctx,
         'ActionAuthComponent',
         'banUser',
-        ActionAuthComponent.actionAuth?.banUser
+        ActionAuthComponent.actionAuth?.banUser,
       )
       expect(result.allowed).toBe(false)
     })
@@ -618,7 +632,7 @@ describe('ComponentRegistry Auth Integration', () => {
         ctx,
         'ActionAuthComponent',
         'banUser',
-        ActionAuthComponent.actionAuth?.banUser
+        ActionAuthComponent.actionAuth?.banUser,
       )
       expect(result.allowed).toBe(true)
     })

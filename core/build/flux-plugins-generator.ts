@@ -54,7 +54,7 @@ export class FluxPluginsGenerator {
 
       for (const entry of entries) {
         const pluginDir = join(directory, entry)
-        
+
         // Skip files, only process directories
         if (!statSync(pluginDir).isDirectory()) {
           continue
@@ -63,16 +63,14 @@ export class FluxPluginsGenerator {
         // Look for plugin entry point
         const entryFile = this.findPluginEntryFile(pluginDir)
         if (entryFile) {
-          const relativePath = type === 'external' 
-            ? `../../plugins/${entry}`
-            : `./built-in/${entry}`
+          const relativePath = type === 'external' ? `../../plugins/${entry}` : `./built-in/${entry}`
 
           plugins.push({
             pluginDir,
             pluginName: entry,
             entryFile,
             relativePath,
-            type
+            type,
           })
 
           buildLogger.step(`Discovered ${type} plugin: ${entry} (${entryFile})`)
@@ -91,15 +89,7 @@ export class FluxPluginsGenerator {
    * Find the main plugin entry file
    */
   private findPluginEntryFile(pluginDir: string): string | null {
-    const possibleFiles = [
-      'index.ts',
-      'index',
-      'plugin.ts',
-      'plugin',
-      'src/index.ts',
-      'src/index',
-      'dist/index'
-    ]
+    const possibleFiles = ['index.ts', 'index', 'plugin.ts', 'plugin', 'src/index.ts', 'src/index', 'dist/index']
 
     for (const file of possibleFiles) {
       const filePath = join(pluginDir, file)
@@ -126,18 +116,19 @@ export class FluxPluginsGenerator {
 
     // Generate imports
     const imports = plugins
-      .map(plugin => {
+      .map((plugin) => {
         const importName = this.getImportName(plugin.pluginName)
-        const importPath = plugin.entryFile === 'index.ts' || plugin.entryFile === 'index'
-          ? plugin.relativePath
-          : `${plugin.relativePath}/${plugin.entryFile.replace(/\.(ts|js)$/, '')}`
+        const importPath =
+          plugin.entryFile === 'index.ts' || plugin.entryFile === 'index'
+            ? plugin.relativePath
+            : `${plugin.relativePath}/${plugin.entryFile.replace(/\.(ts|js)$/, '')}`
         return `import ${importName} from "${importPath}"`
       })
       .join('\n')
 
     // Generate plugin array
     const pluginsList = plugins
-      .map(plugin => {
+      .map((plugin) => {
         const importName = this.getImportName(plugin.pluginName)
         return `  ${importName}`
       })
@@ -202,10 +193,12 @@ console.log('🔍 Auto-discovered ${plugins.length} external plugins' + (pluginN
    */
   private getImportName(pluginName: string): string {
     // Convert kebab-case to PascalCase for import names
-    return pluginName
-      .split('-')
-      .map(part => part.charAt(0).toUpperCase() + part.slice(1))
-      .join('') + 'Plugin'
+    return (
+      pluginName
+        .split('-')
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join('') + 'Plugin'
+    )
   }
 
   /**
@@ -250,19 +243,19 @@ console.log('🔍 Auto-discovered ${plugins.length} external plugins' + (pluginN
     }
 
     // Create table of discovered plugins
-    const pluginData = plugins.map(p => ({
+    const pluginData = plugins.map((p) => ({
       plugin: p.pluginName,
       type: p.type,
-      entry: p.entryFile
+      entry: p.entryFile,
     }))
 
     buildLogger.table(
       [
         { header: 'Plugin', key: 'plugin', width: 25, align: 'left', color: 'cyan' },
         { header: 'Type', key: 'type', width: 12, align: 'left', color: 'yellow' },
-        { header: 'Entry Point', key: 'entry', width: 20, align: 'left', color: 'gray' }
+        { header: 'Entry Point', key: 'entry', width: 20, align: 'left', color: 'gray' },
       ],
-      pluginData
+      pluginData,
     )
 
     this.generateRegistrationFile(plugins)
@@ -296,7 +289,7 @@ console.log('🔍 Auto-discovered ${plugins.length} external plugins' + (pluginN
 
     const plugins = this.discoverPlugins()
     const currentContent = readFileSync(this.registrationFilePath, 'utf-8')
-    
+
     // Check if all discovered plugins are in the current file
     for (const plugin of plugins) {
       const importName = this.getImportName(plugin.pluginName)

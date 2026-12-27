@@ -39,7 +39,7 @@ export function createPluginListCommand(): Command {
           if (info.whitelisted.length === 0) {
             buildLogger.info('   (none)')
           } else {
-            info.whitelisted.forEach(plugin => {
+            info.whitelisted.forEach((plugin) => {
               const isInstalled = info.installed.includes(plugin)
               const status = isInstalled ? '✓ installed' : '⚠ not installed'
               buildLogger.info(`   • ${plugin} ${status}`)
@@ -54,7 +54,7 @@ export function createPluginListCommand(): Command {
           if (info.installed.length === 0) {
             buildLogger.info('   (none)')
           } else {
-            info.installed.forEach(plugin => {
+            info.installed.forEach((plugin) => {
               const isWhitelisted = info.whitelisted.includes(plugin)
               let status: string
               if (!info.config.npmDiscoveryEnabled) {
@@ -75,10 +75,8 @@ export function createPluginListCommand(): Command {
         if (info.projectPlugins.length === 0) {
           buildLogger.info('   (none found)')
         } else {
-          info.projectPlugins.forEach(plugin => {
-            const status = info.config.projectDiscoveryEnabled
-              ? '✓ auto-discovered'
-              : '✗ discovery disabled'
+          info.projectPlugins.forEach((plugin) => {
+            const status = info.config.projectDiscoveryEnabled ? '✓ auto-discovered' : '✗ discovery disabled'
             buildLogger.info(`   • ${plugin} ${status}`)
           })
         }
@@ -90,7 +88,7 @@ export function createPluginListCommand(): Command {
         buildLogger.info(`   Total NPM plugins whitelisted: ${info.whitelisted.length}`)
         buildLogger.info(`   Total project plugins: ${info.projectPlugins.length}`)
 
-        const blockedCount = info.installed.filter(p => !info.whitelisted.includes(p)).length
+        const blockedCount = info.installed.filter((p) => !info.whitelisted.includes(p)).length
         if (blockedCount > 0) {
           buildLogger.warn(`   ⚠️  ${blockedCount} installed plugin(s) blocked (not whitelisted)`)
         }
@@ -108,7 +106,6 @@ export function createPluginListCommand(): Command {
           buildLogger.info('   bun run fluxstack plugin:add <plugin-name>')
           buildLogger.info('')
         }
-
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to list plugins:')
@@ -166,8 +163,8 @@ function getPluginInfo(): PluginInfo {
     if (whitelistMatch) {
       info.whitelisted = (whitelistMatch[1] ?? '')
         .split(',')
-        .map(p => p.trim())
-        .filter(p => p.length > 0)
+        .map((p) => p.trim())
+        .filter((p) => p.length > 0)
     }
   }
 
@@ -181,16 +178,9 @@ function getPluginInfo(): PluginInfo {
     }
 
     // Find FluxStack plugins
-    const pluginPatterns = [
-      /^fluxstack-plugin-/,
-      /^fplugin-/,
-      /^@fluxstack\/plugin-/,
-      /^@fplugin\//,
-    ]
+    const pluginPatterns = [/^fluxstack-plugin-/, /^fplugin-/, /^@fluxstack\/plugin-/, /^@fplugin\//]
 
-    info.installed = Object.keys(allDeps).filter(name =>
-      pluginPatterns.some(pattern => pattern.test(name))
-    )
+    info.installed = Object.keys(allDeps).filter((name) => pluginPatterns.some((pattern) => pattern.test(name)))
   }
 
   // Scan plugins/ directory for project plugins
@@ -198,8 +188,8 @@ function getPluginInfo(): PluginInfo {
   if (existsSync(pluginsDir)) {
     try {
       info.projectPlugins = readdirSync(pluginsDir, { withFileTypes: true })
-        .filter(entry => entry.isDirectory())
-        .map(entry => entry.name)
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name)
     } catch {
       // Ignore errors reading directory
     }

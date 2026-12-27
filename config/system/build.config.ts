@@ -18,7 +18,7 @@ const optimizationSchema = {
   splitChunks: config.boolean('BUILD_SPLIT_CHUNKS', true),
   bundleAnalyzer: config.boolean('BUILD_BUNDLE_ANALYZER', false),
   removeUnusedCSS: config.boolean('BUILD_REMOVE_UNUSED_CSS', false),
-  optimizeImages: config.boolean('BUILD_OPTIMIZE_IMAGES', false)
+  optimizeImages: config.boolean('BUILD_OPTIMIZE_IMAGES', false),
 } as const
 
 /**
@@ -31,7 +31,7 @@ const buildSchema = {
   clean: config.boolean('BUILD_CLEAN', true),
   mode: config.enum('BUILD_MODE', ['development', 'production'] as const, isProduction ? 'production' : 'development'),
   external: config.array('BUILD_EXTERNAL', []),
-  optimize: config.boolean('BUILD_OPTIMIZE', true)
+  optimize: config.boolean('BUILD_OPTIMIZE', true),
 } as const
 
 /**
@@ -39,7 +39,7 @@ const buildSchema = {
  */
 export const buildConfig = defineNestedConfig({
   build: buildSchema,
-  optimization: optimizationSchema
+  optimization: optimizationSchema,
 })
 
 // Export types

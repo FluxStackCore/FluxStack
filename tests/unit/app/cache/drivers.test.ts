@@ -10,13 +10,19 @@ import { FileCacheDriver } from '@app/server/cache/FileDriver'
 import { HybridCacheDriver } from '@app/server/cache/HybridDriver'
 
 const TMP = join(process.cwd(), '.cache', `test-${process.pid}`)
-afterEach(() => { try { rmSync(TMP, { recursive: true, force: true }) } catch {} })
+afterEach(() => {
+  try {
+    rmSync(TMP, { recursive: true, force: true })
+  } catch {}
+})
 
 // ── Shared contract suite ────────────────────────────────────────────────────
 function contractSuite(name: string, make: () => CacheDriver) {
   describe(`CacheDriver contract — ${name}`, () => {
     let d: CacheDriver
-    beforeEach(() => { d = make() })
+    beforeEach(() => {
+      d = make()
+    })
 
     it('set/get roundtrip (objects)', async () => {
       await d.set('k', { a: 1, html: '<p>x</p>' })
@@ -36,13 +42,15 @@ function contractSuite(name: string, make: () => CacheDriver) {
       expect(await d.get('k')).toBeNull()
     })
     it('flush clears everything', async () => {
-      await d.set('a', 1); await d.set('b', 2)
+      await d.set('a', 1)
+      await d.set('b', 2)
       await d.flush()
       expect(await d.get('a')).toBeNull()
       expect(await d.get('b')).toBeNull()
     })
     it('honours TTL expiration', async () => {
-      vi.useFakeTimers(); vi.setSystemTime(0)
+      vi.useFakeTimers()
+      vi.setSystemTime(0)
       await d.set('k', 'v', 10)
       expect(await d.get('k')).toBe('v')
       vi.setSystemTime(11_000)
@@ -84,29 +92,32 @@ describe('HybridCacheDriver — index in RAM, content on disk', () => {
   it('keeps a lightweight index in memory and content on disk', async () => {
     const d = new HybridCacheDriver({ dir: TMP, hotSize: 2 })
     await d.set('k', { big: 'x'.repeat(1000) })
-    expect(d.indexSize).toBe(1)                 // index tracks the key
-    expect(readdirSync(TMP).length).toBe(1)     // content is a file on disk
+    expect(d.indexSize).toBe(1) // index tracks the key
+    expect(readdirSync(TMP).length).toBe(1) // content is a file on disk
   })
 
   it('serves repeated reads from the hot window (no re-read)', async () => {
     const d = new HybridCacheDriver({ dir: TMP, hotSize: 10 })
     await d.set('k', 'value')
-    await d.get('k')                            // warms the hot window
+    await d.get('k') // warms the hot window
     expect(d.hotCount).toBeGreaterThan(0)
-    expect(await d.get('k')).toBe('value')      // served from RAM
+    expect(await d.get('k')).toBe('value') // served from RAM
   })
 
   it('hot window is bounded (LRU evicts oldest)', async () => {
     const d = new HybridCacheDriver({ dir: TMP, hotSize: 2 })
-    for (const k of ['a', 'b', 'c']) { await d.set(k, k); await d.get(k) }
-    expect(d.hotCount).toBeLessThanOrEqual(2)   // never grows past hotSize
+    for (const k of ['a', 'b', 'c']) {
+      await d.set(k, k)
+      await d.get(k)
+    }
+    expect(d.hotCount).toBeLessThanOrEqual(2) // never grows past hotSize
   })
 
   it('persists: a fresh instance rebuilds its index from disk', async () => {
     const a = new HybridCacheDriver({ dir: TMP })
     await a.set('keep', { v: 1 })
     const b = new HybridCacheDriver({ dir: TMP })
-    expect(b.indexSize).toBe(1)                 // index rebuilt from files
+    expect(b.indexSize).toBe(1) // index rebuilt from files
     expect(await b.get('keep')).toEqual({ v: 1 })
   })
 })

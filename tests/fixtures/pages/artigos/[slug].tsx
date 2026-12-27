@@ -10,5 +10,11 @@ export default async function Article({ params }: PageProps) {
   if (params.slug === 'sumiu') notFound()
   if (params.slug === 'mudou') redirect('/artigos/b?de=mudou')
   if (params.slug === 'erro') throw new Error('senha-do-banco=123')
-  return <><h1>Artigo {params.slug}</h1><Counter name="pagina" /><BreakOnClick /></>
+  return (
+    <>
+      <h1>Artigo {params.slug}</h1>
+      <Counter name="pagina" />
+      <BreakOnClick />
+    </>
+  )
 }

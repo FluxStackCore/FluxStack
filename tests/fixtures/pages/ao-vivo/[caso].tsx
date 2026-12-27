@@ -18,7 +18,9 @@ export default function LiveCase({ params }: PageProps) {
   return (
     <LivePage params={params}>
       <CounterDemo />
-      <Suspense fallback={<p>carregando parte</p>}><Slow caso={String(params.caso)} /></Suspense>
+      <Suspense fallback={<p>carregando parte</p>}>
+        <Slow caso={String(params.caso)} />
+      </Suspense>
     </LivePage>
   )
 }

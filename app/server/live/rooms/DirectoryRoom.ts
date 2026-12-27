@@ -28,14 +28,14 @@ export class DirectoryRoom extends LiveRoom<DirectoryState, Record<string, never
 
   addRoom(entry: DirectoryEntry) {
     this.setState({
-      rooms: [...this.state.rooms.filter(r => r.id !== entry.id), entry]
+      rooms: [...this.state.rooms.filter((r) => r.id !== entry.id), entry],
     })
     this.emit('room:added', entry)
   }
 
   removeRoom(id: string) {
     this.setState({
-      rooms: this.state.rooms.filter(r => r.id !== id)
+      rooms: this.state.rooms.filter((r) => r.id !== id),
     })
     this.emit('room:removed', { id })
   }

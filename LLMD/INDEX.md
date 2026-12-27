@@ -65,11 +65,13 @@
 ## Critical Rules
 
 **NEVER:**
+
 - Modify files in `core/` (framework is read-only)
 - Wrap Eden Treaty in custom functions
 - Omit response schemas in routes
 
 **ALWAYS:**
+
 - Work in `app/` directory
 - Use native Eden Treaty: `const { data, error } = await api.users.get()`
 - Define shared types in `app/shared/`

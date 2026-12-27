@@ -18,7 +18,10 @@ import { pageCacheRegistry } from '../plugins/built-in/rsc/revalidate'
 import { newScope, runInScope } from '../plugins/built-in/rsc/scope'
 import { producePage, type RscHandler } from '../plugins/built-in/rsc/serve'
 import {
-  HOOKS_HASH_PLACEHOLDER, prerenderDir, type PrerenderedPage, type PrerenderManifest,
+  HOOKS_HASH_PLACEHOLDER,
+  prerenderDir,
+  type PrerenderedPage,
+  type PrerenderManifest,
 } from '../plugins/built-in/rsc/prerender'
 
 /** O que o entry RSC buildado exporta. */
@@ -60,7 +63,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 /** Gera e grava tudo; lança listando cada página que falhou. */
-export async function prerenderPages(options: PrerenderOptions): Promise<{ manifest: PrerenderManifest; skipped: SkippedPage[] }> {
+export async function prerenderPages(
+  options: PrerenderOptions,
+): Promise<{ manifest: PrerenderManifest; skipped: SkippedPage[] }> {
   const { bundle, rscDir, ttl, maxEntryBytes, timeoutMs = 60_000 } = options
   const paths = (await bundle.prerenderPaths?.()) ?? []
 
@@ -79,11 +84,22 @@ export async function prerenderPages(options: PrerenderOptions): Promise<{ manif
 
   async function render(url: string): Promise<CachedPage | SkippedPage> {
     const scope = newScope()
-    const page = await runInScope(scope, () => withTimeout(producePage(new Request(`http://localhost${url}`), bundle.default, {
-      store, registry: pageCacheRegistry, cacheEnabled: true, ttl, swr: 0, browserMaxAge: 0,
-      maxEntryBytes: Infinity, sessionCookie: '',
-      handlerHeaders: { 'x-plugin-hooks-hash': HOOKS_HASH_PLACEHOLDER },
-    }), timeoutMs)).catch((error: unknown) => {
+    const page = await runInScope(scope, () =>
+      withTimeout(
+        producePage(new Request(`http://localhost${url}`), bundle.default, {
+          store,
+          registry: pageCacheRegistry,
+          cacheEnabled: true,
+          ttl,
+          swr: 0,
+          browserMaxAge: 0,
+          maxEntryBytes: Infinity,
+          sessionCookie: '',
+          handlerHeaders: { 'x-plugin-hooks-hash': HOOKS_HASH_PLACEHOLDER },
+        }),
+        timeoutMs,
+      ),
+    ).catch((error: unknown) => {
       // Em produção o React troca a mensagem por um texto genérico; a original está no escopo.
       throw scope.errors[0] ?? error
     })
@@ -91,7 +107,10 @@ export async function prerenderPages(options: PrerenderOptions): Promise<{ manif
     if (page instanceof Response) {
       if (page.status >= 500) throw new Error(`respondeu com status ${page.status}`)
       // notFound() e redirect() são respostas válidas, só não se guardam.
-      return { path: url, reason: page.status === 200 ? 'não pode ser guardada' : `respondeu com status ${page.status}` }
+      return {
+        path: url,
+        reason: page.status === 200 ? 'não pode ser guardada' : `respondeu com status ${page.status}`,
+      }
     }
     if (!maxAges.has(normalizeCacheKey(url).key)) throw new Error('um dado usado por ela não pôde ser guardado')
     return page
@@ -113,7 +132,7 @@ export async function prerenderPages(options: PrerenderOptions): Promise<{ manif
         const html = await render(path)
         const rsc = 'reason' in html ? html : await render(`${path}.rsc`)
         if ('reason' in html || 'reason' in rsc) {
-          const { reason } = 'reason' in html ? html : rsc as SkippedPage
+          const { reason } = 'reason' in html ? html : (rsc as SkippedPage)
           skipped.push({ path, reason })
           continue
         }
@@ -154,9 +173,12 @@ if (import.meta.main) {
   try {
     if (!existsSync(entry)) throw new Error(`build RSC não encontrado em ${entry}`)
     const { pluginsConfig } = await import('@config')
-    const bundle = await import(pathToFileURL(entry).href) as RscBundle
+    const bundle = (await import(pathToFileURL(entry).href)) as RscBundle
     const { manifest, skipped } = await prerenderPages({
-      bundle, rscDir, ttl: pluginsConfig.rscCacheTtl, maxEntryBytes: pluginsConfig.rscCacheMaxEntryBytes,
+      bundle,
+      rscDir,
+      ttl: pluginsConfig.rscCacheTtl,
+      maxEntryBytes: pluginsConfig.rscCacheMaxEntryBytes,
     })
     const left = skipped.map(({ path, reason }) => `\n  ${path}: fica para a visita, ${reason}`)
     console.log(`${RESULT_MARK}${manifest.pages.length / 2} página(s) gerada(s)${left.join('')}`)

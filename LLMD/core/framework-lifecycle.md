@@ -67,19 +67,16 @@ All plugins are registered manually via `.use()` in `app/server/index.ts`. Auto-
 **Current registration in `app/server/index.ts`:**
 
 ```typescript
-import { FluxStackFramework } from "@core/server"
-import { vitePlugin } from "@core/plugins/built-in/vite"
-import { swaggerPlugin } from "@core/plugins/built-in/swagger"
-import { rscPlugin } from "@core/plugins/built-in/rsc"
-import { liveComponentsPlugin } from "@core/server/live"
-import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
-import { appInstance } from "@server/app"
-import { appConfig } from "@config"
+import { FluxStackFramework } from '@core/server'
+import { vitePlugin } from '@core/plugins/built-in/vite'
+import { swaggerPlugin } from '@core/plugins/built-in/swagger'
+import { rscPlugin } from '@core/plugins/built-in/rsc'
+import { liveComponentsPlugin } from '@core/server/live'
+import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
+import { appInstance } from '@server/app'
+import { appConfig } from '@config'
 
-const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
 
 // RSC (SSR) and Vite only in full-stack mode
 if (appConfig.mode !== 'backend-only') {
@@ -173,6 +170,7 @@ Error Occurs → onError (each plugin) → Plugin Handled? → Return Response o
 ### CORS Setup
 
 Applied via `onRequest` hook:
+
 - Sets `Access-Control-Allow-Origin`
 - Sets `Access-Control-Allow-Methods`
 - Sets `Access-Control-Allow-Headers`
@@ -181,6 +179,7 @@ Applied via `onRequest` hook:
 ### HEAD Request Handling
 
 Global HEAD handler prevents Elysia bug:
+
 - Returns empty body with appropriate headers
 - API routes: `Content-Type: application/json`
 - Static files: `Content-Type: text/html` or appropriate type

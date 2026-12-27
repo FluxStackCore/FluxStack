@@ -94,9 +94,7 @@
   },
   "overrides": [
     {
-      "includes": [
-        "tests/**"
-      ],
+      "includes": ["tests/**"],
       "linter": {
         "rules": {
           "correctness": {
@@ -114,10 +112,7 @@
       }
     },
     {
-      "includes": [
-        "app/client/src/framework/**",
-        "app/client/src/pages/**"
-      ],
+      "includes": ["app/client/src/framework/**", "app/client/src/pages/**"],
       "linter": {
         "rules": {
           "style": {
@@ -127,9 +122,7 @@
       }
     },
     {
-      "includes": [
-        "app/server/live/**"
-      ],
+      "includes": ["app/server/live/**"],
       "linter": {
         "rules": {
           "correctness": {
@@ -139,9 +132,7 @@
       }
     },
     {
-      "includes": [
-        "core/server/**"
-      ],
+      "includes": ["core/server/**"],
       "linter": {
         "rules": {
           "correctness": {

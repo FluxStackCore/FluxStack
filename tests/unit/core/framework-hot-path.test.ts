@@ -8,7 +8,7 @@ type Framework = import('@core/framework/server').FluxStackFramework
 let FluxStackFramework: typeof import('@core/framework/server').FluxStackFramework
 
 beforeAll(async () => {
-  ({ FluxStackFramework } = await import('@core/framework/server'))
+  ;({ FluxStackFramework } = await import('@core/framework/server'))
 }, 60_000)
 
 function make(): Framework {
@@ -34,7 +34,13 @@ describe('FluxStackFramework — caminho da requisição', () => {
     fw.getApp().get('/p', () => 'ok')
     await fw.getApp().handle(new Request('http://localhost/p'))
     const seen: string[] = []
-    fw.use(plugin('late', { onRequest: (ctx) => { seen.push(ctx.path) } }))
+    fw.use(
+      plugin('late', {
+        onRequest: (ctx) => {
+          seen.push(ctx.path)
+        },
+      }),
+    )
     await fw.getApp().handle(new Request('http://localhost/p'))
     expect(seen).toEqual(['/p'])
   })
@@ -42,7 +48,13 @@ describe('FluxStackFramework — caminho da requisição', () => {
   it('headers e query só existem quando lidos, mas funcionam', async () => {
     const fw = make()
     let got: { ua?: string; q?: string } = {}
-    fw.use(plugin('reader', { onRequest: (ctx) => { got = { ua: ctx.headers['user-agent'], q: ctx.query.q } } }))
+    fw.use(
+      plugin('reader', {
+        onRequest: (ctx) => {
+          got = { ua: ctx.headers['user-agent'], q: ctx.query.q }
+        },
+      }),
+    )
     fw.getApp().get('/p', () => 'ok')
     await fw.getApp().handle(new Request('http://localhost/p?q=abc', { headers: { 'user-agent': 'teste' } }))
     expect(got).toEqual({ ua: 'teste', q: 'abc' })
@@ -51,28 +63,56 @@ describe('FluxStackFramework — caminho da requisição', () => {
   it('readBody() lê o JSON sob demanda e a rota ainda recebe o corpo', async () => {
     const fw = make()
     let fromHook: unknown
-    fw.use(plugin('validator', { onRequestValidation: async (ctx) => { fromHook = await ctx.readBody?.() } }))
+    fw.use(
+      plugin('validator', {
+        onRequestValidation: async (ctx) => {
+          fromHook = await ctx.readBody?.()
+        },
+      }),
+    )
     fw.getApp().post('/p', ({ body }) => ({ echo: body }))
-    const r = await fw.getApp().handle(new Request('http://localhost/p', {
-      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}',
-    }))
+    const r = await fw.getApp().handle(
+      new Request('http://localhost/p', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"a":1}',
+      }),
+    )
     expect(fromHook).toEqual({ a: 1 })
     expect(await r.json()).toEqual({ echo: { a: 1 } })
   })
 
   it('context.body só é preenchido quando algum plugin declara requestBody: true', async () => {
-    const post = () => new Request('http://localhost/p', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"b":2}' })
+    const post = () =>
+      new Request('http://localhost/p', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{"b":2}',
+      })
 
     const lazy = make()
     let lazyBody: unknown = 'não chamado'
-    lazy.use(plugin('p1', { onRequest: (ctx) => { lazyBody = ctx.body } }))
+    lazy.use(
+      plugin('p1', {
+        onRequest: (ctx) => {
+          lazyBody = ctx.body
+        },
+      }),
+    )
     lazy.getApp().post('/p', () => 'ok')
     await lazy.getApp().handle(post())
     expect(lazyBody).toBeUndefined()
 
     const eager = make()
     let eagerBody: unknown
-    eager.use(plugin('p2', { requestBody: true, onRequest: (ctx) => { eagerBody = ctx.body } } as Partial<Plugin>))
+    eager.use(
+      plugin('p2', {
+        requestBody: true,
+        onRequest: (ctx) => {
+          eagerBody = ctx.body
+        },
+      } as Partial<Plugin>),
+    )
     eager.getApp().post('/p', () => 'ok')
     await eager.getApp().handle(post())
     expect(eagerBody).toEqual({ b: 2 })
@@ -80,13 +120,18 @@ describe('FluxStackFramework — caminho da requisição', () => {
 
   it('onRequestValidation reprovando devolve 400 com os erros', async () => {
     const fw = make()
-    fw.use(plugin('v', {
-      onRequestValidation: (ctx) => {
-        const v = ctx as typeof ctx & { isValid: boolean; errors: Array<{ field: string; message: string; code: string }> }
-        v.isValid = false
-        v.errors.push({ field: 'x', message: 'inválido', code: 'BAD' })
-      },
-    }))
+    fw.use(
+      plugin('v', {
+        onRequestValidation: (ctx) => {
+          const v = ctx as typeof ctx & {
+            isValid: boolean
+            errors: Array<{ field: string; message: string; code: string }>
+          }
+          v.isValid = false
+          v.errors.push({ field: 'x', message: 'inválido', code: 'BAD' })
+        },
+      }),
+    )
     fw.getApp().get('/p', () => 'ok')
     const r = await fw.getApp().handle(new Request('http://localhost/p'))
     expect(r.status).toBe(400)
@@ -95,9 +140,14 @@ describe('FluxStackFramework — caminho da requisição', () => {
 
   it('onBeforeRoute pode responder antes da rota', async () => {
     const fw = make()
-    fw.use(plugin('early', {
-      onBeforeRoute: (ctx) => { ctx.handled = true; ctx.response = new Response('do plugin', { status: 201 }) },
-    }))
+    fw.use(
+      plugin('early', {
+        onBeforeRoute: (ctx) => {
+          ctx.handled = true
+          ctx.response = new Response('do plugin', { status: 201 })
+        },
+      }),
+    )
     fw.getApp().get('/p', () => 'da rota')
     const r = await fw.getApp().handle(new Request('http://localhost/p'))
     expect(r.status).toBe(201)
@@ -107,8 +157,21 @@ describe('FluxStackFramework — caminho da requisição', () => {
   it('hook que lança não derruba a requisição nem os outros plugins', async () => {
     const fw = make()
     const order: string[] = []
-    fw.use(plugin('quebra', { onRequest: () => { order.push('quebra'); throw new Error('boom') } }))
-    fw.use(plugin('segue', { onRequest: () => { order.push('segue') } }))
+    fw.use(
+      plugin('quebra', {
+        onRequest: () => {
+          order.push('quebra')
+          throw new Error('boom')
+        },
+      }),
+    )
+    fw.use(
+      plugin('segue', {
+        onRequest: () => {
+          order.push('segue')
+        },
+      }),
+    )
     fw.getApp().get('/p', () => 'ok')
     const r = await fw.getApp().handle(new Request('http://localhost/p'))
     expect(r.status).toBe(200)
@@ -118,10 +181,17 @@ describe('FluxStackFramework — caminho da requisição', () => {
   it('onResponse recebe statusCode e duration', async () => {
     const fw = make()
     let info: { status?: number; duration?: number } = {}
-    fw.use(plugin('metrics', {
-      onResponse: (ctx) => { info = { status: ctx.statusCode, duration: ctx.duration } },
-    }))
-    fw.getApp().get('/p', ({ set }) => { set.status = 202; return 'ok' })
+    fw.use(
+      plugin('metrics', {
+        onResponse: (ctx) => {
+          info = { status: ctx.statusCode, duration: ctx.duration }
+        },
+      }),
+    )
+    fw.getApp().get('/p', ({ set }) => {
+      set.status = 202
+      return 'ok'
+    })
     await fw.getApp().handle(new Request('http://localhost/p'))
     expect(info.status).toBe(202)
     expect(typeof info.duration).toBe('number')
@@ -137,10 +207,17 @@ describe('FluxStackFramework — caminho da requisição', () => {
   it('originVerified dispensa só o erro de CSRF; as outras validações continuam', async () => {
     const status = async (field: string, verified: boolean) => {
       const fw = make()
-      fw.use(plugin('v', {
-        onRequest: (ctx) => { if (verified) Object.assign(ctx, { originVerified: true }) },
-        onRequestValidation: (ctx) => { ctx.isValid = false; ctx.errors.push({ field, message: 'não', code: 'X' }) },
-      }))
+      fw.use(
+        plugin('v', {
+          onRequest: (ctx) => {
+            if (verified) Object.assign(ctx, { originVerified: true })
+          },
+          onRequestValidation: (ctx) => {
+            ctx.isValid = false
+            ctx.errors.push({ field, message: 'não', code: 'X' })
+          },
+        }),
+      )
       fw.getApp().post('/p', () => 'ok')
       return (await fw.getApp().handle(new Request('http://localhost/p', { method: 'POST' }))).status
     }

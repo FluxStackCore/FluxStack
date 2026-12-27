@@ -67,7 +67,18 @@ export class BuildLogger {
 
     console.log()
     console.log(colors.cyan + colors.bright + box.topLeft + box.horizontal.repeat(width) + box.topRight + colors.reset)
-    console.log(colors.cyan + box.vertical + ' '.repeat(padding) + colors.bright + colors.white + title + colors.cyan + ' '.repeat(paddingRight) + box.vertical + colors.reset)
+    console.log(
+      colors.cyan +
+        box.vertical +
+        ' '.repeat(padding) +
+        colors.bright +
+        colors.white +
+        title +
+        colors.cyan +
+        ' '.repeat(paddingRight) +
+        box.vertical +
+        colors.reset,
+    )
     console.log(colors.cyan + box.bottomLeft + box.horizontal.repeat(width) + box.bottomRight + colors.reset)
     console.log()
   }
@@ -126,63 +137,70 @@ export class BuildLogger {
     }
 
     // Calculate column widths
-    const sized = columns.map(col => {
+    const sized = columns.map((col) => {
       if (col.width) return { col, width: col.width }
-      const maxContentWidth = Math.max(
-        col.header.length,
-        ...rows.map(row => String(row[col.key] || '').length)
-      )
+      const maxContentWidth = Math.max(col.header.length, ...rows.map((row) => String(row[col.key] || '').length))
       return { col, width: Math.min(maxContentWidth, 40) } // Max 40 chars per column
     })
-    const widths = sized.map(s => s.width)
+    const widths = sized.map((s) => s.width)
 
     const _totalWidth = widths.reduce((sum, w) => sum + w, 0) + (columns.length - 1) * 3 + 4
 
     // Print top border
     console.log(
-      colors.gray + box.topLeft +
-      widths.map((w, i) =>
-        box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.horizontalDown : '')
-      ).join('') +
-      box.topRight + colors.reset
+      colors.gray +
+        box.topLeft +
+        widths
+          .map((w, i) => box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.horizontalDown : ''))
+          .join('') +
+        box.topRight +
+        colors.reset,
     )
 
     // Print header
-    const headerRow = sized.map(({ col, width }) => {
-      const content = this.padContent(col.header, width, 'center')
-      return colors.bright + colors.white + content + colors.reset
-    }).join(colors.gray + ' │ ' + colors.reset)
+    const headerRow = sized
+      .map(({ col, width }) => {
+        const content = this.padContent(col.header, width, 'center')
+        return colors.bright + colors.white + content + colors.reset
+      })
+      .join(colors.gray + ' │ ' + colors.reset)
 
-    console.log(colors.gray + box.vertical + ' ' + colors.reset + headerRow + colors.gray + ' ' + box.vertical + colors.reset)
+    console.log(
+      colors.gray + box.vertical + ' ' + colors.reset + headerRow + colors.gray + ' ' + box.vertical + colors.reset,
+    )
 
     // Print header separator
     console.log(
-      colors.gray + box.verticalRight +
-      widths.map((w, i) =>
-        box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.cross : '')
-      ).join('') +
-      box.verticalLeft + colors.reset
+      colors.gray +
+        box.verticalRight +
+        widths.map((w, i) => box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.cross : '')).join('') +
+        box.verticalLeft +
+        colors.reset,
     )
 
     // Print rows
     rows.forEach((row, _rowIndex) => {
-      const rowContent = sized.map(({ col, width }) => {
-        const value = String(row[col.key] || '')
-        const content = this.padContent(value, width, col.align || 'left')
-        const color = col.color ? colors[col.color] : ''
-        return color + content + colors.reset
-      }).join(colors.gray + ' │ ' + colors.reset)
+      const rowContent = sized
+        .map(({ col, width }) => {
+          const value = String(row[col.key] || '')
+          const content = this.padContent(value, width, col.align || 'left')
+          const color = col.color ? colors[col.color] : ''
+          return color + content + colors.reset
+        })
+        .join(colors.gray + ' │ ' + colors.reset)
 
-      console.log(colors.gray + box.vertical + ' ' + colors.reset + rowContent + colors.gray + ' ' + box.vertical + colors.reset)
+      console.log(
+        colors.gray + box.vertical + ' ' + colors.reset + rowContent + colors.gray + ' ' + box.vertical + colors.reset,
+      )
     })
 
     // Print bottom border
     console.log(
-      colors.gray + box.bottomLeft +
-      widths.map((w, i) =>
-        box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.horizontalUp : '')
-      ).join('') +
-      box.bottomRight + colors.reset
+      colors.gray +
+        box.bottomLeft +
+        widths.map((w, i) => box.horizontal.repeat(w + 2) + (i < widths.length - 1 ? box.horizontalUp : '')).join('') +
+        box.bottomRight +
+        colors.reset,
     )
   }
 
@@ -190,27 +208,50 @@ export class BuildLogger {
    * Print a simple info box
    */
   box(title: string, items: Array<{ label: string; value: string | number; color?: keyof typeof colors }>) {
-    const maxLabelWidth = Math.max(...items.map(i => i.label.length))
-    const maxValueWidth = Math.max(...items.map(i => String(i.value).length))
+    const maxLabelWidth = Math.max(...items.map((i) => i.label.length))
+    const maxValueWidth = Math.max(...items.map((i) => String(i.value).length))
     const contentWidth = maxLabelWidth + maxValueWidth + 3
     const boxWidth = Math.max(contentWidth, title.length) + 4
 
     // Top border with title
     console.log()
-    console.log(colors.cyan + box.topLeft + box.horizontal.repeat(2) + colors.bright + colors.white + title + colors.cyan + box.horizontal.repeat(boxWidth - title.length - 2) + box.topRight + colors.reset)
+    console.log(
+      colors.cyan +
+        box.topLeft +
+        box.horizontal.repeat(2) +
+        colors.bright +
+        colors.white +
+        title +
+        colors.cyan +
+        box.horizontal.repeat(boxWidth - title.length - 2) +
+        box.topRight +
+        colors.reset,
+    )
 
     // Content
-    items.forEach(item => {
+    items.forEach((item) => {
       const label = item.label.padEnd(maxLabelWidth)
       const value = String(item.value)
       const valueColor = item.color ? colors[item.color] : colors.white
       console.log(
-        colors.cyan + box.vertical + ' ' + colors.reset +
-        colors.gray + label + colors.reset +
-        colors.dim + ' : ' + colors.reset +
-        valueColor + colors.bright + value + colors.reset +
-        ' '.repeat(boxWidth - label.length - value.length - 3) +
-        colors.cyan + box.vertical + colors.reset
+        colors.cyan +
+          box.vertical +
+          ' ' +
+          colors.reset +
+          colors.gray +
+          label +
+          colors.reset +
+          colors.dim +
+          ' : ' +
+          colors.reset +
+          valueColor +
+          colors.bright +
+          value +
+          colors.reset +
+          ' '.repeat(boxWidth - label.length - value.length - 3) +
+          colors.cyan +
+          box.vertical +
+          colors.reset,
       )
     })
 
@@ -256,25 +297,53 @@ export class BuildLogger {
    */
   summary(title: string, stats: Array<{ label: string; value: string | number; highlight?: boolean }>) {
     console.log()
-    console.log(colors.bright + colors.green + '╔═══════════════════════════════════════════════════════════╗' + colors.reset)
-    console.log(colors.bright + colors.green + '║' + colors.reset + colors.bright + colors.white + ` ${title}`.padEnd(60) + colors.bright + colors.green + '║' + colors.reset)
-    console.log(colors.bright + colors.green + '╠═══════════════════════════════════════════════════════════╣' + colors.reset)
+    console.log(
+      colors.bright + colors.green + '╔═══════════════════════════════════════════════════════════╗' + colors.reset,
+    )
+    console.log(
+      colors.bright +
+        colors.green +
+        '║' +
+        colors.reset +
+        colors.bright +
+        colors.white +
+        ` ${title}`.padEnd(60) +
+        colors.bright +
+        colors.green +
+        '║' +
+        colors.reset,
+    )
+    console.log(
+      colors.bright + colors.green + '╠═══════════════════════════════════════════════════════════╣' + colors.reset,
+    )
 
-    stats.forEach(stat => {
+    stats.forEach((stat) => {
       const label = `  ${stat.label}:`
       const value = String(stat.value)
       const valueColor = stat.highlight ? colors.yellow + colors.bright : colors.white
       const padding = 60 - label.length - value.length - 1
       console.log(
-        colors.bright + colors.green + '║' + colors.reset +
-        colors.cyan + label + colors.reset +
-        ' '.repeat(Math.max(padding, 1)) +
-        valueColor + value + colors.reset +
-        colors.bright + colors.green + ' ║' + colors.reset
+        colors.bright +
+          colors.green +
+          '║' +
+          colors.reset +
+          colors.cyan +
+          label +
+          colors.reset +
+          ' '.repeat(Math.max(padding, 1)) +
+          valueColor +
+          value +
+          colors.reset +
+          colors.bright +
+          colors.green +
+          ' ║' +
+          colors.reset,
       )
     })
 
-    console.log(colors.bright + colors.green + '╚═══════════════════════════════════════════════════════════╝' + colors.reset)
+    console.log(
+      colors.bright + colors.green + '╚═══════════════════════════════════════════════════════════╝' + colors.reset,
+    )
     console.log()
   }
 

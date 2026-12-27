@@ -52,10 +52,10 @@ O framework já faz: conferir a origem do envio, token CSRF nas chamadas por Jav
 
 ### Valores capturados
 
-| Como o valor chega à ação | No HTML |
-|---|---|
-| Variável de fora usada por ação declarada no server component | cifrado (AES-GCM) |
-| `action.bind(null, valor)` ou `<input type="hidden">` | **legível e alterável** |
+| Como o valor chega à ação                                     | No HTML                 |
+| ------------------------------------------------------------- | ----------------------- |
+| Variável de fora usada por ação declarada no server component | cifrado (AES-GCM)       |
+| `action.bind(null, valor)` ou `<input type="hidden">`         | **legível e alterável** |
 
 Cifrado não quer dizer autorizado: quem recebeu o formulário pode reenviá-lo. Confira a permissão na ação
 mesmo assim. Prefira passar um id e buscar o resto no servidor.
@@ -69,7 +69,7 @@ de um deploy falha depois dele. Para a chave valer entre builds, defina `RSC_ACT
 ```ts
 import { actionRequest } from '@server/action'
 const { cookies, headers, ip, url } = actionRequest()
-cookies.set('tema', 'escuro', { maxAge: 31536000 })   // httpOnly, sameSite=lax e secure (produção) por padrão
+cookies.set('tema', 'escuro', { maxAge: 31536000 }) // httpOnly, sameSite=lax e secure (produção) por padrão
 ```
 
 Só funciona **dentro** da ação. No render e em `cached()` ela lança, porque a página é igual para todos e fica
@@ -99,11 +99,11 @@ Uma rota `POST` do Elysia no mesmo endereço da página tem preferência sobre o
 
 ## Configuração
 
-| Variável | Padrão | Uso |
-|---|---|---|
-| `RSC_ACTIONS_MAX_BODY_BYTES` | 1048576 | Tamanho máximo do envio (413 acima disso). Arquivo grande: use o upload do Live |
-| `RSC_ACTIONS_ALLOWED_ORIGINS` | vazio | Endereços públicos, se o proxy troca o `Host`: `app.com,https://www.app.com` |
-| `RSC_ACTIONS_KEY` | sorteada no build | Chave dos valores capturados |
+| Variável                      | Padrão            | Uso                                                                             |
+| ----------------------------- | ----------------- | ------------------------------------------------------------------------------- |
+| `RSC_ACTIONS_MAX_BODY_BYTES`  | 1048576           | Tamanho máximo do envio (413 acima disso). Arquivo grande: use o upload do Live |
+| `RSC_ACTIONS_ALLOWED_ORIGINS` | vazio             | Endereços públicos, se o proxy troca o `Host`: `app.com,https://www.app.com`    |
+| `RSC_ACTIONS_KEY`             | sorteada no build | Chave dos valores capturados                                                    |
 
 Atrás de proxy que manda `X-Forwarded-Host`, `TRUST_PROXY=true` basta. Envio sem `Origin` é recusado; um
 script fora do navegador deve usar uma rota da API.

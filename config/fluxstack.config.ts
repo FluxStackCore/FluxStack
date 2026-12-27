@@ -24,5 +24,5 @@ export {
   fluxStackConfig,
   fluxStackConfig as config,
   fluxStackConfig as default,
-  type FluxStackConfig
+  type FluxStackConfig,
 } from './system/fluxstack.config'

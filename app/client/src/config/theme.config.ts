@@ -97,7 +97,7 @@ export const DEFAULT_OFFSETS: Required<HarmonyOffsets> = {
 
 export const themeConfig: ThemeConfig = {
   mode: 'fixed',
-  hue: 270,  // purple
+  hue: 270, // purple
 
   // ── Auto mode — colors shift with the time of day ─────
   // mode: 'auto',

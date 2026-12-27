@@ -103,7 +103,7 @@ describe('RateLimiter', () => {
       await limiter.hit('key', 0.1) // 100ms decay
       expect(await limiter.attempts('key')).toBe(1)
 
-      await new Promise(resolve => setTimeout(resolve, 150))
+      await new Promise((resolve) => setTimeout(resolve, 150))
       expect(await limiter.attempts('key')).toBe(0)
     })
   })

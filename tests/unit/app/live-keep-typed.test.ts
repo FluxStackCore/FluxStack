@@ -10,9 +10,14 @@ import { KeepTyped } from '@client/src/framework/KeepTyped'
 function Form() {
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
-  return createElement('div', null,
+  return createElement(
+    'div',
+    null,
     createElement('input', { value: name, onChange: (e) => setName(e.target.value) }),
-    createElement('textarea', { value: bio, onChange: (e: ChangeEvent<HTMLTextAreaElement>) => setBio(e.target.value) }),
+    createElement('textarea', {
+      value: bio,
+      onChange: (e: ChangeEvent<HTMLTextAreaElement>) => setBio(e.target.value),
+    }),
     createElement('input', { type: 'checkbox' }),
     createElement('p', null, `${name}|${bio}`),
   )
@@ -27,7 +32,9 @@ it('chega ao estado do componente', () => {
   input.value = 'ana'
   textarea.value = 'oi'
   let root!: Root
-  act(() => { root = hydrateRoot(container, page()) })
+  act(() => {
+    root = hydrateRoot(container, page())
+  })
   expect(container.querySelector('p')!.textContent).toBe('ana|oi')
   expect([input.value, textarea.value]).toEqual(['ana', 'oi'])
   act(() => root.unmount())

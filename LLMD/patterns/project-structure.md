@@ -30,11 +30,13 @@ core/
 ```
 
 **Why read-only?**
+
 - Framework updates would overwrite your changes
 - Breaking changes could occur on version upgrades
 - Customization should happen through plugins or app code
 
 **What to do instead:**
+
 - Create plugins in `plugins/` for framework extensions
 - Override behavior using plugin hooks
 - Implement custom logic in `app/`
@@ -69,6 +71,7 @@ app/
 ```
 
 **Organization principles:**
+
 - **server/routes/**: Define API endpoints with schemas
 - **server/controllers/**: Implement business logic (keep routes thin)
 - **client/src/**: All React code and frontend logic
@@ -94,10 +97,12 @@ config/
 ```
 
 **Two-tier system:**
+
 - `config/system/`: Framework defaults (use `defineConfig`)
 - `config/*.config.ts`: User overrides and custom configs
 
 **Best practices:**
+
 - Override system configs by creating same-named file in `config/`
 - Use `defineConfig` for type safety and validation
 - Keep sensitive values in environment variables
@@ -114,12 +119,14 @@ plugins/
 ```
 
 **When to create a plugin:**
+
 - Reusable functionality across projects
 - Framework extensions (new hooks, middleware)
 - Third-party integrations
 - Shareable with community
 
 **When NOT to use plugins:**
+
 - Application-specific business logic → use `app/`
 - Simple utilities → use `app/server/utils/` or `app/client/utils/`
 
@@ -135,6 +142,7 @@ plugins/
 ### Specific Patterns
 
 **Routes:**
+
 ```
 app/server/routes/
 ├── users.routes.ts    # /api/users endpoints
@@ -143,6 +151,7 @@ app/server/routes/
 ```
 
 **Controllers:**
+
 ```
 app/server/controllers/
 ├── users.controller.ts
@@ -150,6 +159,7 @@ app/server/controllers/
 ```
 
 **React Components:**
+
 ```
 app/client/src/components/
 ├── UserProfile.tsx
@@ -160,6 +170,7 @@ app/client/src/components/
 ```
 
 **Types:**
+
 ```
 app/shared/types/
 ├── user.types.ts
@@ -190,6 +201,7 @@ app/shared/types/
 ### Usage Examples
 
 **Server-side imports:**
+
 ```typescript
 // ✅ Good - Use aliases
 import { UsersController } from '@server/controllers/users.controller'
@@ -202,6 +214,7 @@ import { UserType } from '../../../shared/types/user.types'
 ```
 
 **Client-side imports:**
+
 ```typescript
 // ✅ Good - Use aliases
 import { UserProfile } from '@client/src/components/UserProfile'
@@ -214,6 +227,7 @@ import { useAuth } from '../../hooks/useAuth'
 ```
 
 **Plugin imports:**
+
 ```typescript
 // ✅ Good - Import from core for plugin development
 import type { Plugin } from '@core/plugins/types'

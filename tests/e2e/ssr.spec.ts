@@ -21,7 +21,11 @@ test.describe('SSR (RSC)', () => {
     ['/room-chat', 'Engineering'],
     ['/shared-counter', 'Contador Compartilhado'],
   ] as const) {
-    test(`${path}: Live no HTML inicial, visível sem JS e hidratado sem diferença`, async ({ request, browser, page }) => {
+    test(`${path}: Live no HTML inicial, visível sem JS e hidratado sem diferença`, async ({
+      request,
+      browser,
+      page,
+    }) => {
       const html = await (await request.get(path)).text()
       expect(html).toContain(text)
       expect(html).not.toContain('Conectando ao Live')
@@ -36,9 +40,13 @@ test.describe('SSR (RSC)', () => {
       }
 
       const problems: string[] = []
-      page.on('console', (m) => { if (m.type() === 'error' && /hydrat|did not match/i.test(m.text())) problems.push(m.text()) })
+      page.on('console', (m) => {
+        if (m.type() === 'error' && /hydrat|did not match/i.test(m.text())) problems.push(m.text())
+      })
       page.on('pageerror', (e) => problems.push(e.message))
-      const mounted = page.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('COMPONENT_MOUNT'))
+      const mounted = page.waitForRequest(
+        (r) => r.method() === 'POST' && (r.postData() ?? '').includes('COMPONENT_MOUNT'),
+      )
       await page.goto(path)
       await mounted
       expect(problems).toEqual([])
@@ -47,8 +55,13 @@ test.describe('SSR (RSC)', () => {
 
   test('texto digitado antes de o JS chegar vai para o servidor', async ({ page }) => {
     let release = () => {}
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    await page.route(/entry\.browser/, async (route) => { await gate; await route.continue() })
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await page.route(/entry\.browser/, async (route) => {
+      await gate
+      await route.continue()
+    })
     await page.goto('/form', { waitUntil: 'commit' })
     const email = page.getByPlaceholder('ada@company.dev')
     await email.fill('cedo@x.dev')

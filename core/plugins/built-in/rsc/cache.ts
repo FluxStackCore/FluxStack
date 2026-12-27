@@ -20,7 +20,7 @@ export type RscCacheStore = Pick<CacheDriver, 'get' | 'set' | 'delete'>
 /** Valor armazenado para uma página renderizada. */
 export interface CachedPage {
   html: string
-  etag: string          // strong ETag sobre `html`
+  etag: string // strong ETag sobre `html`
   contentType: string
   /** Dados de que a página depende (ver revalidate.ts). */
   tags?: string[] | undefined
@@ -97,10 +97,7 @@ export function hasSessionCookie(cookieHeader: string | null | undefined, sessio
  * cache ligado, sem query, sem `Authorization`, sem cookie de sessão e sem
  * `Cache-Control: no-store`.
  */
-export function isRequestCacheable(
-  request: Request,
-  opts: { cacheEnabled: boolean; sessionCookie: string },
-): boolean {
+export function isRequestCacheable(request: Request, opts: { cacheEnabled: boolean; sessionCookie: string }): boolean {
   if (!opts.cacheEnabled) return false
   if (new URL(request.url).search !== '') return false
   if (request.headers.has('authorization')) return false

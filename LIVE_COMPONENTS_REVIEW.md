@@ -8,6 +8,7 @@
 ## ✅ **PONTOS FORTES**
 
 ### 1. **API Reference Bem Estruturada** (`live-components-api.md`)
+
 - ✅ Endpoints HTTP documentados com exemplos curl
 - ✅ Tipos TypeScript completos para requests/responses
 - ✅ Exemplos de código cliente/servidor funcionais
@@ -16,11 +17,13 @@
 - ✅ Exemplos de componentes completos (CounterComponent)
 
 ### 2. **Qualidade Técnica**
+
 - ✅ Código está correto e alinhado com a implementação real
 - ✅ Exemplos práticos que podem ser copiados diretamente
 - ✅ TypeScript types ajudam developers a entender contratos
 
 ### 3. **Coverage Abrangente**
+
 - ✅ Cobre HTTP endpoints, WebSocket, criação de componentes
 - ✅ Inclui métricas de performance e monitoramento
 - ✅ Documentação de connection pooling e escalabilidade
@@ -36,7 +39,8 @@
 **Impacto**: Desenvolvedores iniciantes ficam perdidos e não sabem por onde começar.
 
 **Sugestão**:
-```markdown
+
+````markdown
 # Quick Start - Live Components em 5 Minutos
 
 ## 1. Criar um Live Component Simples
@@ -54,6 +58,7 @@ export class HelloComponent extends LiveComponent {
   }
 }
 ```
+````
 
 ## 2. Usar no Frontend (React)
 
@@ -84,7 +89,8 @@ bun run dev  # Backend + Frontend
 ```
 
 **Pronto!** Você criou seu primeiro Live Component. 🎉
-```
+
+````
 
 ---
 
@@ -135,23 +141,24 @@ const {
     debug: false            // Ativa logs de debug? (default: false)
   }
 )
-```
+````
 
 ## Status da Conexão
 
-| Status | Descrição |
-|--------|-----------|
-| `synced` | Conectado e sincronizado ✅ |
-| `disconnected` | Desconectado ❌ |
-| `connecting` | Conectando pela primeira vez 🔄 |
-| `reconnecting` | Reconectando após desconexão 🔄 |
-| `loading` | Carregando estado inicial ⏳ |
-| `mounting` | Montando componente no servidor ⏳ |
-| `error` | Erro durante operação ⚠️ |
+| Status         | Descrição                          |
+| -------------- | ---------------------------------- |
+| `synced`       | Conectado e sincronizado ✅        |
+| `disconnected` | Desconectado ❌                    |
+| `connecting`   | Conectando pela primeira vez 🔄    |
+| `reconnecting` | Reconectando após desconexão 🔄    |
+| `loading`      | Carregando estado inicial ⏳       |
+| `mounting`     | Montando componente no servidor ⏳ |
+| `error`        | Erro durante operação ⚠️           |
 
 ## State Persistence e Rehydration
 
 O hook automaticamente:
+
 1. **Salva estado** no localStorage quando recebe updates do servidor
 2. **Restaura estado** quando reconecta (se < 1 hora)
 3. **Valida estado** usando assinatura criptográfica do servidor
@@ -191,7 +198,7 @@ function ProfileForm() {
   )
 }
 ```
-```
+````
 
 ---
 
@@ -213,9 +220,10 @@ function ProfileForm() {
    (veja `core/types/types.ts`) e são descobertas automaticamente.
 2. **Conexão WebSocket**: o cliente (React ou outra UI) abre `ws://localhost:3000/api/live/ws`.
 3. **Mensagens**: `COMPONENT_MOUNT` → monta componente e devolve snapshot inicial...
-```
+````
 
 **Deveria ser (mais acessível):**
+
 ```markdown
 ## O Que São Live Components?
 
@@ -228,6 +236,7 @@ Live Components são componentes React que se comunicam em tempo real com o serv
 ### Quando Usar?
 
 ✅ **Use Live Components para**:
+
 - Dashboards em tempo real (preços, métricas)
 - Chat e notificações
 - Formulários com validação server-side
@@ -235,16 +244,17 @@ Live Components são componentes React que se comunicam em tempo real com o serv
 - Qualquer UI que precisa refletir mudanças server-side imediatamente
 
 ❌ **NÃO use Live Components para**:
+
 - Páginas estáticas
 - Lógica puramente client-side (animações, UI local)
 - APIs públicas (use REST/GraphQL)
 
 ### Como Funciona?
-
 ```
 [React Component] ←WebSocket→ [Live Component (Server)]
-      ↓                              ↓
-  UI Updates  ←────────────  State Management + Business Logic
+↓ ↓
+UI Updates ←──────────── State Management + Business Logic
+
 ```
 
 1. Component monta no servidor com estado inicial
@@ -265,7 +275,7 @@ Live Components são componentes React que se comunicam em tempo real com o serv
 
 **Sugestão**: Adicionar seção "Exemplos Reais":
 
-```markdown
+````markdown
 # Exemplos Reais
 
 ## 1. Live Clock - Relógio em Tempo Real
@@ -285,6 +295,7 @@ Ver código completo: `app/server/live/LiveClockComponent.ts`
 ### Destaques de Implementação
 
 **1. Interval Management**
+
 ```typescript
 export class LiveClockComponent extends LiveComponent<LiveClockState> {
   private clockInterval: NodeJS.Timeout | null = null
@@ -308,8 +319,10 @@ export class LiveClockComponent extends LiveComponent<LiveClockState> {
   }
 }
 ```
+````
 
 **2. Broadcasting Updates**
+
 ```typescript
 private updateClock() {
   this.setState({ currentTime: timeString })
@@ -325,6 +338,7 @@ private updateClock() {
 ```
 
 **3. Actions com Validação**
+
 ```typescript
 async setTimeFormat(payload: { format: '12h' | '24h' }) {
   const { format } = payload
@@ -347,7 +361,7 @@ async setTimeFormat(payload: { format: '12h' | '24h' }) {
 2. **Valide inputs**: Actions podem receber dados maliciosos
 3. **Use broadcasting**: Para updates que afetam múltiplos clientes
 4. **Return values**: Actions podem retornar dados para o cliente
-```
+````
 
 ---
 
@@ -379,9 +393,10 @@ export class BadComponent extends LiveComponent {
     // ❌ Interval nunca é limpo
   }
 }
-```
+````
 
 ### ✅ CORRETO
+
 ```typescript
 export class GoodComponent extends LiveComponent {
   private interval: NodeJS.Timeout | null = null
@@ -395,7 +410,7 @@ export class GoodComponent extends LiveComponent {
 
   public destroy() {
     if (this.interval) {
-      clearInterval(this.interval)  // ✅ Cleanup
+      clearInterval(this.interval) // ✅ Cleanup
     }
     super.destroy()
   }
@@ -405,6 +420,7 @@ export class GoodComponent extends LiveComponent {
 ## 2. Security - Validação de Inputs
 
 ### ❌ ERRADO - Vulnerável
+
 ```typescript
 async deleteUser(payload: { userId: string }) {
   // ❌ Sem validação - qualquer cliente pode deletar qualquer user
@@ -413,6 +429,7 @@ async deleteUser(payload: { userId: string }) {
 ```
 
 ### ✅ CORRETO
+
 ```typescript
 async deleteUser(payload: { userId: string }) {
   // ✅ Valida propriedade
@@ -432,6 +449,7 @@ async deleteUser(payload: { userId: string }) {
 ## 3. Performance - Throttling de Updates
 
 ### ❌ ERRADO - Updates Excessivos
+
 ```typescript
 async onMouseMove(payload: { x: number, y: number }) {
   // ❌ Envia WebSocket message em CADA movimento do mouse
@@ -441,6 +459,7 @@ async onMouseMove(payload: { x: number, y: number }) {
 ```
 
 ### ✅ CORRETO - Throttled
+
 ```typescript
 private lastEmit = 0
 private EMIT_THROTTLE = 100 // 100ms
@@ -460,6 +479,7 @@ async onMouseMove(payload: { x: number, y: number }) {
 ## 4. Error Handling
 
 ### ❌ ERRADO - Erro Mata Componente
+
 ```typescript
 async fetchUserData(payload: { userId: string }) {
   const user = await api.getUser(payload.userId)  // ❌ Se falhar, quebra tudo
@@ -468,6 +488,7 @@ async fetchUserData(payload: { userId: string }) {
 ```
 
 ### ✅ CORRETO - Graceful Degradation
+
 ```typescript
 async fetchUserData(payload: { userId: string }) {
   try {
@@ -487,15 +508,17 @@ async fetchUserData(payload: { userId: string }) {
 ## 5. State Design
 
 ### ❌ ERRADO - Estado Duplicado
+
 ```typescript
 state = {
   users: [],
-  userCount: 0,  // ❌ Derivado de users.length
-  hasUsers: false // ❌ Derivado de users.length > 0
+  userCount: 0, // ❌ Derivado de users.length
+  hasUsers: false, // ❌ Derivado de users.length > 0
 }
 ```
 
 ### ✅ CORRETO - Single Source of Truth
+
 ```typescript
 state = {
   users: []  // ✅ Única fonte de verdade
@@ -510,11 +533,13 @@ get userCount() {
 ## 6. Broadcasting - Use com Sabedoria
 
 ### ✅ QUANDO usar broadcast
+
 - Updates globais (novo post no feed)
 - Notificações para múltiplos users
 - State compartilhado (collaborative editing)
 
 ### ❌ QUANDO NÃO usar broadcast
+
 - State privado de um user
 - Dados sensíveis
 - Updates frequentes que não afetam outros users
@@ -550,8 +575,9 @@ async updatePassword(payload: { oldPass: string, newPass: string }) {
 **Estrutura Atual**:
 ```
 ai-context/
-├── development/live-components.md        (técnico, interno)
-├── reference/live-components-api.md      (API reference)
+├── development/live-components.md (técnico, interno)
+├── reference/live-components-api.md (API reference)
+
 ```
 
 **Sugestão**: Reorganizar com hierarquia clara:
@@ -559,17 +585,18 @@ ai-context/
 ```
 ai-context/
 ├── development/
-│   ├── live-components/
-│   │   ├── 00-overview.md              (O que são? Quando usar?)
-│   │   ├── 01-quick-start.md           (Hello World em 5min)
-│   │   ├── 02-server-components.md     (Criar componentes server)
-│   │   ├── 03-client-hooks.md          (useHybridLiveComponent)
-│   │   ├── 04-advanced-patterns.md     (Patterns avançados)
-│   │   └── 05-best-practices.md        (Security, performance)
-│   └── live-components.md  → [DEPRECADO - redirecionar para 00-overview.md]
+│ ├── live-components/
+│ │ ├── 00-overview.md (O que são? Quando usar?)
+│ │ ├── 01-quick-start.md (Hello World em 5min)
+│ │ ├── 02-server-components.md (Criar componentes server)
+│ │ ├── 03-client-hooks.md (useHybridLiveComponent)
+│ │ ├── 04-advanced-patterns.md (Patterns avançados)
+│ │ └── 05-best-practices.md (Security, performance)
+│ └── live-components.md → [DEPRECADO - redirecionar para 00-overview.md]
 └── reference/
-    └── live-components-api.md            (Continua como API reference)
-```
+└── live-components-api.md (Continua como API reference)
+
+````
 
 ---
 
@@ -641,7 +668,7 @@ ai-context/
 | Interactive UI | ✅ Ideal | ⚠️ OK | ⚠️ OK |
 | Escalabilidade | ⚠️ Vertical | ✅ Horizontal | ✅ Horizontal |
 | Caching | ❌ Difícil | ✅ HTTP Cache | ⚠️ Complexo |
-```
+````
 
 ---
 
@@ -653,7 +680,7 @@ ai-context/
 
 **Sugestão**: Adicionar diagramas Mermaid:
 
-```markdown
+````markdown
 ## Arquitetura de Live Components
 
 ```mermaid
@@ -680,6 +707,7 @@ graph TB
     style H fill:#ff6b6b
     style C fill:#51cf66
 ```
+````
 
 ## Fluxo de Mensagens
 
@@ -779,3 +807,4 @@ sequenceDiagram
 3. Best Practices (previne bugs e security issues)
 4. Reorganizar estrutura (melhora navegação)
 5. Adicionar diagramas (melhora compreensão)
+```

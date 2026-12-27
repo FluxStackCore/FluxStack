@@ -108,14 +108,8 @@ function isDev(): boolean {
  * })
  * ```
  */
-export function createEdenClient<TApp extends AnyElysiaApp>(
-  options: EdenClientOptions = {}
-) {
-  const {
-    getBaseUrl = getDefaultBaseUrl,
-    tokenKey = 'accessToken',
-    enableLogging = isDev(),
-  } = options
+export function createEdenClient<TApp extends AnyElysiaApp>(options: EdenClientOptions = {}) {
+  const { getBaseUrl = getDefaultBaseUrl, tokenKey = 'accessToken', enableLogging = isDev() } = options
 
   const getAuthToken = options.getAuthToken ?? createDefaultGetAuthToken(tokenKey)
   const onUnauthorized = options.onUnauthorized ?? createDefaultOnUnauthorized(tokenKey)
@@ -145,7 +139,7 @@ export function createEdenClient<TApp extends AnyElysiaApp>(
       }
 
       return res
-    }) as typeof fetch
+    }) as typeof fetch,
   })
 
   // Return the .api property for direct access to endpoints

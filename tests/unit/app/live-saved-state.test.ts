@@ -12,22 +12,36 @@ class Item extends LiveComponent<{ id: number; note: string }> {
   static defaultState = { id: 0, note: '' }
   static publicActions = [] as const
   static updatableFields = [] as const
-  protected onMount() { this.state.note = `nota do ${this.state.id}` }
+  protected onMount() {
+    this.state.note = `nota do ${this.state.id}`
+  }
 }
 
 let ctx: Awaited<ReturnType<typeof startLiveServer>>
-beforeEach(async () => { localStorage.clear(); ctx = await startLiveServer([Item], []) })
+beforeEach(async () => {
+  localStorage.clear()
+  ctx = await startLiveServer([Item], [])
+})
 // A conexão fica 50 ms no pool depois do unmount: sem a espera, o próximo teste a herdaria.
-afterEach(async () => { cleanup(); await sleep(80); await ctx.server.shutdown() })
+afterEach(async () => {
+  cleanup()
+  await sleep(80)
+  await ctx.server.shutdown()
+})
 
 function ItemView({ id }: { id: number }) {
   const item = useLiveComponent('Item', { id, note: '' })
   return createElement('p', null, `item ${id}: ${item.$state.note}`)
 }
-const open = (...ids: number[]) => render(createElement(LiveComponentsProvider, {
-  url: 'ws://app.test/api/live/ws', transport: ctx.net.client, reconnectInterval: 20,
-  children: ids.map((id) => createElement(ItemView, { key: id, id })),
-}))
+const open = (...ids: number[]) =>
+  render(
+    createElement(LiveComponentsProvider, {
+      url: 'ws://app.test/api/live/ws',
+      transport: ctx.net.client,
+      reconnectInterval: 20,
+      children: ids.map((id) => createElement(ItemView, { key: id, id })),
+    }),
+  )
 const shows = (id: number) => until(() => screen.queryByText(`item ${id}: nota do ${id}`), `item ${id}`)
 
 it('abrir outro item não retoma o anterior', async () => {

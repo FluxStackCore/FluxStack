@@ -52,9 +52,9 @@ export function PingPongDemo() {
       pendingRef.current.delete(data.seq)
 
       const rtt = Date.now() - sentAt
-      setPings(prev => {
+      setPings((prev) => {
         const updated = [{ seq: data.seq, sentAt, rtt }, ...prev].slice(0, 18)
-        const rtts = updated.filter(p => p.rtt != null).map(p => p.rtt!)
+        const rtts = updated.filter((p) => p.rtt != null).map((p) => p.rtt!)
         if (rtts.length > 0) {
           setAvgRtt(Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length))
           setMinRtt(Math.min(...rtts))
@@ -100,11 +100,13 @@ export function PingPongDemo() {
               Send binary msgpack events and measure round-trip time through the Live room.
             </p>
           </div>
-          <span className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${
-            live.$connected
-              ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-              : 'border-red-400/25 bg-red-400/10 text-red-200'
-          }`}>
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${
+              live.$connected
+                ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+                : 'border-red-400/25 bg-red-400/10 text-red-200'
+            }`}
+          >
             <span className={`h-1.5 w-1.5 rounded-full ${live.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
             {live.$connected ? 'Connected' : 'Offline'}
           </span>
@@ -147,9 +149,18 @@ export function PingPongDemo() {
             Session
           </div>
           <div className="grid gap-2 text-xs">
-            <div className="flex justify-between"><span>Client</span><span className="font-mono text-gray-200">{username || '...'}</span></div>
-            <div className="flex justify-between"><span>Online</span><span className="font-mono text-gray-200">{live.$state.onlineCount}</span></div>
-            <div className="flex justify-between"><span>Total pings</span><span className="font-mono text-gray-200">{live.$state.totalPings}</span></div>
+            <div className="flex justify-between">
+              <span>Client</span>
+              <span className="font-mono text-gray-200">{username || '...'}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Online</span>
+              <span className="font-mono text-gray-200">{live.$state.onlineCount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Total pings</span>
+              <span className="font-mono text-gray-200">{live.$state.totalPings}</span>
+            </div>
           </div>
         </div>
       </section>
@@ -165,12 +176,13 @@ export function PingPongDemo() {
 
         <div className="max-h-[560px] overflow-auto">
           {pings.length === 0 ? (
-            <div className="px-4 py-14 text-center text-sm text-gray-600">
-              Send a ping to populate the event log.
-            </div>
+            <div className="px-4 py-14 text-center text-sm text-gray-600">Send a ping to populate the event log.</div>
           ) : (
             pings.map((p) => (
-              <div key={p.seq} className="grid grid-cols-[90px_1fr_auto] items-center gap-3 border-b border-white/5 px-4 py-3 text-sm">
+              <div
+                key={p.seq}
+                className="grid grid-cols-[90px_1fr_auto] items-center gap-3 border-b border-white/5 px-4 py-3 text-sm"
+              >
                 <span className="font-mono text-gray-500">#{p.seq}</span>
                 <span className="text-gray-500">{new Date(p.sentAt).toLocaleTimeString()}</span>
                 <span className={`font-mono font-semibold ${p.rtt != null ? rttColor(p.rtt) : 'text-gray-600'}`}>

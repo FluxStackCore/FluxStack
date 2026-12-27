@@ -18,7 +18,7 @@ let authManager: AuthManager
 
 // Mock the auth module
 vi.mock('@server/auth', async (importOriginal) => {
-  const original = await importOriginal() as Record<string, any>
+  const original = (await importOriginal()) as Record<string, any>
   return {
     ...original,
     getAuthManager: () => authManager,
@@ -99,7 +99,7 @@ describe('Auth Flow - Integration', () => {
       password: 'password123',
     })
     expect(registerRes.status).toBe(201)
-    const registerData = await registerRes.json() as any
+    const registerData = (await registerRes.json()) as any
     expect(registerData.success).toBe(true)
     expect(registerData.user.email).toBe('testflow@example.com')
     expect(registerData.user).not.toHaveProperty('password')
@@ -111,7 +111,7 @@ describe('Auth Flow - Integration', () => {
       password: 'password123',
     })
     expect(loginRes.status).toBe(200)
-    const loginData = await loginRes.json() as any
+    const loginData = (await loginRes.json()) as any
     expect(loginData.success).toBe(true)
     expect(loginData.user).toBeDefined()
     expect(loginData.user.email).toBe('testflow@example.com')
@@ -145,7 +145,7 @@ describe('Auth Flow - Integration', () => {
       // If session-based auth works, should return user data
       // The exact behavior depends on the session middleware implementation
       // We verify it doesn't return 401 when cookie is present
-      const meData = await meRes.json() as any
+      const meData = (await meRes.json()) as any
       if (meRes.status === 200) {
         expect(meData.success).toBe(true)
         expect(meData.user).toBeDefined()
@@ -158,7 +158,7 @@ describe('Auth Flow - Integration', () => {
     const meRes = await req(app, 'GET', '/auth/me')
     expect(meRes.status).toBe(401)
 
-    const data = await meRes.json() as any
+    const data = (await meRes.json()) as any
     expect(data.success).toBe(false)
     expect(data.error).toBe('Unauthenticated')
   })

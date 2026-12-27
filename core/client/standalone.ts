@@ -5,7 +5,7 @@
 
 import { clientConfig } from '@config'
 import type { LogLevel } from 'vite'
-import { buildLogger } from "../utils/build-logger"
+import { buildLogger } from '../utils/build-logger'
 
 type ViteDevServer = Awaited<ReturnType<typeof import('vite')['createServer']>>
 
@@ -30,9 +30,9 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
       server: {
         port,
         host,
-        ...(clientConfig.vite.strictPort !== undefined ? { strictPort: clientConfig.vite.strictPort } : {})
+        ...(clientConfig.vite.strictPort !== undefined ? { strictPort: clientConfig.vite.strictPort } : {}),
       },
-      logLevel
+      logLevel,
     })
 
     await viteServer.listen()
@@ -55,11 +55,11 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
     process.on('exit', cleanup)
 
     return viteServer
-
   } catch (error) {
     // Check if error is related to port already in use
     const errorMessage = error instanceof Error ? error.message : String(error)
-    const isPortInUse = errorMessage.includes('EADDRINUSE') ||
+    const isPortInUse =
+      errorMessage.includes('EADDRINUSE') ||
       errorMessage.includes('address already in use') ||
       (errorMessage.includes('Port') && errorMessage.includes('is in use'))
 
@@ -68,7 +68,9 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
       buildLogger.info(`💡 Try one of these solutions:`)
       buildLogger.info(`   1. Stop the process using port ${port}`)
       buildLogger.info(`   2. Change VITE_PORT in your .env file`)
-      buildLogger.info(`   3. Kill the process: ${process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -ti:${port} | xargs kill -9`}`)
+      buildLogger.info(
+        `   3. Kill the process: ${process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -ti:${port} | xargs kill -9`}`,
+      )
       process.exit(1)
     } else {
       buildLogger.error('❌ Failed to start Vite server:', errorMessage)

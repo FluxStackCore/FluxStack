@@ -25,7 +25,7 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
   constructor(
     initialState: Partial<typeof LivePingPong.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
@@ -42,12 +42,14 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     })
 
     // Listen for pong events (binary msgpack)
-    this.unsubs.push(room.on('pong', (data) => {
-      this.setState({
-        totalPings: this.state.totalPings + 1,
-        lastPingBy: data.from,
-      })
-    }))
+    this.unsubs.push(
+      room.on('pong', (data) => {
+        this.setState({
+          totalPings: this.state.totalPings + 1,
+          lastPingBy: data.from,
+        })
+      }),
+    )
   }
 
   async ping(payload: { seq: number }) {
@@ -57,7 +59,7 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
   }
 
   destroy() {
-    this.unsubs.forEach(fn => fn())
+    this.unsubs.forEach((fn) => fn())
     this.unsubs = []
     super.destroy()
   }

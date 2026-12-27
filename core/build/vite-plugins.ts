@@ -36,14 +36,17 @@ export function fluxstackVitePlugins(): PluginOption[] {
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     liveStripPlugin({ verbose: false }),
     tsconfigPaths({
-      projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')]
+      projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')],
     }),
     // Only run type checker in development (saves ~5+ minutes in Docker builds).
     // Import dinâmico: o servidor empacota este arquivo, e o checker importa
     // linters opcionais (stylelint, biome...) que não estão instalados.
-    isDevelopment && import('vite-plugin-checker').then(({ default: checker }) => checker({
-      typescript: true,
-      overlay: true
-    })),
+    isDevelopment &&
+      import('vite-plugin-checker').then(({ default: checker }) =>
+        checker({
+          typescript: true,
+          overlay: true,
+        }),
+      ),
   ]
 }

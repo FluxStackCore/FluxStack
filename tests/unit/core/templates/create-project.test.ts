@@ -50,7 +50,13 @@ describe('create-project helpers', () => {
 
   it('renderClaudeMd cita pastas e variáveis de transporte atuais', () => {
     const md = renderClaudeMd({ packageName: 'x', mode: 'ssr', frameworkVersion: '9.9.9' })
-    for (const needle of ['app/client/src/pages', 'app/server/live', 'LIVE_SSE_ENABLED', 'VITE_LIVE_TRANSPORT', 'fluxstack-live']) {
+    for (const needle of [
+      'app/client/src/pages',
+      'app/server/live',
+      'LIVE_SSE_ENABLED',
+      'VITE_LIVE_TRANSPORT',
+      'fluxstack-live',
+    ]) {
       expect(md).toContain(needle)
     }
     expect(md).not.toContain('LLMD')
@@ -69,7 +75,19 @@ describe('createProject', () => {
     const dir = result.projectPath
 
     expect(result.packageName).toBe('app-teste')
-    for (const f of ['core', 'app', 'config', 'package.json', 'tsconfig.json', 'vite.config.ts', '.env', '.env.example', 'CLAUDE.md', 'README.md', 'plugins/README.md']) {
+    for (const f of [
+      'core',
+      'app',
+      'config',
+      'package.json',
+      'tsconfig.json',
+      'vite.config.ts',
+      '.env',
+      '.env.example',
+      'CLAUDE.md',
+      'README.md',
+      'plugins/README.md',
+    ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
     expect(existsSync(join(dir, 'LLMD'))).toBe(false)

@@ -27,7 +27,13 @@
 import { outsideAction } from './action-context'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
 import {
-  currentScope, newScope, processSingleton, reportRenderError, runInScope, shorterTtl, type CacheScope,
+  currentScope,
+  newScope,
+  processSingleton,
+  reportRenderError,
+  runInScope,
+  shorterTtl,
+  type CacheScope,
 } from './scope'
 
 /** Marca de tempo da última invalidação de cada tag. */
@@ -169,10 +175,15 @@ export class PageCacheRegistry {
     }
 
     const flight = this.startFlight(this.flights, key, async (track) => {
-      const outcome = await this.compute<CachedPage>(store, key, async () => {
-        const result = await render()
-        return 'response' in result ? result : { entry: result.page, ttl: result.ttl, store: result.store }
-      }, track)
+      const outcome = await this.compute<CachedPage>(
+        store,
+        key,
+        async () => {
+          const result = await render()
+          return 'response' in result ? result : { entry: result.page, ttl: result.ttl, store: result.store }
+        },
+        track,
+      )
       if (outcome instanceof Response) return outcome
       if (outcome.stored) this.track(key, outcome.entry.tags ?? [])
       return outcome.entry
@@ -187,7 +198,8 @@ export class PageCacheRegistry {
   async data(request: DataRequest, run: () => Promise<string>): Promise<string> {
     const key = DATA_CACHE_PREFIX + request.id
     const scope = currentScope()
-    const flight = this.dataFlights.get(key) ??
+    const flight =
+      this.dataFlights.get(key) ??
       this.startFlight(this.dataFlights, key, (track) => this.readOrCompute(key, request, run, track))
     try {
       const { entry, stored } = await flight.promise
@@ -224,15 +236,22 @@ export class PageCacheRegistry {
       const data = await run()
       return { entry: { data, tags: request.tags, createdAt: Date.now(), ttl: 0 }, stored: false }
     }
-    const ttl = request.revalidate ?? (request.tags.length > 0 ? 0 : this.options?.ttl ?? DEFAULT_TTL)
-    const outcome = await this.compute<DataEntry>(store, key, async () => (
-      { entry: { data: await run(), tags: request.tags, ttl }, ttl, store: true }
-    ), track)
+    const ttl = request.revalidate ?? (request.tags.length > 0 ? 0 : (this.options?.ttl ?? DEFAULT_TTL))
+    const outcome = await this.compute<DataEntry>(
+      store,
+      key,
+      async () => ({ entry: { data: await run(), tags: request.tags, ttl }, ttl, store: true }),
+      track,
+    )
     if (outcome instanceof Response) throw new Error('dado não pode ser uma Response')
     return outcome
   }
 
-  private startFlight<T>(flights: Map<string, Flight<T>>, key: string, run: (track: FlightTrack) => Promise<T>): Flight<T> {
+  private startFlight<T>(
+    flights: Map<string, Flight<T>>,
+    key: string,
+    run: (track: FlightTrack) => Promise<T>,
+  ): Flight<T> {
     const track: FlightTrack = { tags: new Set(), path: false }
     // O mesmo objeto vira o Flight: invalidar durante o cálculo marca `tags`/`path` nele.
     const flight: Flight<T> = Object.assign(track, {

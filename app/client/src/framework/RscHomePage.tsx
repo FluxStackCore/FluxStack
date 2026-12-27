@@ -4,21 +4,25 @@
 //  - <Link> (react-router) → <a> (navegação RSC usa anchor + fetch do payload)
 //  - apiStatus vem como prop do server (sem fetch client no shell)
 import FluxStack from '@client/src/assets/fluxstack.svg'
-import {
-  FaArrowRight,
-  FaBolt,
-  FaCodeBranch,
-  FaLayerGroup,
-  FaServer,
-  FaShieldAlt,
-  FaTerminal,
-} from 'react-icons/fa'
+import { FaArrowRight, FaBolt, FaCodeBranch, FaLayerGroup, FaServer, FaShieldAlt, FaTerminal } from 'react-icons/fa'
 
 export function RscHomePage() {
   const features = [
-    { icon: FaBolt, title: 'Runtime rapido', copy: 'Bun no centro do fluxo de dev e build, com feedback curto para projetos full stack.' },
-    { icon: FaShieldAlt, title: 'Type-safe', copy: 'Contratos compartilhados entre Elysia, Eden Treaty e React sem duplicar modelos.' },
-    { icon: FaLayerGroup, title: 'Live Components', copy: 'Estado no servidor com UI reativa, salas em tempo real e componentes declarativos.' },
+    {
+      icon: FaBolt,
+      title: 'Runtime rapido',
+      copy: 'Bun no centro do fluxo de dev e build, com feedback curto para projetos full stack.',
+    },
+    {
+      icon: FaShieldAlt,
+      title: 'Type-safe',
+      copy: 'Contratos compartilhados entre Elysia, Eden Treaty e React sem duplicar modelos.',
+    },
+    {
+      icon: FaLayerGroup,
+      title: 'Live Components',
+      copy: 'Estado no servidor com UI reativa, salas em tempo real e componentes declarativos.',
+    },
   ]
   const stackItems = ['Bun', 'Elysia', 'React', 'TypeScript']
 
@@ -32,7 +36,9 @@ export function RscHomePage() {
           <div className="max-w-3xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-gray-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
-              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 text-emerald-200 px-2 py-0.5">Server Rendered (RSC)</span>
+              <span className="rounded-full border border-emerald-400/25 bg-emerald-400/10 text-emerald-200 px-2 py-0.5">
+                Server Rendered (RSC)
+              </span>
               <span className="hidden sm:inline">Full-stack starter for production apps</span>
             </div>
 
@@ -49,16 +55,24 @@ export function RscHomePage() {
             </h1>
 
             <p className="mt-5 max-w-2xl text-left text-base leading-8 text-gray-400 sm:text-lg">
-              Um framework direto ao ponto para construir APIs Elysia, interfaces React,
-              componentes em tempo real e contratos type-safe em uma unica base.
+              Um framework direto ao ponto para construir APIs Elysia, interfaces React, componentes em tempo real e
+              contratos type-safe em uma unica base.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <a href="/counter" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200">
+              <a
+                href="/counter"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200"
+              >
                 Ver demos
                 <FaArrowRight className="h-3.5 w-3.5" />
               </a>
-              <a href="/swagger" target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.06]">
+              <a
+                href="/swagger"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.06]"
+              >
                 <FaServer className="h-3.5 w-3.5 text-theme" />
                 API docs
               </a>
@@ -66,7 +80,12 @@ export function RscHomePage() {
 
             <div className="mt-8 flex flex-wrap gap-2">
               {stackItems.map((item) => (
-                <span key={item} className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-medium text-gray-300">{item}</span>
+                <span
+                  key={item}
+                  className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-medium text-gray-300"
+                >
+                  {item}
+                </span>
               ))}
             </div>
           </div>
@@ -110,7 +129,10 @@ export function RscHomePage() {
 
         <section className="grid gap-3 sm:grid-cols-3">
           {features.map(({ icon: Icon, title, copy }) => (
-            <article key={title} className="group rounded-lg border border-white/10 bg-white/[0.025] p-5 text-left transition hover:border-white/20 hover:bg-white/[0.045]">
+            <article
+              key={title}
+              className="group rounded-lg border border-white/10 bg-white/[0.025] p-5 text-left transition hover:border-white/20 hover:bg-white/[0.045]"
+            >
               <div className="mb-5 flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-black/30 text-theme transition group-hover:border-theme-active">
                 <Icon className="h-4 w-4" />
               </div>

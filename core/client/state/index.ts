@@ -3,13 +3,13 @@
  * FluxStack state utilities exports
  */
 
-export { 
-  createFluxStore, 
-  createUserStore 
+export {
+  createFluxStore,
+  createUserStore,
 } from './createStore'
 
-export type { 
-  StoreOptions, 
-  BaseUser, 
-  BaseUserStore 
+export type {
+  StoreOptions,
+  BaseUser,
+  BaseUserStore,
 } from './createStore'

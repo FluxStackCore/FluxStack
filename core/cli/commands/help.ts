@@ -16,8 +16,8 @@ export const helpCommand: CLICommand = {
     {
       name: 'command',
       description: 'Command to show help for',
-      required: false
-    }
+      required: false,
+    },
   ],
   handler: async (args, _options, _context) => {
     if (args[0]) {
@@ -31,5 +31,5 @@ export const helpCommand: CLICommand = {
     } else {
       cliRegistry.showHelp()
     }
-  }
+  },
 }

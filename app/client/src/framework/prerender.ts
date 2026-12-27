@@ -14,7 +14,9 @@ export async function prerenderPaths(): Promise<string[]> {
       const list = typeof route.staticParams === 'function' ? await route.staticParams() : route.staticParams
       for (const params of list ?? []) paths.add(staticPath(route, params))
     } catch (error) {
-      throw new Error(`staticParams de ${route.path}: ${error instanceof Error ? error.message : String(error)}`, { cause: error })
+      throw new Error(`staticParams de ${route.path}: ${error instanceof Error ? error.message : String(error)}`, {
+        cause: error,
+      })
     }
   }
   return [...paths]

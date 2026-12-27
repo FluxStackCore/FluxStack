@@ -63,11 +63,14 @@ function ConfigModal({ config, palette, onClose }: { config: string; palette: Co
       <div
         className="relative w-full max-w-lg rounded-2xl p-6 shadow-2xl"
         style={{ backgroundColor: `oklch(12% 0.015 ${palette.baseHue})`, border: `1px solid ${palette.border}` }}
-        onClick={e => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
       >
         <h2 className="text-lg font-bold text-white mb-1">🎨 Fixar Tema</h2>
         <p className="text-sm text-gray-400 mb-4">
-          Cole este código em <code className="text-theme text-xs px-1.5 py-0.5 rounded bg-white/5">app/client/src/config/theme.config.ts</code>
+          Cole este código em{' '}
+          <code className="text-theme text-xs px-1.5 py-0.5 rounded bg-white/5">
+            app/client/src/config/theme.config.ts
+          </code>
         </p>
 
         <pre
@@ -77,32 +80,36 @@ function ConfigModal({ config, palette, onClose }: { config: string; palette: Co
           <code className="text-gray-300">{config}</code>
         </pre>
 
-        <div className="flex items-center gap-2 text-xs text-gray-500 mb-4 p-3 rounded-xl" style={{ backgroundColor: palette.bgAccent }}>
+        <div
+          className="flex items-center gap-2 text-xs text-gray-500 mb-4 p-3 rounded-xl"
+          style={{ backgroundColor: palette.bgAccent }}
+        >
           <span>💡</span>
-          <span>Após colar, o Vite hot reload aplica o tema automaticamente. Para esconder o picker em produção, mantenha <code className="text-theme">showPicker: false</code>.</span>
+          <span>
+            Após colar, o Vite hot reload aplica o tema automaticamente. Para esconder o picker em produção, mantenha{' '}
+            <code className="text-theme">showPicker: false</code>.
+          </span>
         </div>
 
         <div className="flex gap-2">
           <button
             onClick={handleCopy}
             className="flex-1 py-2.5 rounded-xl text-sm font-medium transition-all"
-            style={copied
-              ? { backgroundColor: 'oklch(70% 0.2 150)', color: 'white' }
-              : { backgroundColor: palette.primary, color: 'white' }
+            style={
+              copied
+                ? { backgroundColor: 'oklch(70% 0.2 150)', color: 'white' }
+                : { backgroundColor: palette.primary, color: 'white' }
             }
           >
             {copied ? '✓ Copiado!' : '📋 Copiar Código'}
           </button>
-          <button
-            onClick={onClose}
-            className="px-4 py-2.5 rounded-xl text-sm font-medium btn-theme-ghost"
-          >
+          <button onClick={onClose} className="px-4 py-2.5 rounded-xl text-sm font-medium btn-theme-ghost">
             Fechar
           </button>
         </div>
       </div>
     </div>,
-    document.body
+    document.body,
   )
 }
 
@@ -114,36 +121,42 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
   const [showConfigModal, setShowConfigModal] = useState(false)
   const configRef = useRef('')
 
-  const handleHueChange = useCallback((index: number, hue: number) => {
-    setIsManual(true)
-    setHues(prev => {
-      const next = [...prev]
-      next[index] = hue
-      return next
-    })
-    // Build palette from current hues with the new one
-    const updated = [...hues]
-    updated[index] = hue
-    // Pad to 5 hues
-    while (updated.length < 5) updated.push(updated[0] ?? hue)
-    const p = huesToPalette(updated)
-    applyPalette(p)
-    onOverride(p)
-  }, [hues, onOverride])
-
-  const handleModeChange = useCallback((mode: HarmonyMode) => {
-    setHarmonyMode(mode)
-    const baseHue = hues[0] ?? palette.baseHue
-    const newHues = generateHuesFromMode(baseHue, mode)
-    // Pad to 5 for custom
-    while (newHues.length < 5) newHues.push(baseHue)
-    setHues(newHues)
-    if (isManual) {
-      const p = huesToPalette(newHues)
+  const handleHueChange = useCallback(
+    (index: number, hue: number) => {
+      setIsManual(true)
+      setHues((prev) => {
+        const next = [...prev]
+        next[index] = hue
+        return next
+      })
+      // Build palette from current hues with the new one
+      const updated = [...hues]
+      updated[index] = hue
+      // Pad to 5 hues
+      while (updated.length < 5) updated.push(updated[0] ?? hue)
+      const p = huesToPalette(updated)
       applyPalette(p)
       onOverride(p)
-    }
-  }, [hues, palette.baseHue, isManual, onOverride])
+    },
+    [hues, onOverride],
+  )
+
+  const handleModeChange = useCallback(
+    (mode: HarmonyMode) => {
+      setHarmonyMode(mode)
+      const baseHue = hues[0] ?? palette.baseHue
+      const newHues = generateHuesFromMode(baseHue, mode)
+      // Pad to 5 for custom
+      while (newHues.length < 5) newHues.push(baseHue)
+      setHues(newHues)
+      if (isManual) {
+        const p = huesToPalette(newHues)
+        applyPalette(p)
+        onOverride(p)
+      }
+    },
+    [hues, palette.baseHue, isManual, onOverride],
+  )
 
   const handleAuto = useCallback(() => {
     setIsManual(false)
@@ -151,17 +164,18 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
   }, [onOverride])
 
   const showConfig = useCallback(() => {
-    const h = hues.map(h => Math.round(h))
+    const h = hues.map((h) => Math.round(h))
     // hues sempre traz os 5 pontos; o 0 só cobre o índice inexistente para o tipo
     const at = (i: number) => h[i] ?? 0
     // Calculate relative offset from primary, normalized to -180..+180
     const offset = (target: number) => {
-      const d = ((target - at(0)) % 360 + 540) % 360 - 180
+      const d = ((((target - at(0)) % 360) + 540) % 360) - 180
       return d >= 0 ? `+${d}°` : `${d}°`
     }
 
-    configRef.current = harmonyMode === 'custom'
-      ? `export const themeConfig: ThemeConfig = {
+    configRef.current =
+      harmonyMode === 'custom'
+        ? `export const themeConfig: ThemeConfig = {
   mode: 'custom',
   palette: {
     primary:    ${h[0]},  // ${getHueName(at(0))} (base)
@@ -172,7 +186,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
   },
   showPicker: false,
 }`
-      : `export const themeConfig: ThemeConfig = {
+        : `export const themeConfig: ThemeConfig = {
   mode: 'fixed',
   hue: ${h[0]},  // ${getHueName(at(0))}
   showPicker: false,
@@ -208,33 +222,33 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
       }}
     >
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5"
+      <div
+        className="flex items-center justify-between px-4 py-2.5"
         style={{ borderBottom: `1px solid ${displayPalette.border}` }}
       >
         <div className="flex items-center gap-2">
           <span>🎨</span>
           <span className="text-white text-sm font-semibold">Color Wheel</span>
           {isManual && (
-            <span className="text-[10px] px-1.5 py-0.5 rounded-full"
+            <span
+              className="text-[10px] px-1.5 py-0.5 rounded-full"
               style={{ backgroundColor: displayPalette.primaryMuted, color: displayPalette.textPrimary }}
             >
               {harmonyMode === 'custom' ? 'custom' : Math.round(hues[0] ?? palette.baseHue) + '°'}
             </span>
           )}
         </div>
-        <button onClick={() => setOpen(false)}
+        <button
+          onClick={() => setOpen(false)}
           className="text-gray-500 hover:text-white transition-colors text-lg leading-none w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10"
-        >×</button>
+        >
+          ×
+        </button>
       </div>
 
       {/* Color Wheel */}
       <div className="flex justify-center py-3">
-        <ColorWheel
-          hues={displayHues}
-          mode={harmonyMode}
-          size={210}
-          onChange={handleHueChange}
-        />
+        <ColorWheel hues={displayHues} mode={harmonyMode} size={210} onChange={handleHueChange} />
       </div>
 
       {/* Harmony Mode Selector */}
@@ -247,10 +261,14 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
               className={`flex-1 py-1.5 rounded-lg text-xs transition-all ${
                 harmonyMode === mode ? 'font-medium' : 'text-gray-500 hover:text-white'
               }`}
-              style={harmonyMode === mode ? {
-                backgroundColor: displayPalette.primaryMuted,
-                color: displayPalette.textPrimary,
-              } : undefined}
+              style={
+                harmonyMode === mode
+                  ? {
+                      backgroundColor: displayPalette.primaryMuted,
+                      color: displayPalette.textPrimary,
+                    }
+                  : undefined
+              }
               title={label}
             >
               {icon}
@@ -258,7 +276,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
           ))}
         </div>
         <div className="text-center text-[10px] text-gray-500 mt-0.5">
-          {harmonyModes.find(m => m.mode === harmonyMode)?.label}
+          {harmonyModes.find((m) => m.mode === harmonyMode)?.label}
           {harmonyMode === 'custom' && ' — dot = move one · ring = rotate all'}
         </div>
       </div>
@@ -268,7 +286,11 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
         <div className="flex gap-1">
           {displayHues.slice(0, 5).map((h, i) => (
             <div key={i} className="flex-1 flex flex-col items-center gap-0.5">
-              <div className="w-full h-6 rounded-lg" style={{ backgroundColor: `oklch(65% 0.25 ${h})` }} title={swatchLabels[i]} />
+              <div
+                className="w-full h-6 rounded-lg"
+                style={{ backgroundColor: `oklch(65% 0.25 ${h})` }}
+                title={swatchLabels[i]}
+              />
               <span className="text-[8px] text-gray-600">{Math.round(h)}°</span>
             </div>
           ))}
@@ -301,11 +323,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
       </div>
 
       {showConfigModal && (
-        <ConfigModal
-          config={configRef.current}
-          palette={displayPalette}
-          onClose={() => setShowConfigModal(false)}
-        />
+        <ConfigModal config={configRef.current} palette={displayPalette} onClose={() => setShowConfigModal(false)} />
       )}
     </div>
   )

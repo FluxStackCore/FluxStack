@@ -54,9 +54,7 @@ export class MemoryCacheDriver implements CacheDriver {
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
-    const expiresAt = ttlSeconds && ttlSeconds > 0
-      ? Date.now() + (ttlSeconds * 1000)
-      : null
+    const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
 
     this.store.delete(key) // garante reordenação (chave vira a mais recente)
     this.store.set(key, { value, expiresAt })
@@ -98,9 +96,7 @@ export class MemoryCacheDriver implements CacheDriver {
 
     // Preservar TTL original se existir
     const entry = this.store.get(key)
-    const remainingTtl = entry?.expiresAt
-      ? Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000))
-      : undefined
+    const remainingTtl = entry?.expiresAt ? Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000)) : undefined
 
     await this.set(key, newValue, remainingTtl)
     return newValue

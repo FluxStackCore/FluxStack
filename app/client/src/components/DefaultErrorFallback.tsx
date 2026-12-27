@@ -33,7 +33,11 @@ export function DefaultErrorFallback({ error, onReset }: { error: Error; onReset
             >
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 8.25v4.5" />
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 16.5h.008v.008H12V16.5Z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M10.252 3.942 1.93 18.002A1.5 1.5 0 0 0 3.22 20.25h17.56a1.5 1.5 0 0 0 1.29-2.248L13.748 3.942a2 2 0 0 0-3.496 0Z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M10.252 3.942 1.93 18.002A1.5 1.5 0 0 0 3.22 20.25h17.56a1.5 1.5 0 0 0 1.29-2.248L13.748 3.942a2 2 0 0 0-3.496 0Z"
+              />
             </svg>
           </div>
 
@@ -46,7 +50,14 @@ export function DefaultErrorFallback({ error, onReset }: { error: Error; onReset
             <details className="mb-7 overflow-hidden rounded-2xl border border-white/[0.06] bg-black/20 text-left group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:text-white">
                 <span>Error details</span>
-                <svg className="h-4 w-4 text-white/45 transition-transform group-open:rotate-180" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <svg
+                  className="h-4 w-4 text-white/45 transition-transform group-open:rotate-180"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  aria-hidden="true"
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" d="m5 7.5 5 5 5-5" />
                 </svg>
               </summary>
@@ -74,4 +85,3 @@ export function DefaultErrorFallback({ error, onReset }: { error: Error; onReset
     </div>
   )
 }
-

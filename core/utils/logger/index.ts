@@ -13,7 +13,7 @@ import {
   formatSection,
   formatImportant,
   formatOperationStart,
-  formatOperationSuccess
+  formatOperationSuccess,
 } from './formatter'
 
 // Re-export types and utilities
@@ -54,9 +54,8 @@ function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown
   const moduleColor = getColorForModule(callerFile)
 
   // Format caller context
-  const context = formatCallerInfo(
-    { file: callerFile, line: callerLine, function: callerFunction },
-    (str) => moduleColor(str)
+  const context = formatCallerInfo({ file: callerFile, line: callerLine, function: callerFunction }, (str) =>
+    moduleColor(str),
   )
 
   // Format the message
@@ -65,7 +64,7 @@ function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown
   // Log with appropriate level
   logger.log({
     level,
-    message: `${context} ${finalMessage}`
+    message: `${context} ${finalMessage}`,
   })
 }
 
@@ -153,10 +152,13 @@ export function request(method: string, path: string, status?: number, duration?
   // Color based on HTTP status
   let statusColor = chalk.gray
   if (status) {
-    if (status >= 500) statusColor = chalk.red.bold        // Server errors
-    else if (status >= 400) statusColor = chalk.yellow     // Client errors
-    else if (status >= 300) statusColor = chalk.cyan       // Redirects
-    else if (status >= 200) statusColor = chalk.green      // Success
+    if (status >= 500)
+      statusColor = chalk.red.bold // Server errors
+    else if (status >= 400)
+      statusColor = chalk.yellow // Client errors
+    else if (status >= 300)
+      statusColor = chalk.cyan // Redirects
+    else if (status >= 200) statusColor = chalk.green // Success
   }
 
   // Color for HTTP method
@@ -247,7 +249,7 @@ export const logger = {
   plugin,
   framework,
   time,
-  timeEnd
+  timeEnd,
 }
 
 /**
@@ -262,7 +264,7 @@ export const log = {
   plugin,
   framework,
   time,
-  timeEnd
+  timeEnd,
 }
 
 /**
@@ -284,5 +286,5 @@ export default {
   timeEnd,
   logger,
   log,
-  clearCache
+  clearCache,
 }

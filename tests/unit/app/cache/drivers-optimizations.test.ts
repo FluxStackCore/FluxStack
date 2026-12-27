@@ -3,21 +3,25 @@
 // drivers.test.ts is the safety net; here we pin the new guarantees.
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { join } from 'path'
-import { rmSync, writeFileSync, readdirSync, } from 'fs'
+import { rmSync, writeFileSync, readdirSync } from 'fs'
 import { MemoryCacheDriver } from '@app/server/cache/MemoryDriver'
 import { FileCacheDriver } from '@app/server/cache/FileDriver'
 import { HybridCacheDriver } from '@app/server/cache/HybridDriver'
 
 const TMP = join(process.cwd(), '.cache', `opt-${process.pid}`)
-afterEach(() => { try { rmSync(TMP, { recursive: true, force: true }) } catch {} })
+afterEach(() => {
+  try {
+    rmSync(TMP, { recursive: true, force: true })
+  } catch {}
+})
 
 describe('MemoryCacheDriver — LRU cap (anti-DoS)', () => {
   it('evicts least-recently-used beyond maxEntries', async () => {
     const d = new MemoryCacheDriver({ maxEntries: 2 })
     await d.set('a', 1)
     await d.set('b', 2)
-    await d.get('a')        // touch 'a' → 'b' becomes LRU
-    await d.set('c', 3)     // over cap → evict LRU ('b')
+    await d.get('a') // touch 'a' → 'b' becomes LRU
+    await d.set('c', 3) // over cap → evict LRU ('b')
     expect(await d.get('a')).toBe(1)
     expect(await d.get('b')).toBeNull() // evicted
     expect(await d.get('c')).toBe(3)
@@ -40,8 +44,8 @@ describe('MemoryCacheDriver — LRU cap (anti-DoS)', () => {
     const d = new MemoryCacheDriver({ maxEntries: 2 })
     await d.set('a', 1)
     await d.set('b', 2)
-    await d.has('a')        // must NOT make 'a' recent
-    await d.set('c', 3)     // 'a' is still LRU → evicted
+    await d.has('a') // must NOT make 'a' recent
+    await d.set('c', 3) // 'a' is still LRU → evicted
     expect(await d.get('a')).toBeNull()
     expect(await d.get('b')).toBe(2)
   })
@@ -56,20 +60,22 @@ describe('MemoryCacheDriver — LRU cap (anti-DoS)', () => {
 
 describe('FileCacheDriver — reliability', () => {
   let d: FileCacheDriver
-  beforeEach(() => { d = new FileCacheDriver({ dir: TMP }) })
+  beforeEach(() => {
+    d = new FileCacheDriver({ dir: TMP })
+  })
 
   it('atomic write: no .tmp files left after set', async () => {
     await d.set('k', { v: 1 })
-    const leftovers = readdirSync(TMP).filter(f => f.endsWith('.tmp'))
+    const leftovers = readdirSync(TMP).filter((f) => f.endsWith('.tmp'))
     expect(leftovers).toHaveLength(0)
   })
 
   it('recovers from a corrupt cache file (treats as miss + cleans up)', async () => {
     await d.set('k', { v: 1 })
     // Corrupt the stored file.
-    const file = readdirSync(TMP).find(f => f.endsWith('.json'))!
+    const file = readdirSync(TMP).find((f) => f.endsWith('.json'))!
     writeFileSync(join(TMP, file), 'not json{{{')
-    expect(await d.get('k')).toBeNull()      // miss, no throw
+    expect(await d.get('k')).toBeNull() // miss, no throw
   })
 
   it('uses async I/O (set/get return promises that resolve)', async () => {
@@ -82,17 +88,19 @@ describe('FileCacheDriver — reliability', () => {
 
 describe('HybridCacheDriver — reliability', () => {
   let d: HybridCacheDriver
-  beforeEach(() => { d = new HybridCacheDriver({ dir: TMP }) })
+  beforeEach(() => {
+    d = new HybridCacheDriver({ dir: TMP })
+  })
   afterEach(() => d.destroy())
 
   it('atomic write: no .tmp files left', async () => {
     await d.set('k', { v: 1 })
-    expect(readdirSync(TMP).filter(f => f.endsWith('.tmp'))).toHaveLength(0)
+    expect(readdirSync(TMP).filter((f) => f.endsWith('.tmp'))).toHaveLength(0)
   })
 
   it('recovers from a corrupt file and drops it from index', async () => {
     await d.set('k', { v: 1 })
-    const file = readdirSync(TMP).find(f => f.endsWith('.json'))!
+    const file = readdirSync(TMP).find((f) => f.endsWith('.json'))!
     // Evict from hot window so the read goes to disk.
     ;(d as any).hot.clear()
     writeFileSync(join(TMP, file), '###corrupt')
@@ -101,7 +109,7 @@ describe('HybridCacheDriver — reliability', () => {
   })
 
   it('has() fast-path uses index/hot without touching disk', async () => {
-    await d.set('k', 'v')         // warms hot
+    await d.set('k', 'v') // warms hot
     expect(await d.has('k')).toBe(true)
     expect(await d.has('missing')).toBe(false)
   })

@@ -86,7 +86,12 @@ export default defineConfig({
     {
       // Specs de página + SSR + transporte SSE (padrão) no servidor padrão.
       name: 'chromium',
-      testIgnore: ['**/transport/websocket.spec.ts', '**/transport/http.spec.ts', '**/transport/fallback.spec.ts', '**/rsc/**'],
+      testIgnore: [
+        '**/transport/websocket.spec.ts',
+        '**/transport/http.spec.ts',
+        '**/transport/fallback.spec.ts',
+        '**/rsc/**',
+      ],
       use: { ...chrome, baseURL: baseURL('default') },
     },
     {

@@ -13,7 +13,9 @@ export default function SlowPage() {
   return (
     <>
       <h1>parte rápida</h1>
-      <Suspense fallback={<p>carregando parte</p>}><Slow /></Suspense>
+      <Suspense fallback={<p>carregando parte</p>}>
+        <Slow />
+      </Suspense>
     </>
   )
 }

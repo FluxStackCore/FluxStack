@@ -1,21 +1,21 @@
-import { Elysia, type AnyElysia } from "elysia"
-import type { FluxStackConfig, FluxStackContext } from "@core/types"
-import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from "@core/plugins/types"
-import { PluginRegistry, PluginManager } from "@fluxstack/plugin-kit"
-import { fluxStackConfig } from "@config"
-import { getEnvironmentInfo } from "@core/config"
-import { logger, type Logger, flushRequestLog } from "@core/utils/logger"
-import { displayStartupBanner, type StartupInfo } from "@core/utils/logger/startup-banner"
-import { liveServer } from "@core/server/live"
-import { FluxStackError } from "@core/utils/errors"
-import { createTimer, formatBytes, isProduction, isDevelopment } from "@core/utils/helpers"
-import { createHash } from "crypto"
-import { createPluginUtils } from "@fluxstack/plugin-kit"
-import { pluginClientHooks } from "@core/server/plugin-client-hooks"
-import { buildCorsHeaders, isPreflight } from "@core/framework/cors"
-import { resolveClientIP, isTrustProxyEnabled } from "@core/utils/client-ip"
-import { assertProductionSecretsFromEnv } from "@core/utils/production-secrets"
-import type { Plugin } from "@core/plugins"
+import { Elysia, type AnyElysia } from 'elysia'
+import type { FluxStackConfig, FluxStackContext } from '@core/types'
+import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
+import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
+import { fluxStackConfig } from '@config'
+import { getEnvironmentInfo } from '@core/config'
+import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
+import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
+import { liveServer } from '@core/server/live'
+import { FluxStackError } from '@core/utils/errors'
+import { createTimer, formatBytes, isProduction, isDevelopment } from '@core/utils/helpers'
+import { createHash } from 'crypto'
+import { createPluginUtils } from '@fluxstack/plugin-kit'
+import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
+import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
+import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
+import type { Plugin } from '@core/plugins'
 
 /** Plugin que implementa um hook, pronto para chamar. */
 interface HookEntry {
@@ -42,7 +42,9 @@ function defineLazy<V>(obj: object, key: string, compute: () => V): void {
 
 function headersToRecord(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {}
-  headers.forEach((value, key) => { out[key] = value })
+  headers.forEach((value, key) => {
+    out[key] = value
+  })
   return out
 }
 
@@ -120,7 +122,7 @@ export class FluxStackFramework {
       isDevelopment: envInfo.isDevelopment,
       isProduction: envInfo.isProduction,
       isTest: envInfo.isTest,
-      environment: envInfo.name
+      environment: envInfo.name,
     }
 
     this.app = new Elysia()
@@ -130,8 +132,6 @@ export class FluxStackFramework {
 
     // Execute onConfigLoad hooks will be called during plugin initialization
     // We defer this until plugins are loaded in initializeAutomaticPlugins()
-
-
 
     // Create plugin utilities
     const pluginUtils: PluginUtils = {
@@ -147,7 +147,10 @@ export class FluxStackFramework {
         const result = { ...target }
         for (const key in source) {
           if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-            result[key] = pluginUtils.deepMerge(result[key] as Record<string, unknown> || {}, source[key] as Record<string, unknown>)
+            result[key] = pluginUtils.deepMerge(
+              (result[key] as Record<string, unknown>) || {},
+              source[key] as Record<string, unknown>,
+            )
           } else {
             result[key] = source[key]
           }
@@ -156,7 +159,7 @@ export class FluxStackFramework {
       },
       validateSchema: (data: Record<string, unknown>, schema: PluginConfigSchema) => {
         return createPluginUtils(logger).validateSchema(data, schema)
-      }
+      },
     }
 
     // Create plugin-compatible logger
@@ -171,7 +174,7 @@ export class FluxStackFramework {
       request: (method: string, path: string, status?: number, duration?: number, ip?: string) =>
         logger.request(method, path, status, duration, ip),
       plugin: (pluginName: string, message: string, meta?: unknown) => logger.plugin(pluginName, message, meta),
-      framework: (message: string, meta?: unknown) => logger.framework(message, meta)
+      framework: (message: string, meta?: unknown) => logger.framework(message, meta),
     }
 
     this.pluginContext = {
@@ -180,8 +183,8 @@ export class FluxStackFramework {
       app: this.app,
       utils: pluginUtils,
       clientHooks: {
-        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode)
-      }
+        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode),
+      },
     }
 
     // Initialize plugin manager.
@@ -194,10 +197,9 @@ export class FluxStackFramework {
       settings: fullConfig.plugins,
       logger: pluginLogger,
       clientHooks: {
-        register: (hookName: string, jsCode: string) =>
-          pluginClientHooks.register(hookName, jsCode)
+        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode),
       },
-      app: this.app
+      app: this.app,
     })
 
     this.setupCors()
@@ -209,7 +211,7 @@ export class FluxStackFramework {
 
     logger.debug('FluxStack framework initialized', {
       environment: envInfo.name,
-      port: fullConfig.server.port
+      port: fullConfig.server.port,
     })
   }
 
@@ -231,7 +233,7 @@ export class FluxStackFramework {
       // Execute onConfigLoad hooks for all plugins
       const configLoadContext = {
         config: this.context.config as import('@config').FluxStackConfig,
-        envVars: process.env as Record<string, string | undefined>
+        envVars: process.env as Record<string, string | undefined>,
       }
 
       const loadOrder = this.pluginRegistry.getLoadOrder()
@@ -242,7 +244,7 @@ export class FluxStackFramework {
             await plugin.onConfigLoad(configLoadContext)
           } catch (error) {
             logger.error(`Plugin '${pluginName}' onConfigLoad hook failed`, {
-              error: error instanceof Error ? error.message : String(error)
+              error: error instanceof Error ? error.message : String(error),
             })
           }
         }
@@ -252,7 +254,7 @@ export class FluxStackFramework {
       logger.debug('Automatic plugins loaded successfully', {
         pluginCount: stats.totalPlugins,
         enabledPlugins: stats.enabledPlugins,
-        disabledPlugins: stats.disabledPlugins
+        disabledPlugins: stats.disabledPlugins,
       })
     } catch (error) {
       logger.error('Failed to initialize automatic plugins', { error })
@@ -281,10 +283,10 @@ export class FluxStackFramework {
         }
         return undefined
       })
-      .options("*", ({ set }) => {
+      .options('*', ({ set }) => {
         // OPTIONS que não é preflight CORS
         set.status = 204
-        return ""
+        return ''
       })
   }
 
@@ -303,7 +305,7 @@ export class FluxStackFramework {
 
   private setupHeadHandler() {
     // Global HEAD handler to prevent Elysia's automatic HEAD conversion bug
-    this.app.head("*", ({ request, set }) => {
+    this.app.head('*', ({ request, set }) => {
       const url = this.parseRequestURL(request)
 
       // Handle API routes
@@ -311,7 +313,7 @@ export class FluxStackFramework {
         set.status = 200
         set.headers['Content-Type'] = 'application/json'
         set.headers['Content-Length'] = '0'
-        return ""
+        return ''
       }
 
       // Handle static files (assume they're HTML if no extension)
@@ -320,14 +322,14 @@ export class FluxStackFramework {
         set.status = 200
         set.headers['Content-Type'] = 'text/html'
         set.headers['Cache-Control'] = 'no-cache'
-        return ""
+        return ''
       }
 
       // Handle other file types
       set.status = 200
       set.headers['Content-Type'] = 'application/octet-stream'
       set.headers['Content-Length'] = '0'
-      return ""
+      return ''
     })
   }
 
@@ -345,14 +347,16 @@ export class FluxStackFramework {
     process.stderr.write = (
       chunk: string | Uint8Array,
       encoding?: BufferEncoding | ((error?: Error | null) => void),
-      callback?: (error?: Error | null) => void
+      callback?: (error?: Error | null) => void,
     ): boolean => {
       const str = chunk.toString()
 
       // Filter out known Elysia HEAD bug error patterns
-      if (str.includes("TypeError: undefined is not an object (evaluating '_res.headers.set')") ||
-        str.includes("HEAD - / failed") ||
-        (str.includes("HEAD - ") && str.includes(" failed"))) {
+      if (
+        str.includes("TypeError: undefined is not an object (evaluating '_res.headers.set')") ||
+        str.includes('HEAD - / failed') ||
+        (str.includes('HEAD - ') && str.includes(' failed'))
+      ) {
         // Silently ignore these specific errors
         if (typeof encoding === 'function') {
           encoding() // encoding is actually the callback
@@ -370,7 +374,7 @@ export class FluxStackFramework {
       }
     }
 
-      // Store reference to restore original behavior if needed
+    // Store reference to restore original behavior if needed
   }
 
   /** Plugins que implementam `hook`, na ordem de carga (cacheado). */
@@ -398,7 +402,7 @@ export class FluxStackFramework {
 
   private needsRequestBody(): boolean {
     if (this.bodyNeeded === null) {
-      this.bodyNeeded = this.pluginRegistry.getAll().some(p => (p as { requestBody?: boolean }).requestBody === true)
+      this.bodyNeeded = this.pluginRegistry.getAll().some((p) => (p as { requestBody?: boolean }).requestBody === true)
     }
     return this.bodyNeeded
   }
@@ -492,7 +496,8 @@ export class FluxStackFramework {
       const transformHooks = this.hooksFor('onResponseTransform')
       const responseHooks = this.hooksFor('onResponse')
       const logRequests = this.cfg.server.enableRequestLogging !== false
-      const hasHooks = afterRouteHooks.length + beforeResponseHooks.length + transformHooks.length + responseHooks.length > 0
+      const hasHooks =
+        afterRouteHooks.length + beforeResponseHooks.length + transformHooks.length + responseHooks.length > 0
 
       // Caminho rápido: sem hooks de resposta nem log → nada a fazer.
       if (!hasHooks && !logRequests) return response
@@ -562,7 +567,7 @@ export class FluxStackFramework {
         method: request.method,
         error: error instanceof Error ? error : new Error(String(error)),
         handled: false,
-        startTime: Date.now()
+        startTime: Date.now(),
       }
 
       const handledResponse = await this.executePluginErrorHooks(errorContext)
@@ -582,22 +587,24 @@ export class FluxStackFramework {
         return {
           error: error.code,
           message: error.userMessage || error.message,
-          ...(this.context.isDevelopment && { stack: error.stack })
+          ...(this.context.isDevelopment && { stack: error.stack }),
         }
       }
 
       // Log unexpected errors (actual 500s)
       logger.error(`Unhandled error: ${error instanceof Error ? error.message : String(error)}`, {
         path: url.pathname,
-        method: request.method
+        method: request.method,
       })
 
       set.status = 500
       return {
         error: 'INTERNAL_SERVER_ERROR',
         message: this.context.isDevelopment
-          ? (error instanceof Error ? error.message : String(error))
-          : 'An unexpected error occurred'
+          ? error instanceof Error
+            ? error.message
+            : String(error)
+          : 'An unexpected error occurred',
       }
     })
   }
@@ -615,7 +622,11 @@ export class FluxStackFramework {
     }
   }
 
-  private async executePluginErrorHook(pluginName: string, pluginVersion: string | undefined, error: Error): Promise<void> {
+  private async executePluginErrorHook(
+    pluginName: string,
+    pluginVersion: string | undefined,
+    error: Error,
+  ): Promise<void> {
     const loadOrder = this.pluginRegistry.getLoadOrder()
 
     for (const otherPluginName of loadOrder) {
@@ -631,11 +642,11 @@ export class FluxStackFramework {
             pluginName,
             ...(pluginVersion !== undefined ? { pluginVersion } : {}),
             timestamp: Date.now(),
-            error
+            error,
           })
         } catch (hookError) {
           logger.error(`Plugin '${otherPluginName}' onPluginError hook failed`, {
-            error: hookError instanceof Error ? hookError.message : String(hookError)
+            error: hookError instanceof Error ? hookError.message : String(hookError),
           })
         }
       }
@@ -657,7 +668,12 @@ export class FluxStackFramework {
     return null
   }
 
-  private async executePluginErrorHooks(errorContext: { handled?: boolean; error: Error; request: Request; [key: string]: unknown }): Promise<Response | null> {
+  private async executePluginErrorHooks(errorContext: {
+    handled?: boolean
+    error: Error
+    request: Request
+    [key: string]: unknown
+  }): Promise<Response | null> {
     for (const { name: pluginName, fn: onErrorFn } of this.hooksFor('onError')) {
       try {
         await onErrorFn(errorContext)
@@ -674,7 +690,7 @@ export class FluxStackFramework {
         }
       } catch (error) {
         logger.error(`Plugin '${pluginName}' onError hook failed`, {
-          error: (error as Error).message
+          error: (error as Error).message,
         })
       }
     }
@@ -682,7 +698,11 @@ export class FluxStackFramework {
     return null
   }
 
-  private async handleViteProxy(errorContext: { request: Request; method?: string; headers?: Record<string, string> }): Promise<Response> {
+  private async handleViteProxy(errorContext: {
+    request: Request
+    method?: string
+    headers?: Record<string, string>
+  }): Promise<Response> {
     const vitePort = this.cfg.client?.port || 5173
     const url = this.parseRequestURL(errorContext.request)
 
@@ -692,7 +712,7 @@ export class FluxStackFramework {
       // Forward request to Vite
       const response = await fetch(viteUrl, {
         ...(errorContext.method !== undefined ? { method: errorContext.method } : {}),
-        ...(errorContext.headers !== undefined ? { headers: errorContext.headers } : {})
+        ...(errorContext.headers !== undefined ? { headers: errorContext.headers } : {}),
       })
 
       // Return a proper Response object with all headers and status
@@ -701,14 +721,13 @@ export class FluxStackFramework {
       return new Response(body, {
         status: response.status,
         statusText: response.statusText,
-        headers: response.headers
+        headers: response.headers,
       })
-
     } catch (viteError) {
       // If Vite fails, return error response
       return new Response(`Vite server not ready on port ${vitePort}. Error: ${viteError}`, {
         status: 503,
-        headers: { 'Content-Type': 'text/plain' }
+        headers: { 'Content-Type': 'text/plain' },
       })
     }
   }
@@ -720,7 +739,7 @@ export class FluxStackFramework {
 
       logger.debug(`Plugin '${plugin.name}' registered`, {
         version: (plugin as FluxStack.Plugin).version,
-        dependencies: (plugin as FluxStack.Plugin).dependencies
+        dependencies: (plugin as FluxStack.Plugin).dependencies,
       })
       return this
     } catch (error) {
@@ -812,9 +831,8 @@ export class FluxStackFramework {
       this.isStarted = true
       this.invalidateHookCache() // plugins carregados no start entram no cache de hooks
       logger.debug('All plugins loaded successfully', {
-        pluginCount: loadOrder.length
+        pluginCount: loadOrder.length,
       })
-
     } catch (error) {
       logger.error('Failed to start framework', { error: (error as Error).message })
       throw error
@@ -852,7 +870,6 @@ export class FluxStackFramework {
       // Logs de requisição são gravados em lote: esvazia antes de encerrar.
       await flushRequestLog()
       logger.framework('Framework stopped successfully')
-
     } catch (error) {
       logger.error('Error during framework shutdown', { error: (error as Error).message })
       throw error
@@ -907,7 +924,7 @@ export class FluxStackFramework {
         viteEmbedded: vitePluginActive, // Vite is embedded when plugin is active
         swaggerPath: '/swagger', // TODO: Get from swagger plugin config
         liveComponents: liveServer?.registry.getRegisteredComponentNames() ?? [],
-        plugins: registeredPlugins.map(p => ({ name: p.name })),
+        plugins: registeredPlugins.map((p) => ({ name: p.name })),
       }
 
       // Display banner if enabled

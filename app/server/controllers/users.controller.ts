@@ -19,30 +19,30 @@ export class UsersController {
     return {
       success: true as const,
       users: this.users,
-      count: this.users.length
+      count: this.users.length,
     }
   }
 
   static async getUserById(id: number) {
-    const user = this.users.find(u => u.id === id)
+    const user = this.users.find((u) => u.id === id)
     if (!user) {
       return {
         success: false as const,
-        error: 'Usuario nao encontrado'
+        error: 'Usuario nao encontrado',
       }
     }
     return {
       success: true as const,
-      user
+      user,
     }
   }
 
   static async createUser(data: CreateUserRequest) {
-    const existingUser = this.users.find(u => u.email === data.email)
+    const existingUser = this.users.find((u) => u.email === data.email)
     if (existingUser) {
       return {
         success: false as const,
-        error: 'Email ja esta em uso'
+        error: 'Email ja esta em uso',
       }
     }
 
@@ -50,7 +50,7 @@ export class UsersController {
       id: this.nextId++,
       name: data.name,
       email: data.email,
-      createdAt: new Date()
+      createdAt: new Date(),
     }
 
     this.users.push(newUser)
@@ -58,17 +58,17 @@ export class UsersController {
     return {
       success: true as const,
       user: newUser,
-      message: 'Usuario criado com sucesso'
+      message: 'Usuario criado com sucesso',
     }
   }
 
   static async deleteUser(id: number) {
-    const userIndex = this.users.findIndex(u => u.id === id)
+    const userIndex = this.users.findIndex((u) => u.id === id)
 
     if (userIndex === -1) {
       return {
         success: false as const,
-        message: 'Usuario nao encontrado'
+        message: 'Usuario nao encontrado',
       }
     }
 
@@ -76,7 +76,7 @@ export class UsersController {
 
     return {
       success: true as const,
-      message: 'Usuario deletado com sucesso'
+      message: 'Usuario deletado com sucesso',
     }
   }
 

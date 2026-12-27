@@ -22,13 +22,13 @@ import { defineConfig, config } from '@core/config/define'
 const appConfig = defineConfig({
   name: config.string('APP_NAME', 'MyApp', true),
   port: config.number('PORT', 3000, true),
-  env: config.enum('NODE_ENV', ['development', 'production'] as const, 'development')
+  env: config.enum('NODE_ENV', ['development', 'production'] as const, 'development'),
 })
 
 // Type-safe access
-appConfig.name  // string
-appConfig.port  // number
-appConfig.env   // "development" | "production"
+appConfig.name // string
+appConfig.port // number
+appConfig.env // "development" | "production"
 ```
 
 ## ConfigField Types
@@ -166,11 +166,11 @@ For configs that need runtime updates:
 import { defineReactiveConfig } from '@core/config/define'
 
 const reactiveConfig = defineReactiveConfig({
-  feature: config.boolean('FEATURE_FLAG', false)
+  feature: config.boolean('FEATURE_FLAG', false),
 })
 
 // Access values
-reactiveConfig.values.feature  // false
+reactiveConfig.values.feature // false
 
 // Watch for changes
 const unwatch = reactiveConfig.watch((newConfig) => {
@@ -196,17 +196,17 @@ import { defineNestedConfig } from '@core/config/define'
 const serverConfig = defineNestedConfig({
   server: {
     port: config.number('PORT', 3000),
-    host: config.string('HOST', 'localhost')
+    host: config.string('HOST', 'localhost'),
   },
   cors: {
     origins: config.array('CORS_ORIGINS', ['http://localhost:3000']),
-    credentials: config.boolean('CORS_CREDENTIALS', false)
-  }
+    credentials: config.boolean('CORS_CREDENTIALS', false),
+  },
 })
 
 // Access nested
-serverConfig.server.port    // 3000
-serverConfig.cors.origins   // ['http://localhost:3000']
+serverConfig.server.port // 3000
+serverConfig.cors.origins // ['http://localhost:3000']
 ```
 
 ## Helper Functions
@@ -259,12 +259,12 @@ Full TypeScript type safety:
 ```typescript
 const myConfig = defineConfig({
   port: config.number('PORT', 3000),
-  env: config.enum('NODE_ENV', ['dev', 'prod'] as const, 'dev')
+  env: config.enum('NODE_ENV', ['dev', 'prod'] as const, 'dev'),
 })
 
 // Inferred types:
-myConfig.port  // number
-myConfig.env   // "dev" | "prod"
+myConfig.port // number
+myConfig.env // "dev" | "prod"
 ```
 
 ## Related

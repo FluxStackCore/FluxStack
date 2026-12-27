@@ -10,10 +10,13 @@ import { MemoryPageStore, isRequestCacheable } from '@core/plugins/built-in/rsc/
 import { CSRF_COOKIE } from '@core/utils/csrf'
 
 function html(status = 200, extra: Record<string, string> = {}) {
-  return vi.fn(async (_req: Request) => new Response('<html>page</html>', {
-    status,
-    headers: { 'Content-Type': 'text/html', 'Set-Cookie': `${CSRF_COOKIE}=fromhandler; Path=/`, ...extra },
-  }))
+  return vi.fn(
+    async (_req: Request) =>
+      new Response('<html>page</html>', {
+        status,
+        headers: { 'Content-Type': 'text/html', 'Set-Cookie': `${CSRF_COOKIE}=fromhandler; Path=/`, ...extra },
+      }),
+  )
 }
 
 function opts(over: Partial<ServePageOptions> = {}): ServePageOptions {
@@ -29,8 +32,7 @@ function opts(over: Partial<ServePageOptions> = {}): ServePageOptions {
   }
 }
 
-const req = (path: string, headers: Record<string, string> = {}) =>
-  new Request(`http://localhost${path}`, { headers })
+const req = (path: string, headers: Record<string, string> = {}) => new Request(`http://localhost${path}`, { headers })
 
 describe('isRequestCacheable', () => {
   const base = { cacheEnabled: true, sessionCookie: 'fluxstack_session' }
@@ -80,7 +82,12 @@ describe('servePage', () => {
 
   it('nenhuma resposta tem Set-Cookie junto de Cache-Control public', async () => {
     const o = opts()
-    const cases = [req('/'), req('/', { cookie: `${CSRF_COOKIE}=a` }), req('/x.rsc'), req('/', { authorization: 'Bearer t' })]
+    const cases = [
+      req('/'),
+      req('/', { cookie: `${CSRF_COOKIE}=a` }),
+      req('/x.rsc'),
+      req('/', { authorization: 'Bearer t' }),
+    ]
     for (const r of cases) {
       const res = await servePage(r, html(), o)
       if (res.headers.get('set-cookie')) {
@@ -121,7 +128,11 @@ describe('servePage', () => {
   it('diretiva off da página: não cacheia', async () => {
     const store = new MemoryPageStore()
     const setSpy = vi.spyOn(store, 'set')
-    const res = await servePage(req('/', { cookie: `${CSRF_COOKIE}=a` }), html(200, { 'x-rsc-cache': 'off' }), opts({ store }))
+    const res = await servePage(
+      req('/', { cookie: `${CSRF_COOKIE}=a` }),
+      html(200, { 'x-rsc-cache': 'off' }),
+      opts({ store }),
+    )
     expect(setSpy).not.toHaveBeenCalled()
     expect(res.headers.get('cache-control')).toBe('private, no-store')
     expect(res.headers.get('x-rsc-cache')).toBeNull()
@@ -139,7 +150,12 @@ describe('servePage', () => {
 
 describe('inversão de dependência core → app', () => {
   it('plugin RSC não importa @server/* nem @client/*', () => {
-    for (const f of ['core/plugins/built-in/rsc/index.ts', 'core/plugins/built-in/rsc/cache.ts', 'core/plugins/built-in/rsc/serve.ts', 'core/utils/csrf.ts']) {
+    for (const f of [
+      'core/plugins/built-in/rsc/index.ts',
+      'core/plugins/built-in/rsc/cache.ts',
+      'core/plugins/built-in/rsc/serve.ts',
+      'core/utils/csrf.ts',
+    ]) {
       const src = readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/from ['"]@server\//)
       expect(src, f).not.toMatch(/from ['"]@client\//)

@@ -22,7 +22,7 @@ export const loggerConfig = defineConfig({
 
   // Display options
   enableColors: config.boolean('LOG_COLORS', true),
-  enableStackTrace: config.boolean('LOG_STACK_TRACE', true)
+  enableStackTrace: config.boolean('LOG_STACK_TRACE', true),
 })
 
 export type LoggerConfig = typeof loggerConfig

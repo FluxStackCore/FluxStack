@@ -7,7 +7,7 @@
 
 import { readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { buildLogger } from "./build-logger"
+import { buildLogger } from './build-logger'
 
 interface PackageJson {
   version: string

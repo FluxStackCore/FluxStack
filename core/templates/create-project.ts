@@ -207,7 +207,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     throw new CreateProjectError(`Directory ${options.projectName} already exists`)
   }
   if (isCurrentDir && existsSync(projectPath)) {
-    const files = readdirSync(projectPath).filter(f => !f.startsWith('.'))
+    const files = readdirSync(projectPath).filter((f) => !f.startsWith('.'))
     if (files.length > 0) {
       reporter.warn(`Current directory is not empty (${files.length} file(s)). FluxStack will be initialized here.`)
     }
@@ -227,7 +227,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       if (!existsSync(sourcePath)) continue
       cpSync(sourcePath, join(projectPath, file), {
         recursive: true,
-        filter: src => !COPY_EXCLUDES.has(basename(src)),
+        filter: (src) => !COPY_EXCLUDES.has(basename(src)),
       })
     }
 
@@ -326,7 +326,7 @@ function customizePackageJson(path: string, packageName: string): void {
 export function stripMonorepoPaths(tsconfig: string): string {
   return tsconfig
     .split(/\r?\n/)
-    .filter(line => !line.includes('../fluxstack-live/'))
+    .filter((line) => !line.includes('../fluxstack-live/'))
     .join('\n')
     .replace(/,(\s*\n\s*\})/g, '$1')
 }
@@ -345,9 +345,7 @@ const SECRETS_COMMENT = `# Security — OBRIGATÓRIO em produção (NODE_ENV=pro
  * que pareça válido) com comentário explicando que produção exige valor.
  */
 export function sanitizeEnvExample(env: string): string {
-  let out = env
-    .replace(/^JWT_SECRET=.*$/m, 'JWT_SECRET=')
-    .replace(/^APP_SESSION_SECRET=.*$/m, 'APP_SESSION_SECRET=')
+  let out = env.replace(/^JWT_SECRET=.*$/m, 'JWT_SECRET=').replace(/^APP_SESSION_SECRET=.*$/m, 'APP_SESSION_SECRET=')
 
   if (!/^JWT_SECRET=/m.test(out)) out += '\nJWT_SECRET=\n'
   if (!/^APP_SESSION_SECRET=/m.test(out)) out = out.replace(/^JWT_SECRET=$/m, 'JWT_SECRET=\nAPP_SESSION_SECRET=')

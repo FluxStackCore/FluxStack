@@ -27,7 +27,9 @@ export interface RscRouter {
 }
 
 declare global {
-  interface Window { __rscRouter?: RscRouter }
+  interface Window {
+    __rscRouter?: RscRouter
+  }
 }
 
 /** Carregamento normal do navegador (num objeto para os testes poderem observar). */

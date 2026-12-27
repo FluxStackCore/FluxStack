@@ -1,7 +1,7 @@
 /**
  * Base Service Class
  * Core FluxStack service infrastructure
- * 
+ *
  * Provides common functionality for all services including:
  * - Logging with service context
  * - Configuration access
@@ -66,11 +66,7 @@ export abstract class BaseService {
   /**
    * Execute operation with logging
    */
-  protected async executeWithLogging<T>(
-    operation: string, 
-    fn: () => Promise<T> | T,
-    metadata?: unknown
-  ): Promise<T> {
+  protected async executeWithLogging<T>(operation: string, fn: () => Promise<T> | T, metadata?: unknown): Promise<T> {
     this.logOperation(`Starting ${operation}`, metadata)
     try {
       const result = await fn()

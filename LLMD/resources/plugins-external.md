@@ -33,22 +33,22 @@ plugins/my-plugin/
 
 ```typescript
 // plugins/my-plugin/index.ts
-import type { FluxStack, PluginContext } from "@core/plugins/types"
-import { Elysia } from "elysia"
+import type { FluxStack, PluginContext } from '@core/plugins/types'
+import { Elysia } from 'elysia'
 
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  version: "1.0.0",
-  description: "My custom plugin",
-  author: "Your Name",
+  name: 'my-plugin',
+  version: '1.0.0',
+  description: 'My custom plugin',
+  author: 'Your Name',
   priority: 100,
-  category: "utility",
-  tags: ["custom", "utility"],
+  category: 'utility',
+  tags: ['custom', 'utility'],
   dependencies: [],
 
   setup: async (context: PluginContext) => {
     context.logger.info('My plugin initialized')
-    
+
     // Initialize plugin services
     // Register middleware
     // Setup database connections
@@ -64,7 +64,7 @@ export const myPlugin: FluxStack.Plugin = {
 
   onResponse: async (responseContext) => {
     // Process outgoing responses
-  }
+  },
 }
 
 export default myPlugin
@@ -126,10 +126,10 @@ Called during plugin initialization, before server starts:
 setup: async (context: PluginContext) => {
   // Initialize services
   const service = new MyService(context.config)
-  
+
   // Keep it in module scope for access in other hooks
   myService = service
-  
+
   // Register with plugin registry
   context.logger.info('Plugin initialized')
 }
@@ -142,7 +142,7 @@ Called when server starts:
 ```typescript
 onServerStart: async (context: PluginContext) => {
   context.logger.info('Server started')
-  
+
   // Start background tasks
   // Connect to external services
   // Initialize monitoring
@@ -157,10 +157,10 @@ Process incoming requests:
 onRequest: async (requestContext) => {
   // Log request
   console.log(`${requestContext.method} ${requestContext.path}`)
-  
+
   // Add custom headers
   requestContext.headers['x-custom'] = 'value'
-  
+
   // Authenticate user
   const user = await authenticateRequest(requestContext)
   requestContext.user = user
@@ -175,7 +175,7 @@ Process outgoing responses:
 onResponse: async (responseContext) => {
   // Log response
   console.log(`${responseContext.statusCode} - ${responseContext.duration}ms`)
-  
+
   // Track metrics
   if (responseContext.user) {
     trackUserActivity(responseContext.user, responseContext.path)
@@ -191,10 +191,10 @@ Handle errors:
 onError: async (errorContext) => {
   // Log error
   console.error('Request error:', errorContext.error)
-  
+
   // Send to error tracking service
   await sendToSentry(errorContext.error)
-  
+
   // Mark as handled to prevent default error handler
   errorContext.handled = true
 }
@@ -212,7 +212,7 @@ const myPluginConfigSchema = {
   enabled: config.boolean('MY_PLUGIN_ENABLED', true),
   apiKey: config.string('MY_PLUGIN_API_KEY', '', true), // required
   timeout: config.number('MY_PLUGIN_TIMEOUT', 5000, false),
-  features: config.array('MY_PLUGIN_FEATURES', ['feature1', 'feature2'])
+  features: config.array('MY_PLUGIN_FEATURES', ['feature1', 'feature2']),
 }
 
 export const myPluginConfig = defineConfig(myPluginConfigSchema)
@@ -224,22 +224,22 @@ Use in plugin:
 
 ```typescript
 // plugins/my-plugin/index.ts
-import { myPluginConfig } from "./config"
+import { myPluginConfig } from './config'
 
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  
+  name: 'my-plugin',
+
   setup: async (context) => {
     if (!myPluginConfig.enabled) {
       context.logger.info('Plugin disabled')
       return
     }
-    
+
     const service = new MyService({
       apiKey: myPluginConfig.apiKey,
-      timeout: myPluginConfig.timeout
+      timeout: myPluginConfig.timeout,
     })
-  }
+  },
 }
 ```
 
@@ -248,38 +248,46 @@ export const myPlugin: FluxStack.Plugin = {
 Plugins can add routes using Elysia:
 
 ```typescript
-import { Elysia, t } from "elysia"
+import { Elysia, t } from 'elysia'
 
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  
+  name: 'my-plugin',
+
   // @ts-ignore - plugin property supported but not in official types
-  plugin: new Elysia({ prefix: "/api/my-plugin", tags: ['MyPlugin'] })
-    .get("/status", () => ({
-      status: "ok",
-      version: "1.0.0"
-    }), {
-      response: t.Object({
-        status: t.String(),
-        version: t.String()
+  plugin: new Elysia({ prefix: '/api/my-plugin', tags: ['MyPlugin'] })
+    .get(
+      '/status',
+      () => ({
+        status: 'ok',
+        version: '1.0.0',
       }),
-      detail: {
-        summary: 'Plugin Status',
-        description: 'Returns plugin status information'
-      }
-    })
-    
-    .post("/action", async ({ body }) => {
-      // Handle action
-      return { success: true }
-    }, {
-      body: t.Object({
-        data: t.String()
-      }),
-      response: t.Object({
-        success: t.Boolean()
-      })
-    })
+      {
+        response: t.Object({
+          status: t.String(),
+          version: t.String(),
+        }),
+        detail: {
+          summary: 'Plugin Status',
+          description: 'Returns plugin status information',
+        },
+      },
+    )
+
+    .post(
+      '/action',
+      async ({ body }) => {
+        // Handle action
+        return { success: true }
+      },
+      {
+        body: t.Object({
+          data: t.String(),
+        }),
+        response: t.Object({
+          success: t.Boolean(),
+        }),
+      },
+    ),
 }
 ```
 
@@ -287,44 +295,42 @@ export const myPlugin: FluxStack.Plugin = {
 
 ```typescript
 // plugins/my-plugin/cli/my-command.ts
-import type { CliCommand } from "@core/plugins/types"
+import type { CliCommand } from '@core/plugins/types'
 
 export const myCommand: CliCommand = {
-  name: "my:command",
-  description: "Does something useful",
-  usage: "bun run cli my:command [options]",
-  examples: [
-    "bun run cli my:command --option value"
-  ],
+  name: 'my:command',
+  description: 'Does something useful',
+  usage: 'bun run cli my:command [options]',
+  examples: ['bun run cli my:command --option value'],
   options: [
     {
-      name: "option",
-      short: "o",
-      description: "An option",
-      type: "string",
-      required: false
-    }
+      name: 'option',
+      short: 'o',
+      description: 'An option',
+      type: 'string',
+      required: false,
+    },
   ],
   handler: async (args, options, context) => {
     context.logger.info('Running my command')
-    
+
     // Access config
     const config = context.config
-    
+
     // Perform action
     console.log('Option value:', options.option)
-  }
+  },
 }
 ```
 
 Register in plugin:
 
 ```typescript
-import { myCommand } from "./cli/my-command"
+import { myCommand } from './cli/my-command'
 
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  commands: [myCommand]
+  name: 'my-plugin',
+  commands: [myCommand],
 }
 ```
 
@@ -342,7 +348,7 @@ export class MyMiddleware {
     if (!this.validateRequest(requestContext)) {
       throw new Error('Invalid request')
     }
-    
+
     // Add data to context
     requestContext.user = await this.getUser(requestContext)
   }
@@ -362,19 +368,19 @@ export class MyMiddleware {
 Use in plugin:
 
 ```typescript
-import { MyMiddleware } from "./server/middleware"
+import { MyMiddleware } from './server/middleware'
 
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  
+  name: 'my-plugin',
+
   setup: async (context) => {
     const middleware = new MyMiddleware(myPluginConfig)
     middlewareInstance = middleware
   },
-  
+
   onRequest: async (requestContext) => {
     await middlewareInstance?.handle(requestContext)
-  }
+  },
 }
 ```
 
@@ -401,21 +407,14 @@ export const myPlugin: FluxStack.Plugin = {
       "types": "./client/index.ts"
     }
   },
-  "keywords": [
-    "fluxstack",
-    "plugin"
-  ],
+  "keywords": ["fluxstack", "plugin"],
   "author": "Your Name",
   "license": "MIT",
   "dependencies": {},
   "fluxstack": {
     "plugin": true,
     "version": "^1.0.0",
-    "hooks": [
-      "setup",
-      "onServerStart",
-      "onRequest"
-    ],
+    "hooks": ["setup", "onServerStart", "onRequest"],
     "category": "utility",
     "tags": ["custom"]
   }
@@ -428,15 +427,15 @@ Declare dependencies on other plugins:
 
 ```typescript
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
-  dependencies: ["crypto-auth", "database"],
-  
+  name: 'my-plugin',
+  dependencies: ['crypto-auth', 'database'],
+
   setup: async (context) => {
     // Dependencies are loaded first
     // Access other plugin services
     // Import the other plugin's exported service instead of using globals
     const authService = getCryptoAuthService()
-  }
+  },
 }
 ```
 
@@ -446,7 +445,7 @@ Control load order with priority:
 
 ```typescript
 export const myPlugin: FluxStack.Plugin = {
-  name: "my-plugin",
+  name: 'my-plugin',
   priority: 100, // Higher = loads first
   // or use named priorities:
   // priority: 'highest' | 'high' | 'normal' | 'low' | 'lowest'
@@ -454,6 +453,7 @@ export const myPlugin: FluxStack.Plugin = {
 ```
 
 Load order:
+
 1. Highest priority (or 1000+)
 2. High priority (or 500-999)
 3. Normal priority (or 100-499) - default
@@ -524,11 +524,11 @@ describe('MyPlugin', () => {
       config: {},
       logger: { info: vi.fn() },
       app: {},
-      utils: {}
+      utils: {},
     }
 
     await myPlugin.setup?.(mockContext)
-    
+
     expect(mockContext.logger.info).toHaveBeenCalled()
   })
 })
@@ -540,43 +540,42 @@ Reference implementation in `plugins/crypto-auth/`:
 
 ```typescript
 export const cryptoAuthPlugin: FluxStack.Plugin = {
-  name: "crypto-auth",
-  version: "1.0.0",
-  description: "Ed25519 cryptographic authentication",
+  name: 'crypto-auth',
+  version: '1.0.0',
+  description: 'Ed25519 cryptographic authentication',
   priority: 100,
-  category: "auth",
-  tags: ["authentication", "ed25519", "security"],
+  category: 'auth',
+  tags: ['authentication', 'ed25519', 'security'],
   dependencies: [],
 
   setup: async (context) => {
     if (!cryptoAuthConfig.enabled) return
-    
+
     const authService = new CryptoAuthService({
       maxTimeDrift: cryptoAuthConfig.maxTimeDrift,
       adminKeys: cryptoAuthConfig.adminKeys,
-      logger: context.logger
+      logger: context.logger,
     })
-    
+
     setCryptoAuthService(authService)
   },
 
-  plugin: new Elysia({ prefix: "/api/auth" })
-    .get("/info", () => ({
-      name: "FluxStack Crypto Auth",
-      version: "1.0.0"
-    })),
+  plugin: new Elysia({ prefix: '/api/auth' }).get('/info', () => ({
+    name: 'FluxStack Crypto Auth',
+    version: '1.0.0',
+  })),
 
   onResponse: async (context) => {
     if (!cryptoAuthConfig.enableMetrics) return
-    
+
     // Log authentication metrics
     if (context.user) {
-      console.debug("Authenticated request", {
+      console.debug('Authenticated request', {
         publicKey: context.user.publicKey,
-        path: context.path
+        path: context.path,
       })
     }
-  }
+  },
 }
 ```
 
@@ -591,6 +590,7 @@ As of v1.19.0, **built-in plugins are registered explicitly via `.use()`** — t
 ## Critical Rules
 
 **ALWAYS:**
+
 - Export plugin as default export
 - Use declarative config system
 - Validate all user input
@@ -599,6 +599,7 @@ As of v1.19.0, **built-in plugins are registered explicitly via `.use()`** — t
 - Test plugin functionality
 
 **NEVER:**
+
 - Modify core framework files
 - Expose sensitive configuration
 - Block server startup in setup hook

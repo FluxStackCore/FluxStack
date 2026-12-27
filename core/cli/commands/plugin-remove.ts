@@ -34,9 +34,7 @@ export function createPluginRemoveCommand(): Command {
         }
 
         const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'))
-        const isInstalled =
-          packageJson.dependencies?.[pluginName] ||
-          packageJson.devDependencies?.[pluginName]
+        const isInstalled = packageJson.dependencies?.[pluginName] || packageJson.devDependencies?.[pluginName]
 
         if (!isInstalled && !options.keepInstalled) {
           buildLogger.warn(`⚠️  Plugin ${pluginName} is not installed`)
@@ -46,9 +44,7 @@ export function createPluginRemoveCommand(): Command {
 
         // 2. Confirmation prompt (unless skipped)
         if (!options.skipConfirmation) {
-          const action = options.keepInstalled
-            ? 'remove from whitelist'
-            : 'uninstall and remove from whitelist'
+          const action = options.keepInstalled ? 'remove from whitelist' : 'uninstall and remove from whitelist'
 
           const answer = prompt(`Remove ${pluginName}? This will ${action}. (yes/no): `)
           if (answer?.toLowerCase() !== 'yes' && answer?.toLowerCase() !== 'y') {
@@ -95,7 +91,6 @@ export function createPluginRemoveCommand(): Command {
         buildLogger.info('🚀 Next steps:')
         buildLogger.info('   1. Restart your dev server: bun run dev')
         buildLogger.info('   2. Plugin will no longer be loaded')
-
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to remove plugin:')
@@ -127,18 +122,15 @@ function removeFromWhitelist(pluginName: string): boolean {
 
   const currentPlugins = (match[1] ?? '')
     .split(',')
-    .map(p => p.trim())
-    .filter(p => p.length > 0)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
 
   if (!currentPlugins.includes(pluginName)) {
     return false
   }
 
-  const newPlugins = currentPlugins.filter(p => p !== pluginName)
-  envContent = envContent.replace(
-    allowedPluginsRegex,
-    `PLUGINS_ALLOWED=${newPlugins.join(',')}`
-  )
+  const newPlugins = currentPlugins.filter((p) => p !== pluginName)
+  envContent = envContent.replace(allowedPluginsRegex, `PLUGINS_ALLOWED=${newPlugins.join(',')}`)
 
   writeFileSync(envPath, envContent, 'utf-8')
   return true
@@ -164,16 +156,13 @@ function checkAndDisableNpmDiscovery(): void {
 
   const currentPlugins = (match[1] ?? '')
     .split(',')
-    .map(p => p.trim())
-    .filter(p => p.length > 0)
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0)
 
   // If whitelist is empty, disable NPM discovery
   if (currentPlugins.length === 0) {
     if (/^PLUGINS_DISCOVER_NPM=true/m.test(envContent)) {
-      envContent = envContent.replace(
-        /^PLUGINS_DISCOVER_NPM=true/m,
-        'PLUGINS_DISCOVER_NPM=false'
-      )
+      envContent = envContent.replace(/^PLUGINS_DISCOVER_NPM=true/m, 'PLUGINS_DISCOVER_NPM=false')
       writeFileSync(envPath, envContent, 'utf-8')
       buildLogger.info('   • Disabled NPM plugin discovery (whitelist empty)')
     }

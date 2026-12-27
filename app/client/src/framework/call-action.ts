@@ -15,8 +15,11 @@ let acted = false
  */
 export const pageCacheMode = (): RequestCache => (acted ? 'no-cache' : 'default')
 
-const readCsrfToken = () => document.cookie.split('; ')
-  .find((cookie) => cookie.startsWith(`${CSRF_COOKIE}=`))?.slice(CSRF_COOKIE.length + 1)
+const readCsrfToken = () =>
+  document.cookie
+    .split('; ')
+    .find((cookie) => cookie.startsWith(`${CSRF_COOKIE}=`))
+    ?.slice(CSRF_COOKIE.length + 1)
 
 /** O token vem num cookie junto com o HTML; se ele não estiver lá, pede um. */
 async function csrfToken(): Promise<string> {
@@ -29,7 +32,9 @@ async function csrfToken(): Promise<string> {
 async function send(rscUrl: string, id: string, body: BodyInit, temporaryReferences: unknown): Promise<ActionReply> {
   acted = true
   const response = await fetch(rscUrl, {
-    method: 'POST', body, headers: { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() },
+    method: 'POST',
+    body,
+    headers: { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() },
   })
   const redirect = response.headers.get(REDIRECT_HEADER)
   if (redirect) return { redirect }

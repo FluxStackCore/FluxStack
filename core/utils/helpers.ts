@@ -6,7 +6,7 @@ export const formatBytes = (bytes: number, decimals: number = 2): string => {
   if (bytes === 0) return '0 Bytes'
 
   const k = 1024
-  const dm = Math.max(decimals , 0)
+  const dm = Math.max(decimals, 0)
   const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB']
 
   const i = Math.floor(Math.log(bytes) / Math.log(k))
@@ -16,72 +16,62 @@ export const formatBytes = (bytes: number, decimals: number = 2): string => {
 
 export const createTimer = (label: string) => {
   const start = Date.now()
-  
+
   return {
     end: (): number => {
       const duration = Date.now() - start
       return duration
     },
-    label
+    label,
   }
 }
 
 export const delay = (ms: number): Promise<void> => {
-  return new Promise(resolve => setTimeout(resolve, ms))
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-export const retry = async <T>(
-  fn: () => Promise<T>,
-  maxAttempts: number = 3,
-  delayMs: number = 1000
-): Promise<T> => {
+export const retry = async <T>(fn: () => Promise<T>, maxAttempts: number = 3, delayMs: number = 1000): Promise<T> => {
   let lastError: Error
-  
+
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       return await fn()
     } catch (error) {
       lastError = error as Error
-      
+
       if (attempt === maxAttempts) {
         throw lastError
       }
-      
+
       await delay(delayMs * attempt) // Exponential backoff
     }
   }
-  
+
   throw lastError!
 }
 
-export const debounce = <A extends unknown[]>(
-  func: (...args: A) => void,
-  wait: number
-): ((...args: A) => void) => {
+export const debounce = <A extends unknown[]>(func: (...args: A) => void, wait: number): ((...args: A) => void) => {
   let timeout: NodeJS.Timeout | null = null
 
   return (...args: A) => {
     if (timeout) {
       clearTimeout(timeout)
     }
-    
+
     timeout = setTimeout(() => {
       func(...args)
     }, wait)
   }
 }
 
-export const throttle = <A extends unknown[]>(
-  func: (...args: A) => void,
-  limit: number
-): ((...args: A) => void) => {
+export const throttle = <A extends unknown[]>(func: (...args: A) => void, limit: number): ((...args: A) => void) => {
   let inThrottle: boolean = false
 
   return (...args: A) => {
     if (!inThrottle) {
       func(...args)
       inThrottle = true
-      setTimeout(() => inThrottle = false, limit)
+      setTimeout(() => (inThrottle = false), limit)
     }
   }
 }
@@ -101,12 +91,12 @@ export const isTest = (): boolean => getNodeEnv() === 'test'
 
 export const deepMerge = <T extends Record<string, unknown>>(target: T, source: Partial<T>): T => {
   const result = { ...target }
-  
+
   for (const key in source) {
     if (Object.hasOwn(source, key)) {
       const sourceValue = source[key]
       const targetValue = result[key]
-      
+
       if (
         sourceValue &&
         typeof sourceValue === 'object' &&
@@ -117,53 +107,47 @@ export const deepMerge = <T extends Record<string, unknown>>(target: T, source: 
       ) {
         result[key] = deepMerge(
           targetValue as Record<string, unknown>,
-          sourceValue as Partial<Record<string, unknown>>
+          sourceValue as Partial<Record<string, unknown>>,
         ) as T[Extract<keyof T, string>]
       } else {
         result[key] = sourceValue as T[Extract<keyof T, string>]
       }
     }
   }
-  
+
   return result
 }
 
-export const pick = <T extends Record<string, unknown>, K extends keyof T>(
-  obj: T,
-  keys: K[]
-): Pick<T, K> => {
+export const pick = <T extends Record<string, unknown>, K extends keyof T>(obj: T, keys: K[]): Pick<T, K> => {
   const result = {} as Pick<T, K>
-  
+
   for (const key of keys) {
     if (key in obj) {
       result[key] = obj[key]
     }
   }
-  
+
   return result
 }
 
-export const omit = <T extends Record<string, unknown>, K extends keyof T>(
-  obj: T,
-  keys: K[]
-): Omit<T, K> => {
+export const omit = <T extends Record<string, unknown>, K extends keyof T>(obj: T, keys: K[]): Omit<T, K> => {
   const result = { ...obj }
-  
+
   for (const key of keys) {
     delete result[key]
   }
-  
+
   return result
 }
 
 export const generateId = (length: number = 8): string => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
   let result = ''
-  
+
   for (let i = 0; i < length; i++) {
     result += chars.charAt(Math.floor(Math.random() * chars.length))
   }
-  
+
   return result
 }
 

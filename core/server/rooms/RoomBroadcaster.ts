@@ -1,7 +1,7 @@
 // 🔥 FluxStack Room Broadcaster - WebSocket integration for rooms
 
 import type { Room, RoomSystem } from './RoomSystem'
-import { logger } from "@core/utils/logger"
+import { logger } from '@core/utils/logger'
 
 type WebSocketLike = {
   send: (data: string) => void
@@ -59,7 +59,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
       id: connectionId,
       ws,
       rooms: new Set(),
-      userId
+      userId,
     })
 
     return connectionId
@@ -104,7 +104,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
       roomId,
       event: '$state:sync',
       data: { state: room.state },
-      timestamp: Date.now()
+      timestamp: Date.now(),
     })
 
     return room
@@ -157,17 +157,13 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
     roomId: string,
     event: string,
     data: unknown,
-    options?: { exclude?: string | string[] | undefined }
+    options?: { exclude?: string | string[] | undefined },
   ): number {
     const roomConns = this.roomConnections.get(roomId)
     if (!roomConns || roomConns.size === 0) return 0
 
     const excludeSet = new Set(
-      Array.isArray(options?.exclude)
-        ? options.exclude
-        : options?.exclude
-          ? [options.exclude]
-          : []
+      Array.isArray(options?.exclude) ? options.exclude : options?.exclude ? [options.exclude] : [],
     )
 
     const message: BroadcastMessage = {
@@ -175,7 +171,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
       roomId,
       event,
       data,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     }
 
     let sent = 0
@@ -209,7 +205,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
       roomId,
       event,
       data,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     }
 
     let sent = 0
@@ -251,13 +247,15 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
 
     for (const [connId, conn] of this.connections) {
       if (conn.userId === userId && conn.rooms.has(roomId)) {
-        if (this.sendTo(connId, {
-          type: 'room:event',
-          roomId,
-          event,
-          data,
-          timestamp: Date.now()
-        })) {
+        if (
+          this.sendTo(connId, {
+            type: 'room:event',
+            roomId,
+            event,
+            data,
+            timestamp: Date.now(),
+          })
+        ) {
           sent++
         }
       }
@@ -276,7 +274,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
   createBroadcastingRoom(
     roomId: string,
     initialState: TState,
-    connectionId?: string
+    connectionId?: string,
   ): Room<TState, TEvents> & { broadcastEmit: <K extends keyof TEvents>(event: K, data: TEvents[K]) => void } {
     const room = this.roomSystem.getOrCreate(roomId, initialState)
 
@@ -323,7 +321,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
     return {
       totalConnections: this.connections.size,
       totalRoomMemberships: totalMemberships,
-      rooms
+      rooms,
     }
   }
 
@@ -346,10 +344,8 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
 }
 
 // Factory
-export function createRoomBroadcaster<
-  TDef extends { state: unknown; events: Record<string, unknown> }
->(
-  roomSystem: RoomSystem<TDef['state'], TDef['events']>
+export function createRoomBroadcaster<TDef extends { state: unknown; events: Record<string, unknown> }>(
+  roomSystem: RoomSystem<TDef['state'], TDef['events']>,
 ): RoomBroadcaster<TDef['state'], TDef['events']> {
   return new RoomBroadcaster(roomSystem)
 }

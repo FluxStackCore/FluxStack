@@ -3,9 +3,9 @@
  * Defines the main interfaces and types for the FluxStack framework
  */
 
-import type { FluxStackConfig } from "@core/types"
-import type { Logger } from "@core/utils/logger/index"
-import type { AnyFunction } from "@core/types/api"
+import type { FluxStackConfig } from '@core/types'
+import type { Logger } from '@core/utils/logger/index'
+import type { AnyFunction } from '@core/types/api'
 
 export interface FluxStackFrameworkOptions {
   config?: Partial<FluxStackConfig>

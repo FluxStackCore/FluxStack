@@ -11,19 +11,16 @@ const defaultPluginConfigs = {
     title: 'FluxStack API',
     version: FLUXSTACK_VERSION,
     description: 'API documentation for FluxStack application',
-    path: '/swagger'
+    path: '/swagger',
   },
   staticFiles: {
     publicDir: 'public',
-    uploadsDir: 'uploads'
-  }
+    uploadsDir: 'uploads',
+  },
 }
 
 export const pluginsConfig = defineConfig({
-  enabled: config.array(
-    'FLUXSTACK_PLUGINS_ENABLED',
-    ['logger', 'swagger', 'vite', 'cors', 'static-files']
-  ),
+  enabled: config.array('FLUXSTACK_PLUGINS_ENABLED', ['logger', 'swagger', 'vite', 'cors', 'static-files']),
 
   disabled: config.array('FLUXSTACK_PLUGINS_DISABLED', []),
 
@@ -42,7 +39,7 @@ export const pluginsConfig = defineConfig({
   enforceNpmWhitelist: config.boolean('PLUGINS_ENFORCE_NPM_WHITELIST', true),
   config: {
     type: 'object' as const,
-    default: defaultPluginConfigs
+    default: defaultPluginConfigs,
   },
 
   loggerEnabled: config.boolean('LOGGER_PLUGIN_ENABLED', true),
@@ -50,10 +47,7 @@ export const pluginsConfig = defineConfig({
   swaggerEnabled: config.boolean('SWAGGER_ENABLED', true),
   swaggerTitle: config.string('SWAGGER_TITLE', 'FluxStack API'),
   swaggerVersion: config.string('SWAGGER_VERSION', FLUXSTACK_VERSION),
-  swaggerDescription: config.string(
-    'SWAGGER_DESCRIPTION',
-    'API documentation for FluxStack application'
-  ),
+  swaggerDescription: config.string('SWAGGER_DESCRIPTION', 'API documentation for FluxStack application'),
   swaggerPath: config.string('SWAGGER_PATH', '/swagger'),
 
   swaggerExcludePaths: config.array('SWAGGER_EXCLUDE_PATHS', []),
@@ -78,12 +72,7 @@ export const pluginsConfig = defineConfig({
   staticEnablePublic: config.boolean('STATIC_ENABLE_PUBLIC', true),
 
   viteEnabled: config.boolean('VITE_PLUGIN_ENABLED', true),
-  viteExcludePaths: config.array('VITE_EXCLUDE_PATHS', [
-    '/api',
-    '/swagger',
-    '/ssr-demo',
-    '/ssr'
-  ]),
+  viteExcludePaths: config.array('VITE_EXCLUDE_PATHS', ['/api', '/swagger', '/ssr-demo', '/ssr']),
 
   // SSR (server-side rendering das rotas de página). Off por padrão: ligar
   // troca o SPA vazio do `/` por HTML pré-renderizado + hydration.
@@ -114,8 +103,8 @@ export const pluginsConfig = defineConfig({
   rscCacheEnabled: config.boolean('RSC_CACHE_ENABLED', true),
   // Gera as páginas no `bun run build`. Desligue se o build não alcança o banco.
   rscPrerender: config.boolean('RSC_PRERENDER', true),
-  rscCacheTtl: config.number('RSC_CACHE_TTL', 60),            // segundos (server + s-maxage CDN)
-  rscCacheSwr: config.number('RSC_CACHE_SWR', 60),            // stale-while-revalidate (CDN)
+  rscCacheTtl: config.number('RSC_CACHE_TTL', 60), // segundos (server + s-maxage CDN)
+  rscCacheSwr: config.number('RSC_CACHE_SWR', 60), // stale-while-revalidate (CDN)
   rscCacheMaxEntryBytes: config.number('RSC_CACHE_MAX_ENTRY_BYTES', 1000000),
   rscCacheBrowserMaxAge: config.number('RSC_CACHE_BROWSER_MAX_AGE', 0), // 0 = browser revalida via ETag
 

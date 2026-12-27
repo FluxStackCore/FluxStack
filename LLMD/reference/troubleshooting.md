@@ -29,6 +29,7 @@ bun run build
 ### Problem: Eden Treaty Returns `unknown`
 
 **Symptom:**
+
 ```typescript
 const { data, error } = await api.users.get()
 // data is 'unknown' instead of { users: User[] }
@@ -37,23 +38,26 @@ const { data, error } = await api.users.get()
 **Cause:** Missing response schema in route definition.
 
 **Solution:**
+
 ```typescript
 // Add response schema to route
-export const usersRoutes = new Elysia()
-  .get("/", handler, {
-    response: t.Object({
-      users: t.Array(t.Object({
+export const usersRoutes = new Elysia().get('/', handler, {
+  response: t.Object({
+    users: t.Array(
+      t.Object({
         id: t.Number(),
         name: t.String(),
-        email: t.String()
-      }))
-    })
-  })
+        email: t.String(),
+      }),
+    ),
+  }),
+})
 ```
 
 ### Problem: TypeScript Doesn't See Type Changes
 
 **Solution:**
+
 ```bash
 # 1. Restart TS Server (VS Code)
 Ctrl+Shift+P → "TypeScript: Restart TS Server"
@@ -70,6 +74,7 @@ bun install
 **Symptom:** `Error: EADDRINUSE: address already in use :::3000`
 
 **Solution:**
+
 ```bash
 # Find process (Linux/Mac)
 lsof -i :3000
@@ -86,6 +91,7 @@ PORT=3001 bun run dev
 ### Problem: Hot Reload Not Working
 
 **Solution:**
+
 ```bash
 # Kill all node/bun processes
 pkill -f bun  # Mac/Linux
@@ -102,6 +108,7 @@ bun run dev
 **Cause:** Vite being imported in production mode.
 
 **Solution:**
+
 ```bash
 # Ensure NODE_ENV is set correctly
 export NODE_ENV=development
@@ -117,11 +124,13 @@ bun run dev
 **Note:** In the default setup everything is served from :3000 (same origin). CORS only matters when another origin (e.g. Vite directly on :5173) calls the backend.
 
 **Verify API works:**
+
 ```bash
 curl http://localhost:3000/api/health
 ```
 
 **If CORS config needed** (read by `config/system/server.config.ts`):
+
 ```bash
 # .env
 CORS_ORIGINS=http://localhost:3000,http://localhost:5173
@@ -131,13 +140,14 @@ CORS_CREDENTIALS=false   # with true, only origins from the list are allowed (ne
 ### Problem: 404 Not Found
 
 **Check 1:** Route registration
+
 ```typescript
 // Ensure route is registered in app/server/routes/index.ts
-export const apiRoutes = new Elysia({ prefix: "/api" })
-  .use(usersRoutes)  // ← Must be registered
+export const apiRoutes = new Elysia({ prefix: '/api' }).use(usersRoutes) // ← Must be registered
 ```
 
 **Check 2:** Prefix stacking
+
 ```typescript
 // If usersRoutes has prefix "/users"
 // And apiRoutes has prefix "/api"
@@ -149,17 +159,18 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
 **Symptom:** `Body validation failed`
 
 **Solution:** Verify request matches schema:
+
 ```typescript
 // Route expects:
 body: t.Object({
   name: t.String({ minLength: 2 }),
-  email: t.String({ format: "email" })
+  email: t.String({ format: 'email' }),
 })
 
 // Request must provide:
 await api.users.post({
-  name: "Jo",        // ← At least 2 chars
-  email: "jo@x.com"  // ← Valid email format
+  name: 'Jo', // ← At least 2 chars
+  email: 'jo@x.com', // ← Valid email format
 })
 ```
 
@@ -170,6 +181,7 @@ await api.users.post({
 **Symptom:** `Cannot resolve './../../something'`
 
 **Solution:** Use path aliases:
+
 ```typescript
 // ❌ Wrong
 import { api } from '../../../lib/eden-api'
@@ -181,6 +193,7 @@ import { api } from '@client/src/lib/eden-api'
 ### Problem: Build Type Errors
 
 **Solution:**
+
 ```bash
 # Check types before build
 bunx tsc --noEmit
@@ -193,6 +206,7 @@ bun run build
 ### Problem: Assets Not Loading in Production
 
 **Solution:** Use public/ folder for static assets:
+
 ```typescript
 // ❌ Wrong - bundler might not include
 import logo from '../assets/logo.png'
@@ -206,6 +220,7 @@ import logo from '../assets/logo.png'
 ### Problem: Plugin Not Loading
 
 **Check 1:** The plugin is imported and registered with `.use()` (there is no auto-discovery)
+
 ```typescript
 // app/server/index.ts
 import myPlugin from '../../plugins/my-plugin'
@@ -214,19 +229,23 @@ framework.use(myPlugin)
 ```
 
 **Check 2:** NPM plugins require whitelist
+
 ```bash
 # .env
 PLUGINS_ALLOWED=plugin-name
 ```
 
 **Check 3:** Plugin exports correctly
+
 ```typescript
 // plugins/my-plugin/index.ts
 import type { FluxStack } from '@core/plugins/types'
 
 export default {
   name: 'my-plugin',
-  setup: async (ctx) => { /* ... */ }
+  setup: async (ctx) => {
+    /* ... */
+  },
 } satisfies FluxStack.Plugin
 ```
 
@@ -235,6 +254,7 @@ export default {
 **Symptom:** Log shows `Plugin blocked: not in whitelist`
 
 **Solution:**
+
 ```bash
 # Add to whitelist
 bun run cli plugin:add plugin-name
@@ -248,12 +268,13 @@ PLUGINS_ALLOWED=existing-plugins,new-plugin
 ### Problem: State Not Updating After API Call
 
 **Solution:** Ensure state setter is called:
+
 ```typescript
 const createUser = async (userData) => {
   const { data, error } = await api.users.post(userData)
 
   if (!error && data?.success) {
-    setUsers(prev => [...prev, data.user])  // ← Don't forget!
+    setUsers((prev) => [...prev, data.user]) // ← Don't forget!
   }
 }
 ```
@@ -263,6 +284,7 @@ const createUser = async (userData) => {
 **Cause:** useEffect without dependency array.
 
 **Solution:**
+
 ```typescript
 // ❌ Wrong - runs every render
 useEffect(() => {
@@ -280,6 +302,7 @@ useEffect(() => {
 **Symptom:** `Can't perform state update on unmounted component`
 
 **Solution:** Add cleanup:
+
 ```typescript
 useEffect(() => {
   let mounted = true
@@ -292,7 +315,9 @@ useEffect(() => {
   }
 
   loadData()
-  return () => { mounted = false }
+  return () => {
+    mounted = false
+  }
 }, [])
 ```
 
@@ -301,11 +326,13 @@ useEffect(() => {
 ### Problem: Container Won't Start
 
 **Check logs:**
+
 ```bash
 docker logs <container-id>
 ```
 
 **Common causes:**
+
 1. Missing env vars → Check docker-compose.yml
 2. Port conflict → Change exposed ports
 3. Build failure → Rebuild image
@@ -313,6 +340,7 @@ docker logs <container-id>
 ### Problem: Docker Build Fails
 
 **Check .dockerignore doesn't exclude:**
+
 - `package.json`
 - `bun.lockb`
 - `tsconfig.json`
@@ -322,6 +350,7 @@ docker logs <container-id>
 ### Problem: Tests Can't Find Module
 
 **Solution:** Ensure test config matches main tsconfig paths:
+
 ```typescript
 // vitest.config.ts
 export default defineConfig({
@@ -329,15 +358,16 @@ export default defineConfig({
     alias: {
       '@client': './app/client/src',
       '@server': './app/server',
-      '@shared': './app/shared'
-    }
-  }
+      '@shared': './app/shared',
+    },
+  },
 })
 ```
 
 ### Problem: Mocks Not Applied
 
 **Solution:** Import order matters:
+
 ```typescript
 // ✅ Correct order
 import { vi } from 'vitest'

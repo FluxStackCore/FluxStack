@@ -62,9 +62,7 @@ export function buildCorsHeaders(req: CorsRequestInfo, cors: CorsSettings): Reco
 
   if (isPreflight(req)) {
     const methods = cors.methods ?? []
-    headers['Access-Control-Allow-Methods'] = methods.length > 0
-      ? methods.join(', ')
-      : String(req.requestMethod)
+    headers['Access-Control-Allow-Methods'] = methods.length > 0 ? methods.join(', ') : String(req.requestMethod)
     const allowHeaders = cors.headers ?? []
     if (allowHeaders.length > 0) {
       headers['Access-Control-Allow-Headers'] = allowHeaders.join(', ')

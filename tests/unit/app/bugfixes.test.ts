@@ -2,7 +2,7 @@
  * Tests for the 6 bug fixes
  */
 import '../../../tests/unit/app/auth/setup'
-import { describe, it, expect, beforeEach, } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { AuthManager } from '@app/server/auth/AuthManager'
 import { InMemoryUserProvider } from '@app/server/auth/providers/InMemoryProvider'
 import { SessionManager } from '@app/server/auth/sessions/SessionManager'
@@ -30,7 +30,7 @@ describe('Bug 1: AuthManager.getProvider() public method', () => {
           memory: { driver: 'memory' },
         },
       },
-      sessions
+      sessions,
     )
     manager.registerProvider('memory', provider)
   })
@@ -63,10 +63,7 @@ describe('Bug 2: LiveRoomChat listener cleanup on destroy', () => {
   // to prevent partial listener leaks on error.
   it('should have cleanup patterns verified by code review', async () => {
     const { readFileSync } = await import('fs')
-    const source = readFileSync(
-      'app/server/live/LiveRoomChat.ts',
-      'utf-8'
-    )
+    const source = readFileSync('app/server/live/LiveRoomChat.ts', 'utf-8')
 
     // Verify constructor has try/catch around listener registration
     expect(source).toContain('} catch (error) {')
@@ -106,7 +103,7 @@ describe('Bug 3: Guards cache size limit', () => {
           memory: { driver: 'memory' },
         },
       },
-      sessions
+      sessions,
     )
     manager.registerProvider('memory', provider)
   })
@@ -167,8 +164,9 @@ describe('Bug 5: Auth error classification', () => {
   })
 
   it('should classify errors correctly', async () => {
-    const { classifyAuthError, AuthValidationError, AuthServerError, AuthenticationError } =
-      await import('@app/server/auth/errors')
+    const { classifyAuthError, AuthValidationError, AuthServerError, AuthenticationError } = await import(
+      '@app/server/auth/errors'
+    )
 
     // Validation error
     const v = classifyAuthError(new AuthValidationError('bad input', 'email'))

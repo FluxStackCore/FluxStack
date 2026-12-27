@@ -7,7 +7,7 @@ export function ApiTestPage({
   isLoading,
   onHealth,
   onGetUsers,
-  onCreateUser
+  onCreateUser,
 }: {
   apiResponse: string
   isLoading: boolean
@@ -71,9 +71,15 @@ export function ApiTestPage({
       <div className="mt-6 sm:mt-8 bg-white/5 border border-white/10 rounded-xl p-4 sm:p-6">
         <h3 className="text-lg font-semibold text-white mb-3">How it works</h3>
         <div className="text-gray-400 text-sm space-y-2">
-          <p>OK <code className="text-theme">api.health.get()</code> - Full type inference from server</p>
-          <p>OK <code className="text-theme">api.users.post({'{ name, email }'})</code> - Request body is typed</p>
-          <p>OK <code className="text-theme">{'{ data, error }'}</code> - Response is typed automatically</p>
+          <p>
+            OK <code className="text-theme">api.health.get()</code> - Full type inference from server
+          </p>
+          <p>
+            OK <code className="text-theme">api.users.post({'{ name, email }'})</code> - Request body is typed
+          </p>
+          <p>
+            OK <code className="text-theme">{'{ data, error }'}</code> - Response is typed automatically
+          </p>
         </div>
       </div>
     </div>
@@ -86,7 +92,7 @@ function ActionCard({
   subtitle,
   onClick,
   disabled,
-  className
+  className,
 }: {
   icon: ReactNode
   title: string

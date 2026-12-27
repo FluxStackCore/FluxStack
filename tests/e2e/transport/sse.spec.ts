@@ -1,5 +1,10 @@
 import { test, expect } from '../fixtures'
-import { recordLiveTraffic, openCounterAndIncrement, assertRealtimeBetweenClients, assertReconnectsAfterOffline } from './helpers'
+import {
+  recordLiveTraffic,
+  openCounterAndIncrement,
+  assertRealtimeBetweenClients,
+  assertReconnectsAfterOffline,
+} from './helpers'
 
 // Servidor padrão (:3000): cliente VITE_LIVE_TRANSPORT=sse (cadeia sse→http),
 // servidor com SSE e HTTP ligados. O esperado é ficar no SSE.

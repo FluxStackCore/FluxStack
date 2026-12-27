@@ -3,19 +3,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claimsAction, isSameOrigin, serveAction, type ActionGateOptions } from '@core/plugins/built-in/rsc/action-gate'
 import { ACTION_HEADER } from '@core/utils/rsc-action'
 
-const opts = (over: Partial<ActionGateOptions> = {}): ActionGateOptions =>
-  ({ maxBodyBytes: 100, trustProxy: false, allowedOrigins: [], ...over })
+const opts = (over: Partial<ActionGateOptions> = {}): ActionGateOptions => ({
+  maxBodyBytes: 100,
+  trustProxy: false,
+  allowedOrigins: [],
+  ...over,
+})
 
 const SITE = { host: 'app.com', origin: 'https://app.com' }
 function post(headers: Record<string, string> = {}, body: BodyInit = '[]') {
   return new Request('http://interno/blog.rsc', {
-    method: 'POST', body, headers: { ...SITE, 'content-type': 'text/plain;charset=UTF-8', [ACTION_HEADER]: 'x#y', ...headers },
+    method: 'POST',
+    body,
+    headers: { ...SITE, 'content-type': 'text/plain;charset=UTF-8', [ACTION_HEADER]: 'x#y', ...headers },
     ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
   } as RequestInit)
 }
 const ok = () => vi.fn(async (request: Request) => new Response(await request.text()))
 
-afterEach(() => { vi.restoreAllMocks() })
+afterEach(() => {
+  vi.restoreAllMocks()
+})
 
 describe('origem', () => {
   const check = (headers: Record<string, string>, over?: Partial<ActionGateOptions>) =>
@@ -56,9 +64,12 @@ describe('origem', () => {
 
 describe('serveAction', () => {
   it('entrega o corpo inteiro e nunca deixa a resposta ir para um cache', async () => {
-    const run = vi.fn(async (request: Request) => new Response(await request.text(), {
-      headers: { 'Cache-Control': 'public, max-age=60', 'x-rsc-cache-tags': 'posts' },
-    }))
+    const run = vi.fn(
+      async (request: Request) =>
+        new Response(await request.text(), {
+          headers: { 'Cache-Control': 'public, max-age=60', 'x-rsc-cache-tags': 'posts' },
+        }),
+    )
     const response = await serveAction(post({}, '["oi"]'), run, opts())
     expect(await response.text()).toBe('["oi"]')
     expect(response.headers.get('cache-control')).toBe('private, no-store')
@@ -75,17 +86,22 @@ describe('serveAction', () => {
     expect(pull).not.toHaveBeenCalled()
   })
 
-  it.each(['application/json', 'application/x-www-form-urlencoded', 'text/html', 'text/plainx', ''])('tipo %s: 415', async (type) => {
-    const run = ok()
-    expect((await serveAction(post({ 'content-type': type }), run, opts())).status).toBe(415)
-    expect(run).not.toHaveBeenCalled()
-  })
+  it.each(['application/json', 'application/x-www-form-urlencoded', 'text/html', 'text/plainx', ''])(
+    'tipo %s: 415',
+    async (type) => {
+      const run = ok()
+      expect((await serveAction(post({ 'content-type': type }), run, opts())).status).toBe(415)
+      expect(run).not.toHaveBeenCalled()
+    },
+  )
 
   it('tamanho declarado acima do limite: 413 sem ler nada', async () => {
     const pull = vi.fn()
     const run = ok()
     const response = await serveAction(
-      post({ 'content-length': '101' }, new ReadableStream({ pull }, { highWaterMark: 0 })), run, opts(),
+      post({ 'content-length': '101' }, new ReadableStream({ pull }, { highWaterMark: 0 })),
+      run,
+      opts(),
     )
     expect(response.status).toBe(413)
     expect(pull).not.toHaveBeenCalled()
@@ -95,9 +111,16 @@ describe('serveAction', () => {
     let sent = 0
     const cancel = vi.fn()
     const run = ok()
-    const endless = new ReadableStream<Uint8Array>({
-      pull(controller) { sent += 40; controller.enqueue(new Uint8Array(40)) }, cancel,
-    }, { highWaterMark: 0 })
+    const endless = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          sent += 40
+          controller.enqueue(new Uint8Array(40))
+        },
+        cancel,
+      },
+      { highWaterMark: 0 },
+    )
     const response = await serveAction(post({}, endless), run, opts())
     expect(response.status).toBe(413)
     expect(sent).toBeLessThanOrEqual(160)
@@ -106,7 +129,13 @@ describe('serveAction', () => {
 
   it('falha inesperada: 500 sem detalhes', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const response = await serveAction(post(), async () => { throw new Error('senha=123') }, opts())
+    const response = await serveAction(
+      post(),
+      async () => {
+        throw new Error('senha=123')
+      },
+      opts(),
+    )
     expect(response.status).toBe(500)
     expect(await response.text()).not.toContain('123')
     expect(response.headers.get('cache-control')).toBe('private, no-store')

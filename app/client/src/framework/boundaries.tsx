@@ -63,7 +63,11 @@ function toError(error: unknown): ErrorPageProps['error'] {
   return Object.assign(new Error(message ?? String(error)), digest ? { digest } : {})
 }
 
-export function ErrorBoundary({ ErrorPage, serverError, children }: {
+export function ErrorBoundary({
+  ErrorPage,
+  serverError,
+  children,
+}: {
   ErrorPage: ComponentType<ErrorPageProps>
   serverError?: ServerError
   children?: ReactNode
@@ -80,7 +84,11 @@ export function ErrorBoundary({ ErrorPage, serverError, children }: {
 }
 
 export function NotFoundBoundary({ fallback, children }: { fallback: ReactNode; children?: ReactNode }) {
-  return <Catch handles={isNotFound} render={() => fallback}>{children}</Catch>
+  return (
+    <Catch handles={isNotFound} render={() => fallback}>
+      {children}
+    </Catch>
+  )
 }
 
 function GoTo({ url, children }: { url: string; children?: ReactNode }) {

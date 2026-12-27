@@ -32,7 +32,7 @@ describe('MemoryCacheDriver', () => {
       await cache.set('expiring', 'value', 0.1) // 100ms TTL
       expect(await cache.get('expiring')).toBe('value')
 
-      await new Promise(resolve => setTimeout(resolve, 150))
+      await new Promise((resolve) => setTimeout(resolve, 150))
       expect(await cache.get('expiring')).toBeNull()
     })
 
@@ -133,7 +133,7 @@ describe('MemoryCacheDriver', () => {
       await cache.set('alive', 'value', 9999)
       await cache.set('dead', 'value', 0.05) // 50ms
 
-      await new Promise(resolve => setTimeout(resolve, 100))
+      await new Promise((resolve) => setTimeout(resolve, 100))
       await cache.gc()
 
       expect(await cache.get('alive')).toBe('value')

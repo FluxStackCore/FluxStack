@@ -8,9 +8,5 @@
     "noImplicitThis": true,
     "exactOptionalPropertyTypes": true
   },
-  "include": [
-    "app/server/routes/**/*",
-    "app/server/controllers/**/*",
-    "app/shared/types/**/*"
-  ]
+  "include": ["app/server/routes/**/*", "app/server/controllers/**/*", "app/shared/types/**/*"]
 }

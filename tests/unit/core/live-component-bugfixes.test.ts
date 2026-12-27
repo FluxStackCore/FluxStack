@@ -24,7 +24,7 @@ import type { GenericWebSocket as FluxStackWebSocket } from '@fluxstack/live'
 const EMIT_OVERRIDE_KEY = Symbol.for('fluxstack:emitOverride')
 
 /** Flush pending queueMicrotask callbacks (WsSendBatcher) */
-const flush = () => new Promise<void>(r => queueMicrotask(r))
+const flush = () => new Promise<void>((r) => queueMicrotask(r))
 
 // Set up DI context for LiveComponent
 const testRoomEvents = new RoomEventBus()
@@ -44,10 +44,10 @@ function createMockWs(connectionId = 'test-conn'): FluxStackWebSocket {
       connectionId,
       components: new Map(),
       subscriptions: new Set(),
-      connectedAt: new Date()
+      connectedAt: new Date(),
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -186,7 +186,7 @@ describe('🐛 Bug #1: onAction cancellation should NOT emit ERROR to client', (
     // BUG: The cancellation currently emits an ERROR message to the client
     // revealing internal server logic ("cancelled by onAction hook")
     const messages = getAllSentMessages(ws)
-    const errorMessages = messages.filter(m => m.type === 'ERROR')
+    const errorMessages = messages.filter((m) => m.type === 'ERROR')
 
     // After fix: no ERROR should be emitted for cancelled actions
     expect(errorMessages).toHaveLength(0)
@@ -227,7 +227,7 @@ describe('🐛 Bug #2: setState should skip emit when values are unchanged', () 
 
     // BUG: Currently emits STATE_DELTA even though nothing changed
     const messages = getAllSentMessages(ws)
-    const deltaMessages = messages.filter(m => m.type === 'STATE_DELTA')
+    const deltaMessages = messages.filter((m) => m.type === 'STATE_DELTA')
 
     // After fix: no delta should be emitted for unchanged values
     expect(deltaMessages).toHaveLength(0)
@@ -251,7 +251,7 @@ describe('🐛 Bug #2: setState should skip emit when values are unchanged', () 
     await flush()
 
     const messages = getAllSentMessages(ws)
-    const deltaMessages = messages.filter(m => m.type === 'STATE_DELTA')
+    const deltaMessages = messages.filter((m) => m.type === 'STATE_DELTA')
 
     expect(deltaMessages).toHaveLength(1)
     // Only the changed key should be in the delta
@@ -265,7 +265,7 @@ describe('🐛 Bug #2: setState should skip emit when values are unchanged', () 
     component.state.count = 0 // Same value
 
     const messages = getAllSentMessages(ws)
-    const deltaMessages = messages.filter(m => m.type === 'STATE_DELTA')
+    const deltaMessages = messages.filter((m) => m.type === 'STATE_DELTA')
     expect(deltaMessages).toHaveLength(0)
   })
 })
@@ -295,8 +295,8 @@ describe('🐛 Bug #3: onStateChange errors should be logged, not silently swall
     // BUG: Currently the error is silently swallowed with empty catch {}
     // After fix: should log the error
     expect(consoleErrorSpy).toHaveBeenCalled()
-    const errorCall = consoleErrorSpy.mock.calls.find(call =>
-      typeof call[0] === 'string' && call[0].includes('onStateChange')
+    const errorCall = consoleErrorSpy.mock.calls.find(
+      (call) => typeof call[0] === 'string' && call[0].includes('onStateChange'),
     )
     expect(errorCall).toBeDefined()
   })
@@ -309,8 +309,8 @@ describe('🐛 Bug #3: onStateChange errors should be logged, not silently swall
     // BUG: Currently the error is silently swallowed with empty catch {}
     // After fix: should log the error
     expect(consoleErrorSpy).toHaveBeenCalled()
-    const errorCall = consoleErrorSpy.mock.calls.find(call =>
-      typeof call[0] === 'string' && call[0].includes('onStateChange')
+    const errorCall = consoleErrorSpy.mock.calls.find(
+      (call) => typeof call[0] === 'string' && call[0].includes('onStateChange'),
     )
     expect(errorCall).toBeDefined()
   })
@@ -362,11 +362,13 @@ describe('🐛 Bug #4: Singleton broadcast should include userId and room metada
         timestamp: Date.now(),
         // These MUST be present — the fix ensures ComponentRegistry includes them
         userId: component.userId,
-        room: component.room
+        room: component.room,
       }
       const serialized = JSON.stringify(message)
       for (const [, connWs] of connections) {
-        try { connWs.send(serialized) } catch {}
+        try {
+          connWs.send(serialized)
+        } catch {}
       }
     }
 
@@ -446,14 +448,13 @@ describe('🐛 Bug #6: onAction that throws should propagate error correctly', (
     await flush()
 
     // onAction throws — this should propagate as an error, not crash
-    await expect(component.executeAction('doSomething', {}))
-      .rejects.toThrow('Pre-validation failed: invalid token')
+    await expect(component.executeAction('doSomething', {})).rejects.toThrow('Pre-validation failed: invalid token')
     await flush()
 
     // v0.3.0: Error is propagated via reject, not via ws ERROR message.
     // If an ERROR message IS sent, it should not reveal "onAction hook" details.
     const messages = getAllSentMessages(ws)
-    const errorMsg = messages.find(m => m.type === 'ERROR')
+    const errorMsg = messages.find((m) => m.type === 'ERROR')
     if (errorMsg) {
       expect(errorMsg.payload.error).not.toContain('onAction')
     }
@@ -479,7 +480,7 @@ describe('setState with function updater should also skip unchanged values', () 
     component.setState((prev) => ({ count: prev.count })) // Returns same count
 
     const messages = getAllSentMessages(ws)
-    const deltaMessages = messages.filter(m => m.type === 'STATE_DELTA')
+    const deltaMessages = messages.filter((m) => m.type === 'STATE_DELTA')
 
     expect(deltaMessages).toHaveLength(0)
     expect(component.stateChangeLog).toHaveLength(0)
@@ -494,15 +495,13 @@ describe('New lifecycle hooks (onClientJoin/onClientLeave) should be blocked fro
     const ws = createMockWs()
     const component = new SingletonDashboard({}, ws)
 
-    await expect(component.executeAction('onClientJoin', { connectionId: 'fake' }))
-      .rejects.toThrow("is not callable")
+    await expect(component.executeAction('onClientJoin', { connectionId: 'fake' })).rejects.toThrow('is not callable')
   })
 
   it('should block onClientLeave from being called remotely', async () => {
     const ws = createMockWs()
     const component = new SingletonDashboard({}, ws)
 
-    await expect(component.executeAction('onClientLeave', { connectionId: 'fake' }))
-      .rejects.toThrow("is not callable")
+    await expect(component.executeAction('onClientLeave', { connectionId: 'fake' })).rejects.toThrow('is not callable')
   })
 })

@@ -37,7 +37,10 @@ describe('buildCorsHeaders', () => {
   })
 
   it('lista vazia + credentials=false → "*"', () => {
-    const h = buildCorsHeaders({ origin: 'https://x.example', method: 'GET' }, { ...base, origins: [], credentials: false })
+    const h = buildCorsHeaders(
+      { origin: 'https://x.example', method: 'GET' },
+      { ...base, origins: [], credentials: false },
+    )
     expect(h['Access-Control-Allow-Origin']).toBe('*')
     expect(h['Access-Control-Allow-Credentials']).toBeUndefined()
   })
@@ -49,9 +52,14 @@ describe('buildCorsHeaders', () => {
   })
 
   it('preflight: métodos/headers/max-age só no OPTIONS com Access-Control-Request-Method', () => {
-    const pre = buildCorsHeaders({
-      origin: 'https://app.example.com', method: 'OPTIONS', requestMethod: 'POST',
-    }, base)
+    const pre = buildCorsHeaders(
+      {
+        origin: 'https://app.example.com',
+        method: 'OPTIONS',
+        requestMethod: 'POST',
+      },
+      base,
+    )
     expect(pre['Access-Control-Allow-Methods']).toBe('GET, POST')
     expect(pre['Access-Control-Allow-Headers']).toBe('Content-Type, Authorization')
     expect(pre['Access-Control-Max-Age']).toBe('600')
@@ -61,9 +69,15 @@ describe('buildCorsHeaders', () => {
   })
 
   it('preflight com lista de headers vazia ecoa Access-Control-Request-Headers', () => {
-    const pre = buildCorsHeaders({
-      origin: 'https://app.example.com', method: 'OPTIONS', requestMethod: 'PUT', requestHeaders: 'x-custom',
-    }, { ...base, headers: [] })
+    const pre = buildCorsHeaders(
+      {
+        origin: 'https://app.example.com',
+        method: 'OPTIONS',
+        requestMethod: 'PUT',
+        requestHeaders: 'x-custom',
+      },
+      { ...base, headers: [] },
+    )
     expect(pre['Access-Control-Allow-Headers']).toBe('x-custom')
   })
 })
@@ -71,7 +85,7 @@ describe('buildCorsHeaders', () => {
 describe('FluxStackFramework CORS + security headers (integração)', () => {
   let FluxStackFramework: typeof import('@core/framework/server').FluxStackFramework
   beforeAll(async () => {
-    ({ FluxStackFramework } = await import('@core/framework/server'))
+    ;({ FluxStackFramework } = await import('@core/framework/server'))
   }, 60_000)
 
   function make() {
@@ -85,17 +99,21 @@ describe('FluxStackFramework CORS + security headers (integração)', () => {
   it('reflete Origin permitido numa rota normal', async () => {
     const app = make().getApp()
     app.get('/cors-probe', () => ({ ok: true }))
-    const r = await app.handle(new Request('http://localhost/cors-probe', { headers: { Origin: 'https://app.example.com' } }))
+    const r = await app.handle(
+      new Request('http://localhost/cors-probe', { headers: { Origin: 'https://app.example.com' } }),
+    )
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example.com')
     expect(r.headers.get('Vary')).toContain('Origin')
   })
 
   it('preflight OPTIONS responde 204 com os headers de preflight', async () => {
     const app = make().getApp()
-    const r = await app.handle(new Request('http://localhost/api/users', {
-      method: 'OPTIONS',
-      headers: { Origin: 'https://app.example.com', 'Access-Control-Request-Method': 'POST' },
-    }))
+    const r = await app.handle(
+      new Request('http://localhost/api/users', {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://app.example.com', 'Access-Control-Request-Method': 'POST' },
+      }),
+    )
     expect(r.status).toBe(204)
     expect(r.headers.get('Access-Control-Allow-Origin')).toBe('https://app.example.com')
     expect(r.headers.get('Access-Control-Allow-Methods')).toBe('GET, POST')
@@ -103,10 +121,12 @@ describe('FluxStackFramework CORS + security headers (integração)', () => {
 
   it('preflight de origem não permitida não recebe ACAO', async () => {
     const app = make().getApp()
-    const r = await app.handle(new Request('http://localhost/api/users', {
-      method: 'OPTIONS',
-      headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' },
-    }))
+    const r = await app.handle(
+      new Request('http://localhost/api/users', {
+        method: 'OPTIONS',
+        headers: { Origin: 'https://evil.example', 'Access-Control-Request-Method': 'POST' },
+      }),
+    )
     expect(r.headers.get('Access-Control-Allow-Origin')).toBeNull()
   })
 

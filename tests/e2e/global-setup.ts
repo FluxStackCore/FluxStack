@@ -24,7 +24,9 @@ export default async function globalSetup(config: FullConfig) {
           await page
             .locator('[data-ws-keepalive]')
             .waitFor({ state: 'attached', timeout: 120_000 })
-            .catch(() => { /* aquecimento é best-effort; o teste acusa se falhar */ })
+            .catch(() => {
+              /* aquecimento é best-effort; o teste acusa se falhar */
+            })
         }
         await context.close()
       }),

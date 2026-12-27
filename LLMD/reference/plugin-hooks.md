@@ -53,15 +53,15 @@ onBeforeBuild → onBuild → onBuildAsset (per asset) → onBuildComplete
 
 ## Lifecycle Hooks
 
-| Hook | Context | When Called | Use Case |
-|------|---------|-------------|----------|
-| `setup` | `PluginContext` | After plugin load, before server | Initialize plugin, register Elysia plugins |
-| `onConfigLoad` | `ConfigLoadContext` | Config loaded | Validate/modify configuration |
-| `onBeforeServerStart` | `PluginContext` | Before server.listen() | Pre-flight checks, connections |
-| `onServerStart` | `PluginContext` | Server starting | Register routes, middleware |
-| `onAfterServerStart` | `PluginContext` | Server fully started | Log ready status, health checks |
-| `onBeforeServerStop` | `PluginContext` | Before shutdown | Start graceful shutdown |
-| `onServerStop` | `PluginContext` | Server stopped | Cleanup connections, resources |
+| Hook                  | Context             | When Called                      | Use Case                                   |
+| --------------------- | ------------------- | -------------------------------- | ------------------------------------------ |
+| `setup`               | `PluginContext`     | After plugin load, before server | Initialize plugin, register Elysia plugins |
+| `onConfigLoad`        | `ConfigLoadContext` | Config loaded                    | Validate/modify configuration              |
+| `onBeforeServerStart` | `PluginContext`     | Before server.listen()           | Pre-flight checks, connections             |
+| `onServerStart`       | `PluginContext`     | Server starting                  | Register routes, middleware                |
+| `onAfterServerStart`  | `PluginContext`     | Server fully started             | Log ready status, health checks            |
+| `onBeforeServerStop`  | `PluginContext`     | Before shutdown                  | Start graceful shutdown                    |
+| `onServerStop`        | `PluginContext`     | Server stopped                   | Cleanup connections, resources             |
 
 ### Context Types
 
@@ -69,10 +69,10 @@ onBeforeBuild → onBuild → onBuildAsset (per asset) → onBuildComplete
 interface PluginContext {
   config: FluxStackConfig
   logger: Logger
-  app: unknown  // The Elysia app instance (narrow it with getElysiaApp(context))
+  app: unknown // The Elysia app instance (narrow it with getElysiaApp(context))
   utils: PluginUtils
   registry?: unknown
-  clientHooks: PluginClientHooksAPI  // Inject client-side JS
+  clientHooks: PluginClientHooksAPI // Inject client-side JS
 }
 
 interface ConfigLoadContext {
@@ -101,22 +101,22 @@ const myPlugin: FluxStack.Plugin = {
 
   onAfterServerStart: ({ config, logger }) => {
     logger.info(`Server running on port ${config.server.port}`)
-  }
+  },
 }
 ```
 
 ## Request Pipeline Hooks
 
-| Hook | Context | When Called | Use Case |
-|------|---------|-------------|----------|
-| `onRequest` | `RequestContext` | Request received | Logging, rate limiting, auth check |
-| `onRequestValidation` | `ValidationContext` | After validation | Custom validation, error formatting |
-| `onBeforeRoute` | `RequestContext` | Before handler | Modify request, inject data |
-| `onAfterRoute` | `RouteContext` | After handler | Logging, metrics |
-| `onBeforeResponse` | `ResponseContext` | Before sending | Modify response, add headers |
-| `onResponseTransform` | `TransformContext` | Transform response | Compression, encryption |
-| `onResponse` | `ResponseContext` | Response sent | Access logs, analytics |
-| `onError` | `ErrorContext` | On any error | Error logging, custom responses |
+| Hook                  | Context             | When Called        | Use Case                            |
+| --------------------- | ------------------- | ------------------ | ----------------------------------- |
+| `onRequest`           | `RequestContext`    | Request received   | Logging, rate limiting, auth check  |
+| `onRequestValidation` | `ValidationContext` | After validation   | Custom validation, error formatting |
+| `onBeforeRoute`       | `RequestContext`    | Before handler     | Modify request, inject data         |
+| `onAfterRoute`        | `RouteContext`      | After handler      | Logging, metrics                    |
+| `onBeforeResponse`    | `ResponseContext`   | Before sending     | Modify response, add headers        |
+| `onResponseTransform` | `TransformContext`  | Transform response | Compression, encryption             |
+| `onResponse`          | `ResponseContext`   | Response sent      | Access logs, analytics              |
+| `onError`             | `ErrorContext`      | On any error       | Error logging, custom responses     |
 
 ### Context Types
 
@@ -128,8 +128,8 @@ interface RequestContext {
   headers: Record<string, string>
   query: Record<string, string>
   params: Record<string, string>
-  body?: unknown                       // Only filled if a plugin declares requestBody: true
-  readBody?: () => Promise<unknown>    // Reads the JSON body on demand
+  body?: unknown // Only filled if a plugin declares requestBody: true
+  readBody?: () => Promise<unknown> // Reads the JSON body on demand
   user?: unknown
   startTime: number
   handled?: boolean
@@ -185,19 +185,19 @@ const authPlugin: FluxStack.Plugin = {
 
   onError: ({ error, path, method }) => {
     console.error(`${method} ${path} failed: ${error.message}`)
-  }
+  },
 }
 ```
 
 ## Build Pipeline Hooks
 
-| Hook | Context | When Called | Use Case |
-|------|---------|-------------|----------|
-| `onBeforeBuild` | `BuildContext` | Before build starts | Setup, validation |
-| `onBuild` | `BuildContext` | Build in progress | Custom build steps |
-| `onBuildAsset` | `BuildAssetContext` | Per asset processed | Transform, optimize assets |
-| `onBuildComplete` | `BuildContext` | Build finished | Post-processing, notifications |
-| `onBuildError` | `BuildErrorContext` | Build failed | Error reporting |
+| Hook              | Context             | When Called         | Use Case                       |
+| ----------------- | ------------------- | ------------------- | ------------------------------ |
+| `onBeforeBuild`   | `BuildContext`      | Before build starts | Setup, validation              |
+| `onBuild`         | `BuildContext`      | Build in progress   | Custom build steps             |
+| `onBuildAsset`    | `BuildAssetContext` | Per asset processed | Transform, optimize assets     |
+| `onBuildComplete` | `BuildContext`      | Build finished      | Post-processing, notifications |
+| `onBuildError`    | `BuildErrorContext` | Build failed        | Error reporting                |
 
 ### Context Types
 
@@ -238,17 +238,17 @@ const optimizerPlugin: FluxStack.Plugin = {
 
   onBuildComplete: ({ outDir, mode }) => {
     console.log(`Build complete: ${outDir} (${mode})`)
-  }
+  },
 }
 ```
 
 ## Plugin System Hooks
 
-| Hook | Context | When Called | Use Case |
-|------|---------|-------------|----------|
-| `onPluginRegister` | `PluginEventContext` | Plugin registered | Log, notify |
-| `onPluginUnregister` | `PluginEventContext` | Plugin removed | Cleanup |
-| `onPluginError` | `PluginEventContext & { error }` | Plugin error | Error handling |
+| Hook                 | Context                          | When Called       | Use Case       |
+| -------------------- | -------------------------------- | ----------------- | -------------- |
+| `onPluginRegister`   | `PluginEventContext`             | Plugin registered | Log, notify    |
+| `onPluginUnregister` | `PluginEventContext`             | Plugin removed    | Cleanup        |
+| `onPluginError`      | `PluginEventContext & { error }` | Plugin error      | Error handling |
 
 ### Context Types
 
@@ -298,7 +298,7 @@ const metricsPlugin: FluxStack.Plugin = {
     if (isProduction) {
       sendMetric('request_duration', duration)
     }
-  }
+  },
 }
 ```
 
@@ -313,27 +313,27 @@ import type { FluxStack } from '@core/plugins/types'
 
 const plugin: FluxStack.Plugin = {
   name: 'high-priority-plugin',
-  priority: 'high',  // or numeric: 750 (higher = earlier)
+  priority: 'high', // or numeric: 750 (higher = earlier)
   // ...
 }
 ```
 
-| Priority | Numeric | Order |
-|----------|---------|-------|
-| `highest` | 1000 | First |
-| `high` | 750 | Second |
-| `normal` | 500 | Default |
-| `low` | 250 | Fourth |
-| `lowest` | 0 | Last |
+| Priority  | Numeric | Order   |
+| --------- | ------- | ------- |
+| `highest` | 1000    | First   |
+| `high`    | 750     | Second  |
+| `normal`  | 500     | Default |
+| `low`     | 250     | Fourth  |
+| `lowest`  | 0       | Last    |
 
 ## Hook Execution Options
 
 ```typescript
 interface HookExecutionOptions {
-  timeout?: number      // Max execution time (ms)
-  parallel?: boolean    // Run hooks in parallel
+  timeout?: number // Max execution time (ms)
+  parallel?: boolean // Run hooks in parallel
   stopOnError?: boolean // Stop chain on error
-  retries?: number      // Retry on failure
+  retries?: number // Retry on failure
 }
 ```
 
@@ -358,7 +358,7 @@ export const analyticsPlugin: FluxStack.Plugin = {
 
   onError: ({ error, path }) => {
     trackError({ error: error.message, path })
-  }
+  },
 }
 ```
 

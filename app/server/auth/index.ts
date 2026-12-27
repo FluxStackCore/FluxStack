@@ -130,7 +130,7 @@ export function initAuth(): AuthInstances {
         },
       },
     },
-    sessionManager
+    sessionManager,
   )
 
   // 5. Registrar InMemoryProvider como default
@@ -140,7 +140,10 @@ export function initAuth(): AuthInstances {
   // 6. Conectar middleware
   setAuthManagerForMiddleware(authManager)
 
-  if (process.env.NODE_ENV !== 'production') console.log(`🔐 Auth system initialized (guard: ${authConfig.defaults.guard}, hash: ${authConfig.passwords.hashAlgorithm})`)
+  if (process.env.NODE_ENV !== 'production')
+    console.log(
+      `🔐 Auth system initialized (guard: ${authConfig.defaults.guard}, hash: ${authConfig.passwords.hashAlgorithm})`,
+    )
 
   return Object.assign(instances, { authManager, rateLimiter, sessionManager })
 }

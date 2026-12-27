@@ -1,6 +1,6 @@
 // 🔥 FluxStack Room System - Pub/Sub tipado para comunicação entre componentes
 
-import { logger } from "@core/utils/logger"
+import { logger } from '@core/utils/logger'
 
 // Handlers tipados por evento são armazenados como EventHandler<unknown> (o
 // payload é despachado pelo nome do evento, que casa com o tipo em `on()`).
@@ -15,7 +15,7 @@ export type SystemEvents<TState> = {
   '$sub:leave': { subscriberId: string; event: string; count: number }
   '$state:change': { path?: string; oldValue: unknown; newValue: unknown }
   '$state:reset': { oldState: TState; newState: TState }
-  '$error': { error: Error; context: string }
+  $error: { error: Error; context: string }
 }
 
 // Combina eventos do usuário + sistema
@@ -42,11 +42,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
   // Callback para notificar o sistema global
   private onSystemEvent?: ((event: string, data: unknown) => void) | undefined
 
-  constructor(
-    id: string,
-    initialState: TState,
-    onSystemEvent?: (event: string, data: unknown) => void
-  ) {
+  constructor(id: string, initialState: TState, onSystemEvent?: (event: string, data: unknown) => void) {
     this.id = id
     this.createdAt = Date.now()
     this._state = structuredClone(initialState)
@@ -72,7 +68,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
         this.emitSystem('$state:change', {
           path: key as string,
           oldValue: oldState[key],
-          newValue: partial[key]
+          newValue: partial[key],
         })
       }
     }
@@ -98,7 +94,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
 
   on<K extends keyof AllEvents<TState, TEvents>>(
     event: K,
-    handler: EventHandler<AllEvents<TState, TEvents>[K]>
+    handler: EventHandler<AllEvents<TState, TEvents>[K]>,
   ): Unsubscribe {
     this.checkDestroyed()
 
@@ -113,7 +109,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
     const subscription: Subscription = {
       id: subId,
       event: eventKey,
-      handler: handler as EventHandler
+      handler: handler as EventHandler,
     }
 
     this.subscriptions.get(eventKey)!.add(subscription)
@@ -125,7 +121,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
       this.emitSystem('$sub:join', {
         subscriberId: subId,
         event: eventKey,
-        count
+        count,
       })
     }
 
@@ -140,7 +136,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
           this.emitSystem('$sub:leave', {
             subscriberId: subId,
             event: eventKey,
-            count: newCount
+            count: newCount,
           })
         }
 
@@ -151,19 +147,13 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
     }
   }
 
-  emit<K extends keyof TEvents>(
-    event: K,
-    data: TEvents[K]
-  ): number {
+  emit<K extends keyof TEvents>(event: K, data: TEvents[K]): number {
     this.checkDestroyed()
     return this.emitInternal(event as string, data)
   }
 
   // Emitir para evento do sistema
-  private emitSystem<K extends keyof SystemEvents<TState>>(
-    event: K,
-    data: SystemEvents<TState>[K]
-  ): void {
+  private emitSystem<K extends keyof SystemEvents<TState>>(event: K, data: SystemEvents<TState>[K]): void {
     // Emitir localmente
     this.emitInternal(event as string, data)
 
@@ -184,7 +174,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
         logger.error(`[Room:${this.id}] Error in handler for '${event}':`, error)
         this.emitSystem('$error', {
           error: error as Error,
-          context: `Handler for event '${event}'`
+          context: `Handler for event '${event}'`,
         })
       }
     }
@@ -208,7 +198,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
   }
 
   getEvents(): string[] {
-    return Array.from(this.subscriptions.keys()).filter(e => !e.startsWith('$'))
+    return Array.from(this.subscriptions.keys()).filter((e) => !e.startsWith('$'))
   }
 
   destroy(reason: 'manual' | 'empty' | 'ttl' = 'manual'): void {
@@ -217,7 +207,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
     this.emitSystem('$room:destroyed', {
       roomId: this.id,
       reason,
-      finalState: this._state
+      finalState: this._state,
     })
 
     this.destroyed = true
@@ -241,9 +231,9 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
 // ============================================
 
 export interface RoomSystemOptions {
-  autoDestroy?: boolean        // Destruir sala quando vazia
-  destroyDelay?: number        // Delay antes de destruir (ms)
-  defaultTTL?: number          // TTL padrão para salas
+  autoDestroy?: boolean // Destruir sala quando vazia
+  destroyDelay?: number // Delay antes de destruir (ms)
+  defaultTTL?: number // TTL padrão para salas
 }
 
 export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
@@ -258,7 +248,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
     this.options = {
       autoDestroy: options.autoDestroy ?? false,
       destroyDelay: options.destroyDelay ?? 5 * 60 * 1000, // 5 min
-      defaultTTL: options.defaultTTL ?? 0 // 0 = sem TTL
+      defaultTTL: options.defaultTTL ?? 0, // 0 = sem TTL
     }
   }
 
@@ -281,11 +271,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
     }
 
     // Criar nova sala
-    const room = new Room<TState, TEvents>(
-      roomId,
-      initialState,
-      (event, data) => this.handleSystemEvent(event, data)
-    )
+    const room = new Room<TState, TEvents>(roomId, initialState, (event, data) => this.handleSystemEvent(event, data))
 
     this.rooms.set(roomId, room)
 
@@ -293,7 +279,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
     this.emitGlobal('$room:created', {
       roomId,
       createdAt: room.createdAt,
-      initialState
+      initialState,
     })
 
     // Configurar auto-destroy
@@ -372,7 +358,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
 
   on<K extends keyof SystemEvents<TState>>(
     event: K,
-    handler: EventHandler<SystemEvents<TState>[K] & { roomId: string }>
+    handler: EventHandler<SystemEvents<TState>[K] & { roomId: string }>,
   ): Unsubscribe {
     const eventKey = event as string
 
@@ -409,7 +395,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
   // ============================================
 
   getRooms(): string[] {
-    return Array.from(this.rooms.keys()).filter(id => !this.rooms.get(id)?.isDestroyed())
+    return Array.from(this.rooms.keys()).filter((id) => !this.rooms.get(id)?.isDestroyed())
   }
 
   getRoomCount(): number {
@@ -428,7 +414,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
         rooms[id] = {
           subscriberCount: room.getSubscriberCount(),
           events: room.getEvents(),
-          createdAt: room.createdAt
+          createdAt: room.createdAt,
         }
       }
     }
@@ -436,7 +422,7 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
     return {
       name: this.name,
       roomCount: Object.keys(rooms).length,
-      rooms
+      rooms,
     }
   }
 
@@ -451,11 +437,9 @@ export class RoomSystem<TState, TEvents extends Record<string, unknown>> {
 // Factory function
 // ============================================
 
-export function createRoomSystem<
-  TDef extends { state: unknown; events: Record<string, unknown> }
->(
+export function createRoomSystem<TDef extends { state: unknown; events: Record<string, unknown> }>(
   name: string,
-  options?: RoomSystemOptions
+  options?: RoomSystemOptions,
 ): RoomSystem<TDef['state'], TDef['events']> {
   return new RoomSystem<TDef['state'], TDef['events']>(name, options)
 }

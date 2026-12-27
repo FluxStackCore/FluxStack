@@ -23,6 +23,7 @@ bun run core/cli/index.ts dev
 ```
 
 **What Happens**:
+
 1. Spawns `bun --watch app/server/index.ts`
 2. Bun watches for file changes (hot reload)
 3. Server starts on `BACKEND_PORT` (default: 3000)
@@ -30,6 +31,7 @@ bun run core/cli/index.ts dev
 5. Backend proxies frontend requests to Vite
 
 **Environment Variables**:
+
 ```bash
 FLUXSTACK_MODE=full-stack
 BACKEND_PORT=3000
@@ -38,6 +40,7 @@ NODE_ENV=development
 ```
 
 **File Watching**:
+
 - Bun's `--watch` flag monitors all imported files
 - Changes trigger automatic restart
 - Fast reload (< 1 second typically)
@@ -52,12 +55,14 @@ bun run dev:frontend
 ```
 
 **What Happens**:
+
 1. Spawns `bun --watch core/client/standalone-entry.ts`
 2. Starts Vite dev server only
 3. No backend server running
 4. Useful for UI development
 
 **Use Cases**:
+
 - Pure frontend development
 - Working with mock data
 - UI component development
@@ -72,17 +77,20 @@ bun run dev:backend
 ```
 
 **What Happens**:
+
 1. Spawns `bun --watch app/server/index.ts`
 2. Starts Elysia server only
 3. No Vite dev server
 4. Vite plugin disabled
 
 **Environment Variables**:
+
 ```bash
 FLUXSTACK_MODE=backend-only
 ```
 
 **Use Cases**:
+
 - API development
 - Testing backend logic
 - Working with external frontend
@@ -134,6 +142,7 @@ graph TD
 ```
 
 **Output Structure**:
+
 ```
 dist/
 ├── client/              # Vite build output
@@ -157,12 +166,14 @@ bun run build:frontend
 ```
 
 **What Happens**:
+
 1. Runs Vite build only
 2. Outputs to `dist/client/`
 3. Optimized for production (minified, tree-shaken)
 4. No server bundle created
 
 **Use Cases**:
+
 - Static site deployment
 - CDN hosting
 - Separate frontend deployment
@@ -176,12 +187,14 @@ bun run build:backend
 ```
 
 **What Happens**:
+
 1. Runs Bun bundler only
 2. Bundles `app/server/index.ts` to `dist/index.js`
 3. No frontend build
 4. Includes all server dependencies
 
 **Use Cases**:
+
 - API-only deployment
 - Microservice deployment
 - Separate backend deployment
@@ -242,6 +255,7 @@ From the `optimization` section of `config/system/build.config.ts` (`buildConfig
 ### Bun Bundler
 
 **Features**:
+
 - Native Bun bundler (fast)
 - Supports TypeScript natively
 - Tree-shaking enabled
@@ -249,11 +263,13 @@ From the `optimization` section of `config/system/build.config.ts` (`buildConfig
 - Source maps optional
 
 **Server Bundling**:
+
 ```typescript
-await bundler.bundleServer("app/server/index.ts")
+await bundler.bundleServer('app/server/index.ts')
 ```
 
 **Output**:
+
 - Single `dist/index.js` file
 - All dependencies bundled
 - External packages excluded (if configured)
@@ -261,6 +277,7 @@ await bundler.bundleServer("app/server/index.ts")
 ### Vite Bundler
 
 **Features**:
+
 - React Fast Refresh
 - Hot Module Replacement (HMR)
 - CSS preprocessing
@@ -268,16 +285,18 @@ await bundler.bundleServer("app/server/index.ts")
 - Code splitting
 
 **Client Bundling**:
+
 ```typescript
 await bundler.bundleClient({
   env: {
     VITE_BUILD_OUTDIR: 'dist/client',
-    VITE_BUILD_SOURCEMAPS: 'false'
-  }
+    VITE_BUILD_SOURCEMAPS: 'false',
+  },
 })
 ```
 
 **Output**:
+
 - `dist/client/index.html`
 - `dist/client/assets/*.js` (code-split chunks)
 - `dist/client/assets/*.css`
@@ -296,6 +315,7 @@ When `optimize: true`:
 5. **Image Optimization**: Compress images (if enabled)
 
 **Metrics Tracked**:
+
 ```typescript
 {
   originalSize: number,       // Size before optimization
@@ -349,6 +369,7 @@ CMD ["bun", "run", "index.js"]
 ```
 
 **Features**:
+
 - Multi-stage build (production only)
 - Alpine Linux (small image size)
 - Non-root user (security)
@@ -360,7 +381,7 @@ CMD ["bun", "run", "index.js"]
 Generated in `dist/docker-compose.yml`:
 
 ```yaml
-version: '3.8'
+version: "3.8"
 
 services:
   fluxstack:
@@ -372,7 +393,14 @@ services:
       - PORT=3000
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "bun", "run", "-e", "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "bun",
+          "run",
+          "-e",
+          "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))",
+        ]
       interval: 30s
       timeout: 3s
       retries: 3
@@ -385,6 +413,7 @@ services:
 ```
 
 **Features**:
+
 - Resource limits (memory)
 - Health checks
 - Restart policy
@@ -416,6 +445,7 @@ Plugins can hook into build process:
 ### onBeforeBuild
 
 Execute before build starts:
+
 ```typescript
 onBeforeBuild: async (context: BuildContext) => {
   // Validate environment
@@ -427,6 +457,7 @@ onBeforeBuild: async (context: BuildContext) => {
 ### onBuild
 
 Execute during build:
+
 ```typescript
 onBuild: async (context: BuildContext) => {
   // Custom build steps
@@ -438,12 +469,12 @@ onBuild: async (context: BuildContext) => {
 ### onBuildAsset
 
 Execute for each built asset:
+
 ```typescript
 onBuildAsset: async (context: BuildAssetContext) => {
   // context.assetPath - file path
   // context.assetType - 'js' | 'css' | 'html' | 'image' | 'font' | 'other'
   // context.size - file size
-  
   // Optimize asset
   // Upload to CDN
   // Generate metadata
@@ -453,6 +484,7 @@ onBuildAsset: async (context: BuildAssetContext) => {
 ### onBuildComplete
 
 Execute after successful build:
+
 ```typescript
 onBuildComplete: async (context: BuildContext) => {
   // Upload artifacts
@@ -464,12 +496,12 @@ onBuildComplete: async (context: BuildContext) => {
 ### onBuildError
 
 Execute on build failure:
+
 ```typescript
 onBuildError: async (context: BuildErrorContext) => {
   // context.error - the error
   // context.file - file that caused error (if known)
   // context.line - line number (if known)
-  
   // Log error
   // Send alert
   // Cleanup
@@ -551,6 +583,7 @@ docker run -p 3000:3000 fluxstack-app
 ```
 
 Or with Docker Compose:
+
 ```bash
 cd dist
 docker-compose up -d

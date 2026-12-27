@@ -20,28 +20,50 @@ const demoMeta: Record<string, { title: string; description: string; note?: Reac
   '/form': {
     title: 'Live Form',
     description: 'Formulario com campos sincronizados pelo servidor, debounce e estado compartilhado pelo proxy Live.',
-    note: <>Este formulario usa <code className="text-theme">Live.use()</code> - cada campo sincroniza automaticamente com o servidor.</>,
+    note: (
+      <>
+        Este formulario usa <code className="text-theme">Live.use()</code> - cada campo sincroniza automaticamente com o
+        servidor.
+      </>
+    ),
   },
 
   '/shared-counter': {
     title: 'Shared Counter',
     description: 'Uma sala global sincroniza usuarios, eventos e estado entre abas abertas ao mesmo tempo.',
-    note: <>Contador compartilhado usando <code className="text-theme">LiveRoom</code> - abra em varias abas.</>,
+    note: (
+      <>
+        Contador compartilhado usando <code className="text-theme">LiveRoom</code> - abra em varias abas.
+      </>
+    ),
   },
   '/room-chat': {
     title: 'Room Chat',
     description: 'Chat multi-sala com salas publicas, salas protegidas por senha e mensagens em tempo real.',
-    note: <>Chat com multiplas salas usando o sistema <code className="text-theme">$room</code>.</>,
+    note: (
+      <>
+        Chat com multiplas salas usando o sistema <code className="text-theme">$room</code>.
+      </>
+    ),
   },
   '/auth': {
     title: 'Live Auth',
     description: 'Fluxo de autenticacao para Live Components com roles, permissoes e painel protegido.',
-    note: <>Sistema de autenticacao declarativo para Live Components com <code className="text-theme">$auth</code>.</>,
+    note: (
+      <>
+        Sistema de autenticacao declarativo para Live Components com <code className="text-theme">$auth</code>.
+      </>
+    ),
   },
   '/ping-pong': {
     title: 'Ping Pong Binary',
     description: 'Mede round-trip time de mensagens binarias no WebSocket usando codec msgpack.',
-    note: <>Latency demo com <code className="text-theme-secondary">msgpack</code> binary codec - mensagens binarias no WebSocket.</>,
+    note: (
+      <>
+        Latency demo com <code className="text-theme-secondary">msgpack</code> binary codec - mensagens binarias no
+        WebSocket.
+      </>
+    ),
   },
 }
 
@@ -53,17 +75,12 @@ interface DemoPageProps {
   note?: ReactNode
 }
 
-export function DemoPage({
-  children,
-  title,
-  description,
-  eyebrow = 'Live Demo',
-  note,
-}: DemoPageProps) {
+export function DemoPage({ children, title, description, eyebrow = 'Live Demo', note }: DemoPageProps) {
   const location = useLocation()
   const meta = demoMeta[location.pathname]
   const pageTitle = title ?? meta?.title ?? 'Live Component Demo'
-  const pageDescription = description ?? meta?.description ?? 'Explore uma capacidade do runtime Live em uma interface conectada ao servidor.'
+  const pageDescription =
+    description ?? meta?.description ?? 'Explore uma capacidade do runtime Live em uma interface conectada ao servidor.'
   const pageNote = meta?.note ?? note
 
   return (
@@ -87,16 +104,12 @@ export function DemoPage({
                   <FaBolt className="h-3 w-3" />
                   {eyebrow}
                 </div>
-                <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-                  {pageTitle}
-                </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400 sm:text-base">
-                  {pageDescription}
-                </p>
+                <h1 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{pageTitle}</h1>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-400 sm:text-base">{pageDescription}</p>
               </div>
 
               <div className="flex flex-wrap gap-2 lg:justify-end">
-                {demoNav.map(item => {
+                {demoNav.map((item) => {
                   const active = location.pathname === item.to
                   return (
                     <Link
@@ -118,16 +131,12 @@ export function DemoPage({
         </div>
 
         <section className="rounded-lg border border-white/10 bg-black/20 p-3 shadow-2xl shadow-black/20 backdrop-blur sm:p-5">
-          <div className="mx-auto flex w-full max-w-6xl flex-col items-center">
-            {children}
-          </div>
+          <div className="mx-auto flex w-full max-w-6xl flex-col items-center">{children}</div>
         </section>
 
         {pageNote && (
           <aside className="mx-auto w-full max-w-3xl rounded-lg border border-theme bg-theme-accent px-4 py-3 text-center">
-            <p className="text-xs leading-6 text-gray-400 sm:text-sm">
-              {pageNote}
-            </p>
+            <p className="text-xs leading-6 text-gray-400 sm:text-sm">{pageNote}</p>
           </aside>
         )}
       </div>

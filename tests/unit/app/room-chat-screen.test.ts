@@ -13,13 +13,18 @@ beforeEach(async () => {
   localStorage.clear()
   ctx = await startChatServer()
 })
-afterEach(async () => { cleanup(); await sleep(50); await ctx.server.shutdown() })
+afterEach(async () => {
+  cleanup()
+  await sleep(50)
+  await ctx.server.shutdown()
+})
 
 /** As salas só aceitam clique com o componente montado na tela (o servidor monta antes). */
-const roomsEnabled = () => until(() => {
-  const room = screen.queryAllByText('Engineering')[0]?.closest('button')
-  return room && !room.disabled
-}, 'liberar as salas')
+const roomsEnabled = () =>
+  until(() => {
+    const room = screen.queryAllByText('Engineering')[0]?.closest('button')
+    return room && !room.disabled
+  }, 'liberar as salas')
 const open = async () => {
   const view = render(createElement(StrictMode, null, createElement(ChatApp, { net: ctx.net })))
   await until(() => ctx.mounted() === 1, 'montar')
@@ -27,7 +32,10 @@ const open = async () => {
   await sleep(150)
   return view
 }
-const click = async (text: string) => { fireEvent.click(screen.getAllByText(text)[0]); await sleep(80) }
+const click = async (text: string) => {
+  fireEvent.click(screen.getAllByText(text)[0])
+  await sleep(80)
+}
 const inRoom = () => screen.queryByPlaceholderText('Write a message...') !== null
 const say = async (text: string) => {
   fireEvent.change(screen.getByPlaceholderText('Write a message...'), { target: { value: text } })

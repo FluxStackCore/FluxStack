@@ -26,8 +26,8 @@ const serverWithCors = {
     methods: serverConfig.cors.methods,
     headers: serverConfig.cors.headers,
     credentials: serverConfig.cors.credentials,
-    maxAge: serverConfig.cors.maxAge
-  }
+    maxAge: serverConfig.cors.maxAge,
+  },
 }
 
 const client = {
@@ -35,30 +35,30 @@ const client = {
   host: clientConfig.vite.host,
   build: {
     ...clientConfig.build,
-    sourceMaps: true
-  }
+    sourceMaps: true,
+  },
 }
 
 const monitoring = {
   ...monitoringConfig.monitoring,
   metrics: monitoringConfig.metrics,
-  profiling: monitoringConfig.profiling
+  profiling: monitoringConfig.profiling,
 }
 
 const environments = {
   development: {
     logging: { level: 'debug', format: 'pretty' },
-    build: { optimization: { ...buildConfig.optimization, minify: false } }
+    build: { optimization: { ...buildConfig.optimization, minify: false } },
   },
   production: {
     logging: { level: 'warn', format: 'json' },
-    monitoring: { enabled: true }
+    monitoring: { enabled: true },
   },
   test: {
     logging: { level: 'error', format: 'pretty' },
     server: { port: 0 },
-    client: { port: 0 }
-  }
+    client: { port: 0 },
+  },
 }
 
 /**
@@ -74,8 +74,8 @@ export const fluxStackConfig = {
     ...buildConfig.build,
     optimization: {
       ...buildConfig.optimization,
-      minify: true
-    }
+      minify: true,
+    },
   },
 
   // CORS (from server)
@@ -99,7 +99,7 @@ export const fluxStackConfig = {
   services: servicesConfig,
 
   // Environment defaults (backward compatibility)
-  environments
+  environments,
 } as const
 
 /**

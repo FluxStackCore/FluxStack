@@ -24,7 +24,7 @@ export class UsersController {
     return {
       success: true as const,
       users: this.users,
-      count: this.users.length
+      count: this.users.length,
     }
   }
 
@@ -33,12 +33,12 @@ export class UsersController {
     if (!user) {
       return {
         success: false as const,
-        error: 'User not found'
+        error: 'User not found',
       }
     }
     return {
       success: true as const,
-      user
+      user,
     }
   }
 
@@ -48,7 +48,7 @@ export class UsersController {
     if (existingUser) {
       return {
         success: false as const,
-        error: 'Email already in use'
+        error: 'Email already in use',
       }
     }
 
@@ -58,7 +58,7 @@ export class UsersController {
     return {
       success: true as const,
       user: newUser,
-      message: 'User created successfully'
+      message: 'User created successfully',
     }
   }
 }
@@ -75,28 +75,32 @@ import { UsersController } from '@app/server/controllers/users.controller'
 
 export const usersRoutes = new Elysia({ prefix: '/users' })
   .get('/', async () => UsersController.getUsers(), {
-    response: GetUsersResponseSchema
+    response: GetUsersResponseSchema,
   })
-  
-  .get('/:id', async ({ params, set }) => {
-    const id = Number(params.id)
-    
-    if (!Number.isFinite(id)) {
-      set.status = 400
-      return { success: false, error: 'Invalid ID' }
-    }
 
-    const result = await UsersController.getUserById(id)
-    
-    if (!result.success) {
-      set.status = 404
-    }
-    
-    return result
-  }, {
-    params: t.Object({ id: t.String() }),
-    response: GetUserResponseSchema
-  })
+  .get(
+    '/:id',
+    async ({ params, set }) => {
+      const id = Number(params.id)
+
+      if (!Number.isFinite(id)) {
+        set.status = 400
+        return { success: false, error: 'Invalid ID' }
+      }
+
+      const result = await UsersController.getUserById(id)
+
+      if (!result.success) {
+        set.status = 404
+      }
+
+      return result
+    },
+    {
+      params: t.Object({ id: t.String() }),
+      response: GetUserResponseSchema,
+    },
+  )
 ```
 
 ## Response Structure
@@ -140,7 +144,7 @@ export class UserService {
     if (!this.isValidEmail(data.email)) {
       throw new ValidationError('Invalid email format')
     }
-    
+
     const exists = await this.checkEmailExists(data.email)
     if (exists) {
       throw new ConflictError('Email already registered')
@@ -152,7 +156,7 @@ export class UserService {
     const user = await this.createUser(data)
     const profile = await this.createProfile(user.id)
     await this.sendWelcomeEmail(user.email)
-    
+
     return { user, profile }
   }
 
@@ -175,17 +179,17 @@ export class UsersController {
     try {
       await UserService.validateUserData(data)
       const result = await UserService.createUserWithProfile(data)
-      
+
       return {
         success: true as const,
         user: result.user,
-        profile: result.profile
+        profile: result.profile,
       }
     } catch (error) {
       if (error instanceof FluxStackError) {
         return {
           success: false as const,
-          error: error.message
+          error: error.message,
         }
       }
       throw error
@@ -199,13 +203,7 @@ export class UsersController {
 Use FluxStackError classes for structured errors:
 
 ```typescript
-import {
-  ValidationError,
-  NotFoundError,
-  ConflictError,
-  UnauthorizedError,
-  DatabaseError
-} from '@core/utils/errors'
+import { ValidationError, NotFoundError, ConflictError, UnauthorizedError, DatabaseError } from '@core/utils/errors'
 
 export class UsersController {
   static async updateUser(id: number, data: UpdateUserRequest) {
@@ -292,7 +290,7 @@ export class UsersController {
     return {
       success: true as const,
       users: this.users,
-      count: this.users.length
+      count: this.users.length,
     }
   }
 
@@ -301,14 +299,14 @@ export class UsersController {
     const newUser: User = {
       id: this.nextId++,
       ...data,
-      createdAt: new Date()
+      createdAt: new Date(),
     }
-    
+
     this.users.push(newUser)
-    
+
     return {
       success: true as const,
-      user: newUser
+      user: newUser,
     }
   }
 }
@@ -324,43 +322,37 @@ import { eq } from 'drizzle-orm'
 export class UsersController {
   static async getUsers() {
     const userList = await db.select().from(users)
-    
+
     return {
       success: true as const,
       users: userList,
-      count: userList.length
+      count: userList.length,
     }
   }
 
   static async getUserById(id: number) {
-    const [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.id, id))
-    
+    const [user] = await db.select().from(users).where(eq(users.id, id))
+
     if (!user) {
       return {
         success: false as const,
-        error: 'User not found'
+        error: 'User not found',
       }
     }
-    
+
     return {
       success: true as const,
-      user
+      user,
     }
   }
 
   static async createUser(data: CreateUserRequest) {
     try {
-      const [newUser] = await db
-        .insert(users)
-        .values(data)
-        .returning()
-      
+      const [newUser] = await db.insert(users).values(data).returning()
+
       return {
         success: true as const,
-        user: newUser
+        user: newUser,
       }
     } catch (error) {
       throw new DatabaseError('insert', { error })
@@ -372,6 +364,7 @@ export class UsersController {
 ## Organization Patterns
 
 ### Simple Apps
+
 ```
 app/server/
 ├── controllers/
@@ -385,6 +378,7 @@ app/server/
 ```
 
 ### Complex Apps
+
 ```
 app/server/
 ├── controllers/
@@ -417,25 +411,25 @@ describe('UsersController', () => {
   it('should create a user', async () => {
     const result = await UsersController.createUser({
       name: 'John Doe',
-      email: 'john@example.com'
+      email: 'john@example.com',
     })
 
     expect(result.success).toBe(true)
     expect(result.user).toMatchObject({
       name: 'John Doe',
-      email: 'john@example.com'
+      email: 'john@example.com',
     })
   })
 
   it('should return error for duplicate email', async () => {
     await UsersController.createUser({
       name: 'John',
-      email: 'john@example.com'
+      email: 'john@example.com',
     })
 
     const result = await UsersController.createUser({
       name: 'Jane',
-      email: 'john@example.com'
+      email: 'john@example.com',
     })
 
     expect(result.success).toBe(false)
@@ -447,6 +441,7 @@ describe('UsersController', () => {
 ## Critical Rules
 
 **ALWAYS:**
+
 - Separate business logic from routes
 - Return structured `{ success, data?, error? }` responses
 - Use `as const` for literal types
@@ -454,6 +449,7 @@ describe('UsersController', () => {
 - Validate input in controllers or services
 
 **NEVER:**
+
 - Put business logic directly in routes
 - Return raw data without success/error structure
 - Ignore error handling

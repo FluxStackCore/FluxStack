@@ -27,9 +27,10 @@ export async function signIn(_state: LoginState, form: FormData): Promise<LoginS
   if (login.ok) redirect('/blog')
   return {
     email: input.data.email,
-    error: login.retryAfter === undefined
-      ? 'E-mail ou senha incorretos.'
-      : `Muitas tentativas. Tente de novo em ${login.retryAfter} segundos.`,
+    error:
+      login.retryAfter === undefined
+        ? 'E-mail ou senha incorretos.'
+        : `Muitas tentativas. Tente de novo em ${login.retryAfter} segundos.`,
   }
 }
 

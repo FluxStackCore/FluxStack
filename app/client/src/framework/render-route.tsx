@@ -19,9 +19,7 @@ export interface RenderOptions {
   temporaryReferences?: unknown
 }
 
-export type RenderResult =
-  | { redirect: string; status: number }
-  | { body: ReadableStream<Uint8Array>; status: number }
+export type RenderResult = { redirect: string; status: number } | { body: ReadableStream<Uint8Array>; status: number }
 
 /** A tela mais próxima, de `from` para cima, que trata o erro. Lança o próprio erro se não houver. */
 function outcomeFor(page: ResolvedPage, error: unknown, from: number): Outcome {
@@ -55,7 +53,11 @@ export function logError(error: unknown, where: string): string {
 }
 
 /** Uma tentativa. Rejeita se a parte da página fora de <Suspense> falhar. */
-async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOptions): Promise<ReadableStream<Uint8Array>> {
+async function attempt(
+  page: ResolvedPage,
+  outcome: Outcome,
+  options: RenderOptions,
+): Promise<ReadableStream<Uint8Array>> {
   const abort = new AbortController()
 
   const report = (error: unknown): string => errorDigest(error) ?? logError(error, page.pathname)
@@ -78,7 +80,9 @@ async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOpti
     ...options.extra,
   }
   const [forSsr, flight] = renderToReadableStream(payload, {
-    onError, signal: abort.signal, temporaryReferences: options.temporaryReferences,
+    onError,
+    signal: abort.signal,
+    temporaryReferences: options.temporaryReferences,
   }).tee()
   const ssr = await import.meta.viteRsc.loadModule<typeof import('./entry.ssr')>('ssr', 'index')
 
@@ -124,9 +128,12 @@ export async function renderRoute(page: ResolvedPage, options: RenderOptions): P
       if (target) return { redirect: target.url, status: target.status }
       // Falhou de novo: a tela usada também quebrou, ou o erro vem de um layout
       // acima dela. Sobe até uma que funcione; sem nenhuma, o erro é do chamador.
-      const from = outcome.status === 200 ? deepest
-        : outcome.status === 404 && !isNotFound(error) ? outcome.level
-          : outcome.level - 1
+      const from =
+        outcome.status === 200
+          ? deepest
+          : outcome.status === 404 && !isNotFound(error)
+            ? outcome.level
+            : outcome.level - 1
       outcome = outcomeFor(page, error, from)
     }
   }

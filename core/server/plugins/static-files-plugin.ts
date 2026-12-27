@@ -22,11 +22,31 @@ const DANGEROUS_MIME_TYPES = new Set([
 
 /** File extensions that should always force a download */
 const DANGEROUS_EXTENSIONS = new Set([
-  '.exe', '.dll', '.bat', '.cmd', '.com', '.msi',
-  '.sh', '.csh', '.bash', '.ps1', '.vbs', '.wsf',
-  '.php', '.jsp', '.asp', '.aspx', '.py', '.rb', '.pl',
-  '.jar', '.war', '.class',
-  '.scr', '.pif', '.hta',
+  '.exe',
+  '.dll',
+  '.bat',
+  '.cmd',
+  '.com',
+  '.msi',
+  '.sh',
+  '.csh',
+  '.bash',
+  '.ps1',
+  '.vbs',
+  '.wsf',
+  '.php',
+  '.jsp',
+  '.asp',
+  '.aspx',
+  '.py',
+  '.rb',
+  '.pl',
+  '.jar',
+  '.war',
+  '.class',
+  '.scr',
+  '.pif',
+  '.hta',
   '.svg', // SVG can contain embedded scripts
 ])
 
@@ -79,83 +99,85 @@ export const staticFilesPlugin: Plugin = {
     const enableUploads = pluginsConfig.staticEnableUploads
 
     // Async handler — uses Bun.file() APIs instead of Node fs
-    const serveFile = (baseDir: string, isUpload: boolean) => async ({ params, set, request }: Context) => {
-      const requestedPath: string = params['*'] || ''
+    const serveFile =
+      (baseDir: string, isUpload: boolean) =>
+      async ({ params, set, request }: Context) => {
+        const requestedPath: string = params['*'] || ''
 
-      // Reject null bytes early — prevents filesystem confusion
-      if (requestedPath.includes('\0')) {
-        set.status = 400
-        return { error: 'Invalid path' }
-      }
-
-      const filePath = resolve(baseDir, requestedPath)
-
-      // Path traversal protection
-      if (!filePath.startsWith(baseDir)) {
-        set.status = 400
-        return { error: 'Invalid path' }
-      }
-
-      const file = Bun.file(filePath)
-
-      // Bun.file().stat() — single async call, no Node fs import needed.
-      // Returns size, isFile(), ctime etc. without reading file contents.
-      let stat: Awaited<ReturnType<typeof file.stat>>
-      try {
-        stat = await file.stat()
-        if (!stat.isFile()) {
-          set.status = 404
-          return { error: 'Not a file' }
+        // Reject null bytes early — prevents filesystem confusion
+        if (requestedPath.includes('\0')) {
+          set.status = 400
+          return { error: 'Invalid path' }
         }
-      } catch {
-        set.status = 404
-        return { error: 'File not found' }
-      }
 
-      // ETag from stat.size (reliable) + file.lastModified (Bun-native, no extra syscall)
-      const etag = generateETag(stat.size, file.lastModified)
-      const lastModified = new Date(file.lastModified).toUTCString()
+        const filePath = resolve(baseDir, requestedPath)
 
-      // Conditional request: If-None-Match takes priority over If-Modified-Since
-      const ifNoneMatch = request?.headers?.get?.('if-none-match')
-      if (ifNoneMatch && ifNoneMatch === etag) {
-        set.status = 304
-        return null
-      }
+        // Path traversal protection
+        if (!filePath.startsWith(baseDir)) {
+          set.status = 400
+          return { error: 'Invalid path' }
+        }
 
-      const ifModifiedSince = request?.headers?.get?.('if-modified-since')
-      if (!ifNoneMatch && ifModifiedSince) {
-        const clientDate = new Date(ifModifiedSince).getTime()
-        if (!Number.isNaN(clientDate) && file.lastModified <= clientDate) {
+        const file = Bun.file(filePath)
+
+        // Bun.file().stat() — single async call, no Node fs import needed.
+        // Returns size, isFile(), ctime etc. without reading file contents.
+        let stat: Awaited<ReturnType<typeof file.stat>>
+        try {
+          stat = await file.stat()
+          if (!stat.isFile()) {
+            set.status = 404
+            return { error: 'Not a file' }
+          }
+        } catch {
+          set.status = 404
+          return { error: 'File not found' }
+        }
+
+        // ETag from stat.size (reliable) + file.lastModified (Bun-native, no extra syscall)
+        const etag = generateETag(stat.size, file.lastModified)
+        const lastModified = new Date(file.lastModified).toUTCString()
+
+        // Conditional request: If-None-Match takes priority over If-Modified-Since
+        const ifNoneMatch = request?.headers?.get?.('if-none-match')
+        if (ifNoneMatch && ifNoneMatch === etag) {
           set.status = 304
           return null
         }
+
+        const ifModifiedSince = request?.headers?.get?.('if-modified-since')
+        if (!ifNoneMatch && ifModifiedSince) {
+          const clientDate = new Date(ifModifiedSince).getTime()
+          if (!Number.isNaN(clientDate) && file.lastModified <= clientDate) {
+            set.status = 304
+            return null
+          }
+        }
+
+        // Security headers
+        set.headers['x-content-type-options'] = 'nosniff'
+        set.headers['etag'] = etag
+        set.headers['last-modified'] = lastModified
+
+        // Cache strategy: hashed assets are immutable, uploads get short cache
+        if (!isUpload && HASHED_EXT.test(requestedPath)) {
+          set.headers['cache-control'] = `public, max-age=${cacheMaxAge}, immutable`
+        } else if (isUpload) {
+          set.headers['cache-control'] = 'public, max-age=3600, must-revalidate'
+        } else {
+          set.headers['cache-control'] = `public, max-age=${cacheMaxAge}`
+        }
+
+        // Force download for dangerous MIME types
+        // file.type is resolved from extension by Bun — no disk I/O
+        if (shouldForceDownload(filePath, file.type)) {
+          const fileName = sanitizeFilename(basename(requestedPath) || 'download')
+          set.headers['content-disposition'] = `attachment; filename="${fileName}"`
+        }
+
+        // Returning Bun.file() directly lets Bun use sendfile(2) for zero-copy transfer
+        return file
       }
-
-      // Security headers
-      set.headers['x-content-type-options'] = 'nosniff'
-      set.headers['etag'] = etag
-      set.headers['last-modified'] = lastModified
-
-      // Cache strategy: hashed assets are immutable, uploads get short cache
-      if (!isUpload && HASHED_EXT.test(requestedPath)) {
-        set.headers['cache-control'] = `public, max-age=${cacheMaxAge}, immutable`
-      } else if (isUpload) {
-        set.headers['cache-control'] = 'public, max-age=3600, must-revalidate'
-      } else {
-        set.headers['cache-control'] = `public, max-age=${cacheMaxAge}`
-      }
-
-      // Force download for dangerous MIME types
-      // file.type is resolved from extension by Bun — no disk I/O
-      if (shouldForceDownload(filePath, file.type)) {
-        const fileName = sanitizeFilename(basename(requestedPath) || 'download')
-        set.headers['content-disposition'] = `attachment; filename="${fileName}"`
-      }
-
-      // Returning Bun.file() directly lets Bun use sendfile(2) for zero-copy transfer
-      return file
-    }
 
     // Register routes based on config flags
     const app = context.app as import('elysia').Elysia
@@ -171,13 +193,10 @@ export const staticFilesPlugin: Plugin = {
       context.logger.debug('Static uploads route registered: /api/uploads/*')
     }
 
-    const routes = [
-      ...(enablePublic ? ['/api/static/*'] : []),
-      ...(enableUploads ? ['/api/uploads/*'] : [])
-    ]
+    const routes = [...(enablePublic ? ['/api/static/*'] : []), ...(enableUploads ? ['/api/uploads/*'] : [])]
 
     if (routes.length > 0) {
       context.logger.debug('Static files plugin ready', { routes })
     }
-  }
+  },
 }

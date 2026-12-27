@@ -9,12 +9,12 @@ Arquivos `.http` para teste manual das APIs usando a extensão [REST Client](htt
 
 ## Arquivos
 
-| Arquivo | Guard | Descrição |
-|---------|-------|-----------|
-| `auth.http` | Session (cookie) | Register, Login, Me, Logout |
-| `auth-token.http` | Token (Bearer) | Register, Login, Me, Logout |
-| `users-token.http` | Token (Bearer) | CRUD de usuários |
-| `rooms-token.http` | Token (Bearer) | Mensagens e eventos de salas |
+| Arquivo            | Guard            | Descrição                    |
+| ------------------ | ---------------- | ---------------------------- |
+| `auth.http`        | Session (cookie) | Register, Login, Me, Logout  |
+| `auth-token.http`  | Token (Bearer)   | Register, Login, Me, Logout  |
+| `users-token.http` | Token (Bearer)   | CRUD de usuários             |
+| `rooms-token.http` | Token (Bearer)   | Mensagens e eventos de salas |
 
 ## Configuração do Guard
 

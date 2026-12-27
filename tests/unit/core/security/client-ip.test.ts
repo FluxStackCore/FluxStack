@@ -40,7 +40,7 @@ describe('resolveClientIP', () => {
 describe('auth middleware usa resolveClientIP', () => {
   let getRequestIP: (ctx: any) => string
   beforeAll(async () => {
-    ({ getRequestIP } = await import('@app/server/auth/middleware'))
+    ;({ getRequestIP } = await import('@app/server/auth/middleware'))
   }, 60_000)
 
   it('não confia em XFF por padrão (TRUST_PROXY ausente)', () => {

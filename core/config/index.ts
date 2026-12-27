@@ -37,7 +37,7 @@ export type {
   CorsConfig,
   LoggerConfig,
   PluginsConfig,
-  MonitoringConfig
+  MonitoringConfig,
 } from '@config'
 
 // Legacy type aliases
@@ -98,6 +98,6 @@ export function getEnvironmentInfo() {
     name: getName(),
     isDevelopment: helpers.isDevelopment(),
     isProduction: helpers.isProduction(),
-    isTest: helpers.isTest()
+    isTest: helpers.isTest(),
   }
 }

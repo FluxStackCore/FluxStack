@@ -55,16 +55,14 @@ describe('PluginRegistry sync API (#77)', () => {
       const registry = new PluginRegistry()
       registry.registerSync(makePlugin({ name: 'dup' }))
 
-      expect(() => registry.registerSync(makePlugin({ name: 'dup' }))).toThrow(
-        "Plugin 'dup' is already registered"
-      )
+      expect(() => registry.registerSync(makePlugin({ name: 'dup' }))).toThrow("Plugin 'dup' is already registered")
     })
 
     it('should validate plugin structure', () => {
       const registry = new PluginRegistry()
 
       expect(() => registry.registerSync({ name: '' } as FluxStack.Plugin)).toThrow(
-        'Plugin must have a valid name property'
+        'Plugin must have a valid name property',
       )
     })
 
@@ -259,15 +257,23 @@ describe('PluginRegistry sync API (#77)', () => {
           host: 'localhost',
           apiPrefix: '/api',
           cors: { origins: ['*'], methods: ['GET'], headers: ['Content-Type'], credentials: false, maxAge: 86400 },
-        }
+        },
       } as unknown as Partial<FluxStackConfig>)
 
       framework.use({
         name: 'e2e-sync',
-        setup: () => { hookOrder.push('setup') },
-        onBeforeServerStart: () => { hookOrder.push('beforeStart') },
-        onServerStart: () => { hookOrder.push('start') },
-        onAfterServerStart: () => { hookOrder.push('afterStart') }
+        setup: () => {
+          hookOrder.push('setup')
+        },
+        onBeforeServerStart: () => {
+          hookOrder.push('beforeStart')
+        },
+        onServerStart: () => {
+          hookOrder.push('start')
+        },
+        onAfterServerStart: () => {
+          hookOrder.push('afterStart')
+        },
       })
 
       await framework.start()

@@ -25,60 +25,61 @@ export default {
         customMetrics: true,
         collectInterval: 5000, // 5 seconds
         retentionPeriod: 300000, // 5 minutes
-        
+
         exporters: [
           {
-            type: "prometheus",
-            endpoint: "/metrics",
+            type: 'prometheus',
+            endpoint: '/metrics',
             enabled: true,
-            format: "text"
+            format: 'text',
           },
           {
-            type: "console",
+            type: 'console',
             interval: 30000,
-            enabled: false
+            enabled: false,
           },
           {
-            type: "file",
-            filePath: "./logs/metrics.json",
+            type: 'file',
+            filePath: './logs/metrics.json',
             interval: 60000,
             enabled: true,
-            format: "json"
-          }
+            format: 'json',
+          },
         ],
-        
+
         thresholds: {
           responseTime: 1000, // ms
           errorRate: 0.05, // 5%
           memoryUsage: 0.8, // 80%
-          cpuUsage: 0.8 // 80%
+          cpuUsage: 0.8, // 80%
         },
-        
+
         alerts: [
           {
-            metric: "http_request_duration_ms",
-            operator: ">",
+            metric: 'http_request_duration_ms',
+            operator: '>',
             value: 2000,
-            severity: "warning",
-            message: "High response time detected"
+            severity: 'warning',
+            message: 'High response time detected',
           },
           {
-            metric: "process_memory_rss_bytes",
-            operator: ">",
+            metric: 'process_memory_rss_bytes',
+            operator: '>',
             value: 1000000000, // 1GB
-            severity: "error",
-            message: "High memory usage"
-          }
-        ]
-      }
-    }
-  }
+            severity: 'error',
+            message: 'High memory usage',
+          },
+        ],
+      },
+    },
+  },
 }
 ```
 
 ## Metrics Collected
 
 ### HTTP Metrics
+
 - `http_requests_total` - Total number of HTTP requests
 - `http_responses_total` - Total number of HTTP responses
 - `http_errors_total` - Total number of HTTP errors
@@ -87,6 +88,7 @@ export default {
 - `http_response_size_bytes` - HTTP response size histogram
 
 ### System Metrics
+
 - `process_memory_rss_bytes` - Process resident set size
 - `process_memory_heap_used_bytes` - Process heap used
 - `process_memory_heap_total_bytes` - Process heap total
@@ -102,19 +104,25 @@ export default {
 ## Exporters
 
 ### Prometheus Exporter
+
 Exports metrics in Prometheus format. Can be configured to:
+
 - Serve metrics at `/metrics` endpoint (default)
 - Push metrics to Prometheus pushgateway
 
 ### Console Exporter
+
 Logs metrics to console at specified intervals.
 
 ### JSON Exporter
+
 Exports metrics in JSON format to:
+
 - HTTP endpoint (POST request)
 - Console logs
 
 ### File Exporter
+
 Writes metrics to file in JSON or Prometheus format.
 
 ## Usage
@@ -129,9 +137,11 @@ The monitoring plugin is automatically loaded and configured through the FluxSta
 ## Accessing Metrics
 
 ### Prometheus Endpoint
+
 Visit `http://localhost:3000/metrics` (or your configured endpoint) to see Prometheus-formatted metrics.
 
 ### Programmatic Access
+
 ```typescript
 import { MetricsCollector } from 'fluxstack/core/utils/monitoring'
 
@@ -163,19 +173,19 @@ Alerts can be configured to monitor specific metrics and trigger notifications w
 ```typescript
 alerts: [
   {
-    metric: "http_request_duration_ms",
-    operator: ">",
+    metric: 'http_request_duration_ms',
+    operator: '>',
     value: 2000,
-    severity: "warning",
-    message: "High response time detected"
+    severity: 'warning',
+    message: 'High response time detected',
   },
   {
-    metric: "process_memory_rss_bytes", 
-    operator: ">",
+    metric: 'process_memory_rss_bytes',
+    operator: '>',
     value: 1000000000, // 1GB
-    severity: "error",
-    message: "High memory usage"
-  }
+    severity: 'error',
+    message: 'High memory usage',
+  },
 ]
 ```
 

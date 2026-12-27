@@ -30,7 +30,9 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'flux-reqlog-'))
   setRequestLogDir(dir)
   printed.length = 0
-  restoreSink = setRequestLogSink(chunk => { printed.push(chunk) })
+  restoreSink = setRequestLogSink((chunk) => {
+    printed.push(chunk)
+  })
 })
 
 afterEach(async () => {
@@ -76,8 +78,8 @@ describe('console em lote', () => {
     writeRequestLine('info', 'a')
     writeRequestLine('info', 'b')
     writeRequestLine('warn', 'c')
-    expect(printed).toHaveLength(0)            // ainda no buffer
-    await new Promise(r => setImmediate(r))
+    expect(printed).toHaveLength(0) // ainda no buffer
+    await new Promise((r) => setImmediate(r))
     expect(printed).toHaveLength(1)
     expect(printed[0]!.trimEnd().split('\n')).toHaveLength(3)
   })
@@ -92,10 +94,14 @@ describe('arquivos', () => {
     await flushRequestLog()
     const files = readdirSync(dir).sort()
     const day = files[0]!.slice(0, 10)
-    const read = (kind: string) => readFileSync(join(dir, `${day}-${kind}.log`), 'utf8').trim().split('\n').map(l => l.split(': ')[1])
+    const read = (kind: string) =>
+      readFileSync(join(dir, `${day}-${kind}.log`), 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => l.split(': ')[1])
     expect(read('all')).toEqual(['I', 'W', 'E'])
-    expect(read('info')).toEqual(['I', 'W', 'E'])   // transporte 'info' recebe info+warn+error
-    expect(read('warnings')).toEqual(['W', 'E'])    // 'warn' recebe warn+error
+    expect(read('info')).toEqual(['I', 'W', 'E']) // transporte 'info' recebe info+warn+error
+    expect(read('warnings')).toEqual(['W', 'E']) // 'warn' recebe warn+error
     expect(read('errors')).toEqual(['E'])
   })
 
@@ -106,9 +112,9 @@ describe('arquivos', () => {
       writeRequestLine('info', 'x'.repeat(120))
       await flushRequestLog()
     }
-    const all = readdirSync(dir).filter(f => f.includes('-all.'))
-    expect(all.some(f => f.endsWith('-all.log'))).toBe(true)
-    expect(all.some(f => f.endsWith('-all.log.1'))).toBe(true)
+    const all = readdirSync(dir).filter((f) => f.includes('-all.'))
+    expect(all.some((f) => f.endsWith('-all.log'))).toBe(true)
+    expect(all.some((f) => f.endsWith('-all.log.1'))).toBe(true)
   })
 
   it('apaga arquivos mais antigos que maxFiles', async () => {

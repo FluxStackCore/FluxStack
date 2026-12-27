@@ -23,7 +23,7 @@ setLiveComponentContext({
 })
 
 /** Flush pending queueMicrotask callbacks (WsSendBatcher) */
-const flush = () => new Promise<void>(r => queueMicrotask(r))
+const flush = () => new Promise<void>((r) => queueMicrotask(r))
 
 // Concrete test component
 interface TestState {
@@ -60,10 +60,10 @@ function createMockWs(): FluxStackWebSocket {
       connectionId: 'test-conn',
       components: new Map(),
       subscriptions: new Set(),
-      connectedAt: new Date()
+      connectedAt: new Date(),
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -153,7 +153,7 @@ describe('LiveComponent Delta State Updates', () => {
     })
 
     it('should support function updater form', async () => {
-      component.setState(prev => ({ count: prev.count + 1 }))
+      component.setState((prev) => ({ count: prev.count + 1 }))
       await flush()
 
       const msg = getLastSentMessage(ws)
@@ -162,7 +162,7 @@ describe('LiveComponent Delta State Updates', () => {
     })
 
     it('should not include unchanged properties from function updater', async () => {
-      component.setState(prev => ({ count: prev.count + 5 }))
+      component.setState((prev) => ({ count: prev.count + 5 }))
       await flush()
 
       const msg = getLastSentMessage(ws)

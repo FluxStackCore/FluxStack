@@ -6,7 +6,7 @@ export type {
   EventHandler,
   Unsubscribe,
   Subscription,
-  RoomSystemOptions
+  RoomSystemOptions,
 } from './RoomSystem'
 
 export { RoomBroadcaster, createRoomBroadcaster } from './RoomBroadcaster'

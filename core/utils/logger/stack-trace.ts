@@ -58,7 +58,7 @@ export function getCallerInfo(): CallerInfo {
         callerInfo = {
           file: relativeFile,
           line: lineNumber,
-          function: callSite.getFunctionName() || 'anonymous'
+          function: callSite.getFunctionName() || 'anonymous',
         }
 
         // Cache the result

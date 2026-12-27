@@ -13,12 +13,12 @@
 
 ## Endpoints
 
-| Método | Rota | Auth | Descrição |
-|--------|------|------|-----------|
-| `POST` | `/api/auth/register` | Guest | Criar conta e auto-login |
-| `POST` | `/api/auth/login` | Guest | Autenticar com email + password |
-| `GET` | `/api/auth/me` | Required | Retorna usuário autenticado |
-| `POST` | `/api/auth/logout` | Required | Encerrar sessão/revogar token |
+| Método | Rota                 | Auth     | Descrição                       |
+| ------ | -------------------- | -------- | ------------------------------- |
+| `POST` | `/api/auth/register` | Guest    | Criar conta e auto-login        |
+| `POST` | `/api/auth/login`    | Guest    | Autenticar com email + password |
+| `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado     |
+| `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token   |
 
 ## Guards
 
@@ -31,6 +31,7 @@ Login → Servidor cria sessão → Cookie `fluxstack_session` → Browser envia
 ```
 
 **Configuração** (`.env`):
+
 ```bash
 AUTH_DEFAULT_GUARD=session
 SESSION_COOKIE=fluxstack_session
@@ -41,6 +42,7 @@ SESSION_SAME_SITE=lax
 ```
 
 **Response do login** (sem campo token):
+
 ```json
 {
   "success": true,
@@ -64,12 +66,14 @@ Login → Token gerado → Response inclui token → Cliente envia Authorization
 ```
 
 **Configuração** (`.env`):
+
 ```bash
 AUTH_DEFAULT_GUARD=token
 AUTH_TOKEN_TTL=86400          # 24 horas
 ```
 
 **Response do login** (com campo token):
+
 ```json
 {
   "success": true,
@@ -84,16 +88,17 @@ AUTH_TOKEN_TTL=86400          # 24 horas
 ```
 
 **Requests autenticados**:
+
 ```
 Authorization: Bearer a1b2c3d4e5f6...
 ```
 
 ### Quando usar cada guard
 
-| Guard | Melhor para |
-|-------|-------------|
-| Session | SPAs web (same-origin), SSR |
-| Token | Mobile apps, CLIs, API clients, integrações |
+| Guard   | Melhor para                                 |
+| ------- | ------------------------------------------- |
+| Session | SPAs web (same-origin), SSR                 |
+| Token   | Mobile apps, CLIs, API clients, integrações |
 
 ## Fluxos
 
@@ -153,19 +158,19 @@ Authorization: Bearer <token>
 
 Login é protegido automaticamente contra brute force:
 
-| Config | Default | Env Var |
-|--------|---------|---------|
-| Max tentativas | 5 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS` |
-| Janela (segundos) | 60 | `AUTH_RATE_LIMIT_DECAY_SECONDS` |
+| Config            | Default | Env Var                         |
+| ----------------- | ------- | ------------------------------- |
+| Max tentativas    | 5       | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  |
+| Janela (segundos) | 60      | `AUTH_RATE_LIMIT_DECAY_SECONDS` |
 
 Chave de throttle: `email|ip`. Após exceder, retorna `429 Too Many Attempts` com header `Retry-After`.
 
 ## Password Hashing
 
-| Config | Default | Env Var |
-|--------|---------|---------|
-| Algoritmo | bcrypt | `AUTH_HASH_ALGORITHM` |
-| Rounds (bcrypt) | 10 | `AUTH_BCRYPT_ROUNDS` |
+| Config          | Default | Env Var               |
+| --------------- | ------- | --------------------- |
+| Algoritmo       | bcrypt  | `AUTH_HASH_ALGORITHM` |
+| Rounds (bcrypt) | 10      | `AUTH_BCRYPT_ROUNDS`  |
 
 Opções: `bcrypt` ou `argon2id`.
 
@@ -226,12 +231,12 @@ const LoginResponseSchema = t.Object({
 
 Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 
-| Arquivo | Guard | Cobertura |
-|---------|-------|-----------|
-| `rest-tests/auth.http` | Session (cookie) | Register, Login, Me, Logout |
-| `rest-tests/auth-token.http` | Token (Bearer) | Register, Login, Me, Logout + erros |
-| `rest-tests/users-token.http` | Token (Bearer) | CRUD de usuários autenticado |
-| `rest-tests/rooms-token.http` | Token (Bearer) | Mensagens e eventos em salas |
+| Arquivo                       | Guard            | Cobertura                           |
+| ----------------------------- | ---------------- | ----------------------------------- |
+| `rest-tests/auth.http`        | Session (cookie) | Register, Login, Me, Logout         |
+| `rest-tests/auth-token.http`  | Token (Bearer)   | Register, Login, Me, Logout + erros |
+| `rest-tests/users-token.http` | Token (Bearer)   | CRUD de usuários autenticado        |
+| `rest-tests/rooms-token.http` | Token (Bearer)   | Mensagens e eventos em salas        |
 
 ### Uso rápido
 
@@ -244,44 +249,46 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 
 ## Configuração Completa
 
-| Variável | Tipo | Default | Descrição |
-|----------|------|---------|-----------|
-| `AUTH_DEFAULT_GUARD` | enum | `session` | Guard padrão: `session` ou `token` |
-| `AUTH_DEFAULT_PROVIDER` | enum | `memory` | Provider: `memory` ou `database` |
-| `AUTH_HASH_ALGORITHM` | enum | `bcrypt` | Hash: `bcrypt` ou `argon2id` |
-| `AUTH_BCRYPT_ROUNDS` | number | `10` | Rounds do bcrypt |
-| `AUTH_RATE_LIMIT_MAX_ATTEMPTS` | number | `5` | Max tentativas de login |
-| `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60` | Janela do rate limit |
-| `AUTH_TOKEN_TTL` | number | `86400` | TTL do token (segundos) |
-| `SESSION_COOKIE` | string | `fluxstack_session` | Nome do cookie |
-| `SESSION_LIFETIME` | number | `7200` | Duração da sessão (segundos) |
-| `SESSION_HTTP_ONLY` | boolean | `true` | Cookie httpOnly |
-| `SESSION_SECURE` | boolean | `false` | Cookie secure (HTTPS) |
-| `SESSION_SAME_SITE` | enum | `lax` | SameSite policy |
+| Variável                        | Tipo    | Default             | Descrição                          |
+| ------------------------------- | ------- | ------------------- | ---------------------------------- |
+| `AUTH_DEFAULT_GUARD`            | enum    | `session`           | Guard padrão: `session` ou `token` |
+| `AUTH_DEFAULT_PROVIDER`         | enum    | `memory`            | Provider: `memory` ou `database`   |
+| `AUTH_HASH_ALGORITHM`           | enum    | `bcrypt`            | Hash: `bcrypt` ou `argon2id`       |
+| `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
+| `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
+| `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
+| `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
+| `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
+| `SESSION_LIFETIME`              | number  | `7200`              | Duração da sessão (segundos)       |
+| `SESSION_HTTP_ONLY`             | boolean | `true`              | Cookie httpOnly                    |
+| `SESSION_SECURE`                | boolean | `false`             | Cookie secure (HTTPS)              |
+| `SESSION_SAME_SITE`             | enum    | `lax`               | SameSite policy                    |
 
 ## Arquivos de Referência
 
-| Arquivo | Conteúdo |
-|---------|----------|
-| `app/server/routes/auth.routes.ts` | Endpoints de autenticação |
-| `app/server/auth/middleware.ts` | Middleware `auth()`, `guest()`, `authOptional()` |
-| `app/server/auth/guards/SessionGuard.ts` | Lógica do session guard |
-| `app/server/auth/guards/TokenGuard.ts` | Lógica do token guard |
-| `app/server/auth/AuthManager.ts` | Factory de guards e providers |
-| `app/server/auth/providers/InMemoryProvider.ts` | Provider in-memory |
-| `app/server/auth/RateLimiter.ts` | Rate limiting de login |
-| `config/system/auth.config.ts` | Schema de configuração auth |
-| `config/system/session.config.ts` | Schema de configuração session |
+| Arquivo                                         | Conteúdo                                         |
+| ----------------------------------------------- | ------------------------------------------------ |
+| `app/server/routes/auth.routes.ts`              | Endpoints de autenticação                        |
+| `app/server/auth/middleware.ts`                 | Middleware `auth()`, `guest()`, `authOptional()` |
+| `app/server/auth/guards/SessionGuard.ts`        | Lógica do session guard                          |
+| `app/server/auth/guards/TokenGuard.ts`          | Lógica do token guard                            |
+| `app/server/auth/AuthManager.ts`                | Factory de guards e providers                    |
+| `app/server/auth/providers/InMemoryProvider.ts` | Provider in-memory                               |
+| `app/server/auth/RateLimiter.ts`                | Rate limiting de login                           |
+| `config/system/auth.config.ts`                  | Schema de configuração auth                      |
+| `config/system/session.config.ts`               | Schema de configuração session                   |
 
 ## Critical Rules
 
 **ALWAYS:**
+
 - Usar `AUTH_DEFAULT_GUARD=token` para APIs stateless
 - Enviar `Authorization: Bearer <token>` em todos os requests autenticados
 - Tratar `401` e `429` no frontend
 - Armazenar token com segurança no cliente (httpOnly cookie ou secure storage)
 
 **NEVER:**
+
 - Expor token em URLs (query params)
 - Armazenar token em localStorage sem necessidade (preferir httpOnly cookie)
 - Ignorar rate limiting responses (`429`)

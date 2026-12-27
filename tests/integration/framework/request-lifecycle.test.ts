@@ -28,30 +28,32 @@ describe('Request Lifecycle - Integration', () => {
 
     const plugin: Plugin = {
       name: 'lifecycle-tracker',
-      onRequest: () => { hookOrder.push('onRequest') },
-      onBeforeRoute: () => { hookOrder.push('onBeforeRoute') },
-      onAfterRoute: () => { hookOrder.push('onAfterRoute') },
-      onBeforeResponse: () => { hookOrder.push('onBeforeResponse') },
-      onResponse: () => { hookOrder.push('onResponse') },
+      onRequest: () => {
+        hookOrder.push('onRequest')
+      },
+      onBeforeRoute: () => {
+        hookOrder.push('onBeforeRoute')
+      },
+      onAfterRoute: () => {
+        hookOrder.push('onAfterRoute')
+      },
+      onBeforeResponse: () => {
+        hookOrder.push('onBeforeResponse')
+      },
+      onResponse: () => {
+        hookOrder.push('onResponse')
+      },
     }
 
     framework.use(plugin)
-    framework.routes(
-      new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true }))
-    )
+    framework.routes(new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true })))
     await framework.start()
 
     const app = framework.getApp()
     const response = await app.handle(new Request('http://localhost/api/test'))
     expect(response.status).toBe(200)
 
-    expect(hookOrder).toEqual([
-      'onRequest',
-      'onBeforeRoute',
-      'onAfterRoute',
-      'onBeforeResponse',
-      'onResponse',
-    ])
+    expect(hookOrder).toEqual(['onRequest', 'onBeforeRoute', 'onAfterRoute', 'onBeforeResponse', 'onResponse'])
   })
 
   it('plugin can modify response via hooks', async () => {
@@ -61,7 +63,7 @@ describe('Request Lifecycle - Integration', () => {
         // Plugins can add data to context; the framework doesn't expose
         // direct header mutation on the Response, but we can verify the
         // hook was called and received the correct context shape.
-        (ctx as Record<string, unknown>)['x-custom-header'] = 'injected'
+        ;(ctx as Record<string, unknown>)['x-custom-header'] = 'injected'
       },
       onResponse: (ctx: ResponseContext) => {
         // Verify the previous hook's mutation is visible
@@ -70,9 +72,7 @@ describe('Request Lifecycle - Integration', () => {
     }
 
     framework.use(plugin)
-    framework.routes(
-      new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true }))
-    )
+    framework.routes(new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true })))
     await framework.start()
 
     const app = framework.getApp()
@@ -95,7 +95,7 @@ describe('Request Lifecycle - Integration', () => {
     framework.routes(
       new (await import('elysia')).Elysia().get('/api/fail', () => {
         throw new Error('Intentional failure')
-      })
+      }),
     )
     await framework.start()
 
@@ -112,23 +112,29 @@ describe('Request Lifecycle - Integration', () => {
     const pluginA: Plugin = {
       name: 'plugin-a',
       priority: 'high' as unknown as number,
-      onRequest: () => { hookOrder.push('A:onRequest') },
-      onResponse: () => { hookOrder.push('A:onResponse') },
+      onRequest: () => {
+        hookOrder.push('A:onRequest')
+      },
+      onResponse: () => {
+        hookOrder.push('A:onResponse')
+      },
     }
 
     const pluginB: Plugin = {
       name: 'plugin-b',
       priority: 'low' as unknown as number,
-      onRequest: () => { hookOrder.push('B:onRequest') },
-      onResponse: () => { hookOrder.push('B:onResponse') },
+      onRequest: () => {
+        hookOrder.push('B:onRequest')
+      },
+      onResponse: () => {
+        hookOrder.push('B:onResponse')
+      },
     }
 
     // Register B first, then A — load order should still put A first (higher priority)
     framework.use(pluginB)
     framework.use(pluginA)
-    framework.routes(
-      new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true }))
-    )
+    framework.routes(new (await import('elysia')).Elysia().get('/api/test', () => ({ ok: true })))
     await framework.start()
 
     const app = framework.getApp()
@@ -150,9 +156,7 @@ describe('Request Lifecycle - Integration', () => {
     }
 
     framework.use(plugin)
-    framework.routes(
-      new (await import('elysia')).Elysia().get('/api/hello', () => ({ greeting: 'world' }))
-    )
+    framework.routes(new (await import('elysia')).Elysia().get('/api/hello', () => ({ greeting: 'world' })))
     await framework.start()
 
     const app = framework.getApp()
@@ -160,7 +164,7 @@ describe('Request Lifecycle - Integration', () => {
       new Request('http://localhost/api/hello?foo=bar', {
         method: 'GET',
         headers: { 'x-custom': 'test-value', 'content-type': 'application/json' },
-      })
+      }),
     )
 
     expect(receivedContext).not.toBeNull()

@@ -52,7 +52,7 @@ export const liveComponentsPlugin: Plugin = {
     // registro estático entra no bundle com o context único do LiveServer.
     const roomsPath = path.join(componentsPath, 'rooms')
     const discoveredRooms = isProd
-      ? (await import('@app/server/live/rooms')).liveRoomClasses as LiveRoomClass[]
+      ? ((await import('@app/server/live/rooms')).liveRoomClasses as LiveRoomClass[])
       : await discoverRoomClasses(roomsPath)
 
     liveServer = new LiveServer({
@@ -86,7 +86,7 @@ export const liveComponentsPlugin: Plugin = {
 
   onServerStart: async (context: PluginContext) => {
     context.logger.debug('Live Components WebSocket ready on /api/live/ws')
-  }
+  },
 }
 
 /**
@@ -97,7 +97,7 @@ async function discoverRoomClasses(dir: string): Promise<LiveRoomClass[]> {
   if (!existsSync(dir)) return []
 
   const rooms: LiveRoomClass[] = []
-  const files = readdirSync(dir).filter(f => f.endsWith('.ts') && !f.endsWith('.d.ts'))
+  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
 
   for (const file of files) {
     try {

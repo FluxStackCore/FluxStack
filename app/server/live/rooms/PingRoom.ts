@@ -13,9 +13,9 @@ interface PingState {
 }
 
 interface PingEvents {
-  'ping': { from: string; timestamp: number; seq: number }
+  ping: { from: string; timestamp: number; seq: number }
   'presence:changed': { onlineCount: number }
-  'pong': { from: string; timestamp: number; seq: number; serverTime: number }
+  pong: { from: string; timestamp: number; seq: number; serverTime: number }
 }
 
 export class PingRoom extends LiveRoom<PingState, Record<string, never>, PingEvents> {

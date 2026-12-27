@@ -17,11 +17,11 @@ O "Caminho A" (AppShell + `renderToString`) foi **removido**.
 
 `@vitejs/plugin-rsc` adiciona 3 ambientes ao Vite, com 3 entries:
 
-| Entry | Papel | Arquivo |
-|---|---|---|
-| **rsc** | gera o RSC payload + SSR HTML; injeta CSRF | `framework/entry.rsc.tsx:6-34` |
-| **ssr** | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx` |
-| **browser** | hidrata, registra SPA nav, mantém WS keep-alive | `framework/entry.browser.tsx:20-47` |
+| Entry       | Papel                                            | Arquivo                             |
+| ----------- | ------------------------------------------------ | ----------------------------------- |
+| **rsc**     | gera o RSC payload + SSR HTML; injeta CSRF       | `framework/entry.rsc.tsx:6-34`      |
+| **ssr**     | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx`           |
+| **browser** | hidrata, registra SPA nav, mantém WS keep-alive  | `framework/entry.browser.tsx:20-47` |
 
 O payload RSC viaja **dentro do HTML** (`framework/payload.ts`): o navegador hidrata com o que
 foi renderizado, sem um segundo pedido `.rsc`. Os scripts do payload só entram entre etapas do
@@ -153,10 +153,10 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
    passa por `toPrivateResponse` (`no-store`).
 3. `handleAction` (`run-action.tsx`, no entry RSC): decodifica, executa e renderiza a página com `renderRoute`.
 
-| Envio | Pedido | Resposta |
-|---|---|---|
+| Envio      | Pedido                                                           | Resposta                                                                            |
+| ---------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | JavaScript | `POST /pagina.rsc`, id em `x-rsc-action`, corpo do `encodeReply` | flight `{ root, action }`; com `redirect()`, a página de destino e `x-rsc-location` |
-| Formulário | `POST /pagina`, campos `$ACTION_*` | HTML com `formState`; com `redirect()`, 303 |
+| Formulário | `POST /pagina`, campos `$ACTION_*`                               | HTML com `formState`; com `redirect()`, 303                                         |
 
 - **Contexto:** `actionRequest()` usa um `AsyncLocalStorage` que só existe durante a função. O render seguinte e o que
   o cache calcula (`outsideAction` em `revalidate.ts`) rodam fora dele.
@@ -172,7 +172,9 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 ## 2. Pontos de falha (confirmados)
 
 ### 🔴 FP-1 — Plugin client-hooks executam código arbitrário via `new Function()`  ✅ CORRIGIDO (2026-06-10)
+
 Defesa em **duas camadas**, ambas testadas:
+
 > **1. Integridade SRI-style (canal confiável):** o SSR embute
 > `<meta name="plugin-hooks-hash" content="sha256-...">` com o hash dos hooks
 > **legítimos**. O client busca os hooks por HTTP, **recomputa o hash** (Web Crypto) e
@@ -206,22 +208,26 @@ assinar+verificar o código; ou substituir o mecanismo "código como string" por
 hooks declarativos/registrados em build.
 
 ### 🟠 FP-2 — Dois sistemas de roteamento coexistem (RSC file-based + React Router)
+
 `App.tsx`/`main.tsx` (React Router) e `framework/routes.ts` (file-based RSC) **ambos
 existem**. Em modo RSC (padrão), o React Router é **dead code**. Devs podem editar
 `App.tsx` à toa. **Fix:** remover `App.tsx`/`main.tsx` e documentar file-based como
 padrão, **ou** prover flag explícita p/ modo SPA-React-Router.
 
 ### 🟠 FP-3 — Eden client não injeta o header CSRF automaticamente
+
 `csrf.ts` gera o token (e o `<meta>`), mas `eden-api.ts` **não** lê o `<meta
 name="csrf-token">` para adicionar `X-CSRF-Token` nas requests. Há um gap entre gerar
 o token e assiná-lo. (O plugin csrf patcha `window.fetch`, mas convém o Eden também
 fazer explicitamente.) **Fix:** interceptor no `createEdenClient()`.
 
 ### 🟡 FP-4 — `Live.use()` nos demos sem error boundary  ✅ CORRIGIDO (2026-12-27, `LiveShell`)
+
 Falha de mount do componente derruba a página silenciosamente. **Fix:** envolver em
 error boundary / fallback gracioso.
 
 ### 🟡 FP-5 — navegação antes do registro do roteador  ✅ CORRIGIDO (2026-12-27)
+
 O roteador é criado antes da hidratação e guarda a navegação que terminar antes dela; sem ele, `navigate()` carrega
 a página normalmente.
 
@@ -229,25 +235,25 @@ a página normalmente.
 
 ## 3. O que precisa mudar
 
-| Prio | Item | Ref |
-|---|---|---|
-| ✅ | ~~**Fechar o vetor `new Function()`**~~ | FP-1 — **CORRIGIDO**: integridade SRI-style (hash via SSR) + allowlist. |
-| 🟠 | Consolidar roteamento (remover/realçar React Router como legado) | FP-2 |
-| 🟠 | Injeção automática de header CSRF no Eden | FP-3 |
-| 🟠 | **Atualizar `LLMD/reference/routing.md`** — afirma "React Router v7" como sistema de rotas; o real é **file-based RSC** | doc |
-| ✅ | ~~Error boundaries em torno de `Live.use()`~~ | FP-4 |
-| ✅ | ~~Coordenação robusta da SPA nav~~ | FP-5 |
+| Prio | Item                                                                                                                    | Ref                                                                     |
+| ---- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ✅   | ~~**Fechar o vetor `new Function()`**~~                                                                                 | FP-1 — **CORRIGIDO**: integridade SRI-style (hash via SSR) + allowlist. |
+| 🟠   | Consolidar roteamento (remover/realçar React Router como legado)                                                        | FP-2                                                                    |
+| 🟠   | Injeção automática de header CSRF no Eden                                                                               | FP-3                                                                    |
+| 🟠   | **Atualizar `LLMD/reference/routing.md`** — afirma "React Router v7" como sistema de rotas; o real é **file-based RSC** | doc                                                                     |
+| ✅   | ~~Error boundaries em torno de `Live.use()`~~                                                                           | FP-4                                                                    |
+| ✅   | ~~Coordenação robusta da SPA nav~~                                                                                      | FP-5                                                                    |
 
 ---
 
 ## 4. Ideias de melhoria
 
-| Impacto | Ideia |
-|---|---|
-| 🟡 | **Tipagem de params por rota** — passo de build gera `RouteParams` por rota → `useParams<T>()` tipado. |
-| 🟡 | **Route change hooks** (`onBeforeNav`/`onAfterNav`) p/ plugins (analytics, auth, scroll). |
-| 🟡 | **Manifest de rotas em build** (JSON) p/ validação/tipos/analytics. |
-| ⚪ | **HOC `withLiveRecovery`** — envolve `Live.use()` com boundary + reconnect. |
+| Impacto | Ideia                                                                                                  |
+| ------- | ------------------------------------------------------------------------------------------------------ |
+| 🟡      | **Tipagem de params por rota** — passo de build gera `RouteParams` por rota → `useParams<T>()` tipado. |
+| 🟡      | **Route change hooks** (`onBeforeNav`/`onAfterNav`) p/ plugins (analytics, auth, scroll).              |
+| 🟡      | **Manifest de rotas em build** (JSON) p/ validação/tipos/analytics.                                    |
+| ⚪      | **HOC `withLiveRecovery`** — envolve `Live.use()` com boundary + reconnect.                            |
 
 ---
 

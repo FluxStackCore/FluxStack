@@ -4,15 +4,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, type ActionReply, type Loaded } from '@client/src/framework/router'
 import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
-const requests = new Map<string, { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }>()
+const requests = new Map<
+  string,
+  { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }
+>()
 let screen: string
 let ahead: string[]
 let settleAhead: { answer: (result: Loaded) => void; reject: (error: Error) => void }
 const page = (name: string): Loaded => ({ payload: { root: name } })
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5))
 const here = () => window.location.pathname + window.location.search + window.location.hash
-const reply = async (url: string, result: Loaded = page(url)) => { requests.get(url)!.answer(result); await flush() }
-const goBack = async () => { window.history.back(); await flush(); await flush() }
+const reply = async (url: string, result: Loaded = page(url)) => {
+  requests.get(url)!.answer(result)
+  await flush()
+}
+const goBack = async () => {
+  window.history.back()
+  await flush()
+  await flush()
+}
 
 let listeners: [string, EventListenerOrEventListenerObject][]
 
@@ -22,7 +32,13 @@ beforeEach(() => {
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
   for (const name of ['assign', 'replace', 'reload'] as const) vi.spyOn(browserLoad, name).mockImplementation(() => {})
   listeners = []
   const add = window.addEventListener.bind(window)
@@ -32,11 +48,20 @@ beforeEach(() => {
   })
   window.__rscRouter = createRouter({
     initial: { root: 'inicial' },
-    load: (url, signal) => new Promise((answer, reject) => {
-      requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
-    }),
-    loadAhead: (url) => { ahead.push(url); return new Promise((answer, reject) => { settleAhead = { answer, reject } }) },
-    show: (payload, onCommit) => { screen = String(payload.root); onCommit() },
+    load: (url, signal) =>
+      new Promise((answer, reject) => {
+        requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
+      }),
+    loadAhead: (url) => {
+      ahead.push(url)
+      return new Promise((answer, reject) => {
+        settleAhead = { answer, reject }
+      })
+    },
+    show: (payload, onCommit) => {
+      screen = String(payload.root)
+      onCommit()
+    },
   })
 })
 afterEach(() => {
@@ -47,7 +72,9 @@ afterEach(() => {
 
 describe('endereço do payload', () => {
   it.each([
-    ['/', '/.rsc'], ['/blog/', '/blog.rsc'], ['/blog?p=2#fim', '/blog.rsc?p=2'],
+    ['/', '/.rsc'],
+    ['/blog/', '/blog.rsc'],
+    ['/blog?p=2#fim', '/blog.rsc?p=2'],
   ])('%s → %s', (href, expected) => {
     expect(toRscUrl(new URL(href, 'http://x'))).toBe(expected)
   })
@@ -62,7 +89,8 @@ describe('navegação', () => {
   })
 
   it('resposta antiga não sobrescreve a mais nova', async () => {
-    navigate('/lenta'); navigate('/rapida')
+    navigate('/lenta')
+    navigate('/rapida')
     expect(requests.get('/lenta.rsc')!.signal!.aborted).toBe(true)
     await reply('/rapida.rsc')
     await reply('/lenta.rsc')
@@ -70,8 +98,10 @@ describe('navegação', () => {
   })
 
   it('voltar busca com a query e não cria entrada nova', async () => {
-    navigate('/lista?p=2'); await reply('/lista.rsc?p=2')
-    navigate('/outra'); await reply('/outra.rsc')
+    navigate('/lista?p=2')
+    await reply('/lista.rsc?p=2')
+    navigate('/outra')
+    await reply('/outra.rsc')
     const { length } = window.history
     await goBack()
     await reply('/lista.rsc?p=2', page('lista de novo'))
@@ -79,7 +109,8 @@ describe('navegação', () => {
   })
 
   it('voltar enquanto outra página carrega cancela a outra', async () => {
-    navigate('/a'); await reply('/a.rsc')
+    navigate('/a')
+    await reply('/a.rsc')
     navigate('/b')
     await goBack()
     await reply('/b.rsc')
@@ -94,9 +125,13 @@ describe('navegação', () => {
   })
 
   it('fetch que falha cai no carregamento normal', async () => {
-    navigate('/a?x=1'); requests.get('/a.rsc?x=1')!.fail(); await flush()
+    navigate('/a?x=1')
+    requests.get('/a.rsc?x=1')!.fail()
+    await flush()
     expect(browserLoad.assign).toHaveBeenCalledWith('http://localhost:3000/a?x=1')
-    refresh(); requests.get('/inicio.rsc')!.fail(); await flush()
+    refresh()
+    requests.get('/inicio.rsc')!.fail()
+    await flush()
     expect(browserLoad.reload).toHaveBeenCalledOnce()
   })
 
@@ -117,7 +152,8 @@ describe('redirect', () => {
   })
 
   it('para outro site: carregamento normal', async () => {
-    navigate('/sai'); await reply('/sai.rsc', { redirect: 'https://exemplo.com/x' })
+    navigate('/sai')
+    await reply('/sai.rsc', { redirect: 'https://exemplo.com/x' })
     expect(browserLoad.assign).toHaveBeenCalledWith('https://exemplo.com/x')
   })
 
@@ -133,33 +169,47 @@ describe('redirect', () => {
 describe('refresh', () => {
   it('troca o conteúdo sem mexer no histórico nem na rolagem', async () => {
     const { length } = window.history
-    refresh(); await reply('/inicio.rsc', page('novo'))
+    refresh()
+    await reply('/inicio.rsc', page('novo'))
     expect([screen, here(), window.history.length]).toEqual(['novo', '/inicio', length])
     expect(window.scrollTo).not.toHaveBeenCalled()
   })
 
   it('durante uma navegação, recomeça a navegação', async () => {
-    navigate('/a'); refresh(); await reply('/a.rsc')
+    navigate('/a')
+    refresh()
+    await reply('/a.rsc')
     expect(here()).toBe('/a')
   })
 })
 
 describe('pré-carregamento', () => {
   it('a navegação usa o que já foi (ou está sendo) buscado', async () => {
-    prefetch('/a'); prefetch('/a'); navigate('/a')
-    settleAhead.answer(page('adiantada')); await flush()
+    prefetch('/a')
+    prefetch('/a')
+    navigate('/a')
+    settleAhead.answer(page('adiantada'))
+    await flush()
     expect([ahead, requests.size, screen, here()]).toEqual([['/a.rsc'], 0, 'adiantada', '/a'])
   })
 
   it('se ele falhou, a navegação busca de novo', async () => {
-    prefetch('/a'); navigate('/a'); settleAhead.reject(new Error('rede')); await flush()
+    prefetch('/a')
+    navigate('/a')
+    settleAhead.reject(new Error('rede'))
+    await flush()
     await reply('/a.rsc')
     expect(here()).toBe('/a')
   })
 
   it('refresh() descarta o que foi buscado antes', async () => {
-    prefetch('/a'); settleAhead.answer(page('velha')); refresh(); await reply('/inicio.rsc')
-    navigate('/a'); await flush(); await reply('/a.rsc')
+    prefetch('/a')
+    settleAhead.answer(page('velha'))
+    refresh()
+    await reply('/inicio.rsc')
+    navigate('/a')
+    await flush()
+    await reply('/a.rsc')
     expect(screen).toBe('/a.rsc')
   })
 })
@@ -168,21 +218,36 @@ describe('Server Actions', () => {
   /** Chama uma ação e devolve como respondê-la. */
   function call() {
     let settle!: { answer: (reply: ActionReply) => void; fail: (error: Error) => void }
-    const sent = vi.fn((_url: string) => new Promise<ActionReply>((answer, fail) => { settle = { answer, fail } }))
+    const sent = vi.fn(
+      (_url: string) =>
+        new Promise<ActionReply>((answer, fail) => {
+          settle = { answer, fail }
+        }),
+    )
     const result = window.__rscRouter!.act(sent)
     result.catch(() => {})
     return {
-      result, sent,
-      answer: async (reply: ActionReply) => { settle.answer(reply); await flush() },
-      fail: async () => { settle.fail(new Error('rede')); await flush() },
+      result,
+      sent,
+      answer: async (reply: ActionReply) => {
+        settle.answer(reply)
+        await flush()
+      },
+      fail: async () => {
+        settle.fail(new Error('rede'))
+        await flush()
+      },
     }
   }
-  const updated = (name: string, value?: unknown): ActionReply =>
-    ({ payload: { root: name }, ...(value === undefined ? {} : { value: Promise.resolve(value) }) })
+  const updated = (name: string, value?: unknown): ActionReply => ({
+    payload: { root: name },
+    ...(value === undefined ? {} : { value: Promise.resolve(value) }),
+  })
 
   it('mostra a página que veio com o resultado, sem outra busca nem histórico', async () => {
     const { length } = window.history
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     expect(action.sent).toHaveBeenCalledWith('/inicio.rsc')
     await action.answer(updated('depois', 42))
     expect(await action.result).toEqual({ value: 42 })
@@ -190,17 +255,21 @@ describe('Server Actions', () => {
   })
 
   it('uma de cada vez, na ordem; a que falha não trava as outras', async () => {
-    const [a, b, c] = [call(), call(), call()]; await flush()
+    const [a, b, c] = [call(), call(), call()]
+    await flush()
     expect(b.sent).not.toHaveBeenCalled()
-    await a.answer(updated('a')); await b.fail()
+    await a.answer(updated('a'))
+    await b.fail()
     await expect(b.result).rejects.toThrow('rede')
     await c.answer(updated('c'))
     expect(screen).toBe('c')
   })
 
   it('navegação feita durante a ação vence, e é refeita quando a ação termina', async () => {
-    const action = call(); await flush()
-    navigate('/outra'); await reply('/outra.rsc', page('outra velha'))
+    const action = call()
+    await flush()
+    navigate('/outra')
+    await reply('/outra.rsc', page('outra velha'))
     expect(screen).toBe('outra velha')
     requests.clear()
     await action.answer(updated('página antiga'))
@@ -210,7 +279,8 @@ describe('Server Actions', () => {
   })
 
   it('redirect de uma ação não tira o usuário da página para onde ele já foi', async () => {
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     navigate('/outra')
     await action.answer({ ...updated('destino'), location: '/destino' })
     await reply('/outra.rsc')
@@ -219,7 +289,8 @@ describe('Server Actions', () => {
 
   it('refresh() pedido antes não sobrescreve o resultado', async () => {
     refresh()
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     await action.answer(updated('depois'))
     await reply('/inicio.rsc', page('antes'))
     expect(screen).toBe('depois')
@@ -227,7 +298,8 @@ describe('Server Actions', () => {
 
   it('durante uma navegação, a ação já devolve a página de destino', async () => {
     navigate('/a')
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     expect(action.sent).toHaveBeenCalledWith('/a.rsc')
     await action.answer(updated('a atualizada'))
     await reply('/a.rsc', page('a velha'))
@@ -236,23 +308,27 @@ describe('Server Actions', () => {
 
   it('redirect() com a página de destino: entrada nova no histórico, sem outra ida', async () => {
     const { length } = window.history
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     await action.answer({ ...updated('destino'), location: '/destino?x=1' })
     expect(await action.result).toBeNull()
     expect([screen, here(), requests.size, window.history.length]).toEqual(['destino', '/destino?x=1', 0, length + 1])
   })
 
   it('redirect() para fora: carregamento normal', async () => {
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     await action.answer({ redirect: 'https://exemplo.com/x' })
     expect(browserLoad.assign).toHaveBeenCalledWith('https://exemplo.com/x')
   })
 
   it.each(['answer', 'fail'] as const)('descarta as páginas pré-carregadas (%s)', async (how) => {
     prefetch('/a')
-    const action = call(); await flush()
+    const action = call()
+    await flush()
     await action[how](updated('depois'))
-    navigate('/a'); await flush()
+    navigate('/a')
+    await flush()
     expect(requests.has('/a.rsc')).toBe(true)
   })
 })

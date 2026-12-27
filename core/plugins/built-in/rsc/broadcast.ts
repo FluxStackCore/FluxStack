@@ -51,7 +51,9 @@ export class PageBroadcast {
         if (this.finished) controller.close()
         else this.listeners.add(controller)
       },
-      cancel: () => { this.listeners.delete(own) },
+      cancel: () => {
+        this.listeners.delete(own)
+      },
     })
   }
 }
@@ -64,7 +66,9 @@ export class BroadcastBoard {
   /** Avisa quem espera a página; sai do quadro quando o render termina. */
   publish(key: string, broadcast: PageBroadcast): void {
     this.live.set(key, broadcast)
-    const remove = () => { if (this.live.get(key) === broadcast) this.live.delete(key) }
+    const remove = () => {
+      if (this.live.get(key) === broadcast) this.live.delete(key)
+    }
     broadcast.done.then(remove, remove)
     const waiting = this.waiting.get(key)
     this.waiting.delete(key)
@@ -72,7 +76,11 @@ export class BroadcastBoard {
   }
 
   /** O próximo render de `key` que `accepts` aceitar, ou o resultado de `otherwise` se vier antes. */
-  async next<T>(key: string, accepts: (broadcast: PageBroadcast) => boolean, otherwise: Promise<T>): Promise<PageBroadcast | T> {
+  async next<T>(
+    key: string,
+    accepts: (broadcast: PageBroadcast) => boolean,
+    otherwise: Promise<T>,
+  ): Promise<PageBroadcast | T> {
     let stop = () => {}
     const found = new Promise<PageBroadcast>((resolve) => {
       const check = (broadcast: PageBroadcast) => {

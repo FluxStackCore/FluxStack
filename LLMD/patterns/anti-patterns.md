@@ -35,7 +35,7 @@
 async function apiCall<T>(fn: () => Promise<any>): Promise<T> {
   try {
     const result = await fn()
-    return result.data as T  // Type cast = lost inference
+    return result.data as T // Type cast = lost inference
   } catch (error) {
     throw error
   }
@@ -55,23 +55,27 @@ const { data, error } = await api.users({ id: 1 }).get()
 
 ```typescript
 // ❌ WRONG - No response schema
-export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', () => {
-    return { users: [] }  // Response type is 'unknown' in Eden
-  })
+export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', () => {
+  return { users: [] } // Response type is 'unknown' in Eden
+})
 
 // ✅ CORRECT - Always define response schema
-export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', () => {
+export const usersRoutes = new Elysia({ prefix: '/users' }).get(
+  '/',
+  () => {
     return { users: [] }
-  }, {
+  },
+  {
     response: t.Object({
-      users: t.Array(t.Object({
-        id: t.Number(),
-        name: t.String()
-      }))
-    })
-  })
+      users: t.Array(
+        t.Object({
+          id: t.Number(),
+          name: t.String(),
+        }),
+      ),
+    }),
+  },
+)
 ```
 
 **Why**: Response schemas enable type inference AND generate Swagger docs.
@@ -85,7 +89,7 @@ interface UserResponse {
   name: string
 }
 const { data } = await api.users.get()
-const users = data as UserResponse[]  // Type assertion
+const users = data as UserResponse[] // Type assertion
 
 // ✅ CORRECT - Let Eden Treaty infer types
 const { data, error } = await api.users.get()
@@ -103,8 +107,8 @@ const debug = process.env.DEBUG === 'true'
 
 // ✅ CORRECT - Use config system
 import { serverConfig, appRuntimeConfig } from '@config'
-const port = serverConfig.server.port  // number, validated
-const debug = appRuntimeConfig.values.enableDebugMode  // boolean, validated
+const port = serverConfig.server.port // number, validated
+const debug = appRuntimeConfig.values.enableDebugMode // boolean, validated
 ```
 
 ### Never Hardcode Configuration
@@ -123,7 +127,7 @@ const corsOrigins = serverConfig.cors.origins
 ```typescript
 // ❌ WRONG - Accessing system config from app code
 import { systemConfig } from '@config/system/system.config'
-console.log(systemConfig.username)  // System/OS details in app code
+console.log(systemConfig.username) // System/OS details in app code
 
 // ✅ CORRECT - Use appropriate config layer
 import { appConfig } from '@config/app.config'
@@ -184,11 +188,11 @@ bun run cli plugin:add some-random-plugin
 ```typescript
 // ❌ WRONG - Using unvalidated plugin config
 const pluginConfig = await loadPluginConfig(pluginName)
-database.connect(pluginConfig.connectionString)  // Potential injection
+database.connect(pluginConfig.connectionString) // Potential injection
 
 // ✅ CORRECT - Validate with schema
 const schema = {
-  connectionString: config.string('DB_URL', '', true)
+  connectionString: config.string('DB_URL', '', true),
 }
 const validatedConfig = defineConfig(schema)
 ```
@@ -199,19 +203,17 @@ const validatedConfig = defineConfig(schema)
 
 ```typescript
 // ❌ WRONG - Database logic in route
-export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', async () => {
-    const db = await connectDB()
-    const users = await db.query('SELECT * FROM users')
-    await db.close()
-    return { users }
-  })
+export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', async () => {
+  const db = await connectDB()
+  const users = await db.query('SELECT * FROM users')
+  await db.close()
+  return { users }
+})
 
 // ✅ CORRECT - Use controller/service pattern
-export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', async () => {
-    return await userController.list()
-  })
+export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', async () => {
+  return await userController.list()
+})
 ```
 
 ### Never Forget Error Handling
@@ -242,7 +244,7 @@ export const usersRoutes = new Elysia({ prefix: '/users' })
 ```typescript
 // ❌ WRONG - Real API calls in tests
 it('should fetch users', async () => {
-  const { data } = await api.users.get()  // Hits real backend
+  const { data } = await api.users.get() // Hits real backend
   expect(data.users).toBeDefined()
 })
 
@@ -252,10 +254,10 @@ vi.mock('@client/src/lib/eden-api', () => ({
     users: {
       get: vi.fn().mockResolvedValue({
         data: { users: [{ id: 1, name: 'Test' }] },
-        error: undefined
-      })
-    }
-  }
+        error: undefined,
+      }),
+    },
+  },
 }))
 ```
 
@@ -265,7 +267,7 @@ vi.mock('@client/src/lib/eden-api', () => ({
 
 ```typescript
 // ❌ WRONG - Conditional import that still bundles
-import { DevTools } from 'react-devtools'  // Always bundled
+import { DevTools } from 'react-devtools' // Always bundled
 
 if (process.env.NODE_ENV === 'development') {
   DevTools.init()
@@ -288,19 +290,25 @@ export class MyComponent extends LiveComponent<State> {
   static componentName = 'MyComponent'
   static defaultState = { count: 0 }
 
-  async increment() { this.state.count++ }  // Client CANNOT call this!
+  async increment() {
+    this.state.count++
+  } // Client CANNOT call this!
 }
 
 // ✅ CORRECT - Explicitly whitelist callable methods
 export class MyComponent extends LiveComponent<State> {
   static componentName = 'MyComponent'
-  static publicActions = ['increment'] as const  // Only increment is callable
+  static publicActions = ['increment'] as const // Only increment is callable
   static defaultState = { count: 0 }
 
-  async increment() { this.state.count++ }
+  async increment() {
+    this.state.count++
+  }
 
   // Internal helper - not in publicActions, so not callable from client
-  private _recalculate() { /* ... */ }
+  private _recalculate() {
+    /* ... */
+  }
 }
 ```
 
@@ -339,11 +347,11 @@ if (file.type === 'image/jpeg') {
 ```typescript
 // ❌ WRONG - Token goes to the client via STATE_UPDATE/STATE_DELTA
 export class Chat extends LiveComponent<State> {
-  static defaultState = { messages: [], token: '' }  // token synced to client!
+  static defaultState = { messages: [], token: '' } // token synced to client!
   static publicActions = ['connect'] as const
 
   async connect(payload: { token: string }) {
-    this.state.token = payload.token  // 💀 Visible in browser DevTools!
+    this.state.token = payload.token // 💀 Visible in browser DevTools!
   }
 }
 
@@ -353,7 +361,7 @@ export class Chat extends LiveComponent<State> {
   static publicActions = ['connect'] as const
 
   async connect(payload: { token: string }) {
-    this.$private.token = payload.token  // 🔒 Never leaves the server
+    this.$private.token = payload.token // 🔒 Never leaves the server
     this.state.messages = await fetchMessages(payload.token)
   }
 }
@@ -365,7 +373,7 @@ export class Chat extends LiveComponent<State> {
 
 ```typescript
 // ❌ WRONG - Only checking last extension
-const ext = filename.split('.').pop()  // Returns 'jpg' for 'malware.exe.jpg'
+const ext = filename.split('.').pop() // Returns 'jpg' for 'malware.exe.jpg'
 
 // ✅ CORRECT - Framework checks all intermediate extensions automatically
 // FileUploadManager blocks files like 'malware.exe.jpg'
@@ -374,19 +382,19 @@ const ext = filename.split('.').pop()  // Returns 'jpg' for 'malware.exe.jpg'
 
 ## Summary Table
 
-| Anti-Pattern | Impact | Solution |
-|-------------|--------|----------|
-| Modifying `core/` | Update conflicts | Use plugins/app |
-| Wrapping Eden Treaty | Lost type inference | Use directly |
-| Missing response schemas | Unknown types | Always define schemas |
-| Direct process.env | No validation | Use config system |
-| Deep relative imports | Fragile paths | Use aliases |
-| NPM plugins without whitelist | Security risk | Set PLUGINS_ALLOWED |
-| Business logic in routes | Unmaintainable | Use controllers |
-| Missing `publicActions` | All actions blocked | Always define whitelist |
-| Including `setValue` carelessly | Privilege escalation | Use specific actions |
-| Sensitive data in `state` | Data leak to client | Use `$private` instead |
-| Trusting MIME types alone | File disguise attacks | Framework validates magic bytes |
+| Anti-Pattern                    | Impact                | Solution                        |
+| ------------------------------- | --------------------- | ------------------------------- |
+| Modifying `core/`               | Update conflicts      | Use plugins/app                 |
+| Wrapping Eden Treaty            | Lost type inference   | Use directly                    |
+| Missing response schemas        | Unknown types         | Always define schemas           |
+| Direct process.env              | No validation         | Use config system               |
+| Deep relative imports           | Fragile paths         | Use aliases                     |
+| NPM plugins without whitelist   | Security risk         | Set PLUGINS_ALLOWED             |
+| Business logic in routes        | Unmaintainable        | Use controllers                 |
+| Missing `publicActions`         | All actions blocked   | Always define whitelist         |
+| Including `setValue` carelessly | Privilege escalation  | Use specific actions            |
+| Sensitive data in `state`       | Data leak to client   | Use `$private` instead          |
+| Trusting MIME types alone       | File disguise attacks | Framework validates magic bytes |
 
 ## Related
 

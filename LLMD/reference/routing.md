@@ -41,7 +41,7 @@ export const description = 'Texto fixo ou função dos params'
 
 export default async function Post({ params }: PageProps) {
   const post = await findPost(params.slug)
-  if (!post) notFound()                 // 404 com o `_not-found.tsx` mais próximo
+  if (!post) notFound() // 404 com o `_not-found.tsx` mais próximo
   if (post.movedTo) redirect(post.movedTo) // 307; permanente: redirect(url, 308)
   return <article>{post.body}</article>
 }
@@ -54,12 +54,12 @@ Não chame `notFound()`/`redirect()` dentro de um `try` que engula o erro.
 
 Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.
 
-| Arquivo | Recebe | Quando aparece |
-|---|---|---|
-| `_layout.tsx` | `{ children, params }` | Moldura. Aninham da raiz até a página e continuam montados na navegação |
-| `_loading.tsx` | nada | Enquanto a página `async` não fica pronta |
-| `_error.tsx` | `{ error, reset }` | Erro no servidor ou no navegador. Precisa de `'use client'`. `reset()` busca a página de novo |
-| `_not-found.tsx` | `{ params }` | `notFound()` ou endereço inexistente abaixo da pasta |
+| Arquivo          | Recebe                 | Quando aparece                                                                                |
+| ---------------- | ---------------------- | --------------------------------------------------------------------------------------------- |
+| `_layout.tsx`    | `{ children, params }` | Moldura. Aninham da raiz até a página e continuam montados na navegação                       |
+| `_loading.tsx`   | nada                   | Enquanto a página `async` não fica pronta                                                     |
+| `_error.tsx`     | `{ error, reset }`     | Erro no servidor ou no navegador. Precisa de `'use client'`. `reset()` busca a página de novo |
+| `_not-found.tsx` | `{ params }`           | `notFound()` ou endereço inexistente abaixo da pasta                                          |
 
 ```tsx
 // pages/_error.tsx
@@ -67,7 +67,11 @@ Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/
 import type { ErrorPageProps } from '../framework/routes'
 
 export default function ErrorPage({ error, reset }: ErrorPageProps) {
-  return <p>{error.message} (código {error.digest}) <button onClick={reset}>Tentar de novo</button></p>
+  return (
+    <p>
+      {error.message} (código {error.digest}) <button onClick={reset}>Tentar de novo</button>
+    </p>
+  )
 }
 ```
 
@@ -115,15 +119,22 @@ import { LivePage } from '../framework/LivePage'
 import { Placar } from '../live/Placar'
 
 export default function PlacarPage() {
-  return <LivePage title="Placar"><Placar inicial={10} /></LivePage>
+  return (
+    <LivePage title="Placar">
+      <Placar inicial={10} />
+    </LivePage>
+  )
 }
-
 // app/client/src/live/Placar.tsx
-'use client'
+;('use client')
 export function Placar({ inicial }: { inicial: number }) {
   const placar = Live.use(LivePlacar, { initialState: { pontos: inicial } })
   const mounted = placar.$componentId !== null
-  return <button disabled={!mounted} onClick={() => placar.somar()}>{placar.$state.pontos}</button>
+  return (
+    <button disabled={!mounted} onClick={() => placar.somar()}>
+      {placar.$state.pontos}
+    </button>
+  )
 }
 ```
 

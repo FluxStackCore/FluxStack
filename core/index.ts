@@ -47,7 +47,7 @@ export {
   timeEnd as logTimeEnd,
   clearCache as clearLoggerCache,
   logger,
-  log
+  log,
 } from './utils/logger'
 export type { Logger } from './utils/logger'
 // Note: BuildError types already exported via ./server

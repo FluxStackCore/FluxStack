@@ -20,7 +20,9 @@ export interface ActionFailure {
 type Row = string | { b64: string }
 
 declare global {
-  interface Window { __rscRows?: { push(row: Row): unknown } }
+  interface Window {
+    __rscRows?: { push(row: Row): unknown }
+  }
 }
 
 const TRAILER = '</body></html>'
@@ -66,7 +68,9 @@ export function embedPayload(
       }
       // O React entrega cada etapa em vários pedaços seguidos, cortados no meio de
       // tags. Esperar um ciclo garante que os scripts só entrem entre etapas.
-      const schedule = () => { timer ??= setTimeout(flush, 0) }
+      const schedule = () => {
+        timer ??= setTimeout(flush, 0)
+      }
       const pump = async (reader: ReadableStreamDefaultReader<Uint8Array>, add: (chunk: Uint8Array) => void) => {
         for (let next = await reader.read(); !next.done; next = await reader.read()) {
           add(next.value)
@@ -75,8 +79,12 @@ export function embedPayload(
       }
       try {
         await Promise.all([
-          pump(htmlReader, (chunk) => { markup += decoder.decode(chunk, { stream: true }) }),
-          pump(flightReader, (chunk) => { scripts += rowScript(chunk) }),
+          pump(htmlReader, (chunk) => {
+            markup += decoder.decode(chunk, { stream: true })
+          }),
+          pump(flightReader, (chunk) => {
+            scripts += rowScript(chunk)
+          }),
         ])
         clearTimeout(timer)
         flush()
@@ -100,9 +108,10 @@ export function readEmbeddedPayload(): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   return new ReadableStream<Uint8Array>({
     start(controller) {
-      const push = (row: Row) => controller.enqueue(
-        typeof row === 'string' ? encoder.encode(row) : Uint8Array.from(atob(row.b64), (char) => char.charCodeAt(0)),
-      )
+      const push = (row: Row) =>
+        controller.enqueue(
+          typeof row === 'string' ? encoder.encode(row) : Uint8Array.from(atob(row.b64), (char) => char.charCodeAt(0)),
+        )
       const early = window.__rscRows
       if (Array.isArray(early)) early.forEach(push)
       window.__rscRows = { push }

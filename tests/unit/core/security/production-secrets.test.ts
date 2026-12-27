@@ -9,7 +9,9 @@ describe('findInsecureSecrets / assertProductionSecrets', () => {
   it('fora de produção nunca reclama (dev/test seguem funcionando)', () => {
     expect(findInsecureSecrets({ nodeEnv: 'development', jwtSecret: 'change-me', sessionSecret: '' })).toEqual([])
     expect(findInsecureSecrets({ nodeEnv: 'test', jwtSecret: '', sessionSecret: '' })).toEqual([])
-    expect(() => assertProductionSecrets({ nodeEnv: 'development', jwtSecret: 'change-me', sessionSecret: '' })).not.toThrow()
+    expect(() =>
+      assertProductionSecrets({ nodeEnv: 'development', jwtSecret: 'change-me', sessionSecret: '' }),
+    ).not.toThrow()
   })
 
   it('produção: JWT_SECRET default/vazio é erro', () => {
@@ -26,26 +28,33 @@ describe('findInsecureSecrets / assertProductionSecrets', () => {
 
   it('produção com secrets definidos passa', () => {
     expect(findInsecureSecrets({ nodeEnv: 'production', jwtSecret: strong, sessionSecret: strong })).toEqual([])
-    expect(() => assertProductionSecrets({ nodeEnv: 'production', jwtSecret: strong, sessionSecret: strong })).not.toThrow()
+    expect(() =>
+      assertProductionSecrets({ nodeEnv: 'production', jwtSecret: strong, sessionSecret: strong }),
+    ).not.toThrow()
   })
 
   it('assert lança erro claro listando todas as variáveis', () => {
-    expect(() => assertProductionSecrets({ nodeEnv: 'production', jwtSecret: 'change-me', sessionSecret: '' }))
-      .toThrow(/JWT_SECRET[\s\S]*APP_SESSION_SECRET/)
+    expect(() => assertProductionSecrets({ nodeEnv: 'production', jwtSecret: 'change-me', sessionSecret: '' })).toThrow(
+      /JWT_SECRET[\s\S]*APP_SESSION_SECRET/,
+    )
   })
 })
 
 describe('FluxStackFramework.listen() valida secrets em produção', () => {
   let FluxStackFramework: typeof import('@core/framework/server').FluxStackFramework
   beforeAll(async () => {
-    ({ FluxStackFramework } = await import('@core/framework/server'))
+    ;({ FluxStackFramework } = await import('@core/framework/server'))
   }, 60_000)
 
   it('falha o boot antes de abrir a porta', async () => {
     const fw = new FluxStackFramework({
       server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false, showBanner: false } as any,
     } as any)
-    const prev = { NODE_ENV: process.env.NODE_ENV, JWT_SECRET: process.env.JWT_SECRET, APP_SESSION_SECRET: process.env.APP_SESSION_SECRET }
+    const prev = {
+      NODE_ENV: process.env.NODE_ENV,
+      JWT_SECRET: process.env.JWT_SECRET,
+      APP_SESSION_SECRET: process.env.APP_SESSION_SECRET,
+    }
     process.env.NODE_ENV = 'production'
     process.env.JWT_SECRET = 'change-me'
     process.env.APP_SESSION_SECRET = ''

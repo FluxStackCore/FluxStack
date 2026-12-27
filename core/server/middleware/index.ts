@@ -7,12 +7,12 @@ export {
   errorHandlingMiddleware,
   notFoundMiddleware,
   createError,
-  asyncHandler
+  asyncHandler,
 } from './errorHandling'
 
 export type {
   ErrorHandlingOptions,
-  FluxStackError
+  FluxStackError,
 } from './errorHandling'
 
 // Elysia Middleware Helpers
@@ -24,9 +24,7 @@ export {
   composeMiddleware,
   isDevelopment,
   isProduction,
-  isTest
+  isTest,
 } from './elysia-helpers'
 
-export type {
-  MiddlewareOptions
-} from './elysia-helpers'
+export type { MiddlewareOptions } from './elysia-helpers'

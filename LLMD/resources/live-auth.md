@@ -52,8 +52,8 @@ Auth inside the component itself. No provider needed.
 ```typescript
 // Server
 export class LiveChat extends LiveComponent<
-  { messages: Message[] },               // state: client reads/writes
-  { loggedIn: boolean; odId: string }    // $private: invisible to client
+  { messages: Message[] }, // state: client reads/writes
+  { loggedIn: boolean; odId: string } // $private: invisible to client
 > {
   static publicActions = ['login', 'sendMessage'] as const
 
@@ -144,7 +144,7 @@ export class ProDashboard extends LiveComponent<State> {
         return { allowed: false, reason: 'Pro plan required' }
       }
       return true
-    }
+    },
   }
 }
 ```
@@ -172,7 +172,7 @@ export class ProfilePanel extends LiveComponent<State> {
   static actionAuth: LiveActionAuthMap = {
     editProfile: {
       // payload is unknown: narrow it before use
-      authorize: (auth, payload) => auth.session?.id === (payload as { userId?: string }).userId
+      authorize: (auth, payload) => auth.session?.id === (payload as { userId?: string }).userId,
     },
     adminDelete: {
       roles: ['admin'],
@@ -181,7 +181,7 @@ export class ProfilePanel extends LiveComponent<State> {
           return { allowed: false, reason: 'Item is protected' }
         }
         return true
-      }
+      },
     },
   }
 }
@@ -201,11 +201,11 @@ export const proOnly = {
   authorize: async (auth: LiveAuthContext) => {
     const plan = await db.getUserPlan(auth.session?.id)
     return plan === 'pro'
-  }
+  },
 }
 export const ownerOnly = (field = 'userId') => ({
   authorize: (auth: LiveAuthContext, payload: unknown) =>
-    auth.session?.id === (payload as Record<string, unknown> | undefined)?.[field]
+    auth.session?.id === (payload as Record<string, unknown> | undefined)?.[field],
 })
 
 // Components import and use
@@ -226,8 +226,8 @@ export class MyComponent extends LiveComponent<State> {
     const plan = this.$auth.session?.plan
 
     // Built-in helpers
-    this.$auth.authenticated          // boolean
-    this.$auth.hasRole('admin')       // boolean
+    this.$auth.authenticated // boolean
+    this.$auth.hasRole('admin') // boolean
     this.$auth.hasAnyRole(['admin', 'mod'])
     this.$auth.hasAllRoles(['user', 'verified'])
     this.$auth.hasPermission('chat.write')
@@ -244,8 +244,8 @@ export class MyComponent extends LiveComponent<State> {
 ```typescript
 interface LiveAuthContext {
   readonly authenticated: boolean
-  readonly session?: LiveAuthSession  // dev defines the shape
-  readonly user?: LiveAuthSession     // deprecated alias for session
+  readonly session?: LiveAuthSession // dev defines the shape
+  readonly user?: LiveAuthSession // deprecated alias for session
   readonly token?: string
   readonly authenticatedAt?: number
 
@@ -261,7 +261,7 @@ interface LiveAuthSession {
   id: string
   roles?: string[]
   permissions?: string[]
-  [key: string]: unknown  // dev adds any fields
+  [key: string]: unknown // dev adds any fields
 }
 ```
 
@@ -280,8 +280,8 @@ Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for dis
 ### Authenticate on Connection
 
 ```tsx
-<LiveComponentsProvider
-  auth={{ token }}  // Sent via AUTH message inside WebSocket (never in URL)
+;<LiveComponentsProvider
+  auth={{ token }} // Sent via AUTH message inside WebSocket (never in URL)
   autoConnect={true}
 >
   <App />
@@ -369,12 +369,15 @@ export class DevAuthProvider implements LiveAuthProvider {
     if (!token) return null
     const user = DEV_USERS[token]
     if (!user) return null
-    return new AuthenticatedContext({
-      id: user.id,
-      name: user.name,
-      roles: user.roles,
-      permissions: user.permissions,
-    }, token)
+    return new AuthenticatedContext(
+      {
+        id: user.id,
+        name: user.name,
+        roles: user.roles,
+        permissions: user.permissions,
+      },
+      token,
+    )
   }
 }
 ```
@@ -382,7 +385,7 @@ export class DevAuthProvider implements LiveAuthProvider {
 **Registration** (`app/server/index.ts`):
 
 ```typescript
-import { DevAuthProvider } from "./auth/DevAuthProvider"
+import { DevAuthProvider } from './auth/DevAuthProvider'
 registerAuthProvider(new DevAuthProvider())
 ```
 
@@ -390,9 +393,9 @@ registerAuthProvider(new DevAuthProvider())
 
 ```tsx
 const { authenticate } = useLiveComponents()
-await authenticate({ token: 'admin-token' })  // admin with all permissions
-await authenticate({ token: 'user-token' })   // regular user
-await authenticate({ token: 'mod-token' })     // moderator
+await authenticate({ token: 'admin-token' }) // admin with all permissions
+await authenticate({ token: 'user-token' }) // regular user
+await authenticate({ token: 'mod-token' }) // moderator
 ```
 
 > **WARNING:** DevAuthProvider is for development only. Never use in production.
@@ -414,15 +417,18 @@ export class MyAuthProvider implements LiveAuthProvider {
     if (!user) return null
 
     // Everything here goes to $auth.session
-    return new AuthenticatedContext({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      avatar: user.avatar,
-      plan: user.plan,
-      roles: user.roles,
-      permissions: user.permissions,
-    }, token)
+    return new AuthenticatedContext(
+      {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        avatar: user.avatar,
+        plan: user.plan,
+        roles: user.roles,
+        permissions: user.permissions,
+      },
+      token,
+    )
   }
 
   // Optional: custom action authorization
@@ -482,6 +488,7 @@ registerAuthProvider(new MyAuthProvider())
 ## Auth Verification Cascade
 
 ### Mount (component):
+
 ```
 1. static auth.required?      → authenticated?
 2. static auth.roles?         → hasAnyRole() (OR)
@@ -491,6 +498,7 @@ registerAuthProvider(new MyAuthProvider())
 ```
 
 ### Action:
+
 ```
 1. actionAuth[action].roles?       → hasAnyRole() (OR)
 2. actionAuth[action].permissions? → hasAllPermissions() (AND)
@@ -521,6 +529,7 @@ type LiveActionAuthMap = Record<string, LiveActionAuth>
 ## Critical Rules
 
 **ALWAYS:**
+
 - Define `static publicActions` (MANDATORY — without it, ALL actions are denied)
 - Define `static auth` for protected components
 - Use `$private` for sensitive data, never `state`
@@ -528,6 +537,7 @@ type LiveActionAuthMap = Record<string, LiveActionAuth>
 - Handle `AUTH_DENIED` errors in client UI
 
 **NEVER:**
+
 - Store auth flags in `state` (client can modify via PROPERTY_UPDATE)
 - Trust client-side auth checks alone
 - Expose tokens in error messages
@@ -612,9 +622,9 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
   // Audit trail using $auth.session
   async deleteUser(payload: { userId: string }) {
-    const user = this.state.users.find(u => u.id === payload.userId)
+    const user = this.state.users.find((u) => u.id === payload.userId)
     if (!user) throw new Error('User not found')
-    this.setState({ users: this.state.users.filter(u => u.id !== payload.userId) })
+    this.setState({ users: this.state.users.filter((u) => u.id !== payload.userId) })
     this.addAudit('DELETE_USER', this.$auth.session?.id || 'unknown', user.name)
     return { success: true }
   }

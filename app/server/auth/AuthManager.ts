@@ -21,13 +21,7 @@
  * ```
  */
 
-import type {
-  Guard,
-  UserProvider,
-  GuardConfig,
-  GuardFactory,
-  RequestContext,
-} from './contracts'
+import type { Guard, UserProvider, GuardConfig, GuardFactory, RequestContext } from './contracts'
 import { SessionGuard } from './guards/SessionGuard'
 import { TokenGuard } from './guards/TokenGuard'
 import type { SessionManager } from './sessions/SessionManager'
@@ -172,8 +166,7 @@ export class AuthManager {
     const guardConfig = this.config.guards[name]
     if (!guardConfig) {
       throw new Error(
-        `Auth guard '${name}' not configured. ` +
-        `Available: ${Object.keys(this.config.guards).join(', ')}`
+        `Auth guard '${name}' not configured. ` + `Available: ${Object.keys(this.config.guards).join(', ')}`,
       )
     }
 
@@ -191,17 +184,12 @@ export class AuthManager {
         return new SessionGuard(name, provider, this.sessionManager)
 
       case 'token':
-        return new TokenGuard(
-          name,
-          provider,
-          cacheManager.driver(),
-          guardConfig.tokenTtl as number | undefined
-        )
+        return new TokenGuard(name, provider, cacheManager.driver(), guardConfig.tokenTtl as number | undefined)
 
       default:
         throw new Error(
           `Auth guard driver '${guardConfig.driver}' not supported. ` +
-          `Use auth.extend('${guardConfig.driver}', factory) to register it.`
+            `Use auth.extend('${guardConfig.driver}', factory) to register it.`,
         )
     }
   }
@@ -216,8 +204,7 @@ export class AuthManager {
     const providerConfig = this.config.providers[name]
     if (!providerConfig) {
       throw new Error(
-        `Auth provider '${name}' not configured. ` +
-        `Available: ${Object.keys(this.config.providers).join(', ')}`
+        `Auth provider '${name}' not configured. ` + `Available: ${Object.keys(this.config.providers).join(', ')}`,
       )
     }
 
@@ -230,8 +217,8 @@ export class AuthManager {
 
     throw new Error(
       `Auth provider driver '${providerConfig.driver}' not supported. ` +
-      `Use auth.extendProvider('${providerConfig.driver}', factory) to register it, ` +
-      `or use auth.registerProvider('${name}', providerInstance) to register directly.`
+        `Use auth.extendProvider('${providerConfig.driver}', factory) to register it, ` +
+        `or use auth.registerProvider('${name}', providerInstance) to register directly.`,
     )
   }
 }

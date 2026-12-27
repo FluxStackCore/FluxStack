@@ -105,7 +105,7 @@ function AppContent() {
     try {
       const { data, error } = await api.users.post({
         name: `Test User ${Date.now()}`,
-        email: `test${Date.now()}@example.com`
+        email: `test${Date.now()}@example.com`,
       })
       setApiResponse(JSON.stringify(error ?? data, null, 2))
     } catch (e) {
@@ -136,7 +136,12 @@ function AppContent() {
             <DemoPage
               title="Live Form"
               description="Formulario com campos sincronizados pelo servidor, debounce e estado compartilhado pelo proxy Live."
-              note={<>Este formulario usa <code className="text-theme">Live.use()</code> - cada campo sincroniza automaticamente com o servidor.</>}
+              note={
+                <>
+                  Este formulario usa <code className="text-theme">Live.use()</code> - cada campo sincroniza
+                  automaticamente com o servidor.
+                </>
+              }
             >
               <FormDemo />
             </DemoPage>
@@ -159,7 +164,11 @@ function AppContent() {
             <DemoPage
               title="Shared Counter"
               description="Uma sala global sincroniza usuarios, eventos e estado entre abas abertas ao mesmo tempo."
-              note={<>Contador compartilhado usando <code className="text-theme">LiveRoom</code> - abra em varias abas.</>}
+              note={
+                <>
+                  Contador compartilhado usando <code className="text-theme">LiveRoom</code> - abra em varias abas.
+                </>
+              }
             >
               <SharedCounterDemo />
             </DemoPage>
@@ -169,7 +178,11 @@ function AppContent() {
           path="/room-chat"
           element={
             <DemoPage
-              note={<>Chat com múltiplas salas usando o sistema <code className="text-theme">$room</code>.</>}
+              note={
+                <>
+                  Chat com múltiplas salas usando o sistema <code className="text-theme">$room</code>.
+                </>
+              }
             >
               <RoomChatDemo />
             </DemoPage>
@@ -179,7 +192,12 @@ function AppContent() {
           path="/auth"
           element={
             <DemoPage
-              note={<>🔒 Sistema de autenticação declarativo para Live Components com <code className="text-theme">$auth</code>!</>}
+              note={
+                <>
+                  🔒 Sistema de autenticação declarativo para Live Components com{' '}
+                  <code className="text-theme">$auth</code>!
+                </>
+              }
             >
               <AuthDemo />
             </DemoPage>
@@ -189,7 +207,12 @@ function AppContent() {
           path="/ping-pong"
           element={
             <DemoPage
-              note={<>Latency demo com <code className="text-theme-secondary">msgpack</code> binary codec - mensagens binárias no WebSocket!</>}
+              note={
+                <>
+                  Latency demo com <code className="text-theme-secondary">msgpack</code> binary codec - mensagens
+                  binárias no WebSocket!
+                </>
+              }
             >
               <PingPongDemo />
             </DemoPage>

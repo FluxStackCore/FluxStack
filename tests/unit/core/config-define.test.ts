@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { config, defineConfig, defineNestedConfig, defineReactiveConfig } from '@core/config/define'
 
-type Equal<A, B> = (<G>() => G extends A ? 1 : 2) extends (<G>() => G extends B ? 1 : 2) ? true : false
+type Equal<A, B> = (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2 ? true : false
 type Expect<T extends true> = T
 
 const schema = {

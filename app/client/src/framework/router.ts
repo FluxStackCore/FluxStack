@@ -106,12 +106,16 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
   function present(navigation: Navigation, payload: RscPayload, now: boolean): void {
     const { url, mode } = navigation
     navigation.loaded = true
-    show(payload, () => {
-      if (current !== navigation) return
-      current = null
-      shown = { payload, path: pathOf(url) }
-      commit(url, mode)
-    }, now)
+    show(
+      payload,
+      () => {
+        if (current !== navigation) return
+        current = null
+        shown = { payload, path: pathOf(url) }
+        commit(url, mode)
+      },
+      now,
+    )
   }
 
   /** Assume o lugar de qualquer navegação em andamento. */
@@ -128,9 +132,9 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
     let result: Loaded
     try {
       const early = ahead.take(rscUrl)
-      const ready = early && await early.catch(() => undefined)
+      const ready = early && (await early.catch(() => undefined))
       if (current !== navigation) return
-      result = ready ?? await load(rscUrl, navigation.abort.signal)
+      result = ready ?? (await load(rscUrl, navigation.abort.signal))
     } catch {
       // Sem rede, servidor fora ou resposta estranha: o carregamento normal resolve ou mostra o erro.
       if (current === navigation) hardLoad(url, mode)
@@ -214,7 +218,11 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
     refresh,
     act(send) {
       acting++
-      const result = queue.then(() => act(send)).finally(() => { acting-- })
+      const result = queue
+        .then(() => act(send))
+        .finally(() => {
+          acting--
+        })
       queue = result.catch(() => {})
       return result
     },

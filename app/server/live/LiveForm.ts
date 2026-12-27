@@ -1,6 +1,6 @@
 // LiveForm - Formulário reativo com estado no servidor
 
-import { LiveComponent } from "@core/types/types"
+import { LiveComponent } from '@core/types/types'
 
 // Componente Cliente (Ctrl+Click para navegar)
 import type { FormDemo as _Client } from '@client/src/live/FormDemo'
@@ -13,7 +13,7 @@ export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
     email: '',
     message: '',
     submitted: false,
-    submittedAt: null as string | null
+    submittedAt: null as string | null,
   }
 
   async submit() {
@@ -27,13 +27,13 @@ export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
 
     this.setState({
       submitted: true,
-      submittedAt: new Date().toISOString()
+      submittedAt: new Date().toISOString(),
     })
 
     return {
       success: true,
       data: { name, email, message },
-      submittedAt: this.state.submittedAt
+      submittedAt: this.state.submittedAt,
     }
   }
 
@@ -43,7 +43,7 @@ export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
       email: '',
       message: '',
       submitted: false,
-      submittedAt: null
+      submittedAt: null,
     })
 
     return { success: true }
@@ -58,7 +58,7 @@ export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
 
     return {
       valid: Object.keys(errors).length === 0,
-      errors
+      errors,
     }
   }
 }

@@ -16,11 +16,11 @@ import {
 import { buildLogger } from '@core/utils/build-logger'
 
 const loggerReporter: CreateProjectReporter = {
-  start: message => buildLogger.info(`⏳ ${message}`),
-  succeed: message => buildLogger.success(`✅ ${message}`),
-  fail: message => buildLogger.error(`❌ ${message}`),
-  warn: message => buildLogger.warn(`⚠️ ${message}`),
-  info: message => buildLogger.info(message),
+  start: (message) => buildLogger.info(`⏳ ${message}`),
+  succeed: (message) => buildLogger.success(`✅ ${message}`),
+  fail: (message) => buildLogger.error(`❌ ${message}`),
+  warn: (message) => buildLogger.warn(`⚠️ ${message}`),
+  info: (message) => buildLogger.info(message),
 }
 
 export const createCommand: CLICommand = {

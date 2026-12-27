@@ -1,10 +1,10 @@
-import type { CliCommand, CliContext, PluginConfigSchema } from "../plugins/types"
-import { fluxStackConfig } from "@config"
-import { logger } from "@core/utils/logger"
-import { buildLogger } from "@core/utils/build-logger"
-import { createTimer, formatBytes, isProduction, isDevelopment } from "../utils/helpers"
-import { createHash } from "crypto"
-import { createPluginUtils } from "@fluxstack/plugin-kit"
+import type { CliCommand, CliContext, PluginConfigSchema } from '../plugins/types'
+import { fluxStackConfig } from '@config'
+import { logger } from '@core/utils/logger'
+import { buildLogger } from '@core/utils/build-logger'
+import { createTimer, formatBytes, isProduction, isDevelopment } from '../utils/helpers'
+import { createHash } from 'crypto'
+import { createPluginUtils } from '@fluxstack/plugin-kit'
 
 export class CliCommandRegistry {
   private commands = new Map<string, CliCommand>()
@@ -30,7 +30,10 @@ export class CliCommandRegistry {
           const result = { ...target }
           for (const key in source) {
             if (source[key] && typeof source[key] === 'object' && !Array.isArray(source[key])) {
-              result[key] = this.context.utils.deepMerge(result[key] as Record<string, unknown> || {}, source[key] as Record<string, unknown>)
+              result[key] = this.context.utils.deepMerge(
+                (result[key] as Record<string, unknown>) || {},
+                source[key] as Record<string, unknown>,
+              )
             } else {
               result[key] = source[key]
             }
@@ -39,20 +42,20 @@ export class CliCommandRegistry {
         },
         validateSchema: (data: Record<string, unknown>, schema: PluginConfigSchema) => {
           return createPluginUtils(logger).validateSchema(data, schema)
-        }
+        },
       },
       workingDir: process.cwd(),
       packageInfo: {
         name: 'fluxstack',
-        version: '1.0.0'
-      }
+        version: '1.0.0',
+      },
     }
   }
 
   register(command: CliCommand): void {
     // Register main command
     this.commands.set(command.name, command)
-    
+
     // Register aliases
     if (command.aliases) {
       for (const alias of command.aliases) {
@@ -65,13 +68,13 @@ export class CliCommandRegistry {
     // Check direct command
     const command = this.commands.get(name)
     if (command) return command
-    
+
     // Check alias
     const aliasTarget = this.aliases.get(name)
     if (aliasTarget) {
       return this.commands.get(aliasTarget)
     }
-    
+
     return undefined
   }
 
@@ -85,17 +88,17 @@ export class CliCommandRegistry {
 
   getAllByCategory(): Map<string, CliCommand[]> {
     const categories = new Map<string, CliCommand[]>()
-    
+
     for (const command of this.commands.values()) {
       if (command.hidden) continue
-      
+
       const category = command.category || 'General'
       if (!categories.has(category)) {
         categories.set(category, [])
       }
       categories.get(category)!.push(command)
     }
-    
+
     return categories
   }
 
@@ -137,35 +140,40 @@ export class CliCommandRegistry {
       // Execute command
       await command.handler(parsedArgs, parsedOptions, this.context)
       return 0
-
     } catch (error) {
       buildLogger.error('❌ Command failed:', error instanceof Error ? error.message : String(error))
       return 1
     }
   }
 
-  private parseArgs(command: CliCommand, args: string[]): { parsedArgs: unknown[], parsedOptions: Record<string, unknown> } {
+  private parseArgs(
+    command: CliCommand,
+    args: string[],
+  ): { parsedArgs: unknown[]; parsedOptions: Record<string, unknown> } {
     const parsedArgs: unknown[] = []
     const parsedOptions: Record<string, unknown> = {}
-    
+
     let i = 0
     while (i < args.length) {
       const arg = args[i]
-      if (arg === undefined) { i++; continue }
+      if (arg === undefined) {
+        i++
+        continue
+      }
       const next = args[i + 1]
-      
+
       // Handle options (--name or -n)
       if (arg.startsWith('--')) {
         const optionName = arg.slice(2)
-        const option = command.options?.find(o => o.name === optionName)
-        
+        const option = command.options?.find((o) => o.name === optionName)
+
         if (option) {
           if (option.type === 'boolean') {
             parsedOptions[optionName] = true
           } else if (option.type === 'array') {
             parsedOptions[optionName] = parsedOptions[optionName] || []
             if (next !== undefined && !next.startsWith('-')) {
-              (parsedOptions[optionName] as unknown[]).push(next)
+              ;(parsedOptions[optionName] as unknown[]).push(next)
               i++
             }
           } else {
@@ -175,12 +183,12 @@ export class CliCommandRegistry {
             }
           }
         }
-      } 
+      }
       // Handle short options (-n)
       else if (arg.startsWith('-') && arg.length === 2) {
         const shortName = arg.slice(1)
-        const option = command.options?.find(o => o.short === shortName)
-        
+        const option = command.options?.find((o) => o.short === shortName)
+
         if (option) {
           if (option.type === 'boolean') {
             parsedOptions[option.name] = true
@@ -196,17 +204,17 @@ export class CliCommandRegistry {
       else {
         const argIndex = parsedArgs.length
         const argDef = command.arguments?.[argIndex]
-        
+
         if (argDef) {
           parsedArgs.push(this.convertType(arg, argDef.type))
         } else {
           parsedArgs.push(arg)
         }
       }
-      
+
       i++
     }
-    
+
     // Apply defaults
     if (command.arguments) {
       for (const [i, argDef] of command.arguments.entries()) {
@@ -215,7 +223,7 @@ export class CliCommandRegistry {
         }
       }
     }
-    
+
     if (command.options) {
       for (const option of command.options) {
         if (!(option.name in parsedOptions) && option.default !== undefined) {
@@ -223,11 +231,14 @@ export class CliCommandRegistry {
         }
       }
     }
-    
+
     return { parsedArgs, parsedOptions }
   }
 
-  private convertType(value: string, type?: 'string' | 'number' | 'boolean' | 'array'): string | number | boolean | string[] {
+  private convertType(
+    value: string,
+    type?: 'string' | 'number' | 'boolean' | 'array',
+  ): string | number | boolean | string[] {
     if (!type || type === 'string') return value
     if (type === 'number') return Number(value)
     if (type === 'boolean') return value.toLowerCase() === 'true'

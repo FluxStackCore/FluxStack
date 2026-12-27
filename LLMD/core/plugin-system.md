@@ -20,6 +20,7 @@ package (extracted from the old `core/plugins/` monolith). The local file
 `@core/plugins/types` keep working.
 
 Key exports from `@fluxstack/plugin-kit`:
+
 - **Types**: `Plugin`, `PluginContext`, `PluginHook`, `PluginPriority`, etc.
 - **Runtime**: `PluginRegistry`, `PluginManager`, `PluginExecutor`,
   `PluginModuleResolver`, `PluginDiscovery`
@@ -33,16 +34,16 @@ Key exports from `@fluxstack/plugin-kit`:
 interface Plugin<TConfig = unknown> {
   // Required
   name: string
-  
+
   // Optional metadata
   version?: string
   description?: string
   author?: string
-  dependencies?: string[]        // Plugin dependencies
+  dependencies?: string[] // Plugin dependencies
   priority?: number | PluginPriority
   category?: string
   tags?: string[]
-  
+
   // Lifecycle hooks (20+ available)
   setup?: (context: PluginContext) => void | Promise<void>
   onConfigLoad?: (context: ConfigLoadContext) => void | Promise<void>
@@ -51,7 +52,7 @@ interface Plugin<TConfig = unknown> {
   onAfterServerStart?: (context: PluginContext) => void | Promise<void>
   onBeforeServerStop?: (context: PluginContext) => void | Promise<void>
   onServerStop?: (context: PluginContext) => void | Promise<void>
-  
+
   // Request/Response hooks
   onRequest?: (context: RequestContext) => void | Promise<void>
   onBeforeRoute?: (context: RequestContext) => void | Promise<void>
@@ -60,22 +61,22 @@ interface Plugin<TConfig = unknown> {
   onResponse?: (context: ResponseContext) => void | Promise<void>
   onRequestValidation?: (context: ValidationContext) => void | Promise<void>
   onResponseTransform?: (context: TransformContext) => void | Promise<void>
-  
+
   // Error handling
   onError?: (context: ErrorContext) => void | Promise<void>
-  
+
   // Build hooks
   onBeforeBuild?: (context: BuildContext) => void | Promise<void>
   onBuild?: (context: BuildContext) => void | Promise<void>
   onBuildAsset?: (context: BuildAssetContext) => void | Promise<void>
   onBuildComplete?: (context: BuildContext) => void | Promise<void>
   onBuildError?: (context: BuildErrorContext) => void | Promise<void>
-  
+
   // Plugin system hooks
   onPluginRegister?: (context: PluginEventContext) => void | Promise<void>
   onPluginUnregister?: (context: PluginEventContext) => void | Promise<void>
   onPluginError?: (context: PluginEventContext & { error: Error }) => void | Promise<void>
-  
+
   // CLI commands
   commands?: CliCommand[]
 }
@@ -93,20 +94,17 @@ and `.use()`-d in the server entry point.
 
 ```typescript
 // app/server/index.ts
-import { FluxStackFramework } from "@core/server"
+import { FluxStackFramework } from '@core/server'
 
 // Built-in plugins (shipped with FluxStack core)
-import { vitePlugin } from "@core/plugins/built-in/vite"
-import { swaggerPlugin } from "@core/plugins/built-in/swagger"
-import { liveComponentsPlugin } from "@core/server/live"
+import { vitePlugin } from '@core/plugins/built-in/vite'
+import { swaggerPlugin } from '@core/plugins/built-in/swagger'
+import { liveComponentsPlugin } from '@core/server/live'
 
 // External / NPM plugins — import + .use() explicitly
-import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
+import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
 
-const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
 
 // Conditional registration
 if (appConfig.mode !== 'backend-only') {
@@ -132,16 +130,19 @@ graph TD
 ### Plugin Categories
 
 **Built-in Plugins** (`core/plugins/built-in/`):
+
 - Part of framework core: vite, swagger, static, live-components, monitoring
 - Imported from `@core/plugins/built-in/*`
 - Registered via `.use()`
 
 **Project Plugins** (`plugins/`):
+
 - User-created plugins in the project directory
 - Imported with relative paths or path aliases
 - Registered via `.use()`
 
 **NPM Plugins** (`node_modules/`):
+
 - Third-party plugins installed via `bun add`
 - Imported by package name (e.g., `@fluxstack/plugin-csrf-protection`)
 - Registered via `.use()`
@@ -165,10 +166,10 @@ Auto-discovery was removed in plugin-kit@0.4.0 for these reasons:
 ```typescript
 export default {
   name: 'my-plugin',
-  dependencies: ['database', 'auth'],  // Requires these plugins
+  dependencies: ['database', 'auth'], // Requires these plugins
   setup: async (context) => {
     // Can safely use database and auth plugins
-  }
+  },
 }
 ```
 
@@ -180,6 +181,7 @@ export default {
 4. **Priority Sort**: Within dependency groups, sort by priority
 
 **Priority Values** (higher runs first):
+
 - `highest` = 1000: Load first (core infrastructure)
 - `high` = 750: Load early (auth, database)
 - `normal` = 500: Default (most plugins)
@@ -189,6 +191,7 @@ export default {
 A plain number can be used instead of a name.
 
 **Example Load Order**:
+
 ```
 database (priority: 100, no deps)
   ↓
@@ -204,12 +207,14 @@ monitoring (priority: -50, deps: [api])
 ### PluginRegistry Class
 
 **Responsibilities**:
+
 - Store all registered plugins
 - Manage plugin manifests
 - Calculate load order
 - Validate dependencies
 
 **Key Methods**:
+
 ```typescript
 register(plugin: Plugin, manifest?: PluginManifest): Promise<void>
 unregister(name: string): Promise<void>
@@ -249,6 +254,7 @@ Optional `plugin.json` or `package.json` with `fluxstack` field:
 ### PluginManager Class
 
 **Responsibilities**:
+
 - Initialize plugin system
 - Execute plugin hooks
 - Manage plugin contexts
@@ -256,6 +262,7 @@ Optional `plugin.json` or `package.json` with `fluxstack` field:
 - Handle hook errors
 
 **Key Methods**:
+
 ```typescript
 initialize(): Promise<void>
 shutdown(): Promise<void>
@@ -269,18 +276,21 @@ getPluginMetrics(pluginName?: string): PluginMetrics | Map<string, PluginMetrics
 ### Hook Execution
 
 **Sequential Execution** (default):
+
 ```typescript
 await pluginManager.executeHook('onRequest', requestContext)
 // Plugins execute in load order, one at a time
 ```
 
 **Parallel Execution**:
+
 ```typescript
 await pluginManager.executeHook('onBuild', buildContext, { parallel: true })
 // All plugins execute simultaneously
 ```
 
 **Options**:
+
 - `timeout`: Max execution time (default: 30s)
 - `parallel`: Execute all plugins at once
 - `stopOnError`: Stop if any plugin fails
@@ -289,6 +299,7 @@ await pluginManager.executeHook('onBuild', buildContext, { parallel: true })
 ### Plugin Metrics
 
 Tracked per plugin:
+
 ```typescript
 {
   loadTime: number,              // Time to load plugin
@@ -305,6 +316,7 @@ Tracked per plugin:
 Every hook receives appropriate context:
 
 ### PluginContext (Lifecycle Hooks)
+
 ```typescript
 {
   config: FluxStackConfig,       // Full configuration
@@ -317,6 +329,7 @@ Every hook receives appropriate context:
 ```
 
 ### RequestContext (Request Hooks)
+
 ```typescript
 {
   request: Request,
@@ -335,6 +348,7 @@ Every hook receives appropriate context:
 ```
 
 ### ResponseContext (Response Hooks)
+
 ```typescript
 {
   ...RequestContext,
@@ -346,6 +360,7 @@ Every hook receives appropriate context:
 ```
 
 ### ErrorContext (Error Hooks)
+
 ```typescript
 {
   ...RequestContext,
@@ -388,7 +403,7 @@ onPluginError: async (context) => {
   // context.pluginName - which plugin failed
   // context.error - the error that occurred
   // context.timestamp - when it happened
-  
+
   // Log to monitoring service
   await monitoring.logPluginError(context)
 }
@@ -404,7 +419,7 @@ installed in the project's `package.json` like any other dependency:
 bun add @fluxstack/plugin-csrf-protection
 ```
 
-Plugin *inter-dependencies* (one plugin depending on another plugin) are
+Plugin _inter-dependencies_ (one plugin depending on another plugin) are
 declared via the `dependencies` array in the plugin object and resolved
 automatically by the registry at startup.
 
@@ -413,9 +428,11 @@ automatically by the registry at startup.
 ### Structure Validation
 
 Required:
+
 - `name` property (string)
 
 Optional but validated:
+
 - `version` (string)
 - `dependencies` (array of strings)
 - `priority` (number)
@@ -424,6 +441,7 @@ Optional but validated:
 
 The registry does not validate a `configSchema` on its own. Validate the plugin config
 yourself in `setup` with `context.utils.validateSchema`:
+
 ```typescript
 import type { Plugin, PluginConfigSchema } from '@core/plugins/types'
 
@@ -431,9 +449,9 @@ const configSchema: PluginConfigSchema = {
   type: 'object',
   properties: {
     apiKey: { type: 'string' },
-    timeout: { type: 'number' }
+    timeout: { type: 'number' },
   },
-  required: ['apiKey']
+  required: ['apiKey'],
 }
 
 export const myPlugin: Plugin = {
@@ -441,7 +459,7 @@ export const myPlugin: Plugin = {
   setup: async ({ utils }) => {
     const result = utils.validateSchema({ apiKey: 'abc', timeout: 5000 }, configSchema)
     if (!result.valid) throw new Error(result.errors.join(', '))
-  }
+  },
 }
 ```
 
@@ -467,7 +485,7 @@ export const myLoggerPlugin: Plugin = {
 
   onServerStop: async () => {
     console.log('Flushing logs...')
-  }
+  },
 }
 ```
 
@@ -477,9 +495,8 @@ export const myLoggerPlugin: Plugin = {
 // app/server/index.ts
 import { myLoggerPlugin } from '../../plugins/my-logger'
 
-const framework = new FluxStackFramework()
-  .use(myLoggerPlugin)
-  // ... other plugins
+const framework = new FluxStackFramework().use(myLoggerPlugin)
+// ... other plugins
 ```
 
 ### Publishing as NPM Package

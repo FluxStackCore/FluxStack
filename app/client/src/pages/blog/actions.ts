@@ -30,7 +30,7 @@ export async function addComment(_state: CommentState, form: FormData): Promise<
   const user = await currentUser()
   if (!user) return { error: 'Entre na sua conta para comentar.', needsLogin: true, text }
   if (!(await getPosts()).some((post) => post.slug === slug)) return { error: 'Este post não existe mais.' }
-  if (await getRateLimiter().hit(`comment:${user.getAuthId()}`, 60) > PER_MINUTE) {
+  if ((await getRateLimiter().hit(`comment:${user.getAuthId()}`, 60)) > PER_MINUTE) {
     return { error: 'Muitos comentários seguidos. Espere um minuto.', text }
   }
 

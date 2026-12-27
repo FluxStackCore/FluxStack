@@ -1,7 +1,7 @@
-import type { Generator } from "./index"
-import type { GeneratorContext, GeneratorOptions, Template } from "./types"
-import { templateEngine } from "./template-engine"
-import { buildLogger } from "@core/utils/build-logger"
+import type { Generator } from './index'
+import type { GeneratorContext, GeneratorOptions, Template } from './types'
+import { templateEngine } from './template-engine'
+import { buildLogger } from '@core/utils/build-logger'
 
 /**
  * Plugin scaffolder for `bun run cli make:plugin <name>`.
@@ -24,112 +24,110 @@ import { buildLogger } from "@core/utils/build-logger"
  *     import and `.use()` the new plugin themselves.
  */
 export class PluginGenerator implements Generator {
-    name = 'plugin'
-    description = 'Generate a new FluxStack plugin'
+  name = 'plugin'
+  description = 'Generate a new FluxStack plugin'
 
-    async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
-        const template = this.getTemplate(options.template)
+  async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
+    const template = this.getTemplate(options.template)
 
-        // Derive identifier names that already include "Plugin" as a suffix,
-        // WITHOUT duplicating it when the user's plugin name already ends
-        // with -plugin. Examples:
-        //   'my-plugin'        → pluginIdent = myPlugin
-        //   'csrf-protection'  → pluginIdent = csrfProtectionPlugin
-        //   'my-test-plugin'   → pluginIdent = myTestPlugin
-        //
-        // These are injected into the template variables via options (the
-        // template engine spreads options into the variable bag before
-        // processing {{placeholders}}), so the templates can use
-        // {{pluginIdent}} / {{pluginIdentPascal}} directly.
-        const camelName = this.toCamelCase(options.name)
-        const pascalName = this.toPascalCase(options.name)
-        const alreadyEndsWithPlugin = /plugin$/i.test(options.name)
-        const pluginIdent = alreadyEndsWithPlugin ? camelName : `${camelName}Plugin`
-        const pluginIdentPascal = alreadyEndsWithPlugin ? pascalName : `${pascalName}Plugin`
+    // Derive identifier names that already include "Plugin" as a suffix,
+    // WITHOUT duplicating it when the user's plugin name already ends
+    // with -plugin. Examples:
+    //   'my-plugin'        → pluginIdent = myPlugin
+    //   'csrf-protection'  → pluginIdent = csrfProtectionPlugin
+    //   'my-test-plugin'   → pluginIdent = myTestPlugin
+    //
+    // These are injected into the template variables via options (the
+    // template engine spreads options into the variable bag before
+    // processing {{placeholders}}), so the templates can use
+    // {{pluginIdent}} / {{pluginIdentPascal}} directly.
+    const camelName = this.toCamelCase(options.name)
+    const pascalName = this.toPascalCase(options.name)
+    const alreadyEndsWithPlugin = /plugin$/i.test(options.name)
+    const pluginIdent = alreadyEndsWithPlugin ? camelName : `${camelName}Plugin`
+    const pluginIdentPascal = alreadyEndsWithPlugin ? pascalName : `${pascalName}Plugin`
 
-        const enrichedOptions: GeneratorOptions = {
-            ...options,
-            pluginIdent,
-            pluginIdentPascal,
-        }
-
-        if (template.hooks?.beforeGenerate) {
-            await template.hooks.beforeGenerate(context, enrichedOptions)
-        }
-
-        const files = await templateEngine.processTemplate(template, context, enrichedOptions)
-
-        if (options.dryRun) {
-            buildLogger.info(`\n📋 Would generate plugin '${options.name}':\n`)
-            for (const file of files) {
-                buildLogger.info(`${file.action === 'create' ? '📄' : '✏️'} ${file.path}`)
-            }
-            return
-        }
-
-        await templateEngine.generateFiles(files, options.dryRun)
-
-        if (template.hooks?.afterGenerate) {
-            const filePaths = files.map(f => f.path)
-            await template.hooks.afterGenerate(context, enrichedOptions, filePaths)
-        }
-
-        buildLogger.success(`Generated plugin '${options.name}' with ${files.length} files`)
-
-        const importPath = `../../plugins/${options.name}`
-
-        buildLogger.info(`\n📝 Next steps:`)
-        buildLogger.info(`   1. Implement your plugin logic in plugins/${options.name}/index.ts`)
-        buildLogger.info(`   2. Configure it (optional) in plugins/${options.name}/config/index.ts`)
-        buildLogger.info(``)
-        buildLogger.info(`   3. Register the plugin in app/server/index.ts:`)
-        buildLogger.info(``)
-        buildLogger.info(`        import { ${pluginIdent} } from '${importPath}'`)
-        buildLogger.info(``)
-        buildLogger.info(`        framework.use(${pluginIdent})`)
-        buildLogger.info(``)
-        buildLogger.info(`   ⚠️  Plugins are NOT auto-discovered. They must be explicitly`)
-        buildLogger.info(`      registered via framework.use() to be loaded at runtime.`)
-        buildLogger.info(``)
-        buildLogger.info(`   4. Run: bun run dev`)
+    const enrichedOptions: GeneratorOptions = {
+      ...options,
+      pluginIdent,
+      pluginIdentPascal,
     }
 
-    // Local copies of the same case helpers the template engine uses
-    // internally. We need them here to precompute pluginIdent /
-    // pluginIdentPascal before the template engine runs, so we can
-    // inject them into the variable bag via enrichedOptions.
-    private toCamelCase(str: string): string {
-        return str.replace(/[-_\s]+(.)?/g, (_, c: string | undefined) =>
-            c ? c.toUpperCase() : '',
-        )
+    if (template.hooks?.beforeGenerate) {
+      await template.hooks.beforeGenerate(context, enrichedOptions)
     }
 
-    private toPascalCase(str: string): string {
-        const camel = this.toCamelCase(str)
-        return camel.charAt(0).toUpperCase() + camel.slice(1)
+    const files = await templateEngine.processTemplate(template, context, enrichedOptions)
+
+    if (options.dryRun) {
+      buildLogger.info(`\n📋 Would generate plugin '${options.name}':\n`)
+      for (const file of files) {
+        buildLogger.info(`${file.action === 'create' ? '📄' : '✏️'} ${file.path}`)
+      }
+      return
     }
 
-    private getTemplate(templateName?: string): Template {
-        switch (templateName) {
-            case 'full':
-                return this.getFullTemplate()
-            case 'server':
-                return this.getServerOnlyTemplate()
-            case 'client':
-                return this.getClientOnlyTemplate()
-            default:
-                return this.getBasicTemplate()
-        }
+    await templateEngine.generateFiles(files, options.dryRun)
+
+    if (template.hooks?.afterGenerate) {
+      const filePaths = files.map((f) => f.path)
+      await template.hooks.afterGenerate(context, enrichedOptions, filePaths)
     }
 
-    private getBasicTemplate(): Template {
-        return {
-            name: 'basic-plugin',
-            description: 'Basic plugin template (plain object literal)',
-            files: [
-                {
-                    path: 'plugins/{{name}}/config/index.ts',
-                    content: `/**
+    buildLogger.success(`Generated plugin '${options.name}' with ${files.length} files`)
+
+    const importPath = `../../plugins/${options.name}`
+
+    buildLogger.info(`\n📝 Next steps:`)
+    buildLogger.info(`   1. Implement your plugin logic in plugins/${options.name}/index.ts`)
+    buildLogger.info(`   2. Configure it (optional) in plugins/${options.name}/config/index.ts`)
+    buildLogger.info(``)
+    buildLogger.info(`   3. Register the plugin in app/server/index.ts:`)
+    buildLogger.info(``)
+    buildLogger.info(`        import { ${pluginIdent} } from '${importPath}'`)
+    buildLogger.info(``)
+    buildLogger.info(`        framework.use(${pluginIdent})`)
+    buildLogger.info(``)
+    buildLogger.info(`   ⚠️  Plugins are NOT auto-discovered. They must be explicitly`)
+    buildLogger.info(`      registered via framework.use() to be loaded at runtime.`)
+    buildLogger.info(``)
+    buildLogger.info(`   4. Run: bun run dev`)
+  }
+
+  // Local copies of the same case helpers the template engine uses
+  // internally. We need them here to precompute pluginIdent /
+  // pluginIdentPascal before the template engine runs, so we can
+  // inject them into the variable bag via enrichedOptions.
+  private toCamelCase(str: string): string {
+    return str.replace(/[-_\s]+(.)?/g, (_, c: string | undefined) => (c ? c.toUpperCase() : ''))
+  }
+
+  private toPascalCase(str: string): string {
+    const camel = this.toCamelCase(str)
+    return camel.charAt(0).toUpperCase() + camel.slice(1)
+  }
+
+  private getTemplate(templateName?: string): Template {
+    switch (templateName) {
+      case 'full':
+        return this.getFullTemplate()
+      case 'server':
+        return this.getServerOnlyTemplate()
+      case 'client':
+        return this.getClientOnlyTemplate()
+      default:
+        return this.getBasicTemplate()
+    }
+  }
+
+  private getBasicTemplate(): Template {
+    return {
+      name: 'basic-plugin',
+      description: 'Basic plugin template (plain object literal)',
+      files: [
+        {
+          path: 'plugins/{{name}}/config/index.ts',
+          content: `/**
  * {{pascalName}} Plugin Configuration
  * Declarative config using @fluxstack/config
  */
@@ -150,11 +148,11 @@ export const {{camelName}}Config = defineConfig({{camelName}}ConfigSchema)
 
 export type {{pascalName}}Config = typeof {{camelName}}Config
 export default {{camelName}}Config
-`
-                },
-                {
-                    path: 'plugins/{{name}}/index.ts',
-                    content: `import type {
+`,
+        },
+        {
+          path: 'plugins/{{name}}/index.ts',
+          content: `import type {
   Plugin,
   PluginContext,
   RequestContext,
@@ -232,11 +230,11 @@ export const {{pluginIdent}}: Plugin = {
 }
 
 export default {{pluginIdent}}
-`
-                },
-                {
-                    path: 'plugins/{{name}}/README.md',
-                    content: `# {{pascalName}} Plugin
+`,
+        },
+        {
+          path: 'plugins/{{name}}/README.md',
+          content: `# {{pascalName}} Plugin
 
 {{description}}
 
@@ -292,23 +290,23 @@ and their signatures.
 ## License
 
 MIT
-`
-                }
-            ]
-        }
+`,
+        },
+      ],
     }
+  }
 
-    private getServerOnlyTemplate(): Template {
-        const basic = this.getBasicTemplate()
-        return {
-            ...basic,
-            name: 'server-plugin',
-            description: 'Plugin with server-side service code',
-            files: [
-                ...basic.files,
-                {
-                    path: 'plugins/{{name}}/server/index.ts',
-                    content: `/**
+  private getServerOnlyTemplate(): Template {
+    const basic = this.getBasicTemplate()
+    return {
+      ...basic,
+      name: 'server-plugin',
+      description: 'Plugin with server-side service code',
+      files: [
+        ...basic.files,
+        {
+          path: 'plugins/{{name}}/server/index.ts',
+          content: `/**
  * Server-side service for {{pascalName}} plugin
  *
  * Import this from plugins/{{name}}/index.ts and wire it up inside
@@ -325,23 +323,23 @@ export class {{pascalName}}Service {
 }
 
 export const {{camelName}}Service = new {{pascalName}}Service()
-`
-                }
-            ]
-        }
+`,
+        },
+      ],
     }
+  }
 
-    private getClientOnlyTemplate(): Template {
-        const basic = this.getBasicTemplate()
-        return {
-            ...basic,
-            name: 'client-plugin',
-            description: 'Plugin with client-side code',
-            files: [
-                ...basic.files,
-                {
-                    path: 'plugins/{{name}}/client/index.ts',
-                    content: `/**
+  private getClientOnlyTemplate(): Template {
+    const basic = this.getBasicTemplate()
+    return {
+      ...basic,
+      name: 'client-plugin',
+      description: 'Plugin with client-side code',
+      files: [
+        ...basic.files,
+        {
+          path: 'plugins/{{name}}/client/index.ts',
+          content: `/**
  * Client-side code for {{pascalName}} plugin
  *
  * This runs in the browser. If you need the plugin's server-side
@@ -359,24 +357,24 @@ export class {{pascalName}}Client {
 }
 
 export const {{camelName}}Client = new {{pascalName}}Client()
-`
-                }
-            ]
-        }
+`,
+        },
+      ],
     }
+  }
 
-    private getFullTemplate(): Template {
-        const basic = this.getBasicTemplate()
+  private getFullTemplate(): Template {
+    const basic = this.getBasicTemplate()
 
-        return {
-            ...basic,
-            name: 'full-plugin',
-            description: 'Complete plugin with server + client code',
-            files: [
-                ...basic.files,
-                {
-                    path: 'plugins/{{name}}/server/index.ts',
-                    content: `/**
+    return {
+      ...basic,
+      name: 'full-plugin',
+      description: 'Complete plugin with server + client code',
+      files: [
+        ...basic.files,
+        {
+          path: 'plugins/{{name}}/server/index.ts',
+          content: `/**
  * Server-side service for {{pascalName}} plugin
  */
 
@@ -389,11 +387,11 @@ export class {{pascalName}}Service {
 }
 
 export const {{camelName}}Service = new {{pascalName}}Service()
-`
-                },
-                {
-                    path: 'plugins/{{name}}/client/index.ts',
-                    content: `/**
+`,
+        },
+        {
+          path: 'plugins/{{name}}/client/index.ts',
+          content: `/**
  * Client-side code for {{pascalName}} plugin
  */
 
@@ -406,11 +404,11 @@ export class {{pascalName}}Client {
 }
 
 export const {{camelName}}Client = new {{pascalName}}Client()
-`
-                },
-                {
-                    path: 'plugins/{{name}}/types.ts',
-                    content: `/**
+`,
+        },
+        {
+          path: 'plugins/{{name}}/types.ts',
+          content: `/**
  * Type definitions for {{pascalName}} plugin
  */
 
@@ -425,9 +423,9 @@ export interface {{pascalName}}Options {
 export interface {{pascalName}}Event {
   // Add your event types here
 }
-`
-                }
-            ]
-        }
+`,
+        },
+      ],
     }
+  }
 }

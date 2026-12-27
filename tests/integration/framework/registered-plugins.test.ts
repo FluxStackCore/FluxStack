@@ -65,10 +65,7 @@ describe('Registered plugins — hook injection', () => {
       },
     })
 
-    framework
-      .use(swaggerPlugin)
-      .use(liveComponentsPlugin)
-      .use(csrfProtectionPlugin)
+    framework.use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
 
     await framework.start()
   })
@@ -81,7 +78,7 @@ describe('Registered plugins — hook injection', () => {
 
   it('registry contains all three plugins after start()', () => {
     const registered = framework.getPluginRegistry().getAll()
-    const names = registered.map(p => p.name).sort()
+    const names = registered.map((p) => p.name).sort()
     expect(names).toEqual(['csrf-protection', 'live-components', 'swagger'])
   })
 

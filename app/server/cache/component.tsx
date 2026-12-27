@@ -30,7 +30,9 @@ export function cachedComponent<Props extends object>(
     const payload = await pageCacheRegistry.data(entryFor([props]), async () => {
       const errors: unknown[] = []
       const stream = renderToReadableStream(<Component {...props} />, {
-        onError: (error: unknown) => { errors.push(error) },
+        onError: (error: unknown) => {
+          errors.push(error)
+        },
       })
       const bytes = await new Response(stream).arrayBuffer()
       // O React põe o erro dentro do stream; aqui ele volta a ser erro e nada é guardado.

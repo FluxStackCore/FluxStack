@@ -5,15 +5,24 @@ import { expect, it } from 'vitest'
 import { LivePage } from '@client/src/framework/LivePage'
 
 const Works = () => createElement('p', null, 'conteúdo do demo')
-const Breaks = () => { throw new Error('usa window no render') }
-const page = (view: ComponentType, ssr?: boolean): ReactNode => createElement('main', null,
-  createElement(LivePage, { title: 'Título', ...(ssr === undefined ? {} : { ssr }), children: createElement(view) }),
-  createElement('footer', null, 'rodapé'),
-)
+const Breaks = () => {
+  throw new Error('usa window no render')
+}
+const page = (view: ComponentType, ssr?: boolean): ReactNode =>
+  createElement(
+    'main',
+    null,
+    createElement(LivePage, { title: 'Título', ...(ssr === undefined ? {} : { ssr }), children: createElement(view) }),
+    createElement('footer', null, 'rodapé'),
+  )
 
 async function html(node: ReactNode) {
   const errors: unknown[] = []
-  const stream = await renderToReadableStream(node, { onError: (e) => { errors.push(e) } })
+  const stream = await renderToReadableStream(node, {
+    onError: (e) => {
+      errors.push(e)
+    },
+  })
   return { out: await new Response(stream).text(), errors }
 }
 

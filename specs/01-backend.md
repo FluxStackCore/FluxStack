@@ -9,17 +9,17 @@
 
 ### 1.1 Rotas REST — `app/server/routes/`
 
-| Método | Rota | Notas |
-|---|---|---|
-| GET | `/api/health` | health check |
-| GET | `/users` · `/users/:id` | listar/buscar |
-| POST | `/users` | criar (name min 2, email válido) |
-| DELETE | `/users/:id` | deletar |
-| POST | `/auth/register` | registrar + auto-login |
-| POST | `/auth/login` | **rate limited 5/60s** por email+ip |
-| POST | `/auth/logout` | requer auth |
-| GET | `/auth/me` | usuário autenticado |
-| POST | `/rooms/:roomId/messages` · `/rooms/:roomId/emit` · GET `/rooms/.../stats` | HTTP API p/ rooms (webhooks/bots) |
+| Método | Rota                                                                       | Notas                               |
+| ------ | -------------------------------------------------------------------------- | ----------------------------------- |
+| GET    | `/api/health`                                                              | health check                        |
+| GET    | `/users` · `/users/:id`                                                    | listar/buscar                       |
+| POST   | `/users`                                                                   | criar (name min 2, email válido)    |
+| DELETE | `/users/:id`                                                               | deletar                             |
+| POST   | `/auth/register`                                                           | registrar + auto-login              |
+| POST   | `/auth/login`                                                              | **rate limited 5/60s** por email+ip |
+| POST   | `/auth/logout`                                                             | requer auth                         |
+| GET    | `/auth/me`                                                                 | usuário autenticado                 |
+| POST   | `/rooms/:roomId/messages` · `/rooms/:roomId/emit` · GET `/rooms/.../stats` | HTTP API p/ rooms (webhooks/bots)   |
 
 Todas com schemas TypeBox → Swagger automático + inferência Eden. **Evidência:**
 `routes/{auth,users,room}.routes.ts`, `routes/index.ts`.
@@ -53,16 +53,16 @@ RateLimiter, SessionManager (backend swappável para Redis etc).
 
 Registrados em `auto-generated-components.ts:5-24`:
 
-| Componente | Destaque |
-|---|---|
-| `LiveCounter` | room events `counter:updated`, `presence:changed`; cleanup no `destroy()` |
-| `LiveLocalCounter` | sem room; demonstra proxy reativo (`this.count++`) |
-| `LiveSharedCounter` | usa `CounterRoom` tipada + presença |
-| `LiveForm` | `validate()/reset()/submit()`, `$field` binding |
-| `LiveRoomChat` | multi-sala via `ChatRoom` + `DirectoryRoom` (senha + cleanup) |
-| `LiveProtectedChat` | **auth required** + per-action permission `chat.admin` |
-| `LiveAdminPanel` | `static auth = { roles:['admin'] }` + `actionAuth` (`users.delete`), audit trail |
-| `LivePingPong` | latência via `PingRoom` com codec msgpack binário |
+| Componente          | Destaque                                                                         |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `LiveCounter`       | room events `counter:updated`, `presence:changed`; cleanup no `destroy()`        |
+| `LiveLocalCounter`  | sem room; demonstra proxy reativo (`this.count++`)                               |
+| `LiveSharedCounter` | usa `CounterRoom` tipada + presença                                              |
+| `LiveForm`          | `validate()/reset()/submit()`, `$field` binding                                  |
+| `LiveRoomChat`      | multi-sala via `ChatRoom` + `DirectoryRoom` (senha + cleanup)                    |
+| `LiveProtectedChat` | **auth required** + per-action permission `chat.admin`                           |
+| `LiveAdminPanel`    | `static auth = { roles:['admin'] }` + `actionAuth` (`users.delete`), audit trail |
+| `LivePingPong`      | latência via `PingRoom` com codec msgpack binário                                |
 
 > ⚠️ Docs antigas (`fluxstack-app.md`) listam **9** componentes — só existem **8**.
 
@@ -79,6 +79,7 @@ unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `des
 ### 1.6 Eden Treaty (type-safe REST)
 
 `app.ts` exporta o tipo da app; `lib/eden-api.ts` infere tudo.
+
 ```ts
 const { data, error } = await api.users.get()
 const { data } = await api.users.post({ name, email })
@@ -89,6 +90,7 @@ const { data } = await api.users.post({ name, email })
 ## 2. Pontos de falha (confirmados)
 
 ### 🟠 FP-1 — `TokenGuard` guarda o token plain-text na instância  ✅ CORRIGIDO (2026-06-09)
+
 > **Fix aplicado:** `getLastGeneratedToken()` agora é **one-shot** (retorna e zera
 > `_lastGeneratedToken`); `setRequest()` também limpa o token de requests anteriores.
 > O token plain-text não permanece residente após o consumo. `TokenGuard.ts:54-57,175-184`.
@@ -103,24 +105,30 @@ o getter, o token vaza; e fica acessível a debuggers/memory dumps até o fim da
 **Fix:** retornar o token diretamente no `login()` (via return/response builder), sem armazenar.
 
 ### 🟡 FP-2 — `SessionManager.regenerate()` não destrói a sessão antiga
+
 Cria novo ID mas não chama `destroy(oldId)` → vazamento de memória no cache + risco
 residual de fixation. **Fix:** `destroy(oldId)` após criar o novo.
 
 ### 🟡 FP-3 — `ChatRoom.verifyPassword()` com possível timing attack
+
 Comparação não constant-time / early-exit quando salt ausente. **Fix:** comparação
 constant-time + resultado fixo `false` mesmo sem salt.
 
 ### 🟡 FP-4 — `sameSite: 'lax'` por padrão em cookie de sessão
+
 Permite alguns cenários de CSRF cross-site. **Fix:** default `'strict'` com override por env.
 
 ### 🟡 FP-5 — `x-forwarded-for` confiado sem validar proxy
+
 IP do rate-limit pode ser **spoofado** forjando o header. **Fix:** só confiar em
 `x-forwarded-for` de proxies confiáveis (configurável em `auth.config`).
 
 ### 🟡 FP-6 — `MemoryDriver`/`CacheManager` sem limite de tamanho
+
 Crescimento ilimitado → DoS por cache. **Fix:** `maxSize` + eviction (LRU/FIFO) + métricas.
 
 ### ⚪ FP-7 — Actions de Live Component sem try/catch estruturado
+
 Erro no handler pode derrubar/desconectar em vez de retornar erro estruturado ao client.
 (O **core** já isola muita coisa; aqui é sobre o contrato da app.) **Fix:** envelopar e
 retornar erro estruturado.
@@ -129,30 +137,30 @@ retornar erro estruturado.
 
 ## 3. O que precisa mudar
 
-| Prio | Item | Ref |
-|---|---|---|
-| 🟠 | Não armazenar token plain-text no `TokenGuard` | FP-1 |
-| 🟠 | `regenerate()` destruir sessão antiga | FP-2 |
-| 🟠 | Garantir que `toJSON()` do user **nunca** inclua `passwordHash`/`remember_token` (allowlist de campos) | — |
-| 🟡 | constant-time em `verifyPassword` | FP-3 |
-| 🟡 | `sameSite` default 'strict' | FP-4 |
-| 🟡 | Validar `x-forwarded-for` | FP-5 |
-| 🟡 | `maxSize`/eviction em cache | FP-6 |
-| 🟡 | LRU real no cache de guards do `AuthManager` (hoje evicta o primeiro inserido, não o LRU) | — |
+| Prio | Item                                                                                                   | Ref  |
+| ---- | ------------------------------------------------------------------------------------------------------ | ---- |
+| 🟠   | Não armazenar token plain-text no `TokenGuard`                                                         | FP-1 |
+| 🟠   | `regenerate()` destruir sessão antiga                                                                  | FP-2 |
+| 🟠   | Garantir que `toJSON()` do user **nunca** inclua `passwordHash`/`remember_token` (allowlist de campos) | —    |
+| 🟡   | constant-time em `verifyPassword`                                                                      | FP-3 |
+| 🟡   | `sameSite` default 'strict'                                                                            | FP-4 |
+| 🟡   | Validar `x-forwarded-for`                                                                              | FP-5 |
+| 🟡   | `maxSize`/eviction em cache                                                                            | FP-6 |
+| 🟡   | LRU real no cache de guards do `AuthManager` (hoje evicta o primeiro inserido, não o LRU)              | —    |
 
 ---
 
 ## 4. Ideias de melhoria
 
-| Impacto | Ideia |
-|---|---|
-| 🟠 | **Middleware de validação precoce** — Content-Type, payload máx, padrões de ataque antes das rotas. |
-| 🟠 | **Audit logging** no AuthManager/guards (login/logout/falhas com ts/IP/userId). |
-| 🟡 | **Token rotation** no `TokenGuard` (após N requests/tempo T). |
-| 🟡 | **OAuth2/OIDC guard** via `guard.extend()` (Google/GitHub) — exemplo. |
-| 🟡 | **Session activity tracking** + auto-logout por inatividade. |
-| ⚪ | **WebAuthn/FIDO2** guard (passwordless). |
-| ⚪ | **Distributed tracing** (X-Request-ID) propagado nos fluxos de auth. |
+| Impacto | Ideia                                                                                               |
+| ------- | --------------------------------------------------------------------------------------------------- |
+| 🟠      | **Middleware de validação precoce** — Content-Type, payload máx, padrões de ataque antes das rotas. |
+| 🟠      | **Audit logging** no AuthManager/guards (login/logout/falhas com ts/IP/userId).                     |
+| 🟡      | **Token rotation** no `TokenGuard` (após N requests/tempo T).                                       |
+| 🟡      | **OAuth2/OIDC guard** via `guard.extend()` (Google/GitHub) — exemplo.                               |
+| 🟡      | **Session activity tracking** + auto-logout por inatividade.                                        |
+| ⚪      | **WebAuthn/FIDO2** guard (passwordless).                                                            |
+| ⚪      | **Distributed tracing** (X-Request-ID) propagado nos fluxos de auth.                                |
 
 ---
 

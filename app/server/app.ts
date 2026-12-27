@@ -9,14 +9,13 @@
  * the same as what the server uses.
  */
 
-import { Elysia } from "elysia"
-import { apiRoutes } from "./routes"
+import { Elysia } from 'elysia'
+import { apiRoutes } from './routes'
 
 /**
  * Main application instance with all routes registered
  */
-export const appInstance = new Elysia()
-  .use(apiRoutes)     // Main application routes
+export const appInstance = new Elysia().use(apiRoutes) // Main application routes
 
 // Export the type correctly for Eden Treaty
 export type App = typeof appInstance

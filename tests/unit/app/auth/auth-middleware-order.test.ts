@@ -11,13 +11,27 @@ function appFor(user: { id: number } | null) {
   const app = new Elysia()
     .get('/aberta', () => 'ok')
     .use(auth())
-    .onBeforeHandle(() => { ran.push('hook') })
-    .post('/apagar', ({ user: current }) => { ran.push('handler'); return { id: current.getAuthId?.() ?? 'ok' } }, {
-      body: t.Object({ id: t.Number() }),
+    .onBeforeHandle(() => {
+      ran.push('hook')
     })
-  const post = (body: unknown) => app.handle(new Request('http://x/apagar', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }))
+    .post(
+      '/apagar',
+      ({ user: current }) => {
+        ran.push('handler')
+        return { id: current.getAuthId?.() ?? 'ok' }
+      },
+      {
+        body: t.Object({ id: t.Number() }),
+      },
+    )
+  const post = (body: unknown) =>
+    app.handle(
+      new Request('http://x/apagar', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    )
   return { app, post, ran }
 }
 

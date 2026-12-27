@@ -3,10 +3,7 @@
  * Centralized type definitions for all configuration interfaces
  */
 
-import type {
-  LoggerConfig,
-  PluginsConfig
-} from "@config"
+import type { LoggerConfig, PluginsConfig } from '@config'
 
 // Re-export all configuration types from @config
 export type {
@@ -29,8 +26,8 @@ export type {
   MonitoringFullConfig,
   SystemConfig,
   SystemRuntimeInfo,
-  AppRuntimeConfig
-} from "@config"
+  AppRuntimeConfig,
+} from '@config'
 
 // Legacy type aliases (for backward compatibility)
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'

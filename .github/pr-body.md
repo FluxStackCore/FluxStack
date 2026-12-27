@@ -9,24 +9,28 @@ This PR implements a comprehensive plugin hooks system that gives developers com
 ### New Hooks Added (15)
 
 **Lifecycle Hooks (4)**:
+
 - `onConfigLoad` - Configuration loading and validation
 - `onBeforeServerStart` - Pre-server initialization
 - `onAfterServerStart` - Post-server startup tasks
 - `onBeforeServerStop` - Pre-shutdown cleanup
 
 **Request/Response Pipeline Hooks (4)**:
+
 - `onRequestValidation` - Automatic request validation with 400 error response
 - `onAfterRoute` - After route handler execution
 - `onBeforeResponse` - Before response is sent
 - `onResponseTransform` - Transform response data
 
 **Build Pipeline Hooks (4)**:
+
 - `onBeforeBuild` - Pre-build setup
 - `onBuildAsset` - Individual asset processing
 - `onBuildComplete` - Post-build success
 - `onBuildError` - Build failure handling
 
 **Plugin System Hooks (3)**:
+
 - `onPluginRegister` - Plugin registration notification
 - `onPluginUnregister` - Plugin removal notification
 - `onPluginError` - Plugin failure notification
@@ -38,7 +42,9 @@ This PR implements a comprehensive plugin hooks system that gives developers com
 ## 🎯 Key Features
 
 ### 1. Type-Safe Contexts
+
 Every hook receives properly typed context objects with full TypeScript inference:
+
 - `ConfigLoadContext` - Configuration and environment variables
 - `ValidationContext` - Request validation with errors array
 - `RouteContext` - Route matching with params
@@ -48,16 +54,19 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 - `PluginEventContext` - Plugin events
 
 ### 2. Automatic Error Handling
+
 - Request validation hooks automatically return 400 errors
 - Plugin errors notify all other plugins via `onPluginError`
 - Build errors trigger `onBuildError` for cleanup
 
 ### 3. Asset Processing
+
 - Recursive directory scanning during build
 - Automatic asset type detection (JS, CSS, HTML, images, fonts)
 - Size and path information for optimization
 
 ### 4. Priority and Dependencies
+
 - Plugins execute in dependency order
 - Priority system for controlling execution sequence
 - Circular dependency detection
@@ -67,6 +76,7 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 ## 📁 Files Changed
 
 ### Core Framework
+
 - `core/plugins/types.ts` - Hook types and context interfaces (23 hooks)
 - `core/framework/server.ts` - Runtime hook execution
 - `core/plugins/registry.ts` - Plugin lifecycle hooks
@@ -75,11 +85,13 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 - `core/types/plugin.ts` - Public API exports
 
 ### Documentation
+
 - `ai-context/development/plugin-hooks-guide.md` (834 lines) - Comprehensive guide
 - `ai-context/recent-changes/plugin-hooks-implementation.md` - Implementation summary
 - `ai-context/recent-changes/plugin-hooks-bugfixes.md` - Bug fixes documentation
 
 ### Example Plugin
+
 - `plugins/example-hooks-demo/index.ts` (13,894 bytes) - All 23 hooks demonstrated
 - `plugins/example-hooks-demo/README.md` - Usage instructions
 - `plugins/example-hooks-demo/package.json` - Plugin manifest
@@ -89,6 +101,7 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 ## 🧪 Testing
 
 ### Runtime Hooks ✅
+
 ```bash
 ✅ onConfigLoad - Configuration validated
 ✅ setup - Plugin initialized
@@ -105,6 +118,7 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 ```
 
 ### Build Hooks ✅
+
 ```bash
 ✅ onBeforeBuild - Production target
 ✅ onBuild - Compilation started
@@ -118,6 +132,7 @@ Every hook receives properly typed context objects with full TypeScript inferenc
 ```
 
 ### Validation Test ✅
+
 ```bash
 $ curl -X POST /api/test -d '{"email": "invalid"}'
 {
@@ -149,6 +164,7 @@ After initial implementation, 5 critical bugs were identified and fixed:
 ## 🚀 Use Cases Enabled
 
 ### Request Caching
+
 ```typescript
 onBeforeRoute: async (context) => {
   const cached = cache.get(context.path)
@@ -160,6 +176,7 @@ onBeforeRoute: async (context) => {
 ```
 
 ### Authentication
+
 ```typescript
 onRequest: async (context) => {
   const token = context.headers['authorization']
@@ -171,13 +188,14 @@ onRequest: async (context) => {
 ```
 
 ### Request Validation
+
 ```typescript
 onRequestValidation: async (context) => {
   if (!isValidEmail(context.body?.email)) {
     context.errors.push({
       field: 'email',
       message: 'Email inválido',
-      code: 'INVALID_EMAIL'
+      code: 'INVALID_EMAIL',
     })
     context.isValid = false
   }
@@ -186,6 +204,7 @@ onRequestValidation: async (context) => {
 ```
 
 ### Metrics & Analytics
+
 ```typescript
 onResponse: async (context) => {
   metrics.totalRequests++
@@ -195,6 +214,7 @@ onResponse: async (context) => {
 ```
 
 ### Build Optimization
+
 ```typescript
 onBuildAsset: async (context) => {
   if (context.assetType === 'image' && context.size > 100000) {
@@ -209,6 +229,7 @@ onBuildAsset: async (context) => {
 ## 📊 Impact
 
 Developers now have:
+
 - ✅ **Full control** over request/response lifecycle
 - ✅ **Complete observability** via hooks at every stage
 - ✅ **Extensibility** without modifying core framework

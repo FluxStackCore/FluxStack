@@ -41,14 +41,14 @@ The `FileUploadManager` in `@fluxstack/live` core provides additional security f
 import type { ActiveUpload } from '@fluxstack/live'
 
 interface FileUploadConfig {
-  maxUploadSize?: number        // Default: 50MB
-  chunkTimeout?: number         // Default: 30s
-  maxBytesPerUser?: number      // Default: 500MB/day
-  quotaResetInterval?: number   // Default: 24h
-  allowedTypes?: string[]       // Default: images, PDF, text, JSON, archives
-  blockedExtensions?: string[]  // Default: 31 dangerous extensions
-  uploadsDir?: string           // Default: './uploads'
-  assembleFile?: (upload: ActiveUpload) => Promise<string>  // Custom handler (ActiveUpload is exported by @fluxstack/live)
+  maxUploadSize?: number // Default: 50MB
+  chunkTimeout?: number // Default: 30s
+  maxBytesPerUser?: number // Default: 500MB/day
+  quotaResetInterval?: number // Default: 24h
+  allowedTypes?: string[] // Default: images, PDF, text, JSON, archives
+  blockedExtensions?: string[] // Default: 31 dangerous extensions
+  uploadsDir?: string // Default: './uploads'
+  assembleFile?: (upload: ActiveUpload) => Promise<string> // Custom handler (ActiveUpload is exported by @fluxstack/live)
 }
 ```
 
@@ -70,7 +70,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
     fileUrl: '',
     bytesUploaded: 0,
     totalBytes: 0,
-    error: null as string | null
+    error: null as string | null,
   }
 
   async startUpload(payload: { fileName: string; fileSize: number; fileType: string }) {
@@ -105,7 +105,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
       fileUrl: '',
       bytesUploaded: 0,
       totalBytes: payload.fileSize,
-      error: null
+      error: null,
     })
 
     return { success: true }
@@ -116,7 +116,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
     this.setState({
       progress,
       bytesUploaded: payload.bytesUploaded,
-      totalBytes: payload.totalBytes
+      totalBytes: payload.totalBytes,
     })
 
     return { success: true, progress }
@@ -127,7 +127,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
       status: 'complete',
       progress: 100,
       fileUrl: payload.fileUrl,
-      error: null
+      error: null,
     })
 
     return { success: true }
@@ -136,7 +136,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
   async failUpload(payload: { error: string }) {
     this.setState({
       status: 'error',
-      error: payload.error || 'Upload failed'
+      error: payload.error || 'Upload failed',
     })
 
     return { success: true }
@@ -185,15 +185,15 @@ export function UploadDemo() {
 
 The `FileUploadManager` in `@fluxstack/live` validates actual file content against known magic byte signatures before assembling. This happens at the framework transport layer, not in the `LiveUpload` component:
 
-| MIME Type | Magic Bytes |
-|-----------|-------------|
-| `image/jpeg` | `FF D8 FF` |
-| `image/png` | `89 50 4E 47 0D 0A 1A 0A` |
-| `image/gif` | `47 49 46 38 37 61` or `47 49 46 38 39 61` |
-| `image/webp` | `52 49 46 46` (RIFF header) |
-| `application/pdf` | `25 50 44 46` (%PDF) |
-| `application/zip` | `50 4B 03 04` or `50 4B 05 06` |
-| `application/gzip` | `1F 8B` |
+| MIME Type          | Magic Bytes                                |
+| ------------------ | ------------------------------------------ |
+| `image/jpeg`       | `FF D8 FF`                                 |
+| `image/png`        | `89 50 4E 47 0D 0A 1A 0A`                  |
+| `image/gif`        | `47 49 46 38 37 61` or `47 49 46 38 39 61` |
+| `image/webp`       | `52 49 46 46` (RIFF header)                |
+| `application/pdf`  | `25 50 44 46` (%PDF)                       |
+| `application/zip`  | `50 4B 03 04` or `50 4B 05 06`             |
+| `application/gzip` | `1F 8B`                                    |
 
 Text-based types (text/plain, text/csv, application/json, image/svg+xml) skip binary validation.
 
@@ -227,10 +227,12 @@ const usage = fileUploadManager.getUserUploadUsage(userId)
 ## Files Involved
 
 **Server**
+
 - `app/server/live/LiveUpload.ts` -- the example component above (create it; not shipped)
 - `FileUploadManager` (from `@fluxstack/live`, `LiveServer.fileUploadManager`) -- chunk handling, magic bytes, quotas, extension blocking, file assembly
 - `core/server/live/websocket-plugin.ts` -- upload message routing, userId passthrough
 
 **Client**
+
 - `useChunkedUpload` (from `@fluxstack/live-react`, re-exported by `@/core/client`) -- streaming chunks over WebSocket
 - `useLiveChunkedUpload` (same package) -- wrapper that drives the Live Component actions (`startUpload`, `updateProgress`, `completeUpload`, `failUpload`, `reset`)

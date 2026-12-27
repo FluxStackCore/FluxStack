@@ -6,5 +6,7 @@ export const SERVER_ONLY = 'SOMENTE-NO-SERVIDOR-4471'
 export const CAPTURED = 'VALOR-CAPTURADO-9137'
 
 const items: string[] = []
-export const addItem = (item: string) => { items.push(item) }
+export const addItem = (item: string) => {
+  items.push(item)
+}
 export const getItems = cached(async () => [...items], { key: 'acoes-itens', tags: ['acoes-itens'] })

@@ -24,12 +24,16 @@ export function FormDemo() {
         </div>
         <h2 className="text-2xl font-semibold text-white">Message received</h2>
         <p className="mt-2 text-sm leading-6 text-gray-300">
-          Thanks, <span className="text-emerald-200">{form.name || 'there'}</span>. The server state was updated and submitted.
+          Thanks, <span className="text-emerald-200">{form.name || 'there'}</span>. The server state was updated and
+          submitted.
         </p>
         <p className="mt-3 text-xs text-gray-500">
           Submitted at {form.submittedAt ? new Date(form.submittedAt).toLocaleString() : '-'}
         </p>
-        <button onClick={() => form.reset()} className="mt-6 h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200">
+        <button
+          onClick={() => form.reset()}
+          className="mt-6 h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200"
+        >
           Start another form
         </button>
       </div>
@@ -46,11 +50,13 @@ export function FormDemo() {
               Fields sync with the server using different strategies so the UI stays responsive.
             </p>
           </div>
-          <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
-            form.$connected
-              ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-              : 'border-red-400/25 bg-red-400/10 text-red-200'
-          }`}>
+          <span
+            className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
+              form.$connected
+                ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+                : 'border-red-400/25 bg-red-400/10 text-red-200'
+            }`}
+          >
             <span className={`h-1.5 w-1.5 rounded-full ${form.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
             {form.$connected ? 'Connected' : 'Offline'}
           </span>

@@ -32,9 +32,7 @@ export interface ErrorPageProps {
  * `revalidateTag`/`revalidatePath` vêm de '@server/cache' e são chamados no
  * servidor, depois de alterar o dado.
  */
-export type PageCacheDirective =
-  | false
-  | { revalidate?: number; tags?: string[] | ((params: RouteParams) => string[]) }
+export type PageCacheDirective = false | { revalidate?: number; tags?: string[] | ((params: RouteParams) => string[]) }
 
 /** Texto fixo ou calculado a partir dos params: `({ slug }) => \`Post ${slug}\``. */
 export type PageText = string | ((params: RouteParams) => string | Promise<string>)
@@ -121,28 +119,38 @@ function isClientComponent(value: unknown): boolean {
 
 /** '../pages/blog/[slug].tsx' → ['blog', '[slug]'] */
 function fileParts(file: string): string[] {
-  return file.replace(/^.*?\/pages\//, '').replace(/\.tsx$/, '').split('/')
+  return file
+    .replace(/^.*?\/pages\//, '')
+    .replace(/\.tsx$/, '')
+    .split('/')
 }
 
 /** Compila segmentos de arquivo em regex + params. `prefix`: aceita endereços abaixo deles. */
 function compile(parts: string[], prefix = false): Pick<RouteEntry, 'matcher' | 'paramNames'> {
   const paramNames: RouteEntry['paramNames'] = []
-  const pattern = parts.map((part) => {
-    const [, dots, name] = /^\[(\.\.\.)?(.+)\]$/.exec(part) ?? []
-    if (!name) return `/${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
-    paramNames.push({ name, catchAll: Boolean(dots) })
-    return dots ? '/(.*?)' : '/([^/]+)'
-  }).join('')
+  const pattern = parts
+    .map((part) => {
+      const [, dots, name] = /^\[(\.\.\.)?(.+)\]$/.exec(part) ?? []
+      if (!name) return `/${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+      paramNames.push({ name, catchAll: Boolean(dots) })
+      return dots ? '/(.*?)' : '/([^/]+)'
+    })
+    .join('')
   return { matcher: new RegExp(`^${pattern}${prefix ? '(?:/.*)?' : '/?'}$`), paramNames }
 }
 
-function readParams({ matcher, paramNames }: Pick<RouteEntry, 'matcher' | 'paramNames'>, pathname: string): RouteParams | null {
+function readParams(
+  { matcher, paramNames }: Pick<RouteEntry, 'matcher' | 'paramNames'>,
+  pathname: string,
+): RouteParams | null {
   const values = matcher.exec(pathname)?.slice(1)
   if (!values) return null
-  return Object.fromEntries(paramNames.map(({ name, catchAll }, i) => {
-    const raw = values[i] ?? ''
-    return [name, catchAll ? raw.split('/').filter(Boolean) : raw]
-  }))
+  return Object.fromEntries(
+    paramNames.map(({ name, catchAll }, i) => {
+      const raw = values[i] ?? ''
+      return [name, catchAll ? raw.split('/').filter(Boolean) : raw]
+    }),
+  )
 }
 
 /** Fixo antes de [param] antes de [...resto], segmento a segmento. */
@@ -187,8 +195,9 @@ export function buildRouteTable(files: PageFiles) {
 
   /** Pastas com telas especiais em `parts` e acima, da raiz para baixo. */
   const segmentsOf = (parts: string[]): Segment[] =>
-    Array.from({ length: parts.length + 1 }, (_, i) => folders.get(parts.slice(0, i).join('/')))
-      .filter((segment) => segment !== undefined)
+    Array.from({ length: parts.length + 1 }, (_, i) => folders.get(parts.slice(0, i).join('/'))).filter(
+      (segment) => segment !== undefined,
+    )
 
   const routes: RouteEntry[] = pages
     .sort((a, b) => compareParts(a.parts, b.parts))
@@ -198,7 +207,10 @@ export function buildRouteTable(files: PageFiles) {
       const dynamic = paramNames.length > 0
       const label = typeof module.title === 'string' ? module.title : deriveLabel(path)
       return {
-        path, matcher, paramNames, dynamic,
+        path,
+        matcher,
+        paramNames,
+        dynamic,
         Component: module.default,
         title: module.title,
         description: module.description,

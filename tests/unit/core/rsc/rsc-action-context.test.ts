@@ -59,7 +59,13 @@ describe('actionRequest()', () => {
 })
 
 describe('isolamento do cache', () => {
-  const peek = () => { try { return actionRequest().cookies.get('sessao') ?? 'sem' } catch { return 'fora' } }
+  const peek = () => {
+    try {
+      return actionRequest().cookies.get('sessao') ?? 'sem'
+    } catch {
+      return 'fora'
+    }
+  }
 
   it('função guardada com cached() não enxerga a requisição', async () => {
     const secret = cached(async () => peek(), { key: 'acao-segredo', tags: ['acao-segredo'] })
@@ -83,10 +89,12 @@ describe('isolamento do cache', () => {
 
   it('nem o render direto feito dentro da ação', async () => {
     const seen: string[] = []
-    await open().run(() => new PageCacheRegistry().produce(new MemoryPageStore(), 'rsc:page:html:/b', async () => {
-      seen.push(peek())
-      return { response: new Response('') }
-    }))
+    await open().run(() =>
+      new PageCacheRegistry().produce(new MemoryPageStore(), 'rsc:page:html:/b', async () => {
+        seen.push(peek())
+        return { response: new Response('') }
+      }),
+    )
     expect(seen).toEqual(['fora'])
   })
 })

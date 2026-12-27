@@ -2,7 +2,7 @@
  * Tests for Plugin Client Hooks — client-side executor
  * Tests the executeHook function with new Function() pattern
  */
-import { describe, it, expect, } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import { sanitizeHooks, ALLOWED_HOOKS, computeHooksHash } from '@client/src/lib/plugin-hooks'
 import { hashPluginHooks } from '@client/src/framework/pluginHooksHash'
 
@@ -54,7 +54,9 @@ describe('Plugin hook execution (new Function pattern)', () => {
     const code2 = 'callback(typeof secret)'
     try {
       const fn2 = new Function('callback', code2)
-      fn2((val: string) => { result = val })
+      fn2((val: string) => {
+        result = val
+      })
     } catch {
       result = 'error'
     }
@@ -66,11 +68,7 @@ describe('Plugin hook execution (new Function pattern)', () => {
     const log: number[] = []
     const context = { log }
 
-    const codes = [
-      'log.push(1)',
-      'log.push(2)',
-      'log.push(3)',
-    ]
+    const codes = ['log.push(1)', 'log.push(2)', 'log.push(3)']
 
     for (const code of codes) {
       const fn = new Function(...Object.keys(context), code)
@@ -103,7 +101,7 @@ describe('Plugin hook execution (new Function pattern)', () => {
     const results: string[] = []
     const context = {
       results,
-      delay: (ms: number) => new Promise(r => setTimeout(r, ms)),
+      delay: (ms: number) => new Promise((r) => setTimeout(r, ms)),
     }
 
     // Async hook — note: new Function doesn't await, but the code can be async

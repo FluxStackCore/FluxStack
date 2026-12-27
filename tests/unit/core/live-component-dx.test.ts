@@ -18,7 +18,7 @@ import type { GenericWebSocket as FluxStackWebSocket } from '@fluxstack/live'
 const EMIT_OVERRIDE_KEY = Symbol.for('fluxstack:emitOverride')
 
 // WsSendBatcher in v0.3.0 uses queueMicrotask — flush pending sends
-const flush = () => new Promise<void>(r => queueMicrotask(r))
+const flush = () => new Promise<void>((r) => queueMicrotask(r))
 
 // Set up DI context for LiveComponent
 const testRoomEvents = new RoomEventBus()
@@ -38,10 +38,10 @@ function createMockWs(connectionId = 'test-conn'): FluxStackWebSocket {
       connectionId,
       components: new Map(),
       subscriptions: new Set(),
-      connectedAt: new Date()
+      connectedAt: new Date(),
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -94,7 +94,7 @@ class AsyncLifecycleComponent extends LiveComponent<CounterState> {
 
   protected async onMount() {
     // Simulate async initialization
-    await new Promise(resolve => setTimeout(resolve, 10))
+    await new Promise((resolve) => setTimeout(resolve, 10))
     this.initData = 'initialized'
     this.state.label = 'ready'
   }
@@ -107,7 +107,10 @@ class AsyncLifecycleComponent extends LiveComponent<CounterState> {
 
 // $persistent é Record<string, unknown> no core; os guards abaixo dão o formato das classes de teste
 // e mantêm a MESMA referência, então as mutações continuam valendo
-interface PersistentShape { cache: Record<string, string>; runCount: number }
+interface PersistentShape {
+  cache: Record<string, string>
+  runCount: number
+}
 function isPersistentShape(value: Record<string, unknown>): value is Record<string, unknown> & PersistentShape {
   return typeof value.cache === 'object' && value.cache !== null && typeof value.runCount === 'number'
 }
@@ -117,7 +120,9 @@ function persistentOf(component: { $persistent: Record<string, unknown> }) {
   return persistent
 }
 
-interface DeepPersistentShape { nested: { items: string[]; meta: { version: number } } }
+interface DeepPersistentShape {
+  nested: { items: string[]; meta: { version: number } }
+}
 function isDeepPersistentShape(value: Record<string, unknown>): value is Record<string, unknown> & DeepPersistentShape {
   const { nested } = value
   return typeof nested === 'object' && nested !== null && 'items' in nested && 'meta' in nested
@@ -135,7 +140,7 @@ class PersistentComponent extends LiveComponent<CounterState> {
   static publicActions = ['increment'] as const
   static persistent = {
     cache: {} as Record<string, any>,
-    runCount: 0
+    runCount: 0,
   }
 
   protected onMount() {
@@ -152,7 +157,7 @@ class PersistentComponent extends LiveComponent<CounterState> {
 class PartialActionsComponent extends LiveComponent<CounterState> {
   static componentName = 'PartialActionsComponent'
   static defaultState: CounterState = { count: 0, label: 'partial' }
-  static publicActions = ['increment'] as const  // Missing 'decrement'
+  static publicActions = ['increment'] as const // Missing 'decrement'
 
   async increment() {
     this.state.count++
@@ -183,7 +188,6 @@ class SingletonComponent extends LiveComponent<CounterState> {
 // =============================================
 
 describe('LiveComponent DX Enhancements', () => {
-
   // ===== Lifecycle Hooks =====
   describe('Lifecycle Hooks', () => {
     it('onMount is called and has access to component state', () => {
@@ -418,7 +422,7 @@ describe('LiveComponent DX Enhancements', () => {
           type,
           componentId: component.id,
           payload,
-          timestamp: Date.now()
+          timestamp: Date.now(),
         })
         for (const [, ws] of connections) {
           ws.send(message)
@@ -490,9 +494,11 @@ describe('LiveComponent DX Enhancements', () => {
       class SecureComponent extends LiveComponent<CounterState> {
         static componentName = 'SecureComponent'
         static defaultState: CounterState = { count: 0, label: 'secure' }
-        static publicActions = ['increment', 'onMount'] as const  // Even if listed!
+        static publicActions = ['increment', 'onMount'] as const // Even if listed!
 
-        async increment() { return { success: true } }
+        async increment() {
+          return { success: true }
+        }
       }
 
       const component = new SecureComponent({}, ws)
@@ -507,7 +513,9 @@ describe('LiveComponent DX Enhancements', () => {
         static defaultState: CounterState = { count: 0, label: 'secure' }
         static publicActions = ['increment', 'onDestroy'] as const
 
-        async increment() { return { success: true } }
+        async increment() {
+          return { success: true }
+        }
       }
 
       const component = new SecureComponent({}, ws)
@@ -522,7 +530,9 @@ describe('LiveComponent DX Enhancements', () => {
         static defaultState: CounterState = { count: 0, label: 'secure' }
         static publicActions = ['increment', '$persistent'] as const
 
-        async increment() { return { success: true } }
+        async increment() {
+          return { success: true }
+        }
       }
 
       const component = new SecureComponent({}, ws)
@@ -537,7 +547,9 @@ describe('LiveComponent DX Enhancements', () => {
         static defaultState: CounterState = { count: 0, label: 'secure' }
         static publicActions = ['increment', '_inStateChange'] as const
 
-        async increment() { return { success: true } }
+        async increment() {
+          return { success: true }
+        }
       }
 
       const component = new SecureComponent({}, ws)
@@ -550,12 +562,31 @@ describe('LiveComponent DX Enhancements', () => {
       class TestComp extends LiveComponent<CounterState> {
         static componentName = 'TestCompBlocked'
         static defaultState: CounterState = { count: 0, label: 'x' }
-        static publicActions = ['increment', 'onConnect', 'onDisconnect', 'onStateChange', 'onRoomJoin', 'onRoomLeave', 'onRehydrate', 'onAction'] as const
-        async increment() { return { success: true } }
+        static publicActions = [
+          'increment',
+          'onConnect',
+          'onDisconnect',
+          'onStateChange',
+          'onRoomJoin',
+          'onRoomLeave',
+          'onRehydrate',
+          'onAction',
+        ] as const
+        async increment() {
+          return { success: true }
+        }
       }
 
       const component = new TestComp({}, ws)
-      for (const hook of ['onConnect', 'onDisconnect', 'onStateChange', 'onRoomJoin', 'onRoomLeave', 'onRehydrate', 'onAction']) {
+      for (const hook of [
+        'onConnect',
+        'onDisconnect',
+        'onStateChange',
+        'onRoomJoin',
+        'onRoomLeave',
+        'onRehydrate',
+        'onAction',
+      ]) {
         await expect(component.executeAction(hook, {})).rejects.toThrow('not callable')
       }
     })
@@ -686,7 +717,9 @@ describe('LiveComponent DX Enhancements', () => {
 
       const component = new ErrorStateComponent({ count: 0, label: 'test' }, ws)
       // Should not throw
-      expect(() => { component.state.count = 99 }).not.toThrow()
+      expect(() => {
+        component.state.count = 99
+      }).not.toThrow()
       // State should still be updated (read through proxy)
       expect(component.state.count).toBe(99)
     })
@@ -869,12 +902,24 @@ describe('LiveComponent DX Enhancements', () => {
         static defaultState: CounterState = { count: 0, label: 'test' }
         static publicActions = ['increment'] as const
 
-        protected onConnect() { order.push('onConnect') }
-        protected onMount() { order.push('onMount') }
-        protected onAction(action: string) { order.push(`onAction:${action}`) }
-        protected onStateChange() { order.push('onStateChange') }
-        protected onDisconnect() { order.push('onDisconnect') }
-        protected onDestroy() { order.push('onDestroy') }
+        protected onConnect() {
+          order.push('onConnect')
+        }
+        protected onMount() {
+          order.push('onMount')
+        }
+        protected onAction(action: string) {
+          order.push(`onAction:${action}`)
+        }
+        protected onStateChange() {
+          order.push('onStateChange')
+        }
+        protected onDisconnect() {
+          order.push('onDisconnect')
+        }
+        protected onDestroy() {
+          order.push('onDestroy')
+        }
 
         async increment() {
           order.push('increment')
@@ -899,7 +944,7 @@ describe('LiveComponent DX Enhancements', () => {
         'increment',
         'onStateChange',
         'onDisconnect',
-        'onDestroy'
+        'onDestroy',
       ])
     })
   })
@@ -910,7 +955,6 @@ describe('LiveComponent DX Enhancements', () => {
 // =============================================
 
 describe('LiveComponent DX — Extended Coverage', () => {
-
   // ===== onConnect Error Safety =====
   describe('onConnect Error Safety', () => {
     it('errors in onConnect do not prevent further lifecycle', async () => {
@@ -940,7 +984,9 @@ describe('LiveComponent DX — Extended Coverage', () => {
       const component = new ErrorConnectComponent({ count: 0, label: 'test' }, ws)
 
       // Simulate registry behavior: catch onConnect errors and continue
-      try { (component as any).onConnect() } catch {}
+      try {
+        ;(component as any).onConnect()
+      } catch {}
       ;(component as any).onMount()
 
       expect(order).toContain('onConnect')
@@ -969,7 +1015,9 @@ describe('LiveComponent DX — Extended Coverage', () => {
       const component = new ErrorDisconnectComponent({}, ws)
 
       // Simulate registry: catch onDisconnect error, then destroy
-      try { (component as any).onDisconnect() } catch {}
+      try {
+        ;(component as any).onDisconnect()
+      } catch {}
       expect(() => component.destroy()).not.toThrow()
     })
   })
@@ -986,7 +1034,7 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static publicActions = ['doStuff'] as const
 
         protected async onAction(_action: string, _payload: any): Promise<void | false> {
-          await new Promise(r => setTimeout(r, 5))
+          await new Promise((r) => setTimeout(r, 5))
           return false
         }
 
@@ -1010,7 +1058,7 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static publicActions = ['doStuff'] as const
 
         protected async onAction(): Promise<void> {
-          await new Promise(r => setTimeout(r, 5))
+          await new Promise((r) => setTimeout(r, 5))
           // no return = allow
         }
 
@@ -1226,7 +1274,7 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static componentName = 'DeepPersistentComponent'
         static defaultState: CounterState = { count: 0, label: 'test' }
         static persistent = {
-          nested: { items: [] as string[], meta: { version: 1 } }
+          nested: { items: [] as string[], meta: { version: 1 } },
         }
       }
 
@@ -1311,8 +1359,12 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static defaultState: CounterState = { count: 0, label: 'test' }
         static publicActions = ['_secretMethod', 'safeMethod'] as const
 
-        async _secretMethod() { return { secret: true } }
-        async safeMethod() { return { safe: true } }
+        async _secretMethod() {
+          return { secret: true }
+        }
+        async safeMethod() {
+          return { safe: true }
+        }
       }
 
       const component = new UnderscoreComponent({}, ws)
@@ -1331,7 +1383,9 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static defaultState: CounterState = { count: 0, label: 'test' }
         static publicActions = ['#private', 'safeMethod'] as const
 
-        async safeMethod() { return { ok: true } }
+        async safeMethod() {
+          return { ok: true }
+        }
       }
 
       const component = new HashComponent({}, ws)
@@ -1349,7 +1403,9 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static defaultState: CounterState = { count: 0, label: 'test' }
         // No publicActions defined
 
-        async doSomething() { return { done: true } }
+        async doSomething() {
+          return { done: true }
+        }
       }
 
       const component = new NoActionsComponent({}, ws)
@@ -1518,7 +1574,7 @@ describe('LiveComponent DX — Extended Coverage', () => {
       component.$room('room-x').join()
       component.$room('room-x').join() // duplicate
 
-      expect(component.$rooms.filter(r => r === 'room-x')).toHaveLength(1)
+      expect(component.$rooms.filter((r) => r === 'room-x')).toHaveLength(1)
     })
   })
 
@@ -1581,7 +1637,9 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static defaultState: CounterState = { count: 0, label: 'test' }
         static publicActions = ['toString', 'increment'] as const
 
-        async increment() { return { ok: true } }
+        async increment() {
+          return { ok: true }
+        }
       }
 
       const component = new ProtoComponent({}, ws)
@@ -1678,10 +1736,18 @@ describe('LiveComponent DX — Extended Coverage', () => {
         static componentName = 'RehydrateLifecycleComponent'
         static defaultState: CounterState = { count: 0, label: 'test' }
 
-        protected onConnect() { order.push('onConnect') }
-        protected onRehydrate(prev: CounterState) { order.push(`onRehydrate:count=${prev.count}`) }
-        protected onMount() { order.push('onMount') }
-        protected onDestroy() { order.push('onDestroy') }
+        protected onConnect() {
+          order.push('onConnect')
+        }
+        protected onRehydrate(prev: CounterState) {
+          order.push(`onRehydrate:count=${prev.count}`)
+        }
+        protected onMount() {
+          order.push('onMount')
+        }
+        protected onDestroy() {
+          order.push('onDestroy')
+        }
       }
 
       const component = new RehydrateLifecycleComponent({ count: 42, label: 'old' }, ws)
@@ -1691,11 +1757,7 @@ describe('LiveComponent DX — Extended Coverage', () => {
       ;(component as any).onRehydrate({ count: 42, label: 'old' })
       await (component as any).onMount()
 
-      expect(order).toEqual([
-        'onConnect',
-        'onRehydrate:count=42',
-        'onMount'
-      ])
+      expect(order).toEqual(['onConnect', 'onRehydrate:count=42', 'onMount'])
 
       component.destroy()
       expect(order).toContain('onDestroy')

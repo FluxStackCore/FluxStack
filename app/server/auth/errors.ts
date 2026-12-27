@@ -77,8 +77,6 @@ export function classifyAuthError(error: unknown): {
   return {
     status: 500,
     error: 'InternalError',
-    message: process.env.NODE_ENV === 'production'
-      ? 'An unexpected error occurred'
-      : msg,
+    message: process.env.NODE_ENV === 'production' ? 'An unexpected error occurred' : msg,
   }
 }

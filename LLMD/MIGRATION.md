@@ -11,12 +11,14 @@ This document explains the migration from the old `ai-context/` documentation st
 ### Philosophy Shift
 
 **Old (`ai-context/`):**
+
 - Mixed Portuguese and English content
 - Verbose explanations with context
 - Scattered information across multiple files
 - Some outdated content from v1.9
 
 **New (`LLMD/`):**
+
 - English-only for consistency
 - Direct, technical language without fluff
 - Modular organization by domain
@@ -25,24 +27,24 @@ This document explains the migration from the old `ai-context/` documentation st
 
 ### Directory Structure Mapping
 
-| Old Location | New Location | Notes |
-|-------------|--------------|-------|
-| `ai-context/00-QUICK-START.md` | `LLMD/INDEX.md` | Now a navigation hub |
-| `ai-context/project/overview.md` | `LLMD/core/framework-lifecycle.md` | More detailed lifecycle |
-| `ai-context/project/architecture.md` | `LLMD/core/plugin-system.md` | Split into focused docs |
-| `ai-context/project/configuration.md` | `LLMD/config/declarative-system.md` | Expanded config docs |
-| `ai-context/project/build-pipeline.md` | `LLMD/core/build-system.md` | Updated for v1.11.0 |
-| `ai-context/development/patterns.md` | `LLMD/patterns/project-structure.md` | Split by topic |
-| `ai-context/development/eden-treaty-guide.md` | `LLMD/resources/routes-eden.md` | Focused on route creation |
-| `ai-context/development/plugins-guide.md` | `LLMD/resources/plugins-external.md` | Plugin development only |
-| `ai-context/development/live-components.md` | `LLMD/resources/live-components.md` | Maintained |
-| `ai-context/development/monitoring.md` | *(Removed)* | Not core framework feature |
-| `ai-context/reference/environment-vars.md` | `LLMD/config/environment-vars.md` | Comprehensive table format |
-| `ai-context/reference/cli-commands.md` | `LLMD/reference/cli-commands.md` | Complete command reference |
-| `ai-context/reference/config-api.md` | `LLMD/config/runtime-reload.md` | Focused on reload mechanism |
-| `ai-context/reference/troubleshooting.md` | `LLMD/reference/troubleshooting.md` | Updated for v1.11.0 |
-| `ai-context/examples/crud-complete.md` | *(Integrated)* | Examples now inline in docs |
-| `ai-context/recent-changes/` | *(Removed)* | Version tracking in each doc |
+| Old Location                                  | New Location                         | Notes                        |
+| --------------------------------------------- | ------------------------------------ | ---------------------------- |
+| `ai-context/00-QUICK-START.md`                | `LLMD/INDEX.md`                      | Now a navigation hub         |
+| `ai-context/project/overview.md`              | `LLMD/core/framework-lifecycle.md`   | More detailed lifecycle      |
+| `ai-context/project/architecture.md`          | `LLMD/core/plugin-system.md`         | Split into focused docs      |
+| `ai-context/project/configuration.md`         | `LLMD/config/declarative-system.md`  | Expanded config docs         |
+| `ai-context/project/build-pipeline.md`        | `LLMD/core/build-system.md`          | Updated for v1.11.0          |
+| `ai-context/development/patterns.md`          | `LLMD/patterns/project-structure.md` | Split by topic               |
+| `ai-context/development/eden-treaty-guide.md` | `LLMD/resources/routes-eden.md`      | Focused on route creation    |
+| `ai-context/development/plugins-guide.md`     | `LLMD/resources/plugins-external.md` | Plugin development only      |
+| `ai-context/development/live-components.md`   | `LLMD/resources/live-components.md`  | Maintained                   |
+| `ai-context/development/monitoring.md`        | _(Removed)_                          | Not core framework feature   |
+| `ai-context/reference/environment-vars.md`    | `LLMD/config/environment-vars.md`    | Comprehensive table format   |
+| `ai-context/reference/cli-commands.md`        | `LLMD/reference/cli-commands.md`     | Complete command reference   |
+| `ai-context/reference/config-api.md`          | `LLMD/config/runtime-reload.md`      | Focused on reload mechanism  |
+| `ai-context/reference/troubleshooting.md`     | `LLMD/reference/troubleshooting.md`  | Updated for v1.11.0          |
+| `ai-context/examples/crud-complete.md`        | _(Integrated)_                       | Examples now inline in docs  |
+| `ai-context/recent-changes/`                  | _(Removed)_                          | Version tracking in each doc |
 
 ## Content Changes
 
@@ -91,16 +93,19 @@ This document explains the migration from the old `ai-context/` documentation st
 ## Migration Timeline
 
 ### Phase 1: Coexistence (Current)
+
 - Both `ai-context/` and `LLMD/` exist
 - `ai-context/` marked as deprecated
 - New content goes to `LLMD/`
 
 ### Phase 2: Transition (Future)
+
 - Update all references to point to `LLMD/`
 - Add redirects in `ai-context/` files
 - Keep `ai-context/` for reference
 
 ### Phase 3: Deprecation (Future)
+
 - Archive `ai-context/` to separate branch
 - Remove from main branch
 - `LLMD/` becomes primary documentation
@@ -125,14 +130,14 @@ This document explains the migration from the old `ai-context/` documentation st
 
 ### Common Tasks
 
-| Task | Old Path | New Path |
-|------|----------|----------|
-| Create a route | `development/eden-treaty-guide.md` | `resources/routes-eden.md` |
-| Configure app | `project/configuration.md` | `config/declarative-system.md` |
-| Create plugin | `development/plugins-guide.md` | `resources/plugins-external.md` |
-| Fix errors | `reference/troubleshooting.md` | `reference/troubleshooting.md` |
-| Understand lifecycle | `project/architecture.md` | `core/framework-lifecycle.md` |
-| CLI commands | `reference/cli-commands.md` | `reference/cli-commands.md` |
+| Task                 | Old Path                           | New Path                        |
+| -------------------- | ---------------------------------- | ------------------------------- |
+| Create a route       | `development/eden-treaty-guide.md` | `resources/routes-eden.md`      |
+| Configure app        | `project/configuration.md`         | `config/declarative-system.md`  |
+| Create plugin        | `development/plugins-guide.md`     | `resources/plugins-external.md` |
+| Fix errors           | `reference/troubleshooting.md`     | `reference/troubleshooting.md`  |
+| Understand lifecycle | `project/architecture.md`          | `core/framework-lifecycle.md`   |
+| CLI commands         | `reference/cli-commands.md`        | `reference/cli-commands.md`     |
 
 ### Critical Rules (Unchanged)
 
@@ -155,6 +160,7 @@ This section documents the major changes that occurred between v1.12 and v1.19. 
 - **Manual registration via `.use()`**: Every plugin the app wants to enable must now be explicitly imported and registered via `.use()` in `app/server/index.ts`.
 - **Project plugins (`plugins/`)**: Also require explicit registration; the `PLUGINS_DISCOVER_PROJECT` env var no longer applies.
 - **Example** (from `app/server/index.ts`):
+
   ```typescript
   import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
 

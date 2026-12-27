@@ -29,9 +29,23 @@ function PublicCounter() {
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-4">
-        <button onClick={() => counter.decrement()} disabled={!mounted} className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50">-</button>
-        <span className="bg-theme-gradient bg-clip-text text-5xl font-semibold text-transparent">{counter.$state.count}</span>
-        <button onClick={() => counter.increment()} disabled={!mounted} className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50">+</button>
+        <button
+          onClick={() => counter.decrement()}
+          disabled={!mounted}
+          className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50"
+        >
+          -
+        </button>
+        <span className="bg-theme-gradient bg-clip-text text-5xl font-semibold text-transparent">
+          {counter.$state.count}
+        </span>
+        <button
+          onClick={() => counter.increment()}
+          disabled={!mounted}
+          className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50"
+        >
+          +
+        </button>
       </div>
 
       <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs text-gray-500">
@@ -54,7 +68,9 @@ function AdminPanel() {
           <h2 className="text-lg font-semibold">Admin panel locked</h2>
         </div>
         <p className="text-sm leading-6 text-red-100/80">{panel.$error}</p>
-        <p className="mt-2 text-xs text-gray-400">Use <code className="text-red-100">admin-token</code> to mount this protected component.</p>
+        <p className="mt-2 text-xs text-gray-400">
+          Use <code className="text-red-100">admin-token</code> to mount this protected component.
+        </p>
       </section>
     )
   }
@@ -99,11 +115,17 @@ function AdminPanel() {
             Protected
           </span>
           <h2 className="mt-4 text-xl font-semibold text-white">Admin panel</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">Requires <code className="text-theme">admin</code> role and action permissions.</p>
+          <p className="mt-2 text-sm leading-6 text-gray-500">
+            Requires <code className="text-theme">admin</code> role and action permissions.
+          </p>
         </div>
         <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-right text-xs text-gray-500">
-          <div>User: <span className="text-emerald-200">{panel.$state.currentUser || '...'}</span></div>
-          <div className="mt-1">Roles: <span className="text-amber-200">{panel.$state.currentRoles?.join(', ') || '...'}</span></div>
+          <div>
+            User: <span className="text-emerald-200">{panel.$state.currentUser || '...'}</span>
+          </div>
+          <div className="mt-1">
+            Roles: <span className="text-amber-200">{panel.$state.currentRoles?.join(', ') || '...'}</span>
+          </div>
         </div>
       </div>
 
@@ -114,8 +136,11 @@ function AdminPanel() {
       )}
 
       <div className="space-y-2">
-        {(panel.$state.users ?? []).map(user => (
-          <div key={user.id} className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2">
+        {(panel.$state.users ?? []).map((user) => (
+          <div
+            key={user.id}
+            className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2"
+          >
             <div>
               <p className="text-sm font-medium text-white">{user.name}</p>
               <p className="text-xs text-gray-500">{user.role}</p>
@@ -134,8 +159,8 @@ function AdminPanel() {
       <div className="mt-4 flex gap-2">
         <input
           value={newUserName}
-          onChange={e => setNewUserName(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleAddUser()}
+          onChange={(e) => setNewUserName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleAddUser()}
           placeholder="User name..."
           className="min-w-0 flex-1 input-theme"
         />
@@ -152,17 +177,25 @@ function AdminPanel() {
         <div className="mt-5 border-t border-white/10 pt-4">
           <div className="mb-2 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-gray-300">Audit log</h3>
-            <button onClick={() => panel.clearAudit()} className="rounded bg-white/[0.04] px-2 py-1 text-xs text-gray-400">
+            <button
+              onClick={() => panel.clearAudit()}
+              className="rounded bg-white/[0.04] px-2 py-1 text-xs text-gray-400"
+            >
               Clear
             </button>
           </div>
           <div className="max-h-32 space-y-1 overflow-auto">
             {(panel.$state.audit ?? []).map((entry, i) => (
               <div key={i} className="text-xs text-gray-500">
-                <span className="text-gray-400">{new Date(entry.timestamp).toLocaleTimeString()}</span>
-                {' '}<span className="text-blue-300">{entry.action}</span>
-                {' '}by <span className="text-emerald-300">{entry.performedBy}</span>
-                {entry.target && <> on <span className="text-amber-300">{entry.target}</span></>}
+                <span className="text-gray-400">{new Date(entry.timestamp).toLocaleTimeString()}</span>{' '}
+                <span className="text-blue-300">{entry.action}</span> by{' '}
+                <span className="text-emerald-300">{entry.performedBy}</span>
+                {entry.target && (
+                  <>
+                    {' '}
+                    on <span className="text-amber-300">{entry.target}</span>
+                  </>
+                )}
               </div>
             ))}
           </div>
@@ -198,13 +231,17 @@ function AuthControls() {
             WebSocket auth
           </div>
           <h2 className="text-2xl font-semibold tracking-tight text-white">Authenticate the Live connection</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">Pick a development token and remount protected components with the new auth context.</p>
+          <p className="mt-2 text-sm leading-6 text-gray-500">
+            Pick a development token and remount protected components with the new auth context.
+          </p>
         </div>
-        <span className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
-          authenticated
-            ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-            : 'border-white/10 bg-white/[0.03] text-gray-400'
-        }`}>
+        <span
+          className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
+            authenticated
+              ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+              : 'border-white/10 bg-white/[0.03] text-gray-400'
+          }`}
+        >
           <span className={`h-1.5 w-1.5 rounded-full ${authenticated ? 'bg-emerald-300' : 'bg-gray-500'}`} />
           {authenticated ? 'Authenticated' : 'Anonymous'}
         </span>
@@ -213,23 +250,30 @@ function AuthControls() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           value={token}
-          onChange={e => setToken(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleLogin()}
+          onChange={(e) => setToken(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           placeholder="admin-token, user-token, mod-token"
           className="min-w-0 flex-1 input-theme"
         />
-        <button onClick={handleLogin} disabled={isLoggingIn} className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50">
+        <button
+          onClick={handleLogin}
+          disabled={isLoggingIn}
+          className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
+        >
           {isLoggingIn ? 'Authenticating...' : 'Login'}
         </button>
         {authenticated && (
-          <button onClick={handleLogout} className="h-11 rounded-lg border border-red-400/20 bg-red-400/10 px-5 text-sm font-semibold text-red-200 transition hover:bg-red-400/15">
+          <button
+            onClick={handleLogout}
+            className="h-11 rounded-lg border border-red-400/20 bg-red-400/10 px-5 text-sm font-semibold text-red-200 transition hover:bg-red-400/15"
+          >
             Logout
           </button>
         )}
       </div>
 
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        {['admin-token', 'user-token', 'mod-token'].map(value => (
+        {['admin-token', 'user-token', 'mod-token'].map((value) => (
           <button
             key={value}
             onClick={() => setToken(value)}

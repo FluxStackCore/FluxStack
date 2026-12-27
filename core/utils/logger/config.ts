@@ -32,7 +32,7 @@ export function getLoggerConfig(): LoggerConfig {
     objectDepth: loggerConfig.objectDepth,
     enableColors: loggerConfig.enableColors,
     enableStackTrace: loggerConfig.enableStackTrace,
-    transports: loggerConfig.transports
+    transports: loggerConfig.transports,
   }
 }
 

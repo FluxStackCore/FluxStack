@@ -18,25 +18,25 @@ export const buildCommand: CLICommand = {
   examples: [
     'flux build                  # Build both frontend and backend',
     'flux build --frontend-only  # Build only frontend',
-    'flux build --backend-only   # Build only backend'
+    'flux build --backend-only   # Build only backend',
   ],
   options: [
     {
       name: 'frontend-only',
       description: 'Build only frontend',
-      type: 'boolean'
+      type: 'boolean',
     },
     {
       name: 'backend-only',
       description: 'Build only backend',
-      type: 'boolean'
+      type: 'boolean',
     },
     {
       name: 'production',
       description: 'Build for production (minified)',
       type: 'boolean',
-      default: true
-    }
+      default: true,
+    },
   ],
   handler: async (_args, options, context) => {
     const config = fluxStackConfig
@@ -49,8 +49,7 @@ export const buildCommand: CLICommand = {
       settings: config.plugins,
       logger: context.logger,
       clientHooks: {
-        register: (hookName: string, jsCode: string) =>
-          pluginClientHooks.register(hookName, jsCode),
+        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode),
       },
     })
 
@@ -62,10 +61,12 @@ export const buildCommand: CLICommand = {
 
     const builder = new FluxStackBuilder(config, pluginManager.getRegistry())
 
-    const result = options['frontend-only'] ? await builder.buildClient()
-      : options['backend-only'] ? await builder.buildServer()
+    const result = options['frontend-only']
+      ? await builder.buildClient()
+      : options['backend-only']
+        ? await builder.buildServer()
         : await builder.build()
     // Sem isto, um build quebrado sai com código 0 e o Docker/CI segue em frente.
     if (!result.success) process.exitCode = 1
-  }
+  },
 }

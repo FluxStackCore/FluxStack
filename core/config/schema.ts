@@ -5,7 +5,7 @@ export const defaultFluxStackConfig = modernFluxStackConfig
 export const environmentDefaults = modernFluxStackConfig.environments ?? {
   development: {},
   production: {},
-  test: {}
+  test: {},
 }
 
 export const fluxStackConfigSchema = {
@@ -18,8 +18,8 @@ export const fluxStackConfigSchema = {
       properties: {
         name: { type: 'string' },
         version: { type: 'string', pattern: '^\\d+\\.\\d+\\.\\d+' },
-        description: { type: 'string' }
-      }
+        description: { type: 'string' },
+      },
     },
     server: {
       type: 'object',
@@ -35,10 +35,10 @@ export const fluxStackConfigSchema = {
             methods: { type: 'array', items: { type: 'string' } },
             headers: { type: 'array', items: { type: 'string' } },
             credentials: { type: 'boolean' },
-            maxAge: { type: 'number' }
-          }
-        }
-      }
+            maxAge: { type: 'number' },
+          },
+        },
+      },
     },
     client: {
       type: 'object',
@@ -50,11 +50,11 @@ export const fluxStackConfigSchema = {
           properties: {
             target: { type: 'string' },
             secure: { type: 'boolean' },
-            changeOrigin: { type: 'boolean' }
-          }
+            changeOrigin: { type: 'boolean' },
+          },
         },
-        build: { type: 'object' }
-      }
+        build: { type: 'object' },
+      },
     },
     build: {
       type: 'object',
@@ -62,13 +62,13 @@ export const fluxStackConfigSchema = {
       properties: {
         target: { type: 'string' },
         outDir: { type: 'string' },
-        optimization: { type: 'object' }
-      }
+        optimization: { type: 'object' },
+      },
     },
     plugins: { type: 'object' },
     logging: { type: 'object' },
-    monitoring: { type: 'object' }
-  }
+    monitoring: { type: 'object' },
+  },
 }
 
 export type FluxStackConfig = typeof modernFluxStackConfig
@@ -76,5 +76,5 @@ export type FluxStackConfig = typeof modernFluxStackConfig
 export default {
   defaultFluxStackConfig,
   environmentDefaults,
-  fluxStackConfigSchema
+  fluxStackConfigSchema,
 }

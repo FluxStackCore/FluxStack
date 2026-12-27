@@ -11,7 +11,9 @@ async function open(page: Page) {
     await page.getByTestId('raiz').click()
     await expect(page.getByTestId('raiz')).not.toHaveText('raiz: 0', { timeout: 200 })
   }).toPass()
-  await page.evaluate(() => { document.documentElement.dataset.marca = 'sim' })
+  await page.evaluate(() => {
+    document.documentElement.dataset.marca = 'sim'
+  })
 }
 const stayed = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-marca', 'sim')
 const fromServer = (page: Page) => page.getByTestId('no-servidor')
@@ -20,14 +22,19 @@ const result = (page: Page) => page.getByTestId('resultado')
 /** Anota os pedidos de página feitos pelo navegador. */
 function traffic(page: Page) {
   const seen: string[] = []
-  page.on('request', (r) => { if (new URL(r.url()).pathname.endsWith('.rsc')) seen.push(`${r.method()} ${new URL(r.url()).pathname}`) })
+  page.on('request', (r) => {
+    if (new URL(r.url()).pathname.endsWith('.rsc')) seen.push(`${r.method()} ${new URL(r.url()).pathname}`)
+  })
   return seen
 }
 
 async function fill(page: Page, form: 'otimista' | 'simples', item: string, wait = 0) {
   await page.getByLabel(`item ${form}`).fill(item)
   await page.getByLabel(`espera ${form}`).fill(String(wait))
-  await page.locator('form', { has: page.getByLabel(`item ${form}`) }).getByTestId('enviar').click()
+  await page
+    .locator('form', { has: page.getByLabel(`item ${form}`) })
+    .getByTestId('enviar')
+    .click()
 }
 
 test.describe('com JavaScript', () => {
@@ -169,7 +176,15 @@ test.describe('segurança', () => {
   }
   const call = (request: APIRequestContext, origin: string, id: string, data: string | Buffer, headers = {}) =>
     request.post('/acoes.rsc', {
-      data, headers: { origin, 'content-type': 'text/plain;charset=UTF-8', 'x-rsc-action': id, cookie: 'XSRF-TOKEN=t', 'x-csrf-token': 't', ...headers },
+      data,
+      headers: {
+        origin,
+        'content-type': 'text/plain;charset=UTF-8',
+        'x-rsc-action': id,
+        cookie: 'XSRF-TOKEN=t',
+        'x-csrf-token': 't',
+        ...headers,
+      },
     })
 
   test('o valor capturado e o código do servidor não vão no HTML', async ({ request }) => {
@@ -184,12 +199,21 @@ test.describe('segurança', () => {
   test('outra origem não executa, com ou sem token', async ({ request, baseURL }) => {
     const { html, id } = await find(request)
     const item = unique('csrf')
-    const hidden = Object.fromEntries([...html.split('data-testid="simples"')[1]!.split('</form>')[0]!
-      .matchAll(/type="hidden" name="([^"]*)"(?: value="([^"]*)")?/g)].map((m) => [m[1]!, decodeQuotes(m[2] ?? '')]))
+    const hidden = Object.fromEntries(
+      [
+        ...html
+          .split('data-testid="simples"')[1]!
+          .split('</form>')[0]!
+          .matchAll(/type="hidden" name="([^"]*)"(?: value="([^"]*)")?/g),
+      ].map((m) => [m[1]!, decodeQuotes(m[2] ?? '')]),
+    )
     const form = (headers: Record<string, string>) =>
       request.post('/acoes', { multipart: { ...hidden, item }, headers })
     const foreign: Record<string, string>[] = [
-      {}, { origin: 'https://mau.com' }, { origin: 'null' }, { origin: baseURL!, 'sec-fetch-site': 'cross-site' },
+      {},
+      { origin: 'https://mau.com' },
+      { origin: 'null' },
+      { origin: baseURL!, 'sec-fetch-site': 'cross-site' },
     ]
     for (const headers of foreign) expect((await form(headers)).status()).toBe(400)
     expect((await call(request, 'https://mau.com', id('echo'), '[]')).status()).toBe(403)
@@ -201,7 +225,15 @@ test.describe('segurança', () => {
 
   test('ação desconhecida: 404 sem nomes nem caminhos', async ({ request, baseURL }) => {
     const { id } = await find(request)
-    for (const bad of [id('naoExiste'), 'abc#def', '#', '__proto__#x', 'constructor#constructor', '../../.env#x', '$$decode-client:a#b']) {
+    for (const bad of [
+      id('naoExiste'),
+      'abc#def',
+      '#',
+      '__proto__#x',
+      'constructor#constructor',
+      '../../.env#x',
+      '$$decode-client:a#b',
+    ]) {
       const response = await call(request, baseURL!, bad, '[]')
       expect(response.status()).toBe(404)
       expect(await response.text()).toBe('Esta página está desatualizada. Recarregue e tente de novo.')
@@ -212,8 +244,18 @@ test.describe('segurança', () => {
     const { id } = await find(request)
     const deep = (open: string, close: string) => open.repeat(200_000) + close.repeat(200_000)
     for (const body of [
-      '', '{', '{"a":1}', '["$99"]', '["$h1"]', '["$Q1"]', '["$1:__proto__:constructor"]', '[{"then":"$1"}]',
-      `["$n${'9'.repeat(100_000)}"]`, '['.repeat(500_000), deep('[', ']'), `[${'{"a":'.repeat(100_000)}1${'}'.repeat(100_000)}]`,
+      '',
+      '{',
+      '{"a":1}',
+      '["$99"]',
+      '["$h1"]',
+      '["$Q1"]',
+      '["$1:__proto__:constructor"]',
+      '[{"then":"$1"}]',
+      `["$n${'9'.repeat(100_000)}"]`,
+      '['.repeat(500_000),
+      deep('[', ']'),
+      `[${'{"a":'.repeat(100_000)}1${'}'.repeat(100_000)}]`,
     ]) {
       expect((await call(request, baseURL!, id('echo'), body)).status(), body.slice(0, 40)).toBe(400)
     }

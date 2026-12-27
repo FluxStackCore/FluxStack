@@ -26,7 +26,10 @@ import { mkdirSync, readdirSync, readFileSync } from 'fs'
 import { readFile, writeFile, rename, unlink, rm } from 'fs/promises'
 import type { CacheDriver } from './contracts'
 
-interface DiskEntry<T = unknown> { value: T; expiresAt: number | null }
+interface DiskEntry<T = unknown> {
+  value: T
+  expiresAt: number | null
+}
 
 export interface HybridCacheOptions {
   /** Diretório do conteúdo em disco. Default: '.cache/hybrid'. */
@@ -51,7 +54,9 @@ export class HybridCacheDriver implements CacheDriver {
     this.hotSize = opts.hotSize ?? 100
     mkdirSync(this.dir, { recursive: true })
     this.rebuildIndex() // recupera o índice de um cache em disco preexistente (sync, 1x no boot)
-    this.gcTimer = setInterval(() => { this.gc().catch(() => {}) }, opts.gcIntervalMs ?? 60_000)
+    this.gcTimer = setInterval(() => {
+      this.gc().catch(() => {})
+    }, opts.gcIntervalMs ?? 60_000)
     this.gcTimer.unref?.()
   }
 
@@ -66,13 +71,19 @@ export class HybridCacheDriver implements CacheDriver {
   /** Reconstrói o índice a partir dos arquivos no disco (persistência). */
   private rebuildIndex(): void {
     let files: string[]
-    try { files = readdirSync(this.dir) } catch { return }
+    try {
+      files = readdirSync(this.dir)
+    } catch {
+      return
+    }
     for (const f of files) {
       if (!f.endsWith('.json')) continue
       try {
         const entry = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as DiskEntry
         this.index.set(f.slice(0, -5), entry.expiresAt) // nome do arquivo = keyHash
-      } catch { /* ignora arquivo inválido */ }
+      } catch {
+        /* ignora arquivo inválido */
+      }
     }
   }
 
@@ -102,7 +113,10 @@ export class HybridCacheDriver implements CacheDriver {
     const h = this.hash(key)
     // 1. Índice em memória decide existência/expiração sem tocar disco.
     if (!this.index.has(h)) return null
-    if (this.isExpired(this.index.get(h)!)) { await this.dropHash(h); return null }
+    if (this.isExpired(this.index.get(h)!)) {
+      await this.dropHash(h)
+      return null
+    }
     // 2. Janela quente: hit em RAM evita ler o disco.
     if (this.hot.has(h)) return this.hot.get(h) as T
     // 3. Lê do disco (1 syscall) e aquece.
@@ -115,7 +129,10 @@ export class HybridCacheDriver implements CacheDriver {
     }
     try {
       const entry = JSON.parse(raw) as DiskEntry<T>
-      if (this.isExpired(entry.expiresAt)) { await this.dropHash(h); return null }
+      if (this.isExpired(entry.expiresAt)) {
+        await this.dropHash(h)
+        return null
+      }
       this.touchHot(h, entry.value)
       return entry.value
     } catch {
@@ -145,7 +162,10 @@ export class HybridCacheDriver implements CacheDriver {
     const h = this.hash(key)
     // Caminho rápido: índice + janela quente sem tocar disco.
     if (!this.index.has(h)) return false
-    if (this.isExpired(this.index.get(h)!)) { await this.dropHash(h); return false }
+    if (this.isExpired(this.index.get(h)!)) {
+      await this.dropHash(h)
+      return false
+    }
     if (this.hot.has(h)) return true
     return (await this.get(key)) !== null
   }
@@ -186,16 +206,23 @@ export class HybridCacheDriver implements CacheDriver {
     for (const [h, expiresAt] of this.index) {
       if (expiresAt !== null && now > expiresAt) expired.push(h)
     }
-    await Promise.all(expired.map(h => this.dropHash(h)))
+    await Promise.all(expired.map((h) => this.dropHash(h)))
     // A janela quente referencia hashes; remove os que saíram do índice.
     for (const h of this.hot.keys()) if (!this.index.has(h)) this.hot.delete(h)
   }
 
   /** Para testes/diagnóstico. */
-  get indexSize(): number { return this.index.size }
-  get hotCount(): number { return this.hot.size }
+  get indexSize(): number {
+    return this.index.size
+  }
+  get hotCount(): number {
+    return this.hot.size
+  }
 
   destroy(): void {
-    if (this.gcTimer) { clearInterval(this.gcTimer); this.gcTimer = null }
+    if (this.gcTimer) {
+      clearInterval(this.gcTimer)
+      this.gcTimer = null
+    }
   }
 }

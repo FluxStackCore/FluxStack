@@ -1,14 +1,6 @@
 import FluxStack from '@client/src/assets/fluxstack.svg'
 import { Link } from 'react-router'
-import {
-  FaArrowRight,
-  FaBolt,
-  FaCodeBranch,
-  FaLayerGroup,
-  FaServer,
-  FaShieldAlt,
-  FaTerminal,
-} from 'react-icons/fa'
+import { FaArrowRight, FaBolt, FaCodeBranch, FaLayerGroup, FaServer, FaShieldAlt, FaTerminal } from 'react-icons/fa'
 
 export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'offline' }) {
   const statusCopy = {
@@ -72,14 +64,12 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
 
             <h1 className="max-w-4xl text-left text-5xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl">
               FluxStack
-              <span className="block bg-theme-gradient bg-clip-text text-transparent">
-                TypeScript full stack.
-              </span>
+              <span className="block bg-theme-gradient bg-clip-text text-transparent">TypeScript full stack.</span>
             </h1>
 
             <p className="mt-5 max-w-2xl text-left text-base leading-8 text-gray-400 sm:text-lg">
-              Um framework direto ao ponto para construir APIs Elysia, interfaces React,
-              componentes em tempo real e contratos type-safe em uma unica base.
+              Um framework direto ao ponto para construir APIs Elysia, interfaces React, componentes em tempo real e
+              contratos type-safe em uma unica base.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -102,8 +92,11 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
             </div>
 
             <div className="mt-8 flex flex-wrap gap-2">
-              {stackItems.map(item => (
-                <span key={item} className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-medium text-gray-300">
+              {stackItems.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-full border border-white/10 bg-black/20 px-3 py-1 text-xs font-medium text-gray-300"
+                >
                   {item}
                 </span>
               ))}

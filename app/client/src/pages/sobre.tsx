@@ -9,9 +9,9 @@ export default function SobrePage() {
       <div className="relative z-10 mx-auto max-w-3xl">
         <h1 className="text-4xl font-semibold text-white">Sobre</h1>
         <p className="mt-4 text-gray-400">
-          Esta página foi criada só adicionando <code className="text-theme">app/client/src/pages/sobre.tsx</code>.
-          Sem editar router, sem registrar rota, sem tocar em nada. É React normal — e roda
-          como Server Component (zero JS no client).
+          Esta página foi criada só adicionando <code className="text-theme">app/client/src/pages/sobre.tsx</code>. Sem
+          editar router, sem registrar rota, sem tocar em nada. É React normal — e roda como Server Component (zero JS
+          no client).
         </p>
       </div>
     </div>

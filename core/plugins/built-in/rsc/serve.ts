@@ -110,9 +110,11 @@ function newCsrfCookie(request: Request, isRscNav: boolean): string | null {
 /** Página ainda em render: cada pedaço sai assim que fica pronto. */
 function serveBroadcast(request: Request, broadcast: PageBroadcast, isRscNav: boolean): Response {
   const cookie = newCsrfCookie(request, isRscNav)
-  return toPrivateResponse(new Response(broadcast.stream(), {
-    headers: { 'Content-Type': broadcast.contentType, ...(cookie ? { 'Set-Cookie': cookie } : {}) },
-  }))
+  return toPrivateResponse(
+    new Response(broadcast.stream(), {
+      headers: { 'Content-Type': broadcast.contentType, ...(cookie ? { 'Set-Cookie': cookie } : {}) },
+    }),
+  )
 }
 
 /** Serve uma página a partir do valor cacheado (user-agnostic). */
@@ -180,7 +182,10 @@ function decodeText(bytes: Uint8Array): string | null {
  * visitante já está recebendo o render de outro e não precisa de um próprio.
  */
 export function producePage(
-  request: Request, handler: RscHandler, opts: ServePageOptions, alreadyServed = () => false,
+  request: Request,
+  handler: RscHandler,
+  opts: ServePageOptions,
+  alreadyServed = () => false,
 ): Promise<CachedPage | Response> {
   const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
   const registry = opts.registry ?? new PageCacheRegistry()
@@ -200,15 +205,16 @@ export function producePage(
 
     // O Set-Cookie do handler é descartado: quem serve decide se (e como) setar o cookie.
     const tags = parseCacheTags(response.headers.get('x-rsc-cache-tags'))
-    const contentType = response.headers.get('content-type') ||
-      (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
+    const contentType =
+      response.headers.get('content-type') || (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
     const broadcast = new PageBroadcast(response.body, contentType, () => [...tags, ...scope.tags])
     boardOf(registry).publish(key, broadcast)
 
     const bytes = await broadcast.done
     const text = scope.storable ? decodeText(bytes) : null
     // Só quem pediu recebe a página com erro; quem esperava junto tenta um render próprio.
-    if (text === null) return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
+    if (text === null)
+      return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
     const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl }
     return {
       page,
@@ -223,7 +229,10 @@ export function producePage(
 
 /** Página sem cópia guardada: completa se terminar logo, senão em envio. */
 async function openPage(
-  request: Request, key: string, handler: RscHandler, opts: ServePageOptions & { registry: PageCacheRegistry },
+  request: Request,
+  key: string,
+  handler: RscHandler,
+  opts: ServePageOptions & { registry: PageCacheRegistry },
 ): Promise<CachedPage | Response | PageBroadcast> {
   let served = false
   const whole = producePage(request, handler, opts, () => served)
@@ -232,7 +241,9 @@ async function openPage(
   const first = await boardOf(opts.registry).next(key, accepts, whole)
   if (!(first instanceof PageBroadcast)) return first
 
-  const slow = new Promise<true>((resolve) => { setTimeout(() => resolve(true), WHOLE_PAGE_WAIT_MS) })
+  const slow = new Promise<true>((resolve) => {
+    setTimeout(() => resolve(true), WHOLE_PAGE_WAIT_MS)
+  })
   served = (await Promise.race([first.done, slow])) === true
   return served ? first : whole
 }
@@ -252,5 +263,8 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   const page = (await registry.read(opts.store, key)) ?? (await openPage(request, key, handler, { ...opts, registry }))
   if (page instanceof Response) return page
   if (page instanceof PageBroadcast) return serveBroadcast(request, page, isRscNav)
-  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity) })
+  return serveCachedPage(request, page, isRscNav, {
+    ...opts,
+    ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity),
+  })
 }

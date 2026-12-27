@@ -45,11 +45,19 @@ interface CliOptions {
 function spinnerReporter(): CreateProjectReporter {
   let spinner: Ora | undefined
   return {
-    start: message => { spinner = ora(message).start() },
-    succeed: message => { spinner?.succeed(`✅ ${message}`); spinner = undefined },
-    fail: message => { spinner?.fail(`❌ ${message}`); spinner = undefined },
-    warn: message => console.log(chalk.yellow(`⚠️  ${message}`)),
-    info: message => console.log(chalk.gray(message)),
+    start: (message) => {
+      spinner = ora(message).start()
+    },
+    succeed: (message) => {
+      spinner?.succeed(`✅ ${message}`)
+      spinner = undefined
+    },
+    fail: (message) => {
+      spinner?.fail(`❌ ${message}`)
+      spinner = undefined
+    },
+    warn: (message) => console.log(chalk.yellow(`⚠️  ${message}`)),
+    info: (message) => console.log(chalk.gray(message)),
   }
 }
 

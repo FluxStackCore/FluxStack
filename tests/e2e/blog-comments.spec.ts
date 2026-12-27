@@ -51,7 +51,9 @@ for (const javaScriptEnabled of [true, false]) {
       const account = { name: 'Bia', email: `${unique()}@exemplo.com`, password: 'segredo123' }
       await request.get('/')
       const token = (await request.storageState()).cookies.find(({ name }) => name === 'XSRF-TOKEN')!.value
-      expect((await request.post('/api/auth/register', { data: account, headers: { 'X-CSRF-Token': token } })).status()).toBe(201)
+      expect(
+        (await request.post('/api/auth/register', { data: account, headers: { 'X-CSRF-Token': token } })).status(),
+      ).toBe(201)
 
       const me = async () => (await page.request.get('/api/auth/me')).status()
       const signIn = async (password: string) => {

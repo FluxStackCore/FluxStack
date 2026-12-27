@@ -21,13 +21,13 @@ Severidades: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
 
 ## Índice
 
-| Spec | Cobre |
-|---|---|
-| [00-overview.md](00-overview.md) | Stack real, versões, modos, estrutura `app/`+`core/`, mapa de specs |
-| [01-backend.md](01-backend.md) | Elysia, rotas REST, auth (guards/providers), cache, Live Components da app, typed rooms |
-| [02-frontend-rsc.md](02-frontend-rsc.md) | **RSC como padrão**, roteamento file-based, SPA nav, keep-alive WS, CSRF via SSR, Eden |
-| [03-plugin-system.md](03-plugin-system.md) | **Sistema de plugins** — hooks, 3 camadas, segurança, build, CLI, plugin-kit, plugins externos |
-| [04-stale-knowledge.md](04-stale-knowledge.md) | Tudo que `CLAUDE.md`/`LLMD/` afirmam e o código contradiz |
+| Spec                                           | Cobre                                                                                          |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [00-overview.md](00-overview.md)               | Stack real, versões, modos, estrutura `app/`+`core/`, mapa de specs                            |
+| [01-backend.md](01-backend.md)                 | Elysia, rotas REST, auth (guards/providers), cache, Live Components da app, typed rooms        |
+| [02-frontend-rsc.md](02-frontend-rsc.md)       | **RSC como padrão**, roteamento file-based, SPA nav, keep-alive WS, CSRF via SSR, Eden         |
+| [03-plugin-system.md](03-plugin-system.md)     | **Sistema de plugins** — hooks, 3 camadas, segurança, build, CLI, plugin-kit, plugins externos |
+| [04-stale-knowledge.md](04-stale-knowledge.md) | Tudo que `CLAUDE.md`/`LLMD/` afirmam e o código contradiz                                      |
 
 > O monorepo `fluxstack-live` (Live Components) tem suas próprias specs em
 > `../../fluxstack-live/specs/`. Esta pasta cobre a **app** e o **framework interno** (`core/`).
@@ -44,12 +44,12 @@ Severidades: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
 
 ## ✅ Hardening aplicado (rev. 2026-06-10, com TDD)
 
-| Item | Spec | Status |
-|---|---|---|
-| Plugin client-hooks `new Function` → integridade SRI via SSR | `02` FP-1 | ✅ |
-| Whitelist de plugins NPM enforçada no `.use()` | `03` FP-1 | ✅ |
-| `TokenGuard` token plain-text → one-shot | `01` FP-1 | ✅ |
-| 2 testes obsoletos (timestamp no emit) atualizados | — | ✅ |
+| Item                                                         | Spec      | Status |
+| ------------------------------------------------------------ | --------- | ------ |
+| Plugin client-hooks `new Function` → integridade SRI via SSR | `02` FP-1 | ✅     |
+| Whitelist de plugins NPM enforçada no `.use()`               | `03` FP-1 | ✅     |
+| `TokenGuard` token plain-text → one-shot                     | `01` FP-1 | ✅     |
+| 2 testes obsoletos (timestamp no emit) atualizados           | —         | ✅     |
 
 **App: 662 testes verdes.** **Ainda abertos** (não-críticos): consolidar roteamento
 (`02` FP-2), CSRF no Eden (`02` FP-3), `sameSite` strict / `x-forwarded-for` /

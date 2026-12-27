@@ -36,36 +36,30 @@ export const api = createEdenClient<App>({
   // │ CUSTOMIZATION EXAMPLES                                         │
   // │ Uncomment and modify the options below as needed                │
   // └─────────────────────────────────────────────────────────────────┘
-
   // ── Authentication ──────────────────────────────────────────────────
   // Custom token key (default: 'accessToken')
   // tokenKey: 'authToken',
-
   // Custom token getter (e.g., from a state manager)
   // getAuthToken: () => {
   //   return useAuthStore.getState().token
   // },
-
   // ── Unauthorized Handler ────────────────────────────────────────────
   // Redirect to login on 401
   // onUnauthorized: () => {
   //   localStorage.removeItem('accessToken')
   //   window.location.href = '/login'
   // },
-
   // Show toast notification on 401
   // onUnauthorized: () => {
   //   toast.error('Session expired. Please login again.')
   //   router.push('/login')
   // },
-
   // ── Base URL ────────────────────────────────────────────────────────
   // Custom base URL (e.g., for different environments)
   // getBaseUrl: () => {
   //   if (import.meta.env.PROD) return 'https://api.myapp.com'
   //   return 'http://localhost:3000'
   // },
-
   // ── Logging ─────────────────────────────────────────────────────────
   // Force enable/disable logging (default: auto based on DEV mode)
   // enableLogging: true,

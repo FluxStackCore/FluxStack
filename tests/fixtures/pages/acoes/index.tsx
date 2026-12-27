@@ -22,9 +22,16 @@ export default async function Acoes() {
       <AddForm items={items} />
       <PlainForm />
       <Calls />
-      <form action={addCaptured}><button>capturada</button></form>
-      <form action={goAway}><input name="to" aria-label="destino" defaultValue="/acoes/destino?de=acao" /><button>redirecionar</button></form>
-      <form action={explode}><button>quebrar formulário</button></form>
+      <form action={addCaptured}>
+        <button>capturada</button>
+      </form>
+      <form action={goAway}>
+        <input name="to" aria-label="destino" defaultValue="/acoes/destino?de=acao" />
+        <button>redirecionar</button>
+      </form>
+      <form action={explode}>
+        <button>quebrar formulário</button>
+      </form>
     </>
   )
 }

@@ -2,7 +2,12 @@
 // página já atualizada, numa ida só. Origem, tipo e tamanho do corpo já foram conferidos
 // (core/plugins/built-in/rsc/action-gate.ts).
 import {
-  createTemporaryReferenceSet, decodeAction, decodeFormState, decodeReply, loadServerAction, renderToReadableStream,
+  createTemporaryReferenceSet,
+  decodeAction,
+  decodeFormState,
+  decodeReply,
+  loadServerAction,
+  renderToReadableStream,
 } from '@vitejs/plugin-rsc/rsc'
 import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { refuse } from '@core/plugins/built-in/rsc/action-gate'
@@ -39,7 +44,7 @@ const GENERIC_ERROR = 'Não foi possível concluir a ação.'
 async function findAction(id: string): Promise<Action | Response> {
   try {
     const action: unknown = await loadServerAction(id)
-    return typeof action === 'function' ? action as Action : refuse(404, UNKNOWN_ACTION)
+    return typeof action === 'function' ? (action as Action) : refuse(404, UNKNOWN_ACTION)
   } catch (error) {
     if (/server reference/.test(String(error))) return refuse(404, UNKNOWN_ACTION)
     logError(error, 'carregar uma ação')
@@ -67,7 +72,11 @@ async function prepareForm(request: Request): Promise<Prepared | Response> {
   let wanted: string | undefined
   try {
     const form = await request.formData()
-    const run = await decodeAction(form, { onServerReference: ({ id, name }) => { wanted ??= `${id}#${name}` } }) as (() => unknown) | null
+    const run = (await decodeAction(form, {
+      onServerReference: ({ id, name }) => {
+        wanted ??= `${id}#${name}`
+      },
+    })) as (() => unknown) | null
     if (run) return { run, form }
   } catch {
     const found = wanted === undefined ? undefined : await findAction(wanted)
@@ -87,22 +96,33 @@ function pageAt(location: string): ResolvedPage | null {
 
 /** Resposta à chamada do JavaScript: o resultado e a página, no mesmo payload. */
 async function answerCall(
-  settled: Settled, page: ResolvedPage, base: string, options: RenderOptions,
+  settled: Settled,
+  page: ResolvedPage,
+  base: string,
+  options: RenderOptions,
 ): Promise<Response> {
   if ('thrown' in settled) {
     const target = parseRedirect(settled.thrown)
     if (target) {
       const location = resolveLocation(target.url, base)
       const next = pageAt(location)
-      const result = next && await renderRoute(next, options)
+      const result = next && (await renderRoute(next, options))
       return result && 'body' in result
-        ? new Response(result.body, { status: result.status, headers: { 'Content-Type': RSC_CONTENT_TYPE, [LOCATION_HEADER]: location } })
+        ? new Response(result.body, {
+            status: result.status,
+            headers: { 'Content-Type': RSC_CONTENT_TYPE, [LOCATION_HEADER]: location },
+          })
         : new Response(null, { status: 204, headers: { [REDIRECT_HEADER]: location } })
     }
     if (!isControlFlow(settled.thrown)) {
       const { message } = publicError(settled.thrown, GENERIC_ERROR)
-      const failure: ActionFailure = { error: { message, digest: logError(settled.thrown, `ação de ${page.pathname}`) } }
-      return new Response(renderToReadableStream(failure), { status: 500, headers: { 'Content-Type': RSC_CONTENT_TYPE } })
+      const failure: ActionFailure = {
+        error: { message, digest: logError(settled.thrown, `ação de ${page.pathname}`) },
+      }
+      return new Response(renderToReadableStream(failure), {
+        status: 500,
+        headers: { 'Content-Type': RSC_CONTENT_TYPE },
+      })
     }
   }
   const result = await renderRoute(page, {
@@ -117,10 +137,15 @@ async function answerCall(
 
 /** Resposta ao formulário sem JavaScript: a página inteira, com o estado do `useActionState`. */
 async function answerForm(
-  settled: Settled, form: FormData, page: ResolvedPage, base: string, options: RenderOptions,
+  settled: Settled,
+  form: FormData,
+  page: ResolvedPage,
+  base: string,
+  options: RenderOptions,
 ): Promise<Response> {
   // Sempre 303: um 307 faria o navegador repetir o POST no destino.
-  const seeOther = (url: string) => new Response(null, { status: 303, headers: { Location: resolveLocation(url, base) } })
+  const seeOther = (url: string) =>
+    new Response(null, { status: 303, headers: { Location: resolveLocation(url, base) } })
 
   const state: Pick<RenderOptions, 'extra' | 'failure'> = {}
   if ('value' in settled) {
@@ -128,10 +153,11 @@ async function answerForm(
   } else {
     const target = parseRedirect(settled.thrown)
     if (target) return seeOther(target.url)
-    state.failure = isControlFlow(settled.thrown) ? settled.thrown : Object.assign(
-      new Error(publicError(settled.thrown, GENERIC_ERROR).message),
-      { digest: logError(settled.thrown, `ação de ${page.pathname}`) },
-    )
+    state.failure = isControlFlow(settled.thrown)
+      ? settled.thrown
+      : Object.assign(new Error(publicError(settled.thrown, GENERIC_ERROR).message), {
+          digest: logError(settled.thrown, `ação de ${page.pathname}`),
+        })
   }
   const result = await renderRoute(page, { ...options, ...state })
   return 'redirect' in result

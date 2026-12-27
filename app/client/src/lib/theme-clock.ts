@@ -27,9 +27,7 @@ function normalizeHue(h: number): number {
 /** Generate an OKLCH color string */
 function oklch(l: number, c: number, h: number, alpha?: number): string {
   const hNorm = normalizeHue(h)
-  return alpha !== undefined
-    ? `oklch(${l}% ${c} ${hNorm} / ${alpha})`
-    : `oklch(${l}% ${c} ${hNorm})`
+  return alpha !== undefined ? `oklch(${l}% ${c} ${hNorm} / ${alpha})` : `oklch(${l}% ${c} ${hNorm})`
 }
 
 // ===== Palette Generation =====
@@ -111,7 +109,7 @@ export function generatePalette(date = new Date()): ColorPalette {
 export function buildPaletteFromHues(
   baseHue: number,
   period: ColorPalette['period'] = 'midday',
-  hues?: { secondary?: number; tertiary?: number; complement?: number; accent?: number }
+  hues?: { secondary?: number; tertiary?: number; complement?: number; accent?: number },
 ): ColorPalette {
   const h2 = normalizeHue(hues?.secondary ?? baseHue + 40)
   const h3 = normalizeHue(hues?.tertiary ?? baseHue - 30)
@@ -122,30 +120,30 @@ export function buildPaletteFromHues(
     baseHue,
     period,
 
-    primary:     oklch(65, 0.25, baseHue),
-    secondary:   oklch(70, 0.20, h2),
-    tertiary:    oklch(60, 0.22, h3),
-    complement:  oklch(68, 0.18, hComp),
-    accent:      oklch(72, 0.20, hAccent),
+    primary: oklch(65, 0.25, baseHue),
+    secondary: oklch(70, 0.2, h2),
+    tertiary: oklch(60, 0.22, h3),
+    complement: oklch(68, 0.18, hComp),
+    accent: oklch(72, 0.2, hAccent),
 
-    primaryMuted:   oklch(65, 0.25, baseHue, 0.15),
-    secondaryMuted: oklch(70, 0.20, h2, 0.10),
+    primaryMuted: oklch(65, 0.25, baseHue, 0.15),
+    secondaryMuted: oklch(70, 0.2, h2, 0.1),
 
-    primaryGlow:   oklch(65, 0.25, baseHue, 0.3),
-    secondaryGlow: oklch(70, 0.20, h2, 0.2),
+    primaryGlow: oklch(65, 0.25, baseHue, 0.3),
+    secondaryGlow: oklch(70, 0.2, h2, 0.2),
 
-    bgAccent:  oklch(65, 0.25, baseHue, 0.08),
-    bgAccent2: oklch(70, 0.20, h2, 0.05),
+    bgAccent: oklch(65, 0.25, baseHue, 0.08),
+    bgAccent2: oklch(70, 0.2, h2, 0.05),
 
-    textPrimary:   oklch(80, 0.15, baseHue),
+    textPrimary: oklch(80, 0.15, baseHue),
     textSecondary: oklch(75, 0.12, h2),
-    textMuted:     oklch(55, 0.05, baseHue),
+    textMuted: oklch(55, 0.05, baseHue),
 
-    border:       oklch(65, 0.25, baseHue, 0.12),
+    border: oklch(65, 0.25, baseHue, 0.12),
     borderActive: oklch(65, 0.25, baseHue, 0.3),
 
-    gradientPrimary: `linear-gradient(to right, ${oklch(65, 0.25, baseHue)}, ${oklch(70, 0.20, h2)})`,
-    gradientBg:      `linear-gradient(135deg, ${oklch(65, 0.25, baseHue, 0.05)}, ${oklch(70, 0.20, hComp, 0.03)})`,
+    gradientPrimary: `linear-gradient(to right, ${oklch(65, 0.25, baseHue)}, ${oklch(70, 0.2, h2)})`,
+    gradientBg: `linear-gradient(135deg, ${oklch(65, 0.25, baseHue, 0.05)}, ${oklch(70, 0.2, hComp, 0.03)})`,
   }
 }
 
@@ -154,7 +152,7 @@ export function buildPaletteFromHues(
  */
 export function generatePaletteForHue(hue: number): ColorPalette {
   // Create a fake date that produces this hue
-  const totalMinutes = ((hue - 270 + 360) % 360) / 360 * 1440
+  const totalMinutes = (((hue - 270 + 360) % 360) / 360) * 1440
   const fakeDate = new Date()
   fakeDate.setHours(Math.floor(totalMinutes / 60), Math.floor(totalMinutes % 60))
   return generatePalette(fakeDate)

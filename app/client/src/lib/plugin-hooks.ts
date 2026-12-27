@@ -54,7 +54,8 @@ export async function computeHooksHash(canonicalJson: string): Promise<string> {
   const bytes = new TextEncoder().encode(canonicalJson)
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   const hex = Array.from(new Uint8Array(digest))
-    .map(b => b.toString(16).padStart(2, '0')).join('')
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
   return 'sha256-' + hex
 }
 
@@ -91,7 +92,7 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
         if (actualHash !== trustedHash) {
           console.error(
             '[plugin-hooks] Integrity check FAILED — fetched hooks do not match the ' +
-            'SSR-embedded hash. Refusing to execute (possible tampering).',
+              'SSR-embedded hash. Refusing to execute (possible tampering).',
           )
           cachedHooks = {}
           return cachedHooks
@@ -123,10 +124,7 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
  * @param hookName - The hook point to execute (e.g., 'onEdenInit', 'onLiveConnect')
  * @param context - Key/value pairs available as local variables inside the hook code
  */
-export async function executeHook(
-  hookName: string,
-  context?: Record<string, unknown>
-): Promise<void> {
+export async function executeHook(hookName: string, context?: Record<string, unknown>): Promise<void> {
   if (!ALLOWED_HOOKS.has(hookName)) {
     console.warn(`[plugin-hooks] Refusing to execute unknown hook "${hookName}"`)
     return

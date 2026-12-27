@@ -57,21 +57,24 @@ function cookieValueToString(value: unknown): string {
  */
 function adaptCookieJar(jar: AuthRequestInput['cookie']): RequestContext['cookie'] {
   if (!jar) return {}
-  return new Proxy<RequestContext['cookie']>({}, {
-    get(_target, name) {
-      if (typeof name !== 'string') return undefined
-      const cookie = jar[name]
-      if (!cookie) return undefined
-      return {
-        get value() {
-          return cookieValueToString(cookie.value)
-        },
-        set: (opts: CookieOptions) => {
-          cookie.set(opts)
-        },
-      }
+  return new Proxy<RequestContext['cookie']>(
+    {},
+    {
+      get(_target, name) {
+        if (typeof name !== 'string') return undefined
+        const cookie = jar[name]
+        if (!cookie) return undefined
+        return {
+          get value() {
+            return cookieValueToString(cookie.value)
+          },
+          set: (opts: CookieOptions) => {
+            cookie.set(opts)
+          },
+        }
+      },
     },
-  })
+  )
 }
 
 /**
@@ -117,35 +120,37 @@ export function getRequestIP(ctx: Pick<AuthRequestInput, 'request' | 'server'>):
  * Retorna 401 se não autenticado.
  */
 export function auth(guardName?: string) {
-  return new Elysia({ name: `auth-guard${guardName ? `-${guardName}` : ''}` })
-    .derive(async (ctx) => {
-      if (!authManagerRef) {
-        throw new Error('Auth system not initialized. Did you forget to call initAuth()?')
-      }
+  return (
+    new Elysia({ name: `auth-guard${guardName ? `-${guardName}` : ''}` })
+      .derive(async (ctx) => {
+        if (!authManagerRef) {
+          throw new Error('Auth system not initialized. Did you forget to call initAuth()?')
+        }
 
-      const requestContext = buildRequestContext(ctx)
-      const guard = authManagerRef.freshGuard(guardName, requestContext)
+        const requestContext = buildRequestContext(ctx)
+        const guard = authManagerRef.freshGuard(guardName, requestContext)
 
-      const user = await guard.user()
+        const user = await guard.user()
 
-      return {
-        user: user as Authenticatable | null,
-        auth: guard,
-      }
-    })
-    // resolve roda no mesmo ponto do ciclo que o onBeforeHandle (após a validação) e,
-    // ao passar pelo 401, entrega `user` já sem null para as rotas.
-    .resolve(({ user, status }) => {
-      if (!user) {
-        return status(401, {
-          success: false,
-          error: 'Unauthenticated',
-          message: 'You must be logged in to access this resource.',
-        })
-      }
-      return { user }
-    })
-    .as('scoped')
+        return {
+          user: user as Authenticatable | null,
+          auth: guard,
+        }
+      })
+      // resolve roda no mesmo ponto do ciclo que o onBeforeHandle (após a validação) e,
+      // ao passar pelo 401, entrega `user` já sem null para as rotas.
+      .resolve(({ user, status }) => {
+        if (!user) {
+          return status(401, {
+            success: false,
+            error: 'Unauthenticated',
+            message: 'You must be logged in to access this resource.',
+          })
+        }
+        return { user }
+      })
+      .as('scoped')
+  )
 }
 
 /**

@@ -18,7 +18,8 @@ const ROOT = resolve(__dirname, '../../..')
 // ── Replicate the plugin's internal logic for testing ────────────────
 
 function extractBlock(src: string, start: number): string {
-  let depth = 1, i = start + 1
+  let depth = 1,
+    i = start + 1
   while (i < src.length && depth > 0) {
     if (src[i] === '{') depth++
     else if (src[i] === '}') depth--
@@ -29,7 +30,9 @@ function extractBlock(src: string, start: number): string {
 
 function stripAsCasts(s: string): string {
   const RE = /\s+as\s+/g
-  let out = '', last = 0, m: RegExpExecArray | null
+  let out = '',
+    last = 0,
+    m: RegExpExecArray | null
 
   while ((m = RE.exec(s)) !== null) {
     out += s.slice(last, m.index)
@@ -38,11 +41,19 @@ function stripAsCasts(s: string): string {
 
     while (i < s.length) {
       const c = s[i]
-      if (c === '{' || c === '<' || c === '(') { stack.push(c === '{' ? '}' : c === '<' ? '>' : ')'); i++ }
-      else if (c === '[' && s[i + 1] === ']') { i += 2 }
-      else if (c === '[') { stack.push(']'); i++ }
-      else if (stack.length && c === stack[stack.length - 1]) { stack.pop(); i++; while (s[i] === '[' && s[i + 1] === ']') i += 2 }
-      else if (!stack.length && (c === ',' || c === '\n' || c === '}')) break
+      if (c === '{' || c === '<' || c === '(') {
+        stack.push(c === '{' ? '}' : c === '<' ? '>' : ')')
+        i++
+      } else if (c === '[' && s[i + 1] === ']') {
+        i += 2
+      } else if (c === '[') {
+        stack.push(']')
+        i++
+      } else if (stack.length && c === stack[stack.length - 1]) {
+        stack.pop()
+        i++
+        while (s[i] === '[' && s[i + 1] === ']') i += 2
+      } else if (!stack.length && (c === ',' || c === '\n' || c === '}')) break
       else i++
     }
     last = i
@@ -78,16 +89,12 @@ function extractComponentMetadata(source: string) {
 
     const classBody = extractBlock(source, classStartIndex)
 
-    const componentNameMatch = classBody.match(
-      /static\s+componentName\s*=\s*['"]([^'"]+)['"]/
-    )
+    const componentNameMatch = classBody.match(/static\s+componentName\s*=\s*['"]([^'"]+)['"]/)
     const componentName = componentNameMatch ? componentNameMatch[1] : null
 
     const defaultState = extractDefaultState(classBody)
 
-    const publicActionsMatch = classBody.match(
-      /static\s+publicActions\s*=\s*(\[[^\]]*\])/
-    )
+    const publicActionsMatch = classBody.match(/static\s+publicActions\s*=\s*(\[[^\]]*\])/)
     const publicActions = publicActionsMatch ? publicActionsMatch[1] : null
 
     components.push({ className, componentName, defaultState, publicActions })
@@ -100,17 +107,21 @@ function generateClientStub(source: string): string {
   const components = extractComponentMetadata(source)
   if (components.length === 0) return 'export {}'
 
-  return components.map(comp => {
-    const componentName = comp.componentName || comp.className
-    const defaultState = comp.defaultState || '{}'
-    const publicActions = comp.publicActions || '[]'
+  return components
+    .map((comp) => {
+      const componentName = comp.componentName || comp.className
+      const defaultState = comp.defaultState || '{}'
+      const publicActions = comp.publicActions || '[]'
 
-    return `export class ${comp.className} {\n` +
-      `  static componentName = '${componentName}'\n` +
-      `  static defaultState = ${defaultState}\n` +
-      `  static publicActions = ${publicActions}\n` +
-      `}`
-  }).join('\n\n')
+      return (
+        `export class ${comp.className} {\n` +
+        `  static componentName = '${componentName}'\n` +
+        `  static defaultState = ${defaultState}\n` +
+        `  static publicActions = ${publicActions}\n` +
+        `}`
+      )
+    })
+    .join('\n\n')
 }
 
 // ── Tests ────────────────────────────────────────────────────────────
@@ -118,10 +129,7 @@ function generateClientStub(source: string): string {
 describe('Vite Plugin - Live Component Server Code Stripping', () => {
   describe('extractComponentMetadata — real components', () => {
     it('should extract metadata from LiveCounter', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveCounter.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveCounter.ts'), 'utf-8')
 
       const metadata = extractComponentMetadata(source)
       expect(metadata).toHaveLength(1)
@@ -135,10 +143,7 @@ describe('Vite Plugin - Live Component Server Code Stripping', () => {
     })
 
     it('should extract metadata from LiveRoomChat', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveRoomChat.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveRoomChat.ts'), 'utf-8')
 
       const metadata = extractComponentMetadata(source)
       expect(metadata).toHaveLength(1)
@@ -149,10 +154,7 @@ describe('Vite Plugin - Live Component Server Code Stripping', () => {
     })
 
     it('should extract metadata from LiveForm', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveForm.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveForm.ts'), 'utf-8')
 
       const metadata = extractComponentMetadata(source)
       expect(metadata).toHaveLength(1)
@@ -168,10 +170,7 @@ describe('Vite Plugin - Live Component Server Code Stripping', () => {
 
   describe('generateClientStub — stripping', () => {
     it('should strip server imports and produce clean stub for LiveCounter', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveCounter.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveCounter.ts'), 'utf-8')
 
       const stub = generateClientStub(source)
 
@@ -258,10 +257,7 @@ export const CONSTANT = 'hello'
     })
 
     it('should not contain method implementations in stubs', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveForm.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveForm.ts'), 'utf-8')
 
       const stub = generateClientStub(source)
 
@@ -274,10 +270,7 @@ export const CONSTANT = 'hello'
 
   describe('Live.use() compatibility', () => {
     it('stub should provide all properties that Live.use() accesses', () => {
-      const source = readFileSync(
-        resolve(ROOT, 'app/server/live/LiveCounter.ts'),
-        'utf-8'
-      )
+      const source = readFileSync(resolve(ROOT, 'app/server/live/LiveCounter.ts'), 'utf-8')
 
       const stub = generateClientStub(source)
 
@@ -348,7 +341,7 @@ export class LiveWidget extends LiveComponent<typeof LiveWidget.defaultState> {
 `
       const sourceV2 = sourceV1.replace(
         'static defaultState = { value: 0 }',
-        "static defaultState = { value: 0, label: 'new field' }"
+        "static defaultState = { value: 0, label: 'new field' }",
       )
 
       const stub1 = generateClientStub(sourceV1)
@@ -369,7 +362,7 @@ export class LiveWidget extends LiveComponent<typeof LiveWidget.defaultState> {
 `
       const sourceV2 = sourceV1.replace(
         "static publicActions = ['doStuff'] as const",
-        "static publicActions = ['doStuff', 'doMore'] as const"
+        "static publicActions = ['doStuff', 'doMore'] as const",
       )
 
       const stub1 = generateClientStub(sourceV1)
@@ -383,8 +376,7 @@ export class LiveWidget extends LiveComponent<typeof LiveWidget.defaultState> {
   describe('All server live components should produce valid stubs', () => {
     const { readdirSync } = require('fs')
     const liveDir = resolve(ROOT, 'app/server/live')
-    const liveFiles = readdirSync(liveDir)
-      .filter((f: string) => f.endsWith('.ts') && f !== 'register-components.ts')
+    const liveFiles = readdirSync(liveDir).filter((f: string) => f.endsWith('.ts') && f !== 'register-components.ts')
 
     for (const file of liveFiles) {
       it(`should generate a valid stub for ${file}`, () => {

@@ -48,9 +48,7 @@ export function createPluginAddCommand(): Command {
         }
 
         const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'))
-        const isAlreadyInstalled =
-          packageJson.dependencies?.[pluginName] ||
-          packageJson.devDependencies?.[pluginName]
+        const isAlreadyInstalled = packageJson.dependencies?.[pluginName] || packageJson.devDependencies?.[pluginName]
 
         if (isAlreadyInstalled && !options.skipConfirmation) {
           buildLogger.warn(`⚠️  Plugin ${pluginName} is already installed`)
@@ -125,7 +123,6 @@ export function createPluginAddCommand(): Command {
         buildLogger.info('   1. Restart your dev server: bun run dev')
         buildLogger.info('   2. Plugin will be auto-discovered and loaded')
         buildLogger.info('   3. Check logs for plugin initialization')
-
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to install plugin:')
@@ -150,7 +147,7 @@ function isValidPluginName(name: string): boolean {
     /^@[\w-]+\/fplugin-/,
   ]
 
-  return patterns.some(pattern => pattern.test(name))
+  return patterns.some((pattern) => pattern.test(name))
 }
 
 /**
@@ -169,10 +166,7 @@ function updateEnvFile(pluginName: string): void {
 
   // 1. Enable NPM plugin discovery
   if (/^PLUGINS_DISCOVER_NPM=false/m.test(envContent)) {
-    envContent = envContent.replace(
-      /^PLUGINS_DISCOVER_NPM=false/m,
-      'PLUGINS_DISCOVER_NPM=true'
-    )
+    envContent = envContent.replace(/^PLUGINS_DISCOVER_NPM=false/m, 'PLUGINS_DISCOVER_NPM=true')
     updated = true
     buildLogger.info('   • Set PLUGINS_DISCOVER_NPM=true')
   } else if (!/^PLUGINS_DISCOVER_NPM=/m.test(envContent)) {
@@ -188,15 +182,12 @@ function updateEnvFile(pluginName: string): void {
   if (match) {
     const currentPlugins = (match[1] ?? '')
       .split(',')
-      .map(p => p.trim())
-      .filter(p => p.length > 0)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 0)
 
     if (!currentPlugins.includes(pluginName)) {
       const newPlugins = [...currentPlugins, pluginName].join(',')
-      envContent = envContent.replace(
-        allowedPluginsRegex,
-        `PLUGINS_ALLOWED=${newPlugins}`
-      )
+      envContent = envContent.replace(allowedPluginsRegex, `PLUGINS_ALLOWED=${newPlugins}`)
       updated = true
       buildLogger.info(`   • Added ${pluginName} to PLUGINS_ALLOWED`)
     } else {

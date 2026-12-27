@@ -14,16 +14,16 @@ import type { PageText, ResolvedPage, Segment } from './routes'
  * `level` em `segmentChain(page)`; o que está abaixo dela não é renderizado.
  */
 export type Outcome =
-  | { status: 200 }
-  | { status: 404; level: number }
-  | { status: 500; level: number; error: ServerError }
+  { status: 200 } | { status: 404; level: number } | { status: 500; level: number; error: ServerError }
 
 function DefaultNotFound() {
   return (
     <div className="flex min-h-[calc(100vh-57px)] flex-col items-center justify-center gap-4 text-center">
       <h1 className="text-6xl font-black text-white">404</h1>
       <p className="text-gray-400">Esta página não existe.</p>
-      <a href="/" className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">Voltar ao início</a>
+      <a href="/" className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">
+        Voltar ao início
+      </a>
     </div>
   )
 }
@@ -48,17 +48,23 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
   const parts = page.pathname.replace(/\/$/, '').split('/')
   const keyAt = (level: number) => parts.slice(0, (chain[level]?.depth ?? parts.length) + 1).join('/') || '/'
 
-  let node: ReactNode = outcome.status === 200 && route
-    ? <route.Component key={page.pathname} params={params} />
-    : null
+  let node: ReactNode = outcome.status === 200 && route ? <route.Component key={page.pathname} params={params} /> : null
 
   for (let level = last; level >= 0; level--) {
     const { Layout, Loading, ErrorPage, NotFound } = chain[level] ?? defaults
     if (NotFound) {
-      const screen = <><meta name="robots" content="noindex" /><NotFound params={params} /></>
-      node = outcome.status === 404 && level === last
-        ? screen
-        : <NotFoundBoundary fallback={screen}>{node}</NotFoundBoundary>
+      const screen = (
+        <>
+          <meta name="robots" content="noindex" />
+          <NotFound params={params} />
+        </>
+      )
+      node =
+        outcome.status === 404 && level === last ? (
+          screen
+        ) : (
+          <NotFoundBoundary fallback={screen}>{node}</NotFoundBoundary>
+        )
     }
     if (Loading) {
       node = (
@@ -69,7 +75,11 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
     }
     if (ErrorPage) {
       const serverError = outcome.status === 500 && level === last ? outcome.error : undefined
-      node = <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError}>{node}</ErrorBoundary>
+      node = (
+        <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError}>
+          {node}
+        </ErrorBoundary>
+      )
     }
     if (Layout) node = <Layout params={params}>{node}</Layout>
     node = <Fragment key={keyAt(level)}>{node}</Fragment>
@@ -103,7 +113,11 @@ async function PageHead({ page, outcome }: { page: ResolvedPage; outcome: Outcom
 
 /** Documento completo. Controle client (navegação + keep-alive WS) vive no
  *  entry.browser; o body renderiza o RscPage direto. */
-export function RscDocument({ page, outcome, pluginHooksHash }: {
+export function RscDocument({
+  page,
+  outcome,
+  pluginHooksHash,
+}: {
   page: ResolvedPage
   outcome: Outcome
   pluginHooksHash?: string

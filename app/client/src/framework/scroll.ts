@@ -35,9 +35,13 @@ export function createScrollMemory(): ScrollMemory {
     window.history.scrollRestoration = 'auto'
     try {
       window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify([...positions].slice(-MAX_ENTRIES)))
-    } catch { /* armazenamento bloqueado: só perde a posição */ }
+    } catch {
+      /* armazenamento bloqueado: só perde a posição */
+    }
   })
-  window.addEventListener('pageshow', () => { window.history.scrollRestoration = 'manual' })
+  window.addEventListener('pageshow', () => {
+    window.history.scrollRestoration = 'manual'
+  })
 
   const scrollTo = (top: number) => window.scrollTo({ top, behavior: 'instant' })
 
@@ -45,7 +49,9 @@ export function createScrollMemory(): ScrollMemory {
   function scrollWhenReady(attempt: () => boolean): void {
     stopWaiting()
     if (attempt()) return
-    const observer = new ResizeObserver(() => { if (attempt()) stopWaiting() })
+    const observer = new ResizeObserver(() => {
+      if (attempt()) stopWaiting()
+    })
     const timer = setTimeout(() => stopWaiting(), WAIT_MS)
     const gestures = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
     const onGesture = () => stopWaiting()
@@ -64,7 +70,11 @@ export function createScrollMemory(): ScrollMemory {
     scrollTo(0)
     if (!hash) return
     let id = hash.slice(1)
-    try { id = decodeURIComponent(id) } catch { /* hash malformado: usa como veio */ }
+    try {
+      id = decodeURIComponent(id)
+    } catch {
+      /* hash malformado: usa como veio */
+    }
     scrollWhenReady(() => {
       const element = document.getElementById(id)
       element?.scrollIntoView({ behavior: 'instant' })
@@ -73,7 +83,9 @@ export function createScrollMemory(): ScrollMemory {
   }
 
   return {
-    enter(next) { key = next },
+    enter(next) {
+      key = next
+    },
     toHash,
     restore(hash) {
       const top = positions.get(key)

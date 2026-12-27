@@ -21,7 +21,11 @@ function toJson(value: unknown, parents: object[], sortKeys: boolean): Json {
   const nested = (v: unknown) => toJson(v, inside, sortKeys)
   if (Array.isArray(value)) return Array.from(value, nested)
   if (value instanceof Date) return special('date', nested(value.getTime()))
-  if (value instanceof Map) return special('map', Array.from(value, ([k, v]) => [nested(k), nested(v)]))
+  if (value instanceof Map)
+    return special(
+      'map',
+      Array.from(value, ([k, v]) => [nested(k), nested(v)]),
+    )
   if (value instanceof Set) return special('set', Array.from(value, nested))
 
   const proto: unknown = Object.getPrototypeOf(value)
@@ -41,13 +45,20 @@ function fromJson(json: Json): unknown {
   const content = json.v ?? null
   const pairs = () => (content as [Json, Json][]).map(([k, v]): [unknown, unknown] => [fromJson(k), fromJson(v)])
   switch (json[TAG]) {
-    case 'undefined': return undefined
-    case 'number': return Number(content)
-    case 'bigint': return BigInt(content as string)
-    case 'date': return new Date(fromJson(content) as number)
-    case 'map': return new Map(pairs())
-    case 'set': return new Set((content as Json[]).map(fromJson))
-    default: return Object.fromEntries(pairs() as [string, unknown][])
+    case 'undefined':
+      return undefined
+    case 'number':
+      return Number(content)
+    case 'bigint':
+      return BigInt(content as string)
+    case 'date':
+      return new Date(fromJson(content) as number)
+    case 'map':
+      return new Map(pairs())
+    case 'set':
+      return new Set((content as Json[]).map(fromJson))
+    default:
+      return Object.fromEntries(pairs() as [string, unknown][])
   }
 }
 

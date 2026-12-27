@@ -9,11 +9,7 @@
 //
 //   liveAuthManager.register(new JWTAuthProvider('your-secret-key'))
 
-import type {
-  LiveAuthProvider,
-  LiveAuthCredentials,
-  LiveAuthContext,
-} from '@fluxstack/live'
+import type { LiveAuthProvider, LiveAuthCredentials, LiveAuthContext } from '@fluxstack/live'
 import { AuthenticatedContext } from '@fluxstack/live'
 
 /** Claims usados por este exemplo (payload vem da rede: validar antes de usar). */
@@ -27,7 +23,7 @@ interface JwtClaims {
 }
 
 function isStringArray(value: unknown): value is string[] {
-  return Array.isArray(value) && value.every(v => typeof v === 'string')
+  return Array.isArray(value) && value.every((v) => typeof v === 'string')
 }
 
 function toJwtClaims(raw: unknown): JwtClaims | null {
@@ -76,7 +72,7 @@ export class JWTAuthProvider implements LiveAuthProvider {
           name: payload.name,
           email: payload.email,
         },
-        token
+        token,
       )
     } catch {
       return null
@@ -88,11 +84,7 @@ export class JWTAuthProvider implements LiveAuthProvider {
    * Se implementado, é chamado ALÉM da verificação de roles/permissions.
    * Útil para lógica de negócio complexa (ex: limites por plano, rate limiting).
    */
-  async authorizeAction(
-    _context: LiveAuthContext,
-    _componentName: string,
-    _action: string
-  ): Promise<boolean> {
+  async authorizeAction(_context: LiveAuthContext, _componentName: string, _action: string): Promise<boolean> {
     // Exemplo: bloquear ações destrutivas fora do horário comercial
     // const hour = new Date().getHours()
     // if (action === 'deleteAll' && (hour < 9 || hour > 18)) return false
@@ -104,10 +96,7 @@ export class JWTAuthProvider implements LiveAuthProvider {
    * (Opcional) Autorização customizada por sala.
    * Útil para salas privadas, premium, etc.
    */
-  async authorizeRoom(
-    _context: LiveAuthContext,
-    _roomId: string
-  ): Promise<boolean> {
+  async authorizeRoom(_context: LiveAuthContext, _roomId: string): Promise<boolean> {
     // Exemplo: salas "vip-*" requerem role premium
     // if (roomId.startsWith('vip-') && !context.hasRole('premium')) return false
 

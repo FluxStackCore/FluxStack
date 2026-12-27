@@ -29,9 +29,9 @@ describe('Issue #75: Plugin initialization race condition', () => {
           methods: ['GET', 'POST'],
           headers: ['Content-Type'],
           credentials: false,
-          maxAge: 86400
+          maxAge: 86400,
         },
-      }
+      },
     } as unknown as Partial<FluxStackConfig>)
   })
 
@@ -57,7 +57,9 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const manualPlugin: Plugin = {
         name: 'manual-plugin',
-        setup: () => { setupOrder.push('manual-plugin:setup') }
+        setup: () => {
+          setupOrder.push('manual-plugin:setup')
+        },
       }
 
       framework.use(manualPlugin)
@@ -72,22 +74,25 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const plugin: Plugin = {
         name: 'lifecycle-test',
-        setup: () => { hookCalls.push('setup') },
-        onBeforeServerStart: () => { hookCalls.push('onBeforeServerStart') },
-        onServerStart: () => { hookCalls.push('onServerStart') },
-        onAfterServerStart: () => { hookCalls.push('onAfterServerStart') }
+        setup: () => {
+          hookCalls.push('setup')
+        },
+        onBeforeServerStart: () => {
+          hookCalls.push('onBeforeServerStart')
+        },
+        onServerStart: () => {
+          hookCalls.push('onServerStart')
+        },
+        onAfterServerStart: () => {
+          hookCalls.push('onAfterServerStart')
+        },
       }
 
       framework.use(plugin)
       await framework.start()
 
       // All lifecycle hooks should have been called in order
-      expect(hookCalls).toEqual([
-        'setup',
-        'onBeforeServerStart',
-        'onServerStart',
-        'onAfterServerStart'
-      ])
+      expect(hookCalls).toEqual(['setup', 'onBeforeServerStart', 'onServerStart', 'onAfterServerStart'])
     })
 
     it('should not run start() twice if already started', async () => {
@@ -95,7 +100,9 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const plugin: Plugin = {
         name: 'count-plugin',
-        setup: () => { setupCount.value++ }
+        setup: () => {
+          setupCount.value++
+        },
       }
 
       framework.use(plugin)
@@ -112,7 +119,7 @@ describe('Issue #75: Plugin initialization race condition', () => {
       const plugin: Plugin = {
         name: 'dependent-plugin',
         dependencies: ['non-existent-dep'],
-        setup: () => {}
+        setup: () => {},
       }
 
       framework.use(plugin)
@@ -121,7 +128,7 @@ describe('Issue #75: Plugin initialization race condition', () => {
       // but the important thing is it throws AFTER initialization,
       // not silently ignored due to a race.
       await expect(framework.start()).rejects.toThrow(
-        "Plugin 'dependent-plugin' depends on 'non-existent-dep' which is not registered"
+        "Plugin 'dependent-plugin' depends on 'non-existent-dep' which is not registered",
       )
     })
 
@@ -130,13 +137,17 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const basePlugin: Plugin = {
         name: 'base-plugin',
-        setup: () => { hookOrder.push('base:setup') }
+        setup: () => {
+          hookOrder.push('base:setup')
+        },
       }
 
       const dependentPlugin: Plugin = {
         name: 'dep-plugin',
         dependencies: ['base-plugin'],
-        setup: () => { hookOrder.push('dep:setup') }
+        setup: () => {
+          hookOrder.push('dep:setup')
+        },
       }
 
       framework.use(basePlugin)
@@ -156,8 +167,10 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const plugin: Plugin = {
         name: 'config-load-plugin',
-        onConfigLoad: () => { configLoadCalled = true },
-        setup: () => {}
+        onConfigLoad: () => {
+          configLoadCalled = true
+        },
+        setup: () => {},
       }
 
       framework.use(plugin)
@@ -176,8 +189,12 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const plugin: Plugin = {
         name: 'order-test-plugin',
-        onConfigLoad: () => { callOrder.push('onConfigLoad') },
-        setup: () => { callOrder.push('setup') }
+        onConfigLoad: () => {
+          callOrder.push('onConfigLoad')
+        },
+        setup: () => {
+          callOrder.push('setup')
+        },
       }
 
       framework.use(plugin)
@@ -199,7 +216,9 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const plugin: Plugin = {
         name: 'resilient-plugin',
-        setup: () => { setupCalled.value = true }
+        setup: () => {
+          setupCalled.value = true
+        },
       }
 
       framework.use(plugin)
@@ -213,14 +232,22 @@ describe('Issue #75: Plugin initialization race condition', () => {
 
       const badPlugin: Plugin = {
         name: 'bad-config-plugin',
-        onConfigLoad: () => { throw new Error('config load boom') },
-        setup: () => { results.push('bad:setup') }
+        onConfigLoad: () => {
+          throw new Error('config load boom')
+        },
+        setup: () => {
+          results.push('bad:setup')
+        },
       }
 
       const goodPlugin: Plugin = {
         name: 'good-config-plugin',
-        onConfigLoad: () => { results.push('good:onConfigLoad') },
-        setup: () => { results.push('good:setup') }
+        onConfigLoad: () => {
+          results.push('good:onConfigLoad')
+        },
+        setup: () => {
+          results.push('good:setup')
+        },
       }
 
       framework.use(badPlugin)

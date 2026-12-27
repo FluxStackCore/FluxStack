@@ -12,7 +12,7 @@ setLiveComponentContext({
 })
 
 /** Flush pending queueMicrotask callbacks (WsSendBatcher) */
-const flush = () => new Promise<void>(r => queueMicrotask(r))
+const flush = () => new Promise<void>((r) => queueMicrotask(r))
 
 // Test component
 interface ChatState {

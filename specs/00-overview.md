@@ -4,16 +4,16 @@
 
 ## Stack real (corrigida)
 
-| Camada | Tecnologia | Nota |
-|---|---|---|
-| Runtime | **Bun** | — |
-| Backend | **Elysia 1.4.6** | HTTP + WebSocket |
-| Frontend | **React 19** + **Vite** + **Tailwind 4.1** | RSC por padrão |
-| SSR | **RSC** (`@vitejs/plugin-rsc`) | 3 ambientes rsc/ssr/client; modo oficial |
-| Type-safety | **Eden Treaty** | server → client |
-| Realtime | `@fluxstack/live` **0.10.0** | via `liveComponentsPlugin` + `ElysiaTransport` |
-| Auth (REST) | Guards + Providers (Laravel-inspired) | SessionGuard + TokenGuard |
-| Plugins | `@fluxstack/plugin-kit` **0.4.0** | registro manual `.use()` |
+| Camada      | Tecnologia                                 | Nota                                           |
+| ----------- | ------------------------------------------ | ---------------------------------------------- |
+| Runtime     | **Bun**                                    | —                                              |
+| Backend     | **Elysia 1.4.6**                           | HTTP + WebSocket                               |
+| Frontend    | **React 19** + **Vite** + **Tailwind 4.1** | RSC por padrão                                 |
+| SSR         | **RSC** (`@vitejs/plugin-rsc`)             | 3 ambientes rsc/ssr/client; modo oficial       |
+| Type-safety | **Eden Treaty**                            | server → client                                |
+| Realtime    | `@fluxstack/live` **0.10.0**               | via `liveComponentsPlugin` + `ElysiaTransport` |
+| Auth (REST) | Guards + Providers (Laravel-inspired)      | SessionGuard + TokenGuard                      |
+| Plugins     | `@fluxstack/plugin-kit` **0.4.0**          | registro manual `.use()`                       |
 
 > ❗ `CLAUDE.md` ainda diz **v1.19.0 / "Novembro 2024"** e trata RSC como experimento.
 > Está **defasado** — ver `04-stale-knowledge.md`.
@@ -21,19 +21,18 @@
 ## Modos de execução — `app/server/index.ts`
 
 Via `FLUXSTACK_MODE` / `appConfig.mode`:
+
 - **full-stack** (padrão) — Backend + Vite + RSC + LiveComponents.
 - **backend-only** — Backend + LiveComponents (sem Vite/RSC).
 - **frontend-only** — roda do core (`core/client/standalone-entry.ts`).
 
 Bootstrap real (`app/server/index.ts:41-55`):
+
 ```ts
-const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
 if (appConfig.mode !== 'backend-only') {
-  framework.use(rscPlugin)   // priority 860 — intercepta páginas antes do vite
-  framework.use(vitePlugin)  // priority 800
+  framework.use(rscPlugin) // priority 860 — intercepta páginas antes do vite
+  framework.use(vitePlugin) // priority 800
 }
 framework.routes(appInstance)
 await framework.listen()

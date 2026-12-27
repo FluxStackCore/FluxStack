@@ -17,6 +17,7 @@ tests/unit/config/
 ## 🎯 Objetivo
 
 Garantir que cada módulo de configuração:
+
 - **Carregue corretamente** os valores das variáveis de ambiente
 - **Valide** os tipos e valores
 - **Preserve** type safety e inferência automática
@@ -26,6 +27,7 @@ Garantir que cada módulo de configuração:
 ## 🧪 Testes Implementados
 
 ### `app.config.test.ts` (12 testes)
+
 - ✅ Propriedades básicas (name, version, description)
 - ✅ Configurações de ambiente (env, debug)
 - ✅ Feature flags (swagger, metrics, monitoring)
@@ -33,6 +35,7 @@ Garantir que cada módulo de configuração:
 - ✅ Type safety e literal types
 
 ### `server.config.test.ts` (17 testes)
+
 - ✅ Estrutura aninhada (server, cors)
 - ✅ Configurações do servidor (port, host, apiPrefix)
 - ✅ Configurações CORS (origins, methods, headers)
@@ -40,6 +43,7 @@ Garantir que cada módulo de configuração:
 - ✅ Type safety para objetos aninhados
 
 ### `client.config.test.ts` (21 testes)
+
 - ✅ Estrutura aninhada (vite, proxy, build)
 - ✅ Configurações Vite (port, host, flags)
 - ✅ Configurações de proxy (target, changeOrigin, ws)
@@ -47,6 +51,7 @@ Garantir que cada módulo de configuração:
 - ✅ Validação de URLs e números positivos
 
 ### `plugins.config.test.ts` (15 testes)
+
 - ✅ Gerenciamento de plugins (enabled, disabled, autoDiscover)
 - ✅ Configurações Swagger (title, version, path)
 - ✅ Configurações Static Files (directories, cache)
@@ -54,6 +59,7 @@ Garantir que cada módulo de configuração:
 - ✅ Validação de arrays e paths
 
 ### `monitoring.config.test.ts` (12 testes)
+
 - ✅ Estrutura aninhada (monitoring, metrics, profiling)
 - ✅ Configurações de monitoring (enabled, exporters, health checks)
 - ✅ Configurações de métricas (intervals, tipos, exporters)
@@ -63,16 +69,19 @@ Garantir que cada módulo de configuração:
 ## 🚀 Como Executar
 
 ### Todos os testes unitários:
+
 ```bash
 bun test ./tests/unit/config/*.test.ts
 ```
 
 ### Teste específico:
+
 ```bash
 bun test ./tests/unit/config/app.config.test.ts
 ```
 
 ### Com coverage:
+
 ```bash
 bun test --coverage ./tests/unit/config/*.test.ts
 ```
@@ -89,22 +98,26 @@ bun test --coverage ./tests/unit/config/*.test.ts
 ## 🔍 O que é Testado
 
 ### 1. **Tipos e Valores**
+
 - Cada propriedade tem o tipo correto (string, number, boolean, array)
 - Valores estão dentro de ranges válidos
 - Enums contêm apenas valores permitidos
 
 ### 2. **Validação**
+
 - Portas estão entre 1-65535
 - URLs são válidas
 - Paths começam com `/`
 - Semver é válido (x.y.z)
 
 ### 3. **Estruturas Aninhadas**
+
 - Objetos nested existem (server.server, server.cors)
 - Propriedades aninhadas são acessíveis
 - Types são inferidos corretamente
 
 ### 4. **Type Safety**
+
 - Literal types preservados (`'development' | 'production' | 'test'`)
 - Inferência automática funcionando
 - Nenhum tipo `any` ou `unknown`
@@ -129,6 +142,7 @@ Ao adicionar um novo módulo de config:
 6. Execute a suite completa
 
 Exemplo:
+
 ```typescript
 import { describe, it, expect } from 'vitest'
 import { novaConfig } from '@/config/nova.config'

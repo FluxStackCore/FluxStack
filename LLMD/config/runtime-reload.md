@@ -19,7 +19,7 @@ import { defineReactiveConfig, config } from '@core/config/define'
 
 const reactiveConfig = defineReactiveConfig({
   featureEnabled: config.boolean('FEATURE_FLAG', false),
-  maxRequests: config.number('MAX_REQUESTS', 100)
+  maxRequests: config.number('MAX_REQUESTS', 100),
 })
 ```
 
@@ -28,8 +28,8 @@ const reactiveConfig = defineReactiveConfig({
 ```typescript
 // Get all values
 const values = reactiveConfig.values
-console.log(values.featureEnabled)  // false
-console.log(values.maxRequests)     // 100
+console.log(values.featureEnabled) // false
+console.log(values.maxRequests) // 100
 
 // Get specific value
 const enabled = reactiveConfig.get('featureEnabled')
@@ -86,10 +86,7 @@ export const appRuntimeConfig = defineReactiveConfig({
 
   // Maintenance mode
   maintenanceMode: config.boolean('MAINTENANCE_MODE', false),
-  maintenanceMessage: config.string(
-    'MAINTENANCE_MESSAGE',
-    'System is under maintenance. Please try again later.'
-  )
+  maintenanceMessage: config.string('MAINTENANCE_MESSAGE', 'System is under maintenance. Please try again later.'),
 })
 
 // Setup watcher
@@ -148,7 +145,7 @@ import { appRuntimeConfig } from '@config/system/runtime.config'
 export const maintenanceGuard = new Elysia().onRequest(() => {
   if (appRuntimeConfig.values.maintenanceMode) {
     return new Response(appRuntimeConfig.values.maintenanceMessage, {
-      status: 503
+      status: 503,
     })
   }
 })
@@ -205,32 +202,35 @@ Create a reload endpoint:
 import { Elysia, t } from 'elysia'
 import { appRuntimeConfig } from '@config/system/runtime.config'
 
-export const adminRoutes = new Elysia({ prefix: '/admin' })
-  .post('/reload-config', async () => {
+export const adminRoutes = new Elysia({ prefix: '/admin' }).post(
+  '/reload-config',
+  async () => {
     const newConfig = appRuntimeConfig.reload()
-    
+
     return {
       success: true,
       message: 'Configuration reloaded',
       config: {
         maintenanceMode: newConfig.maintenanceMode,
-        debugMode: newConfig.enableDebugMode
-      }
+        debugMode: newConfig.enableDebugMode,
+      },
     }
-  }, {
+  },
+  {
     detail: {
       tags: ['Admin'],
-      summary: 'Reload runtime configuration'
+      summary: 'Reload runtime configuration',
     },
     response: t.Object({
       success: t.Boolean(),
       message: t.String(),
       config: t.Object({
         maintenanceMode: t.Boolean(),
-        debugMode: t.Boolean()
-      })
-    })
-  })
+        debugMode: t.Boolean(),
+      }),
+    }),
+  },
+)
 ```
 
 ## Watch Callbacks
@@ -286,7 +286,7 @@ appRuntimeConfig.watch((config) => {
 ```typescript
 // Loaded once on startup
 const serverConfig = defineConfig({
-  port: config.number('PORT', 3000)
+  port: config.number('PORT', 3000),
 })
 
 // Cannot reload
@@ -294,6 +294,7 @@ const serverConfig = defineConfig({
 ```
 
 Use for:
+
 - Server port/host
 - Build settings
 - Database connection
@@ -304,7 +305,7 @@ Use for:
 ```typescript
 // Can reload at runtime
 const runtimeConfig = defineReactiveConfig({
-  feature: config.boolean('FEATURE_FLAG', false)
+  feature: config.boolean('FEATURE_FLAG', false),
 })
 
 // Can reload
@@ -312,6 +313,7 @@ runtimeConfig.reload() // ✅
 ```
 
 Use for:
+
 - Feature flags
 - Rate limits
 - Maintenance mode
@@ -365,8 +367,8 @@ const config = defineReactiveConfig({
         return 'Max requests must be positive'
       }
       return true
-    }
-  }
+    },
+  },
 })
 
 // Update .env: MAX_REQUESTS=-10
@@ -396,7 +398,7 @@ const myPlugin: Plugin = {
         logger.info('Maintenance mode on: disabling plugin features')
       }
     })
-  }
+  },
 }
 
 export default myPlugin

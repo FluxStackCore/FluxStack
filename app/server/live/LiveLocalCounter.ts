@@ -10,7 +10,7 @@ export class LiveLocalCounter extends LiveComponent<typeof LiveLocalCounter.defa
   static publicActions = ['increment', 'decrement', 'reset'] as const
   static defaultState = {
     count: 0,
-    clicks: 0
+    clicks: 0,
   }
 
   // Declarar propriedades (criadas dinamicamente pelo LiveComponent)

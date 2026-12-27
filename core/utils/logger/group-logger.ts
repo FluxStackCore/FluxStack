@@ -58,10 +58,7 @@ export function logInGroup(message: string, icon?: string): void {
 /**
  * Helper: Auto-group function that handles start/end automatically
  */
-export async function withGroup<T>(
-  options: GroupOptions,
-  callback: () => T | Promise<T>
-): Promise<T> {
+export async function withGroup<T>(options: GroupOptions, callback: () => T | Promise<T>): Promise<T> {
   startGroup(options)
   try {
     const result = await callback()
@@ -85,7 +82,7 @@ export function groupSummary(count: number, itemName: string, icon: string = '�
  */
 export function logBox(title: string, content: string[], options: { color?: 'cyan' | 'green' | 'yellow' } = {}): void {
   const { color = 'cyan' } = options
-  const maxWidth = Math.max(title.length, ...content.map(c => c.length)) + 4
+  const maxWidth = Math.max(title.length, ...content.map((c) => c.length)) + 4
 
   console.log('')
   console.log(chalk[color]('┌' + '─'.repeat(maxWidth) + '┐'))

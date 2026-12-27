@@ -5,9 +5,9 @@ Tudo mora no servidor, usa o mesmo driver (`setRscCacheDriver`) e sai pelas mesm
 ## Página
 
 ```tsx
-export const cache = { tags: ['posts'] }      // sem prazo: sai com revalidateTag('posts')
-export const cache = { revalidate: 120 }      // prazo em segundos
-export const cache = false                    // nunca guarda
+export const cache = { tags: ['posts'] } // sem prazo: sai com revalidateTag('posts')
+export const cache = { revalidate: 120 } // prazo em segundos
+export const cache = false // nunca guarda
 ```
 
 Sem nada disso, vale `RSC_CACHE_TTL` (60 s). O cache de página só liga em produção; pedidos
@@ -19,10 +19,10 @@ com sessão, `Authorization` ou query nunca o usam.
 // app/server/services/posts.ts — defina no TOPO do módulo
 import { cached, revalidateTag } from '@server/cache'
 
-export const getPost = cached(
-  (slug: string) => db.query.posts.findFirst({ where: eq(posts.slug, slug) }),
-  { key: 'post', tags: (slug) => ['posts', `post:${slug}`] },
-)
+export const getPost = cached((slug: string) => db.query.posts.findFirst({ where: eq(posts.slug, slug) }), {
+  key: 'post',
+  tags: (slug) => ['posts', `post:${slug}`],
+})
 
 export async function updatePost(slug: string, data: PostInput) {
   await db.update(posts).set(data).where(eq(posts.slug, slug))
@@ -51,7 +51,8 @@ const orders = cached(() => ordersOf(user.id), { key: 'orders', tags: ['orders']
 
 // CERTO: uma cópia por pessoa
 const getOrders = cached((userId: string) => ordersOf(userId), {
-  key: 'orders', tags: (userId) => [`orders:${userId}`],
+  key: 'orders',
+  tags: (userId) => [`orders:${userId}`],
 })
 ```
 
@@ -96,11 +97,11 @@ export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ 
 
 **A página precisa de algo que o build não tem** (banco, variável de ambiente)? Escolha:
 
-| Quero | Como |
-|---|---|
+| Quero                      | Como                                                                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------- |
 | Essa página só em produção | `export const prerender = false` (o servidor a prepara ao ligar, se o endereço for fixo) |
-| Nenhuma página no build | `RSC_PRERENDER=false bun run build` (ex.: `docker build` sem acesso ao banco) |
-| Nunca guardar | `export const cache = false` |
+| Nenhuma página no build    | `RSC_PRERENDER=false bun run build` (ex.: `docker build` sem acesso ao banco)            |
+| Nunca guardar              | `export const cache = false`                                                             |
 
 O `Dockerfile` do projeto e o gerado em `dist/` levam `app/client/dist`, onde essas páginas ficam.
 

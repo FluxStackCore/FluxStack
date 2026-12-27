@@ -5,12 +5,24 @@ import { buildRouteTable } from '@client/src/framework/route-table'
 const Page = () => null
 const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })
 const table = (...files: string[]) =>
-  buildRouteTable(Object.fromEntries(files.map((f) => [`../pages/${f}.tsx`, { default: f.includes('_error') ? Client : Page }])))
+  buildRouteTable(
+    Object.fromEntries(files.map((f) => [`../pages/${f}.tsx`, { default: f.includes('_error') ? Client : Page }])),
+  )
 
 describe('páginas', () => {
   it('converte arquivos em rotas; `_` e PascalCase não viram rota', () => {
-    const { routes } = table('index', 'sobre', 'blog/index', 'blog/[slug]', 'docs/[...rest]', 'HomePage',
-      '_layout', 'blog/_error', 'blog/_not-found', '_partes/menu')
+    const { routes } = table(
+      'index',
+      'sobre',
+      'blog/index',
+      'blog/[slug]',
+      'docs/[...rest]',
+      'HomePage',
+      '_layout',
+      'blog/_error',
+      'blog/_not-found',
+      '_partes/menu',
+    )
     expect(routes.map((r) => r.path)).toEqual(['/', '/blog', '/blog/:slug', '/docs/*', '/sobre'])
   })
 
@@ -37,8 +49,11 @@ describe('páginas', () => {
 describe('telas especiais', () => {
   it('aninha da raiz até a pasta da página', () => {
     const { resolvePage } = table('_layout', 'a/_loading', 'a/b/_layout', 'a/b/c', 'z/_layout')
-    expect(resolvePage('/a/b/c').segments.map((s) => [s.depth, Boolean(s.Layout), Boolean(s.Loading)]))
-      .toEqual([[0, true, false], [1, false, true], [2, true, false]])
+    expect(resolvePage('/a/b/c').segments.map((s) => [s.depth, Boolean(s.Layout), Boolean(s.Loading)])).toEqual([
+      [0, true, false],
+      [1, false, true],
+      [2, true, false],
+    ])
   })
 
   it('endereço sem página usa a pasta mais próxima, com os params dela', () => {

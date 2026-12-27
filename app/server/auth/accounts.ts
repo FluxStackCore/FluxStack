@@ -13,7 +13,8 @@ export type LoginResult =
   | { ok: false; retryAfter?: number }
 
 export async function attemptLogin(
-  { email, password }: { email: string; password: string }, context: RequestContext,
+  { email, password }: { email: string; password: string },
+  context: RequestContext,
 ): Promise<LoginResult> {
   const { maxAttempts, decaySeconds } = authConfig.rateLimit
   const rateLimiter = getRateLimiter()
@@ -34,7 +35,8 @@ export async function attemptLogin(
 
 /** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
 export async function registerUser(
-  data: { name: string; email: string; password: string }, context: RequestContext,
+  data: { name: string; email: string; password: string },
+  context: RequestContext,
 ): Promise<Authenticatable | null> {
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()

@@ -27,11 +27,15 @@ export class MemoryNet implements LiveTransport {
   private config: WsConfig | null = null
   private links: { drop: () => void }[] = []
 
-  registerWebSocket(config: WsConfig): void { this.config = config }
+  registerWebSocket(config: WsConfig): void {
+    this.config = config
+  }
   registerHttpRoutes(): void {}
 
   /** Derruba a conexão mais recente, como uma queda de rede. */
-  drop(): void { this.links.at(-1)?.drop() }
+  drop(): void {
+    this.links.at(-1)?.drop()
+  }
 
   readonly client = (): ClientTransport => {
     const config = this.config
@@ -46,12 +50,16 @@ export class MemoryNet implements LiveTransport {
       handlers?.onClose(code, reason)
     }
     const socket = {
-      get readyState() { return state === 'open' ? 1 : 3 },
+      get readyState() {
+        return state === 'open' ? 1 : 3
+      },
       remoteAddress: '127.0.0.1',
       data: undefined,
       send(data: string | ArrayBuffer | Uint8Array) {
         const copy = typeof data === 'string' ? data : new Uint8Array(data).slice().buffer
-        setTimeout(() => { if (state === 'open') handlers?.onMessage(copy) }, 0)
+        setTimeout(() => {
+          if (state === 'open') handlers?.onMessage(copy)
+        }, 0)
       },
       close,
     } as unknown as GenericWebSocket
@@ -59,8 +67,12 @@ export class MemoryNet implements LiveTransport {
     this.links.push({ drop: () => close(1006, 'queda') })
     return {
       kind: 'memory',
-      get isOpen() { return state === 'open' },
-      get isConnecting() { return state === 'connecting' },
+      get isOpen() {
+        return state === 'open'
+      },
+      get isConnecting() {
+        return state === 'connecting'
+      },
       open(h: ClientTransportHandlers) {
         handlers = h
         state = 'connecting'
@@ -73,7 +85,9 @@ export class MemoryNet implements LiveTransport {
       },
       send(data: string | ArrayBuffer) {
         if (state !== 'open') throw new Error('fechado')
-        setTimeout(() => { void config.onMessage(socket, data, typeof data !== 'string') }, 0)
+        setTimeout(() => {
+          void config.onMessage(socket, data, typeof data !== 'string')
+        }, 0)
       },
       close,
     }
@@ -94,7 +108,10 @@ export async function startLiveServer(components: LiveComponentClasses, rooms: L
 
 export async function connectLive(net: MemoryNet): Promise<LiveConnection> {
   const conn = new LiveConnection({
-    url: 'ws://app.test/api/live/ws', transport: net.client, heartbeatInterval: 60_000, reconnectInterval: 10,
+    url: 'ws://app.test/api/live/ws',
+    transport: net.client,
+    heartbeatInterval: 60_000,
+    reconnectInterval: 10,
   })
   await until(() => conn.state.connectionId, 'conexão')
   return conn

@@ -41,13 +41,20 @@ const mediaType = (request: Request) => request.headers.get('content-type')?.spl
  * O envio é uma ação? 'call' veio do JavaScript, 'form' é um formulário comum. Rota POST
  * que o app declarou no mesmo endereço tem preferência sobre o formulário.
  */
-export function claimsAction(request: Request, path: string, hasPostRoute: (path: string) => boolean): 'call' | 'form' | null {
+export function claimsAction(
+  request: Request,
+  path: string,
+  hasPostRoute: (path: string) => boolean,
+): 'call' | 'form' | null {
   if (request.method !== 'POST' || !isPageRoute(path)) return null
   if (request.headers.has(ACTION_HEADER)) return 'call'
   return mediaType(request) === 'multipart/form-data' && !hasPostRoute(path) ? 'form' : null
 }
 
-export function isSameOrigin(request: Request, { trustProxy, allowedOrigins }: Omit<ActionGateOptions, 'maxBodyBytes'>): boolean {
+export function isSameOrigin(
+  request: Request,
+  { trustProxy, allowedOrigins }: Omit<ActionGateOptions, 'maxBodyBytes'>,
+): boolean {
   const { headers } = request
   // Navegadores mandam `Origin` em todo POST. "null" (iframe isolado, por exemplo) não é daqui.
   const origin = headers.get('origin')

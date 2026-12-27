@@ -15,7 +15,8 @@ const bySlug = new Map<string, Comment[]>()
 export const commentsTag = (slug: string) => `comments:${slug}`
 
 export const getComments = cached(async (slug: string) => bySlug.get(slug) ?? [], {
-  key: 'blog:comments', tags: (slug) => [commentsTag(slug)],
+  key: 'blog:comments',
+  tags: (slug) => [commentsTag(slug)],
 })
 
 export function saveComment(slug: string, comment: Omit<Comment, 'id'>): void {

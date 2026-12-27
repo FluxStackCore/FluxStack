@@ -58,11 +58,7 @@ export class SessionManager {
    */
   async create(data: SessionData = {}): Promise<string> {
     const sessionId = this.generateId()
-    await this.cache.set(
-      this.cacheKey(sessionId),
-      { ...data, _createdAt: Date.now() },
-      this.config.lifetime
-    )
+    await this.cache.set(this.cacheKey(sessionId), { ...data, _createdAt: Date.now() }, this.config.lifetime)
     return sessionId
   }
 
@@ -80,11 +76,7 @@ export class SessionManager {
     const existing = await this.read(sessionId)
     if (!existing) return
 
-    await this.cache.set(
-      this.cacheKey(sessionId),
-      { ...existing, ...data },
-      this.config.lifetime
-    )
+    await this.cache.set(this.cacheKey(sessionId), { ...existing, ...data }, this.config.lifetime)
   }
 
   /**
@@ -95,11 +87,7 @@ export class SessionManager {
     if (!existing) return
 
     existing[key] = value
-    await this.cache.set(
-      this.cacheKey(sessionId),
-      existing,
-      this.config.lifetime
-    )
+    await this.cache.set(this.cacheKey(sessionId), existing, this.config.lifetime)
   }
 
   /**
@@ -110,11 +98,7 @@ export class SessionManager {
     if (!existing) return
 
     delete existing[key]
-    await this.cache.set(
-      this.cacheKey(sessionId),
-      existing,
-      this.config.lifetime
-    )
+    await this.cache.set(this.cacheKey(sessionId), existing, this.config.lifetime)
   }
 
   /**
@@ -134,11 +118,7 @@ export class SessionManager {
 
     const newSessionId = this.generateId()
     if (data) {
-      await this.cache.set(
-        this.cacheKey(newSessionId),
-        data,
-        this.config.lifetime
-      )
+      await this.cache.set(this.cacheKey(newSessionId), data, this.config.lifetime)
     }
     return newSessionId
   }
@@ -153,7 +133,7 @@ export class SessionManager {
     const bytes = new Uint8Array(32)
     crypto.getRandomValues(bytes)
     return Array.from(bytes)
-      .map(b => b.toString(16).padStart(2, '0'))
+      .map((b) => b.toString(16).padStart(2, '0'))
       .join('')
   }
 

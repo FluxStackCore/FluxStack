@@ -6,7 +6,10 @@ import { join } from 'path'
 import { prerenderPages, type RscBundle } from '@core/build/prerender'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
 import {
-  HOOKS_HASH_PLACEHOLDER, createBuildStore, prerenderDir, readPrerenderManifest,
+  HOOKS_HASH_PLACEHOLDER,
+  createBuildStore,
+  prerenderDir,
+  readPrerenderManifest,
 } from '@core/plugins/built-in/rsc/prerender'
 import { PageCacheRegistry, pageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
@@ -27,8 +30,11 @@ const handler = async (request: Request) => {
   const body = `${pathname} ${await getPosts()} ${request.headers.get('x-plugin-hooks-hash')}`
   return new Response(body, { status, headers: { 'Content-Type': 'text/html' } })
 }
-const bundle = (over: Partial<RscBundle> = {}): RscBundle =>
-  ({ default: handler, prerenderPaths: async () => ['/', '/blog/a'], ...over })
+const bundle = (over: Partial<RscBundle> = {}): RscBundle => ({
+  default: handler,
+  prerenderPaths: async () => ['/', '/blog/a'],
+  ...over,
+})
 const build = (over?: Partial<RscBundle>, timeoutMs?: number) =>
   prerenderPages({ bundle: bundle(over), rscDir, ttl: 60, maxEntryBytes: 1000, ...(timeoutMs ? { timeoutMs } : {}) })
 
@@ -36,12 +42,20 @@ const build = (over?: Partial<RscBundle>, timeoutMs?: number) =>
 function boot(driver: RscCacheStore = new MemoryPageStore()) {
   const store = createBuildStore(driver, { rscDir, manifest: readPrerenderManifest(rscDir), hooksHash: () => HASH })
   const opts: ServePageOptions = {
-    store, registry: pageCacheRegistry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0,
-    maxEntryBytes: 1000, sessionCookie: 's', handlerHeaders: { 'x-plugin-hooks-hash': HASH },
+    store,
+    registry: pageCacheRegistry,
+    cacheEnabled: true,
+    ttl: 60,
+    swr: 60,
+    browserMaxAge: 0,
+    maxEntryBytes: 1000,
+    sessionCookie: 's',
+    handlerHeaders: { 'x-plugin-hooks-hash': HASH },
   }
   pageCacheRegistry.configure({
     store: () => store,
-    rebuild: (key) => producePage(new Request(`http://localhost${key.slice(`${PAGE_CACHE_PREFIX}html:`.length)}`), handler, opts),
+    rebuild: (key) =>
+      producePage(new Request(`http://localhost${key.slice(`${PAGE_CACHE_PREFIX}html:`.length)}`), handler, opts),
   })
   renders = 0
   return async (path: string) => (await servePage(new Request(`http://localhost${path}`), handler, opts)).text()
@@ -49,10 +63,12 @@ function boot(driver: RscCacheStore = new MemoryPageStore()) {
 
 beforeEach(() => {
   rscDir = mkdtempSync(join(tmpdir(), 'flux-pre-'))
-  db = 'v1'; status = 200
+  db = 'v1'
+  status = 200
 })
 afterEach(() => {
-  vi.useRealTimers(); vi.restoreAllMocks()
+  vi.useRealTimers()
+  vi.restoreAllMocks()
   pageCacheRegistry.configure(null)
   rmSync(rscDir, { recursive: true, force: true })
 })
@@ -61,7 +77,8 @@ describe('build', () => {
   it('grava HTML e .rsc, com as tags e o prazo dos dados usados', async () => {
     const { manifest } = await build()
     expect(manifest.pages.map((p) => p.key).sort()).toEqual(
-      ['html:/', 'html:/blog/a', 'rsc:/', 'rsc:/blog/a'].map((k) => PAGE_CACHE_PREFIX + k))
+      ['html:/', 'html:/blog/a', 'rsc:/', 'rsc:/blog/a'].map((k) => PAGE_CACHE_PREFIX + k),
+    )
     expect(manifest.pages[0]).toMatchObject({ tags: ['posts'], maxAge: 60 })
     expect(readdirSync(join(prerenderDir(rscDir), manifest.buildId))).toHaveLength(4)
   })
@@ -77,16 +94,36 @@ describe('build', () => {
 
   it.each([
     ['500', /status 500/, async () => new Response('', { status: 500 })],
-    ['erro dentro do stream', /quebrou/, async () => { reportRenderError(new Error('quebrou')); return new Response('x') }],
-    ['erro que o React mascarou ao gerar o HTML', /motivo real/, async () => {
-      reportRenderError(new Error('motivo real'))
-      throw new Error('An error occurred in the Server Components render')
-    }],
-    ['falha de dado que a página tratou', /sem banco/, async () => {
-      const get = cached(async () => { throw new Error('sem banco') }, { key: 'pre-falha', tags: ['x'] })
-      await get().catch(() => null)
-      return new Response('indisponível')
-    }],
+    [
+      'erro dentro do stream',
+      /quebrou/,
+      async () => {
+        reportRenderError(new Error('quebrou'))
+        return new Response('x')
+      },
+    ],
+    [
+      'erro que o React mascarou ao gerar o HTML',
+      /motivo real/,
+      async () => {
+        reportRenderError(new Error('motivo real'))
+        throw new Error('An error occurred in the Server Components render')
+      },
+    ],
+    [
+      'falha de dado que a página tratou',
+      /sem banco/,
+      async () => {
+        const get = cached(
+          async () => {
+            throw new Error('sem banco')
+          },
+          { key: 'pre-falha', tags: ['x'] },
+        )
+        await get().catch(() => null)
+        return new Response('indisponível')
+      },
+    ],
   ])('também quebra com %s', async (_name, message, page) => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -107,7 +144,13 @@ describe('build', () => {
   it.each([
     ['404', async () => new Response('', { status: 404 })],
     ['redirect', async () => new Response(null, { status: 307, headers: { Location: '/' } })],
-    ['notFound() depois do início', async () => { reportRenderError(notFoundError()); return new Response('x') }],
+    [
+      'notFound() depois do início',
+      async () => {
+        reportRenderError(notFoundError())
+        return new Response('x')
+      },
+    ],
   ])('%s é resposta válida: fica para a visita, sem quebrar o build', async (_name, page) => {
     const { manifest, skipped } = await build({ default: page })
     expect(manifest.pages).toEqual([])
@@ -149,7 +192,8 @@ describe('produção', () => {
     status = 404
     await visit('/')
     await pageCacheRegistry.idle()
-    db = 'v2'; status = 200
+    db = 'v2'
+    status = 200
     await pageCacheRegistry.invalidateTag('posts')
     expect(await visit('/')).toContain('v2')
   })
@@ -163,7 +207,8 @@ describe('produção', () => {
     const visit = boot(driver)
     db = 'v2'
     await invalidate()
-    await driver.delete('rsc:tag:posts'); await driver.delete('rsc:path:/blog/a')
+    await driver.delete('rsc:tag:posts')
+    await driver.delete('rsc:path:/blog/a')
     // revalidatePath não descarta dados; aqui o dado do build não existe mais em memória.
     expect(await visit('/blog/a'), name).toContain('v2')
   })
@@ -209,7 +254,14 @@ describe('produção', () => {
     const old = boot()
     await build({ default: async () => new Response('build 2') })
     db = 'v2'
-    pageCacheRegistry.configure({ store: () => createBuildStore(new MemoryPageStore(), { rscDir, manifest: { buildId: 'x', pages: [] }, hooksHash: () => HASH }) })
+    pageCacheRegistry.configure({
+      store: () =>
+        createBuildStore(new MemoryPageStore(), {
+          rscDir,
+          manifest: { buildId: 'x', pages: [] },
+          hooksHash: () => HASH,
+        }),
+    })
     expect(await old('/')).toContain('v2')
   })
 })

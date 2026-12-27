@@ -41,8 +41,14 @@ export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
 export { revalidateTag, revalidatePath } from './revalidate'
 export { cached, type CachedOptions } from './data'
 export {
-  normalizeCacheKey, computeEtag, makeCachedPage, parseCacheDirective,
-  isRequestCacheable, hasSessionCookie, MemoryPageStore, PAGE_CACHE_PREFIX,
+  normalizeCacheKey,
+  computeEtag,
+  makeCachedPage,
+  parseCacheDirective,
+  isRequestCacheable,
+  hasSessionCookie,
+  MemoryPageStore,
+  PAGE_CACHE_PREFIX,
 } from './cache'
 
 /**
@@ -63,9 +69,9 @@ type Plugin = FluxStack.Plugin
 // ── Page cache (SSR/RSC) — storage delegated to the pluggable CacheDriver ────
 const pcfg = pluginsConfig as Record<string, unknown>
 const CACHE_ENABLED = (pcfg.rscCacheEnabled ?? true) === true && !isDevelopment() // off in dev (HMR)
-const CACHE_TTL = Number(pcfg.rscCacheTtl ?? 60)             // segundos (server + s-maxage CDN)
+const CACHE_TTL = Number(pcfg.rscCacheTtl ?? 60) // segundos (server + s-maxage CDN)
 const CDN_MAX_AGE = CACHE_TTL
-const SWR = Number(pcfg.rscCacheSwr ?? CDN_MAX_AGE)          // stale-while-revalidate
+const SWR = Number(pcfg.rscCacheSwr ?? CDN_MAX_AGE) // stale-while-revalidate
 const BROWSER_MAX_AGE = Number(pcfg.rscCacheBrowserMaxAge ?? 0)
 const MAX_ENTRY_BYTES = Number(pcfg.rscCacheMaxEntryBytes ?? 1_000_000)
 
@@ -108,7 +114,9 @@ function pageStore(): RscCacheStore {
   const driver = customDriver ?? fallbackStore
   if (isDevelopment()) return driver
   return (buildStore ??= createBuildStore(driver, {
-    rscDir: dirname(PROD_RSC_HANDLER), manifest: buildManifest(), hooksHash: pluginHooksHash,
+    rscDir: dirname(PROD_RSC_HANDLER),
+    manifest: buildManifest(),
+    hooksHash: pluginHooksHash,
   }))
 }
 
@@ -178,7 +186,7 @@ async function getEntry(): Promise<RscEntry | null> {
   }
   if (!prodEntry) {
     if (!existsSync(PROD_RSC_HANDLER)) return null
-    prodEntry = await import(/* @vite-ignore */ PROD_RSC_HANDLER) as RscEntry
+    prodEntry = (await import(/* @vite-ignore */ PROD_RSC_HANDLER)) as RscEntry
   }
   return prodEntry
 }
@@ -188,14 +196,21 @@ const getHandler = async (): Promise<RscHandler | null> => (await getEntry())?.d
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
   const ip = resolveClientIP(ctx.request, {
-    trustProxy: isTrustProxyEnabled(), socketAddress: host?.server?.requestIP(ctx.request)?.address,
+    trustProxy: isTrustProxyEnabled(),
+    socketAddress: host?.server?.requestIP(ctx.request)?.address,
   })
   // O corpo ainda não foi lido: quem lê, com limite, é o serveAction.
   const request = new Request(absoluteUrl(ctx), ctx.request)
-  return serveAction(request, async (action) => {
-    const handle = (await getEntry())?.handleAction
-    return handle ? handle(action, { ip, pluginHooksHash: pluginHooksHash() }) : refuse(503, 'Servidor iniciando. Tente de novo.')
-  }, actionGate())
+  return serveAction(
+    request,
+    async (action) => {
+      const handle = (await getEntry())?.handleAction
+      return handle
+        ? handle(action, { ip, pluginHooksHash: pluginHooksHash() })
+        : refuse(503, 'Servidor iniciando. Tente de novo.')
+    },
+    actionGate(),
+  )
 }
 
 /** Regras de cache/Set-Cookie/Vary/status: ver ./serve.ts */
@@ -248,7 +263,9 @@ export const rscPlugin: Plugin = {
       return
     }
     if (!IS_DEV && !existsSync(PROD_RSC_HANDLER)) {
-      context.logger.warn(`RSC: handler buildado não encontrado (${PROD_RSC_HANDLER}). Rode o build com RSC_ENABLED=true.`)
+      context.logger.warn(
+        `RSC: handler buildado não encontrado (${PROD_RSC_HANDLER}). Rode o build com RSC_ENABLED=true.`,
+      )
       return
     }
     if (!IS_DEV) assertActionKey()
@@ -265,12 +282,18 @@ export const rscPlugin: Plugin = {
       if (!CACHE_ENABLED) return
       pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, rebuild: rebuildPage })
       void getEntry()
-        .then((entry) => pageCacheRegistry.schedule([
-          ...(entry?.staticPaths ?? []).map((path) => normalizeCacheKey(path).key),
-          // As do build além do limite são remontadas na primeira visita.
-          ...buildManifest().pages.slice(0, MAX_BOOT_REFRESH).map((page) => page.key),
-        ]))
-        .catch((err) => context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }))
+        .then((entry) =>
+          pageCacheRegistry.schedule([
+            ...(entry?.staticPaths ?? []).map((path) => normalizeCacheKey(path).key),
+            // As do build além do limite são remontadas na primeira visita.
+            ...buildManifest()
+              .pages.slice(0, MAX_BOOT_REFRESH)
+              .map((page) => page.key),
+          ]),
+        )
+        .catch((err) =>
+          context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }),
+        )
       return
     }
     const cfg = (context as PluginContext & { viteConfig?: { server?: ViteDevServer } }).viteConfig

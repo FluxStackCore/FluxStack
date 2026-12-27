@@ -11,27 +11,27 @@
  *          specs/02-frontend-rsc.md (RSC/SSR)
  */
 
-import { FluxStackFramework } from "@core/server"
-import { vitePlugin } from "@core/plugins/built-in/vite"
-import { rscPlugin, setRscCacheDriver } from "@core/plugins/built-in/rsc"
-import { swaggerPlugin } from "@core/plugins/built-in/swagger"
-import { liveComponentsPlugin, registerAuthProvider } from "@core/server/live"
-import { appInstance } from "@server/app"
-import { appConfig } from "@config"
-import { cacheManager } from "@server/cache"
+import { FluxStackFramework } from '@core/server'
+import { vitePlugin } from '@core/plugins/built-in/vite'
+import { rscPlugin, setRscCacheDriver } from '@core/plugins/built-in/rsc'
+import { swaggerPlugin } from '@core/plugins/built-in/swagger'
+import { liveComponentsPlugin, registerAuthProvider } from '@core/server/live'
+import { appInstance } from '@server/app'
+import { appConfig } from '@config'
+import { cacheManager } from '@server/cache'
 
 // 🔒 External plugins — registered explicitly via .use() so the bundler
 // includes them statically. Auto-discovery via node_modules/ was removed
 // in @fluxstack/plugin-kit@0.4.0 because it broke silently in production
 // bundles (dist/node_modules/ does not exist). Every plugin the app
 // wants to enable must be imported + `.use()`-d here.
-import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
+import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
 
 // 🔒 Auth provider para Live Components
-import { DevAuthProvider, shouldEnableDevAuth } from "./auth/DevAuthProvider"
+import { DevAuthProvider, shouldEnableDevAuth } from './auth/DevAuthProvider'
 
 // 🔐 Auth system (Guard + Provider, Laravel-inspired)
-import { initAuth } from "@server/auth"
+import { initAuth } from '@server/auth'
 
 // Provider de desenvolvimento (tokens estáticos admin-token/user-token/mod-token).
 // NUNCA em produção (NODE_ENV=production desliga sem override); em dev/test pode
@@ -45,10 +45,7 @@ if (shouldEnableDevAuth()) {
 // Inicializar sistema de autenticação
 initAuth()
 
-const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
 
 // Storage do cache (páginas e `cached()`) é PROGRAMÁVEL: implemente `CacheDriver` (qualquer
 // storage) e injete-o aqui. O core não conhece os drivers do app: por padrão

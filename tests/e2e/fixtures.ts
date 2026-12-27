@@ -8,10 +8,7 @@ import { test as base, expect } from '@playwright/test'
 export const test = base.extend({
   page: async ({ page }, use) => {
     await page.addInitScript(() => {
-      const remove = () =>
-        document
-          .querySelectorAll('vite-plugin-checker-error-overlay')
-          .forEach((el) => el.remove())
+      const remove = () => document.querySelectorAll('vite-plugin-checker-error-overlay').forEach((el) => el.remove())
 
       // Wait for DOM to be ready before observing
       const observe = () => {

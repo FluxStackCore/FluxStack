@@ -28,9 +28,9 @@ export { revalidateTag, revalidatePath } from '@core/plugins/built-in/rsc/revali
 export { cached, type CachedOptions } from '@core/plugins/built-in/rsc/data'
 
 // Drivers de EXEMPLO — o dev escolhe (ou implementa o seu via `implements CacheDriver`).
-export { MemoryCacheDriver } from './MemoryDriver'   // RAM (rápido, efêmero)
-export { FileCacheDriver } from './FileDriver'       // disco (persiste)
-export { HybridCacheDriver } from './HybridDriver'   // índice em RAM + conteúdo em disco + janela quente
+export { MemoryCacheDriver } from './MemoryDriver' // RAM (rápido, efêmero)
+export { FileCacheDriver } from './FileDriver' // disco (persiste)
+export { HybridCacheDriver } from './HybridDriver' // índice em RAM + conteúdo em disco + janela quente
 export type { FileCacheOptions } from './FileDriver'
 export type { HybridCacheOptions } from './HybridDriver'
 
@@ -52,5 +52,5 @@ export const cache: CacheDriverType = new Proxy({} as CacheDriverType, {
     const instance = getCacheInstance()
     const value: unknown = Reflect.get(instance, prop, instance)
     return typeof value === 'function' ? value.bind(instance) : value
-  }
+  },
 })

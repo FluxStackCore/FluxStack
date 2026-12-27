@@ -5,6 +5,7 @@ All notable changes to FluxStack will be documented in this file.
 ## [Unreleased]
 
 ### Adicionado
+
 - **Biome no lugar do ESLint:** `bun run lint` e `bun run format`, com a configuração em `biome.json`, que vai também para os projetos gerados. As regras do React Compiler continuam como avisos.
 - Server Actions: funções `'use server'` chamáveis da tela e em `<form action>`, com e sem JavaScript. A página volta
   atualizada na mesma resposta. Entrada validada com `parseInput`, requisição e cookies em `actionRequest()`, login com
@@ -14,11 +15,13 @@ All notable changes to FluxStack will be documented in this file.
 - Texto digitado antes de o JavaScript carregar é mantido e chega ao componente.
 
 ### Desempenho
+
 - Pipeline de requisição: ~2,5k → ~8,6k req/s em rotas simples (p50 19 ms → 3 ms) no backend em produção.
   Log de requisição com gravador em lote (mesmo formato e arquivos do winston), cache de hooks de plugin,
   contexto e corpo sob demanda (`context.readBody()`; `context.body` só com `requestBody: true` no plugin).
 
 ### Corrigido
+
 - Vazamento de memória: o tempo de cada requisição ficava num Map que não era limpo quando um plugin
   respondia no `onBeforeRoute` (páginas RSC, Vite, static) ou quando havia erro.
 - Header interno `x-request-timing-key` não é mais enviado nas respostas.
@@ -28,6 +31,7 @@ All notable changes to FluxStack will be documented in this file.
 Auditoria de segurança, transportes novos do Live e gerador unificado.
 
 ### Segurança
+
 - `DevAuthProvider` (tokens fixos de admin) nunca liga em produção; projetos gerados herdam a trava.
 - CORS reflete só a origem permitida (`Vary: Origin`); preflight correto.
 - Cache de página RSC não cacheia requisições com sessão/Authorization, nunca envia `Set-Cookie` como `public` e responde 404 de verdade.
@@ -36,10 +40,12 @@ Auditoria de segurança, transportes novos do Live e gerador unificado.
 - Senha de sala no `LiveRoomChat` passa a ser checada.
 
 ### Adicionado
+
 - Live Components com transportes SSE e HTTP (long-polling) além de WebSocket (`@fluxstack/live` 0.11). Padrão do app: SSE → HTTP; `VITE_LIVE_TRANSPORT=websocket` para latência mínima. `LIVE_SSE_ENABLED` / `LIVE_HTTP_ENABLED` no servidor.
 - `bun run check:any` (catraca de tipagem) e E2E Playwright cobrindo os três transportes (`bun run test:e2e`).
 
 ### Mudado
+
 - Um único gerador de projetos (`core/templates/create-project.ts`) para o bin e para `fluxstack create`; projetos novos não recebem mais `CLAUDE.md`/`LLMD/` defasados.
 - Dependências: `@fluxstack/live*` ^0.11.0, `plugin-csrf-protection` ^1.3.0, `plugin-crypto-auth` ^1.1.0, `plugin-kit` ^0.5.0.
 - `core/` e `app/` sem `any`; eslint zerado.
@@ -74,6 +80,7 @@ source of truth for plugin types and runtime is now
 - **`PluginManager` constructor requires `settings` and `clientHooks`**
   explicitly. These used to be read from the full config / imported
   as module-level singletons. Now they're injected:
+
   ```ts
   new PluginManager<FluxStackConfig>({
     config: fullConfig,

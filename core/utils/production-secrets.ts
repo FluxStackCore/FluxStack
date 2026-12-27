@@ -13,12 +13,7 @@ export interface SecretsInput {
 }
 
 /** Valores que NUNCA podem ir para produção (defaults/placeholders conhecidos). */
-const PLACEHOLDER_SECRETS = new Set([
-  'change-me',
-  'changeme',
-  'secret',
-  'your-super-secret-jwt-key-here',
-])
+const PLACEHOLDER_SECRETS = new Set(['change-me', 'changeme', 'secret', 'your-super-secret-jwt-key-here'])
 
 /** Lista de problemas encontrados (vazia = ok). */
 export function findInsecureSecrets(input: SecretsInput): string[] {
@@ -27,7 +22,9 @@ export function findInsecureSecrets(input: SecretsInput): string[] {
 
   const jwt = (input.jwtSecret ?? '').trim()
   if (!jwt || PLACEHOLDER_SECRETS.has(jwt.toLowerCase())) {
-    issues.push('JWT_SECRET está vazio ou com o valor padrão ("change-me") — defina um segredo forte (ex.: `openssl rand -hex 32`).')
+    issues.push(
+      'JWT_SECRET está vazio ou com o valor padrão ("change-me") — defina um segredo forte (ex.: `openssl rand -hex 32`).',
+    )
   }
 
   const session = (input.sessionSecret ?? '').trim()
@@ -44,7 +41,7 @@ export function assertProductionSecrets(input: SecretsInput): void {
   if (issues.length === 0) return
   throw new Error(
     '[FluxStack] Boot abortado: secrets inseguros em produção (NODE_ENV=production).\n' +
-    issues.map((m) => `  - ${m}`).join('\n'),
+      issues.map((m) => `  - ${m}`).join('\n'),
   )
 }
 

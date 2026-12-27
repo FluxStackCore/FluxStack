@@ -14,10 +14,22 @@ let db: string
 let queries: number
 let store: RscCacheStore
 
-const query = async () => { queries++; const seen = db; await Promise.resolve(); return seen }
+const query = async () => {
+  queries++
+  const seen = db
+  await Promise.resolve()
+  return seen
+}
 const opts = (over: Partial<ServePageOptions> = {}): ServePageOptions => ({
-  store, registry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0,
-  maxEntryBytes: 1_000_000, sessionCookie: 'fluxstack_session', ...over,
+  store,
+  registry,
+  cacheEnabled: true,
+  ttl: 60,
+  swr: 60,
+  browserMaxAge: 0,
+  maxEntryBytes: 1_000_000,
+  sessionCookie: 'fluxstack_session',
+  ...over,
 })
 /** Visita uma página cujo corpo é o resultado de `body`. */
 const visit = async (body: () => Promise<string>, headers: Record<string, string> = {}, path = '/blog') => {
@@ -26,15 +38,23 @@ const visit = async (body: () => Promise<string>, headers: Record<string, string
 }
 
 beforeEach(() => {
-  db = 'v1'; queries = 0
+  db = 'v1'
+  queries = 0
   store = new MemoryPageStore()
   registry.configure({ store: () => store })
 })
-afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); registry.configure(null) })
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  registry.configure(null)
+})
 
 describe('cached', () => {
   it('guarda por argumentos e preserva os tipos', async () => {
-    const getPost = cached(async (slug: string, page: number = 1) => ({ slug, page, at: new Date(0), n: ++queries }), { key: 'post', tags: ['posts'] })
+    const getPost = cached(async (slug: string, page: number = 1) => ({ slug, page, at: new Date(0), n: ++queries }), {
+      key: 'post',
+      tags: ['posts'],
+    })
     expectTypeOf(getPost).parameters.toEqualTypeOf<[slug: string, page?: number | undefined]>()
     expectTypeOf(getPost).returns.resolves.toEqualTypeOf<{ slug: string; page: number; at: Date; n: number }>()
 
@@ -55,12 +75,20 @@ describe('cached', () => {
     const f = cached(async (_x: unknown) => 1, { key: 'recusa', tags: ['x'] })
     await expect(f(new Request('http://localhost'))).rejects.toThrow(/recusa.*Request/)
     await expect(f(() => 1)).rejects.toThrow(/recusa.*function/)
-    class Money { cents = 1 }
+    class Money {
+      cents = 1
+    }
     await expect(cached(async () => new Money(), { key: 'classe', tags: ['x'] })()).rejects.toThrow(/classe.*Money/)
   })
 
   it('20 chamadas juntas fazem um cálculo, e cada uma recebe a própria cópia', async () => {
-    const get = cached(async () => { queries++; return { list: [1] } }, { key: 'juntas', tags: ['x'] })
+    const get = cached(
+      async () => {
+        queries++
+        return { list: [1] }
+      },
+      { key: 'juntas', tags: ['x'] },
+    )
     const results = await Promise.all(Array.from({ length: 20 }, () => get()))
     expect(queries).toBe(1)
     results[0]?.list.push(2)
@@ -70,7 +98,14 @@ describe('cached', () => {
 
   it('erro não é guardado', async () => {
     let fail = true
-    const get = cached(async () => { queries++; if (fail) throw new Error('banco fora'); return 'ok' }, { key: 'erro', tags: ['x'] })
+    const get = cached(
+      async () => {
+        queries++
+        if (fail) throw new Error('banco fora')
+        return 'ok'
+      },
+      { key: 'erro', tags: ['x'] },
+    )
     await expect(get()).rejects.toThrow('banco fora')
     fail = false
     expect(await get()).toBe('ok')
@@ -78,9 +113,17 @@ describe('cached', () => {
   })
 
   it('null e undefined também ficam guardados', async () => {
-    const get = cached(async (v: null | undefined) => { queries++; return v }, { key: 'vazio', tags: ['x'] })
-    expect(await get(null)).toBeNull(); expect(await get(null)).toBeNull()
-    expect(await get(undefined)).toBeUndefined(); expect(await get(undefined)).toBeUndefined()
+    const get = cached(
+      async (v: null | undefined) => {
+        queries++
+        return v
+      },
+      { key: 'vazio', tags: ['x'] },
+    )
+    expect(await get(null)).toBeNull()
+    expect(await get(null)).toBeNull()
+    expect(await get(undefined)).toBeUndefined()
+    expect(await get(undefined)).toBeUndefined()
     expect(queries).toBe(2)
   })
 
@@ -101,7 +144,13 @@ describe('cached', () => {
 
   it('driver fora do ar: calcula sem cache', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    store = { get: async () => { throw new Error('redis') }, set: async () => {}, delete: async () => false }
+    store = {
+      get: async () => {
+        throw new Error('redis')
+      },
+      set: async () => {},
+      delete: async () => false,
+    }
     expect(await cached(query, { key: 'fora', tags: ['x'] })()).toBe('v1')
     expect(log).toHaveBeenCalled()
   })
@@ -116,7 +165,8 @@ describe('cached', () => {
     registry.configure({ store: () => store, dev: true })
     const make = () => cached(query, { key: 'hmr', tags: ['x'] })
     const first = make()
-    await first(); await first()
+    await first()
+    await first()
     expect(queries).toBe(1)
     await make()()
     expect(queries).toBe(2)
@@ -126,7 +176,8 @@ describe('cached', () => {
 describe('revalidateTag com dados', () => {
   it('descarta o dado, inclusive por tag calculada dos argumentos', async () => {
     const get = cached(async (_id: string) => query(), { key: 'p', tags: (id) => [`p:${id}`] })
-    await get('1'); await get('2')
+    await get('1')
+    await get('2')
     db = 'v2'
     await revalidateTag('p:1')
     expect(await get('1')).toBe('v2')
@@ -135,8 +186,18 @@ describe('revalidateTag com dados', () => {
 
   it('dado invalidado DURANTE o cálculo é refeito, nunca guardado velho', async () => {
     let open!: () => void
-    const gate = new Promise<void>((r) => { open = r })
-    const get = cached(async () => { queries++; const seen = db; await gate; return seen }, { key: 'corrida', tags: ['posts'] })
+    const gate = new Promise<void>((r) => {
+      open = r
+    })
+    const get = cached(
+      async () => {
+        queries++
+        const seen = db
+        await gate
+        return seen
+      },
+      { key: 'corrida', tags: ['posts'] },
+    )
     const pending = get()
     await vi.waitFor(() => expect(queries).toBe(1))
     db = 'v2'
@@ -168,8 +229,20 @@ describe('revalidateTag com dados', () => {
   })
 
   it('páginas montadas ao mesmo tempo não trocam tags', async () => {
-    const a = cached(async () => { await new Promise((r) => setTimeout(r, 5)); return db }, { key: 'sa', tags: ['a'] })
-    const b = cached(async () => { await new Promise((r) => setTimeout(r, 5)); return db }, { key: 'sb', tags: ['b'] })
+    const a = cached(
+      async () => {
+        await new Promise((r) => setTimeout(r, 5))
+        return db
+      },
+      { key: 'sa', tags: ['a'] },
+    )
+    const b = cached(
+      async () => {
+        await new Promise((r) => setTimeout(r, 5))
+        return db
+      },
+      { key: 'sb', tags: ['b'] },
+    )
     await Promise.all([visit(a, {}, '/a'), visit(b, {}, '/b')])
     db = 'v2'
     await revalidateTag('a')
@@ -220,14 +293,23 @@ describe('página que usa dados', () => {
   it('página que tratou a falha do dado, ou com erro no stream, não é guardada', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     let fail = true
-    const get = cached(async () => { if (fail) throw new Error('fora'); return 'ok' }, { key: 'tratada', tags: ['x'] })
+    const get = cached(
+      async () => {
+        if (fail) throw new Error('fora')
+        return 'ok'
+      },
+      { key: 'tratada', tags: ['x'] },
+    )
     const page = () => get().catch(() => 'indisponível')
     expect(await (await visit(page)).text()).toBe('indisponível')
     fail = false
     expect(await (await visit(page)).text()).toBe('ok')
 
     let broken = true
-    const stream = async () => { if (broken) reportRenderError(new Error('x')); return broken ? 'erro' : 'ok' }
+    const stream = async () => {
+      if (broken) reportRenderError(new Error('x'))
+      return broken ? 'erro' : 'ok'
+    }
     expect(await (await visit(stream, {}, '/s')).text()).toBe('erro')
     broken = false
     expect(await (await visit(stream, {}, '/s')).text()).toBe('ok')
@@ -237,8 +319,15 @@ describe('página que usa dados', () => {
 describe('serialize', () => {
   it('ida e volta sem perder tipos', () => {
     const value = {
-      d: new Date(5), bad: new Date(NaN), m: new Map([[{ a: 1 }, new Set([1n])]]), u: undefined, nan: NaN, inf: -Infinity,
-      list: [undefined, null, 'é'], $: 'cifrão', nested: { $: 'date', v: 1 },
+      d: new Date(5),
+      bad: new Date(NaN),
+      m: new Map([[{ a: 1 }, new Set([1n])]]),
+      u: undefined,
+      nan: NaN,
+      inf: -Infinity,
+      list: [undefined, null, 'é'],
+      $: 'cifrão',
+      nested: { $: 'date', v: 1 },
     }
     expect(deserialize(serialize(value))).toEqual(value)
   })
@@ -250,7 +339,21 @@ describe('serialize', () => {
     expect(() => serialize(loop)).toThrow(/circular/)
   })
   it('valores diferentes nunca dão a mesma chave', () => {
-    const values = [1, '1', null, undefined, NaN, 'NaN', [], [undefined], {}, { a: undefined }, 1n, new Date(1), { $: 'bigint', v: '1' }]
+    const values = [
+      1,
+      '1',
+      null,
+      undefined,
+      NaN,
+      'NaN',
+      [],
+      [undefined],
+      {},
+      { a: undefined },
+      1n,
+      new Date(1),
+      { $: 'bigint', v: '1' },
+    ]
     expect(new Set(values.map((v) => stableKey([v]))).size).toBe(values.length)
   })
 })

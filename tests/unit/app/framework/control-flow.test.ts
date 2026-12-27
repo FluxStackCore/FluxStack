@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { isControlFlow, isNotFound, notFound, parseRedirect, redirect } from '@client/src/framework/control-flow'
 
 const thrown = (fn: () => never): unknown => {
-  try { return fn() } catch (error) { return error }
+  try {
+    return fn()
+  } catch (error) {
+    return error
+  }
 }
 
 describe('notFound e redirect', () => {

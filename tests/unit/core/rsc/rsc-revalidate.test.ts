@@ -20,19 +20,34 @@ const handler = async () => {
   return new Response(`<p>${seen}</p>`, { headers: { 'Content-Type': 'text/html', ...headers } })
 }
 const opts = (over: Partial<ServePageOptions> = {}): ServePageOptions => ({
-  store, registry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0,
-  maxEntryBytes: 1_000_000, sessionCookie: 'fluxstack_session', ...over,
+  store,
+  registry,
+  cacheEnabled: true,
+  ttl: 60,
+  swr: 60,
+  browserMaxAge: 0,
+  maxEntryBytes: 1_000_000,
+  sessionCookie: 'fluxstack_session',
+  ...over,
 })
 const visit = async (path = '/blog', o = opts()) =>
   (await servePage(new Request(`http://localhost${path}`), handler, o)).text()
-const connect = (r = registry, s = store) => r.configure({
-  store: () => s,
-  rebuild: (key) => producePage(
-    new Request(`http://localhost${key.slice(`${PAGE_CACHE_PREFIX}html:`.length)}`), handler, opts({ registry: r, store: s })),
-})
+const connect = (r = registry, s = store) =>
+  r.configure({
+    store: () => s,
+    rebuild: (key) =>
+      producePage(
+        new Request(`http://localhost${key.slice(`${PAGE_CACHE_PREFIX}html:`.length)}`),
+        handler,
+        opts({ registry: r, store: s }),
+      ),
+  })
 
 beforeEach(() => {
-  value = 'v1'; renders = 0; gate = null; fail = false
+  value = 'v1'
+  renders = 0
+  gate = null
+  fail = false
   headers = { 'x-rsc-cache-tags': 'posts' }
   store = new MemoryPageStore()
   registry = new PageCacheRegistry()
@@ -61,7 +76,10 @@ describe('revalidateTag', () => {
 
   it('muitas mudanças seguidas geram uma remontagem', async () => {
     await visit()
-    for (let i = 0; i < 100; i++) { value = `p${i}`; await registry.invalidateTag('posts') }
+    for (let i = 0; i < 100; i++) {
+      value = `p${i}`
+      await registry.invalidateTag('posts')
+    }
     await registry.idle()
     expect(renders).toBe(2)
     expect(await visit()).toBe('<p>p99</p>')
@@ -69,7 +87,9 @@ describe('revalidateTag', () => {
 
   it('dado alterado DURANTE o render: monta de novo antes de entregar', async () => {
     let open!: () => void
-    gate = new Promise((r) => { open = r })
+    gate = new Promise((r) => {
+      open = r
+    })
     const pending = visit()
     await vi.waitFor(() => expect(renders).toBe(1))
     value = 'v2'
@@ -94,7 +114,8 @@ describe('revalidateTag', () => {
     await registry.invalidateTag('posts')
     await registry.idle()
     expect(log).toHaveBeenCalledOnce()
-    fail = false; value = 'v2'
+    fail = false
+    value = 'v2'
     expect(await visit()).toBe('<p>v2</p>')
     log.mockRestore()
   })
@@ -113,7 +134,8 @@ describe('revalidateTag', () => {
 describe('revalidatePath', () => {
   it('descarta só o endereço pedido', async () => {
     headers = {}
-    await visit('/blog/ol%C3%A1'); await visit('/sobre')
+    await visit('/blog/ol%C3%A1')
+    await visit('/sobre')
     value = 'v2'
     await registry.invalidatePath('/blog/olá/')
     await registry.idle()
@@ -137,9 +159,13 @@ describe('prazo e pedidos simultâneos', () => {
       headers = {}
       await visit('/sobre')
       vi.setSystemTime(Date.now() + 24 * 3600_000)
-      await visit('/blog'); expect(renders).toBe(2)
-      await visit('/sobre'); expect(renders).toBe(3)
-    } finally { vi.useRealTimers() }
+      await visit('/blog')
+      expect(renders).toBe(2)
+      await visit('/sobre')
+      expect(renders).toBe(3)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('20 visitas juntas sem cópia guardada fazem um render', async () => {

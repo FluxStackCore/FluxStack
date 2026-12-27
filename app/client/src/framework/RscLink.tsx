@@ -31,7 +31,9 @@ export function RscLink({
   const hover = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(hover.current), [])
 
-  const early = () => { if (prefetch && !external) fetchAhead(href) }
+  const early = () => {
+    if (prefetch && !external) fetchAhead(href)
+  }
 
   function onClick(e: MouseEvent<HTMLAnchorElement>) {
     if (external) return // deixa o browser tratar (ex: /swagger, target _blank)
@@ -47,7 +49,9 @@ export function RscLink({
       href={href}
       className={className}
       onClick={onClick}
-      onMouseEnter={() => { hover.current = setTimeout(early, HOVER_MS) }}
+      onMouseEnter={() => {
+        hover.current = setTimeout(early, HOVER_MS)
+      }}
       onMouseLeave={() => clearTimeout(hover.current)}
       onFocus={early}
       onTouchStart={early}

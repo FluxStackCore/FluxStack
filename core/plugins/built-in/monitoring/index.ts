@@ -3,9 +3,9 @@
  * Provides performance monitoring, metrics collection, and system monitoring
  */
 
-import type { FluxStack, PluginContext, RequestContext, ResponseContext, ErrorContext } from "@core/plugins/types"
-import { isElysiaApp } from "@core/plugins/host-app"
-import { MetricsCollector } from "@core/utils/monitoring"
+import type { FluxStack, PluginContext, RequestContext, ResponseContext, ErrorContext } from '@core/plugins/types'
+import { isElysiaApp } from '@core/plugins/host-app'
+import { MetricsCollector } from '@core/utils/monitoring'
 import { appConfig, monitoringConfig } from '@config'
 import * as os from 'os'
 import * as fs from 'fs'
@@ -111,27 +111,33 @@ const DEFAULTS = {
   retentionPeriod: monitoringConfig.metrics.retentionPeriod,
   exporters: [
     {
-      type: "console" as "console" | "prometheus" | "json" | "file",
+      type: 'console' as 'console' | 'prometheus' | 'json' | 'file',
       interval: 30000,
-      enabled: monitoringConfig.metrics.exportToConsole
+      enabled: monitoringConfig.metrics.exportToConsole,
     },
     {
-      type: "prometheus" as "console" | "prometheus" | "json" | "file",
-      endpoint: "/metrics",
+      type: 'prometheus' as 'console' | 'prometheus' | 'json' | 'file',
+      endpoint: '/metrics',
       enabled: true,
-      format: "text" as const
-    }
+      format: 'text' as const,
+    },
   ] as MetricsExporter[],
   thresholds: {
     responseTime: 1000, // ms
     errorRate: 0.05, // 5%
     memoryUsage: 0.8, // 80%
-    cpuUsage: 0.8 // 80%
+    cpuUsage: 0.8, // 80%
   },
-  alerts: [] as AlertThreshold[]
+  alerts: [] as AlertThreshold[],
 }
 
-type MonitoringOptions = { [K in keyof typeof DEFAULTS]: typeof DEFAULTS[K] extends number ? number : typeof DEFAULTS[K] extends boolean ? boolean : typeof DEFAULTS[K] }
+type MonitoringOptions = {
+  [K in keyof typeof DEFAULTS]: (typeof DEFAULTS)[K] extends number
+    ? number
+    : (typeof DEFAULTS)[K] extends boolean
+      ? boolean
+      : (typeof DEFAULTS)[K]
+}
 
 /** Listas substituem; `thresholds` mescla campo a campo; o resto substitui quando definido. */
 function mergeMonitoringOptions(base: MonitoringOptions, overrides: Partial<MonitoringOptions>): MonitoringOptions {
@@ -150,7 +156,8 @@ function mergeMonitoringOptions(base: MonitoringOptions, overrides: Partial<Moni
 
 function resolveMonitoringOptions(source: MonitoringResponseContext | MonitoringPluginContext): MonitoringOptions {
   if ('monitoringConfig' in source && source.monitoringConfig) return source.monitoringConfig
-  if ('context' in source && (source as MonitoringResponseContext).context?.monitoringConfig) return (source as MonitoringResponseContext).context!.monitoringConfig!
+  if ('context' in source && (source as MonitoringResponseContext).context?.monitoringConfig)
+    return (source as MonitoringResponseContext).context!.monitoringConfig!
   return DEFAULTS
 }
 
@@ -189,29 +196,31 @@ const monitoringPluginConfigSchema = {
     customMetrics: { type: 'boolean' },
     collectInterval: { type: 'number' },
     retentionPeriod: { type: 'number' },
-    exporters: { type: 'array' }
-  }
+    exporters: { type: 'array' },
+  },
 }
 
 export const monitoringPlugin: Plugin = {
-  name: "monitoring",
-  version: "1.0.0",
-  description: "Performance monitoring plugin with metrics collection and system monitoring",
-  author: "FluxStack Team",
+  name: 'monitoring',
+  version: '1.0.0',
+  description: 'Performance monitoring plugin with metrics collection and system monitoring',
+  author: 'FluxStack Team',
   priority: 900, // Should run early to capture all metrics
-  category: "monitoring",
-  tags: ["monitoring", "metrics", "performance", "observability"],
+  category: 'monitoring',
+  tags: ['monitoring', 'metrics', 'performance', 'observability'],
   dependencies: [],
   configSchema: monitoringPluginConfigSchema,
   defaultConfig: DEFAULTS,
 
   setup: async (context: PluginContext) => {
     const monCtx = context as MonitoringPluginContext
-    const runtimeOverrides = normalizeRuntimeMonitoringConfig(monCtx.config?.monitoring as Record<string, unknown> | undefined)
+    const runtimeOverrides = normalizeRuntimeMonitoringConfig(
+      monCtx.config?.monitoring as Record<string, unknown> | undefined,
+    )
     const pluginOverrides = monCtx.config?.plugins?.config?.monitoring as Partial<MonitoringOptions> | undefined
     const resolvedConfig = mergeMonitoringOptions(
       mergeMonitoringOptions(DEFAULTS, runtimeOverrides),
-      pluginOverrides || {}
+      pluginOverrides || {},
     )
 
     if (!resolvedConfig.enabled) {
@@ -224,13 +233,13 @@ export const monitoringPlugin: Plugin = {
       systemMetrics: resolvedConfig.systemMetrics,
       customMetrics: resolvedConfig.customMetrics,
       exporters: resolvedConfig.exporters.length,
-      alerts: resolvedConfig.alerts.length
+      alerts: resolvedConfig.alerts.length,
     })
 
     const metricsRegistry: MetricsRegistry = {
       counters: new Map(),
       gauges: new Map(),
-      histograms: new Map()
+      histograms: new Map(),
     }
 
     const metricsCollector = new MetricsCollector()
@@ -264,14 +273,14 @@ export const monitoringPlugin: Plugin = {
       context.logger.info('Monitoring plugin: Server monitoring started', {
         pid: process.pid,
         nodeVersion: process.version,
-        platform: process.platform
+        platform: process.platform,
       })
 
       // Record server start metric
       const metricsRegistry = (context as MonitoringPluginContext).metricsRegistry
       if (metricsRegistry) {
         recordCounter(metricsRegistry, 'server_starts_total', 1, {
-          version: (appConfig.version as string) ?? '1.0.0'
+          version: (appConfig.version as string) ?? '1.0.0',
         })
       }
     }
@@ -292,7 +301,7 @@ export const monitoringPlugin: Plugin = {
       // Cleanup intervals
       const intervals = monCtx.monitoringIntervals
       if (intervals) {
-        intervals.forEach(interval => clearInterval(interval))
+        intervals.forEach((interval) => clearInterval(interval))
       }
     }
   },
@@ -312,7 +321,7 @@ export const monitoringPlugin: Plugin = {
     // Record request metrics
     recordCounter(metricsRegistry, 'http_requests_total', 1, {
       method: requestContext.method,
-      path: requestContext.path
+      path: requestContext.path,
     })
 
     // Record request size if available
@@ -320,7 +329,7 @@ export const monitoringPlugin: Plugin = {
     if (contentLength) {
       const size = parseInt(contentLength, 10)
       recordHistogram(metricsRegistry, 'http_request_size_bytes', size, {
-        method: requestContext.method
+        method: requestContext.method,
       })
     }
 
@@ -344,21 +353,21 @@ export const monitoringPlugin: Plugin = {
     recordHistogram(metricsRegistry, 'http_request_duration_ms', duration, {
       method: responseContext.method,
       path: responseContext.path,
-      status_code: responseContext.statusCode.toString()
+      status_code: responseContext.statusCode.toString(),
     })
 
     // Record response size
     if (responseContext.size) {
       recordHistogram(metricsRegistry, 'http_response_size_bytes', responseContext.size, {
         method: responseContext.method,
-        status_code: responseContext.statusCode.toString()
+        status_code: responseContext.statusCode.toString(),
       })
     }
 
     // Record status code
     recordCounter(metricsRegistry, 'http_responses_total', 1, {
       method: responseContext.method,
-      status_code: responseContext.statusCode.toString()
+      status_code: responseContext.statusCode.toString(),
     })
 
     // Record in collector
@@ -368,7 +377,7 @@ export const monitoringPlugin: Plugin = {
       responseContext.statusCode,
       duration,
       parseInt(responseContext.headers['content-length'] || '0', 10) || undefined,
-      responseContext.size
+      responseContext.size,
     )
 
     const options = resolveMonitoringOptions(monResCtx)
@@ -378,7 +387,7 @@ export const monitoringPlugin: Plugin = {
         method: responseContext.method,
         path: responseContext.path,
         duration,
-        threshold: options.thresholds.responseTime
+        threshold: options.thresholds.responseTime,
       })
     }
   },
@@ -393,22 +402,17 @@ export const monitoringPlugin: Plugin = {
     recordCounter(metricsRegistry, 'http_errors_total', 1, {
       method: errorContext.method,
       path: errorContext.path,
-      error_type: errorContext.error.name
+      error_type: errorContext.error.name,
     })
 
     // Record error duration
     recordHistogram(metricsRegistry, 'http_error_duration_ms', errorContext.duration, {
       method: errorContext.method,
-      error_type: errorContext.error.name
+      error_type: errorContext.error.name,
     })
 
     // Record in collector (treat as 500 error)
-    metricsCollector.recordHttpRequest(
-      errorContext.method,
-      errorContext.path,
-      500,
-      errorContext.duration
-    )
+    metricsCollector.recordHttpRequest(errorContext.method, errorContext.path, 500, errorContext.duration)
 
     // Increment error counter in collector
     const errorCounter = metricsCollector.getAllMetrics().get('http_errors_total')
@@ -416,10 +420,10 @@ export const monitoringPlugin: Plugin = {
       errorCounter.inc(1, {
         method: errorContext.method,
         path: errorContext.path,
-        error_type: errorContext.error.name
+        error_type: errorContext.error.name,
       })
     }
-  }
+  },
 }
 
 // Helper functions
@@ -445,9 +449,21 @@ function initializeHttpMetrics(registry: MetricsRegistry, collector: MetricsColl
   collector.createCounter('http_requests_total', 'Total number of HTTP requests')
   collector.createCounter('http_responses_total', 'Total number of HTTP responses')
   collector.createCounter('http_errors_total', 'Total number of HTTP errors')
-  collector.createHistogram('http_request_duration_seconds', 'HTTP request duration in seconds', [0.1, 0.5, 1, 2.5, 5, 10])
-  collector.createHistogram('http_request_size_bytes', 'HTTP request size in bytes', [100, 1000, 10000, 100000, 1000000])
-  collector.createHistogram('http_response_size_bytes', 'HTTP response size in bytes', [100, 1000, 10000, 100000, 1000000])
+  collector.createHistogram(
+    'http_request_duration_seconds',
+    'HTTP request duration in seconds',
+    [0.1, 0.5, 1, 2.5, 5, 10],
+  )
+  collector.createHistogram(
+    'http_request_size_bytes',
+    'HTTP request size in bytes',
+    [100, 1000, 10000, 100000, 1000000],
+  )
+  collector.createHistogram(
+    'http_response_size_bytes',
+    'HTTP response size in bytes',
+    [100, 1000, 10000, 100000, 1000000],
+  )
 }
 
 function startSystemMetricsCollection(context: PluginContext, collector: MetricsCollector, options: MonitoringOptions) {
@@ -464,7 +480,7 @@ function startSystemMetricsCollection(context: PluginContext, collector: Metrics
   collector.createGauge('process_uptime_seconds', 'Process uptime in seconds')
   collector.createGauge('process_pid', 'Process ID')
   collector.createGauge('nodejs_version_info', 'Node.js version info')
-  
+
   if (process.platform !== 'win32') {
     collector.createGauge('system_load_average_1m', 'System load average over 1 minute')
     collector.createGauge('system_load_average_5m', 'System load average over 5 minutes')
@@ -517,7 +533,6 @@ function startSystemMetricsCollection(context: PluginContext, collector: Metrics
         const lag = Number(process.hrtime.bigint() - start) / 1e6 // Convert to milliseconds
         recordGauge(metricsRegistry, 'nodejs_eventloop_lag_seconds', lag / 1000)
       })
-
     } catch (error) {
       context.logger.error('Error collecting system metrics', { error })
     }
@@ -532,12 +547,17 @@ function startSystemMetricsCollection(context: PluginContext, collector: Metrics
   ;(context as MonitoringPluginContext).monitoringIntervals = intervals
 }
 
-function setupMetricsEndpoint(context: PluginContext, _registry: MetricsRegistry, collector: MetricsCollector, options: MonitoringOptions) {
+function setupMetricsEndpoint(
+  context: PluginContext,
+  _registry: MetricsRegistry,
+  collector: MetricsCollector,
+  options: MonitoringOptions,
+) {
   const prometheusExporter = options.exporters.find((e) => e.type === 'prometheus' && e.enabled)
   if (!prometheusExporter) return
 
   const endpoint = prometheusExporter.endpoint || '/metrics'
-  
+
   // Add metrics endpoint to the app
   const app = context.app
   if (isElysiaApp(app)) {
@@ -545,16 +565,21 @@ function setupMetricsEndpoint(context: PluginContext, _registry: MetricsRegistry
       const prometheusData = collector.exportPrometheus()
       return new Response(prometheusData, {
         headers: {
-          'Content-Type': 'text/plain; version=0.0.4; charset=utf-8'
-        }
+          'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
+        },
       })
     })
-    
+
     context.logger.info(`Metrics endpoint available at ${endpoint}`)
   }
 }
 
-function startMetricsExporters(context: PluginContext, registry: MetricsRegistry, collector: MetricsCollector, options: MonitoringOptions) {
+function startMetricsExporters(
+  context: PluginContext,
+  registry: MetricsRegistry,
+  collector: MetricsCollector,
+  options: MonitoringOptions,
+) {
   const intervals: NodeJS.Timeout[] = (context as MonitoringPluginContext).monitoringIntervals || []
 
   for (const exporterConfig of options.exporters) {
@@ -603,32 +628,33 @@ function setupAlertMonitoring(context: PluginContext, registry: MetricsRegistry,
       try {
         const metricValue = getMetricValue(registry, alert.metric)
         if (metricValue !== null && evaluateThreshold(metricValue, alert.operator, alert.value)) {
-          const message = alert.message || `Alert: ${alert.metric} ${alert.operator} ${alert.value} (current: ${metricValue})`
-          
+          const message =
+            alert.message || `Alert: ${alert.metric} ${alert.operator} ${alert.value} (current: ${metricValue})`
+
           switch (alert.severity) {
             case 'critical':
             case 'error':
-              context.logger.error(message, { 
-                metric: alert.metric, 
-                value: metricValue, 
+              context.logger.error(message, {
+                metric: alert.metric,
+                value: metricValue,
                 threshold: alert.value,
-                severity: alert.severity
+                severity: alert.severity,
               })
               break
             case 'warning':
-              context.logger.warn(message, { 
-                metric: alert.metric, 
-                value: metricValue, 
+              context.logger.warn(message, {
+                metric: alert.metric,
+                value: metricValue,
                 threshold: alert.value,
-                severity: alert.severity
+                severity: alert.severity,
               })
               break
             default:
-              context.logger.info(message, { 
-                metric: alert.metric, 
-                value: metricValue, 
+              context.logger.info(message, {
+                metric: alert.metric,
+                value: metricValue,
                 threshold: alert.value,
-                severity: alert.severity
+                severity: alert.severity,
               })
               break
           }
@@ -684,7 +710,7 @@ function setupMetricsCleanup(context: PluginContext, registry: MetricsRegistry, 
 function recordCounter(registry: MetricsRegistry, name: string, value: number, labels?: Record<string, string>) {
   const key = createMetricKey(name, labels)
   const existing = registry.counters.get(key)
-  
+
   registry.counters.set(key, {
     type: 'counter',
     name,
@@ -697,13 +723,13 @@ function recordCounter(registry: MetricsRegistry, name: string, value: number, l
         metric.value += incValue
         metric.timestamp = Date.now()
       }
-    }
+    },
   })
 }
 
 function recordGauge(registry: MetricsRegistry, name: string, value: number, labels?: Record<string, string>) {
   const key = createMetricKey(name, labels)
-  
+
   registry.gauges.set(key, {
     type: 'gauge',
     name,
@@ -730,7 +756,7 @@ function recordGauge(registry: MetricsRegistry, name: string, value: number, lab
         metric.value -= decValue
         metric.timestamp = Date.now()
       }
-    }
+    },
   })
 }
 
@@ -762,7 +788,7 @@ function recordHistogram(registry: MetricsRegistry, name: string, value: number,
           metric.values.push(observeValue)
           metric.timestamp = Date.now()
         }
-      }
+      },
     })
   }
 }
@@ -771,12 +797,12 @@ function createMetricKey(name: string, labels?: Record<string, string>): string 
   if (!labels || Object.keys(labels).length === 0) {
     return name
   }
-  
+
   const labelString = Object.entries(labels)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([key, value]) => `${key}="${value}"`)
     .join(',')
-  
+
   return `${name}{${labelString}}`
 }
 
@@ -800,22 +826,33 @@ function getMetricValue(registry: MetricsRegistry, metricName: string): number |
 
 function evaluateThreshold(value: number, operator: string, threshold: number): boolean {
   switch (operator) {
-    case '>': return value > threshold
-    case '<': return value < threshold
-    case '>=': return value >= threshold
-    case '<=': return value <= threshold
-    case '==': return value === threshold
-    case '!=': return value !== threshold
-    default: return false
+    case '>':
+      return value > threshold
+    case '<':
+      return value < threshold
+    case '>=':
+      return value >= threshold
+    case '<=':
+      return value <= threshold
+    case '==':
+      return value === threshold
+    case '!=':
+      return value !== threshold
+    default:
+      return false
   }
 }
 
 // Enhanced Exporters
-function exportToConsole(registry: MetricsRegistry, collector: MetricsCollector, logger: { info: (message: string, meta?: unknown) => void }) {
+function exportToConsole(
+  registry: MetricsRegistry,
+  collector: MetricsCollector,
+  logger: { info: (message: string, meta?: unknown) => void },
+) {
   const metrics = {
     counters: Array.from(registry.counters.values()),
     gauges: Array.from(registry.gauges.values()),
-    histograms: Array.from(registry.histograms.values())
+    histograms: Array.from(registry.histograms.values()),
   }
 
   const systemMetrics = collector.getSystemMetrics()
@@ -828,22 +865,27 @@ function exportToConsole(registry: MetricsRegistry, collector: MetricsCollector,
     histograms: metrics.histograms.length,
     system: systemMetrics,
     http: httpMetrics,
-    metrics
+    metrics,
   })
 }
 
-function exportToPrometheus(_registry: MetricsRegistry, collector: MetricsCollector, config: MetricsExporter, logger: { debug: (message: string, meta?: unknown) => void; error: (message: string, meta?: unknown) => void }) {
+function exportToPrometheus(
+  _registry: MetricsRegistry,
+  collector: MetricsCollector,
+  config: MetricsExporter,
+  logger: { debug: (message: string, meta?: unknown) => void; error: (message: string, meta?: unknown) => void },
+) {
   const prometheusData = collector.exportPrometheus()
-  
+
   if (config.endpoint && config.endpoint !== '/metrics') {
     // POST to Prometheus pushgateway
     fetch(config.endpoint, {
       method: 'POST',
       headers: {
-        'Content-Type': 'text/plain; version=0.0.4; charset=utf-8'
+        'Content-Type': 'text/plain; version=0.0.4; charset=utf-8',
       },
-      body: prometheusData
-    }).catch(error => {
+      body: prometheusData,
+    }).catch((error) => {
       logger.error('Failed to push metrics to Prometheus', { error, endpoint: config.endpoint })
     })
   } else {
@@ -851,25 +893,30 @@ function exportToPrometheus(_registry: MetricsRegistry, collector: MetricsCollec
   }
 }
 
-function exportToJson(registry: MetricsRegistry, collector: MetricsCollector, config: MetricsExporter, logger: { info: (message: string, meta?: unknown) => void; error: (message: string, meta?: unknown) => void }) {
+function exportToJson(
+  registry: MetricsRegistry,
+  collector: MetricsCollector,
+  config: MetricsExporter,
+  logger: { info: (message: string, meta?: unknown) => void; error: (message: string, meta?: unknown) => void },
+) {
   const data = {
     timestamp: new Date().toISOString(),
     system: collector.getSystemMetrics(),
     http: collector.getHttpMetrics(),
     counters: Object.fromEntries(registry.counters.entries()),
     gauges: Object.fromEntries(registry.gauges.entries()),
-    histograms: Object.fromEntries(registry.histograms.entries())
+    histograms: Object.fromEntries(registry.histograms.entries()),
   }
-  
+
   if (config.endpoint) {
     // POST to JSON endpoint
     fetch(config.endpoint, {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
       },
-      body: JSON.stringify(data)
-    }).catch(error => {
+      body: JSON.stringify(data),
+    }).catch((error) => {
       logger.error('Failed to export metrics to JSON endpoint', { error, endpoint: config.endpoint })
     })
   } else {
@@ -877,7 +924,16 @@ function exportToJson(registry: MetricsRegistry, collector: MetricsCollector, co
   }
 }
 
-function exportToFile(registry: MetricsRegistry, collector: MetricsCollector, config: MetricsExporter, logger: { debug: (message: string, meta?: unknown) => void; warn: (message: string, meta?: unknown) => void; error: (message: string, meta?: unknown) => void }) {
+function exportToFile(
+  registry: MetricsRegistry,
+  collector: MetricsCollector,
+  config: MetricsExporter,
+  logger: {
+    debug: (message: string, meta?: unknown) => void
+    warn: (message: string, meta?: unknown) => void
+    error: (message: string, meta?: unknown) => void
+  },
+) {
   if (!config.filePath) {
     logger.warn('File exporter configured but no filePath specified')
     return
@@ -889,12 +945,10 @@ function exportToFile(registry: MetricsRegistry, collector: MetricsCollector, co
     http: collector.getHttpMetrics(),
     counters: Object.fromEntries(registry.counters.entries()),
     gauges: Object.fromEntries(registry.gauges.entries()),
-    histograms: Object.fromEntries(registry.histograms.entries())
+    histograms: Object.fromEntries(registry.histograms.entries()),
   }
 
-  const content = config.format === 'json' 
-    ? JSON.stringify(data, null, 2)
-    : collector.exportPrometheus()
+  const content = config.format === 'json' ? JSON.stringify(data, null, 2) : collector.exportPrometheus()
 
   try {
     // Ensure directory exists
@@ -915,11 +969,11 @@ export function formatPrometheusLabels(labels?: Record<string, string>): string 
   if (!labels || Object.keys(labels).length === 0) {
     return ''
   }
-  
+
   const labelPairs = Object.entries(labels)
     .map(([key, value]) => `${key}="${value}"`)
     .join(',')
-  
+
   return `{${labelPairs}}`
 }
 

@@ -16,7 +16,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     username: '',
     count: 0,
     lastUpdatedBy: null as string | null,
-    onlineCount: 0
+    onlineCount: 0,
   }
 
   private counterUnsub: (() => void) | null = null
@@ -25,7 +25,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
   constructor(
     initialState: Partial<typeof LiveSharedCounter.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
@@ -37,14 +37,14 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     this.setState({
       count: room.state.count,
       lastUpdatedBy: room.state.lastUpdatedBy,
-      onlineCount: room.state.onlineCount
+      onlineCount: room.state.onlineCount,
     })
 
     // Listen for updates from other users
     this.counterUnsub = room.on('counter:updated', (data) => {
       this.setState({
         count: data.count,
-        lastUpdatedBy: data.updatedBy
+        lastUpdatedBy: data.updatedBy,
       })
     })
 

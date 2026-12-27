@@ -4,7 +4,7 @@
 
 ### The Full-Stack TypeScript Framework for Real-Time Apps
 
-*Build modern web apps with Bun, Elysia, React, and Eden Treaty*
+_Build modern web apps with Bun, Elysia, React, and Eden Treaty_
 
 [![npm version](https://badge.fury.io/js/create-fluxstack.svg)](https://www.npmjs.com/package/create-fluxstack)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
@@ -25,6 +25,7 @@
 <td width="50%">
 
 ### 🚀 **Blazing Fast**
+
 - **Bun Runtime** - 3x faster than Node.js
 - **Elysia.js** - High-performance backend
 - **Vite 7** - Lightning-fast HMR
@@ -33,6 +34,7 @@
 <td width="50%">
 
 ### 🔒 **Type-Safe Everything**
+
 - **Eden Treaty** - Automatic type inference
 - **End-to-End Types** - Backend to frontend
 - **Zero Manual DTOs** - Types flow naturally
@@ -43,6 +45,7 @@
 <td width="50%">
 
 ### ⚡ **Live Components**
+
 - **WebSocket Sync** - Real-time state synchronization
 - **Reactive Proxy** - `this.state.count++` auto-syncs
 - **Room System** - Multi-room real-time communication
@@ -52,6 +55,7 @@
 <td width="50%">
 
 ### 🎯 **Production Ready**
+
 - **Docker Multi-Stage** - Optimized containers
 - **Declarative Config** - Laravel-inspired config system
 - **Plugin Security** - Whitelist-based NPM plugin safety
@@ -73,11 +77,11 @@ bun run dev
 
 **That's it!** Your full-stack app is running:
 
-| Service | URL |
-|---------|-----|
-| 🌐 **Frontend** | http://localhost:3000 |
-| ⚙️ **Backend API** | http://localhost:3000/api |
-| 📚 **Swagger Docs** | http://localhost:3000/swagger |
+| Service             | URL                              |
+| ------------------- | -------------------------------- |
+| 🌐 **Frontend**     | http://localhost:3000            |
+| ⚙️ **Backend API**  | http://localhost:3000/api        |
+| 📚 **Swagger Docs** | http://localhost:3000/swagger    |
 | 🩺 **Health Check** | http://localhost:3000/api/health |
 
 ### Alternative Installation
@@ -289,27 +293,20 @@ import { LiveCounter } from '@server/live/LiveCounter'
 export function CounterDemo() {
   const counter = Live.use(LiveCounter, {
     room: 'global-counter',
-    initialState: LiveCounter.defaultState
+    initialState: LiveCounter.defaultState,
   })
 
   return (
     <div>
       <span>{counter.$state.count}</span>
 
-      <button
-        onClick={() => counter.increment()}
-        disabled={counter.$loading}
-      >
+      <button onClick={() => counter.increment()} disabled={counter.$loading}>
         +
       </button>
 
-      <button onClick={() => counter.decrement()}>
-        -
-      </button>
+      <button onClick={() => counter.decrement()}>-</button>
 
-      <span>
-        {counter.$connected ? '🟢' : '🔴'}
-      </span>
+      <span>{counter.$connected ? '🟢' : '🔴'}</span>
     </div>
   )
 }
@@ -369,7 +366,7 @@ export class ChatRoom extends LiveComponent<State> {
 
     this.$room(payload.roomId).on('message:new', (msg) => {
       this.setState({
-        messages: [...this.state.messages, msg]
+        messages: [...this.state.messages, msg],
       })
     })
 
@@ -379,7 +376,7 @@ export class ChatRoom extends LiveComponent<State> {
   async sendMessage(payload: { text: string }) {
     const message = { id: Date.now(), text: payload.text }
     this.setState({
-      messages: [...this.state.messages, message]
+      messages: [...this.state.messages, message],
     })
     this.$room('chat').emit('message:new', message)
     return { success: true }
@@ -435,12 +432,12 @@ export class AdminPanel extends LiveComponent<State> {
   // Component requires admin role
   static auth = {
     required: true,
-    roles: ['admin']
+    roles: ['admin'],
   }
 
   // Per-action permissions
   static actionAuth = {
-    deleteUser: { permissions: ['users.delete'] }
+    deleteUser: { permissions: ['users.delete'] },
   }
 
   async deleteUser(payload: { userId: string }) {
@@ -467,11 +464,7 @@ function LoginButton() {
     // Components auto re-mount with new auth!
   }
 
-  return (
-    <button onClick={handleLogin}>
-      {authenticated ? 'Logged in' : 'Login'}
-    </button>
-  )
+  return <button onClick={handleLogin}>{authenticated ? 'Logged in' : 'Login'}</button>
 }
 ```
 
@@ -497,21 +490,22 @@ Components that fail with `AUTH_DENIED` automatically retry when authentication 
 // app/server/routes/users.routes.ts
 import { Elysia, t } from 'elysia'
 
-export const userRoutes = new Elysia({ prefix: '/users' })
-  .post('/', ({ body }) => createUser(body), {
-    body: t.Object({
-      name: t.String(),
-      email: t.String({ format: 'email' })
-    }),
-    response: t.Object({
-      success: t.Boolean(),
-      user: t.Optional(t.Object({
+export const userRoutes = new Elysia({ prefix: '/users' }).post('/', ({ body }) => createUser(body), {
+  body: t.Object({
+    name: t.String(),
+    email: t.String({ format: 'email' }),
+  }),
+  response: t.Object({
+    success: t.Boolean(),
+    user: t.Optional(
+      t.Object({
         id: t.Number(),
         name: t.String(),
-        email: t.String()
-      }))
-    })
-  })
+        email: t.String(),
+      }),
+    ),
+  }),
+})
 ```
 
 </td>
@@ -525,13 +519,13 @@ import { api } from '@client/src/lib/eden-api'
 
 // TypeScript knows all types automatically!
 const { data, error } = await api.users.post({
-  name: 'Ada Lovelace',       // ✅ string
-  email: 'ada@example.com'    // ✅ string (email)
+  name: 'Ada Lovelace', // ✅ string
+  email: 'ada@example.com', // ✅ string (email)
 })
 
 if (data?.user) {
-  console.log(data.user.name)  // ✅ string
-  console.log(data.user.id)    // ✅ number
+  console.log(data.user.name) // ✅ string
+  console.log(data.user.id) // ✅ number
 }
 ```
 
@@ -540,6 +534,7 @@ if (data?.user) {
 </table>
 
 **Benefits:**
+
 - ✅ **Zero Manual Types** — Types flow automatically from backend to frontend
 - ✅ **Full Autocomplete** — IntelliSense in your IDE
 - ✅ **Refactor Friendly** — Change backend schema, frontend updates automatically
@@ -573,11 +568,11 @@ All environment variables are validated at boot time. See [`.env.example`](.env.
 
 Three-layer plugin architecture with security-first design:
 
-| Layer | Location | Registration | Trusted |
-|-------|----------|--------------|---------|
-| 🔒 **Built-in** | `core/plugins/` | Manual `.use()` | ✅ Yes |
-| 📁 **Project** | `plugins/` | Manual `.use()` | ✅ Yes |
-| 📦 **NPM** | `node_modules/` | Manual `.use()` | 🔒 Whitelist required |
+| Layer           | Location        | Registration    | Trusted               |
+| --------------- | --------------- | --------------- | --------------------- |
+| 🔒 **Built-in** | `core/plugins/` | Manual `.use()` | ✅ Yes                |
+| 📁 **Project**  | `plugins/`      | Manual `.use()` | ✅ Yes                |
+| 📦 **NPM**      | `node_modules/` | Manual `.use()` | 🔒 Whitelist required |
 
 There is no auto-discovery: every plugin is imported and registered with `.use()` in `app/server/index.ts`. NPM plugins are **blocked by default** (`PLUGINS_ALLOWED` whitelist). To add one safely:
 
@@ -649,11 +644,13 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
 
 - **File-based routing** — every lowercase file in `app/client/src/pages/` is a route: `index.tsx` → `/`, `blog/index.tsx` → `/blog`, `blog/[slug].tsx` → `/blog/:slug`, `docs/[...rest].tsx` → `/docs/*`. The page receives `{ params }`. Optional exports: `title`, `nav` (`false` or a label). PascalCase files are helpers, not routes. Unknown paths render the NotFound page with HTTP **404**.
 - **Page cache** — public GET pages are cached server-side (production only) and served with `Cache-Control: public, s-maxage=…`. Override per page:
+
   ```tsx
   export const cache = false                 // never cache this route
   export const cache = { revalidate: 120 }   // custom TTL (seconds)
   export const cache = { tags: ['posts'] }   // kept until invalidated
   ```
+
   After changing the data on the server, call `await revalidateTag('posts')` or `await revalidatePath('/blog')` (from `@server/cache`): the stored copy is dropped and rebuilt right away, so the next visitor gets the new page. Tagged pages never expire on their own, so invalidate them in every place that changes the data. A CDN in front may keep its own copy for up to `RSC_CACHE_TTL` seconds, and the memory driver only covers the current process.
 
   Data can be cached with the same tags: `export const getPost = cached(fn, { key: 'post', tags: (slug) => [`post:${slug}`] })` (from `@server/cache`). Pages that read it are invalidated with it. See `LLMD/resources/page-cache.md`.
@@ -670,16 +667,16 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
 
 Default routes included in the demo app (file-based, from `app/client/src/pages/`):
 
-| Route | Page |
-|-------|------|
-| `/` | Home |
-| `/counter` | Live Counter |
-| `/form` | Live Form |
+| Route             | Page                       |
+| ----------------- | -------------------------- |
+| `/`               | Home                       |
+| `/counter`        | Live Counter               |
+| `/form`           | Live Form                  |
 | `/shared-counter` | Shared Counter (Live Room) |
-| `/room-chat` | Room Chat |
-| `/ping-pong` | Ping Pong |
-| `/auth` | Auth Demo |
-| `/blog` | Blog (page cache demo) |
+| `/room-chat`      | Room Chat                  |
+| `/ping-pong`      | Ping Pong                  |
+| `/auth`           | Auth Demo                  |
+| `/blog`           | Blog (page cache demo)     |
 
 ---
 
@@ -694,21 +691,21 @@ cp .env.example .env
 <details>
 <summary><b>Key variables</b></summary>
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `PORT` | `3000` | Backend server port |
-| `HOST` | `localhost` | Server host |
-| `FRONTEND_PORT` | `5173` | Vite dev server port |
-| `NODE_ENV` | `development` | Environment |
-| `LOG_LEVEL` | `info` | Logging level |
-| `CORS_ORIGINS` | `localhost:3000,localhost:5173` | Allowed CORS origins |
-| `SWAGGER_ENABLED` | `true` | Enable Swagger UI |
-| `SWAGGER_PATH` | `/swagger` | Swagger UI path |
-| `RSC_ENABLED` | `true` | RSC/SSR pages; `false` = SPA |
-| `RSC_PRERENDER` | `true` | Render pages during `bun run build` |
-| `JWT_SECRET` / `APP_SESSION_SECRET` | `change-me` / empty | **Required in production** — boot fails with defaults |
-| `TRUST_PROXY` | `false` | Read `X-Forwarded-For` only behind a trusted proxy |
-| `DEV_AUTH_ENABLED` | `true` | Demo Live auth tokens (never registered in production) |
+| Variable                            | Default                         | Description                                            |
+| ----------------------------------- | ------------------------------- | ------------------------------------------------------ |
+| `PORT`                              | `3000`                          | Backend server port                                    |
+| `HOST`                              | `localhost`                     | Server host                                            |
+| `FRONTEND_PORT`                     | `5173`                          | Vite dev server port                                   |
+| `NODE_ENV`                          | `development`                   | Environment                                            |
+| `LOG_LEVEL`                         | `info`                          | Logging level                                          |
+| `CORS_ORIGINS`                      | `localhost:3000,localhost:5173` | Allowed CORS origins                                   |
+| `SWAGGER_ENABLED`                   | `true`                          | Enable Swagger UI                                      |
+| `SWAGGER_PATH`                      | `/swagger`                      | Swagger UI path                                        |
+| `RSC_ENABLED`                       | `true`                          | RSC/SSR pages; `false` = SPA                           |
+| `RSC_PRERENDER`                     | `true`                          | Render pages during `bun run build`                    |
+| `JWT_SECRET` / `APP_SESSION_SECRET` | `change-me` / empty             | **Required in production** — boot fails with defaults  |
+| `TRUST_PROXY`                       | `false`                         | Read `X-Forwarded-For` only behind a trusted proxy     |
+| `DEV_AUTH_ENABLED`                  | `true`                          | Demo Live auth tokens (never registered in production) |
 
 See [`.env.example`](.env.example) for the full list.
 
@@ -792,6 +789,7 @@ The Dockerfile uses a multi-stage build with `oven/bun:1.2-alpine` and runs as a
 <td width="50%">
 
 ### 📦 System Requirements
+
 - **Bun** >= 1.2.0 (required runtime)
 - **Git** (for version control)
 - Linux, macOS, or Windows
@@ -802,11 +800,13 @@ The Dockerfile uses a multi-stage build with `oven/bun:1.2-alpine` and runs as a
 ### 📥 Install Bun
 
 **macOS / Linux:**
+
 ```bash
 curl -fsSL https://bun.sh/install | bash
 ```
 
 **Windows:**
+
 ```powershell
 powershell -c "irm bun.sh/install.ps1 | iex"
 ```
@@ -826,6 +826,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 <td width="33%">
 
 ### 📖 Documentation
+
 - [LLMD Index](./LLMD/INDEX.md) — Navigation hub
 - [Framework Lifecycle](./LLMD/core/framework-lifecycle.md)
 - [Live Components](./LLMD/resources/live-components.md)
@@ -839,6 +840,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 <td width="33%">
 
 ### 💬 Community
+
 - [GitHub Issues](https://github.com/MarcosBrendonDePaula/FluxStack/issues)
 - [Discussions](https://github.com/MarcosBrendonDePaula/FluxStack/discussions)
 - [Repository](https://github.com/MarcosBrendonDePaula/FluxStack)
@@ -847,6 +849,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 <td width="33%">
 
 ### 🔄 Upgrading
+
 ```bash
 bunx create-fluxstack@latest
 ```
@@ -879,7 +882,7 @@ Please open an [issue](https://github.com/MarcosBrendonDePaula/FluxStack/issues)
 
 **Made with ❤️ by the FluxStack Team**
 
-*Star ⭐ this repo if you find it helpful!*
+_Star ⭐ this repo if you find it helpful!_
 
 [![GitHub Repo](https://img.shields.io/badge/GitHub-FluxStack-blue?style=for-the-badge&logo=github)](https://github.com/MarcosBrendonDePaula/FluxStack)
 [![npm](https://img.shields.io/badge/npm-create--fluxstack-red?style=for-the-badge&logo=npm)](https://www.npmjs.com/package/create-fluxstack)

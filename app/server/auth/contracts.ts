@@ -196,8 +196,4 @@ export interface GuardConfig {
 }
 
 /** Factory function para criar guards customizados */
-export type GuardFactory = (
-  name: string,
-  config: GuardConfig,
-  provider: UserProvider
-) => Guard
+export type GuardFactory = (name: string, config: GuardConfig, provider: UserProvider) => Guard

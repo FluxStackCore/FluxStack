@@ -13,12 +13,18 @@ class Note extends LiveComponent<{ owner: string; text: string }> {
   static componentName = 'Note'
   static defaultState = { owner: '', text: '' }
   static publicActions = ['setValue', 'shout'] as const
-  async shout() { this.state.text = this.state.text.toUpperCase() }
+  async shout() {
+    this.state.text = this.state.text.toUpperCase()
+  }
 }
 
 let ctx: Awaited<ReturnType<typeof startLiveServer>>
 let root: Root | undefined
-beforeEach(async () => { localStorage.clear(); document.body.innerHTML = ''; ctx = await startLiveServer([Note], []) })
+beforeEach(async () => {
+  localStorage.clear()
+  document.body.innerHTML = ''
+  ctx = await startLiveServer([Note], [])
+})
 afterEach(async () => {
   act(() => root?.unmount())
   root = undefined
@@ -34,14 +40,24 @@ const useNote = (owner: string) => Live.use(Note, { initialState: { owner } })
 
 function NoteView({ owner = 'ana' }: { owner?: string }) {
   note = useNote(owner)
-  return createElement('div', null,
+  return createElement(
+    'div',
+    null,
     createElement('input', { 'aria-label': 'texto', ...note.$field('text', { debounce: 10 }) }),
     createElement('p', null, `${note.$state.owner}:${note.$state.text}`),
   )
 }
-const page = (view: ComponentType) => createElement(StrictMode, null, createElement(LiveComponentsProvider, {
-  url: 'ws://app.test/api/live/ws', transport: ctx.net.client, reconnectInterval: 20, children: createElement(view),
-}))
+const page = (view: ComponentType) =>
+  createElement(
+    StrictMode,
+    null,
+    createElement(LiveComponentsProvider, {
+      url: 'ws://app.test/api/live/ws',
+      transport: ctx.net.client,
+      reconnectInterval: 20,
+      children: createElement(view),
+    }),
+  )
 const input = () => screen.getByLabelText<HTMLInputElement>('texto')
 const mounted = () => until(() => note.$componentId, 'montar')
 
@@ -51,7 +67,9 @@ function hydrate(view: ComponentType) {
   container.innerHTML = renderToString(page(view))
   const mismatches: unknown[] = []
   const firstText = container.textContent
-  act(() => { root = hydrateRoot(container, page(view), { onRecoverableError: (e) => mismatches.push(e) }) })
+  act(() => {
+    root = hydrateRoot(container, page(view), { onRecoverableError: (e) => mismatches.push(e) })
+  })
   return { container, firstText, mismatches }
 }
 
@@ -76,7 +94,12 @@ it('o estado salvo só entra depois da hidratação, sem diferença', async () =
 })
 
 it('um valor que só existe no navegador entra logo após hidratar e é o que monta', async () => {
-  const useOwner = () => useSyncExternalStore(() => () => {}, () => 'bia', () => '')
+  const useOwner = () =>
+    useSyncExternalStore(
+      () => () => {},
+      () => 'bia',
+      () => '',
+    )
   const { container, firstText, mismatches } = hydrate(() => createElement(NoteView, { owner: useOwner() }))
   expect(firstText).toBe(':')
   expect(container.textContent).toBe('bia:')
@@ -101,18 +124,38 @@ it.each([
 ])('o que foi digitado antes de montar fica no campo e vai para o servidor (%s)', async (_name, wait) => {
   const open = ctx.net.client
   let accept = () => {}
-  const waiting = new Promise<void>((r) => { accept = r })
+  const waiting = new Promise<void>((r) => {
+    accept = r
+  })
   // Conexão que só abre quando o teste mandar.
   const slow = () => {
     const real = open()
-    return { ...real, get isOpen() { return real.isOpen }, get isConnecting() { return true }, open: (h: Parameters<typeof real.open>[0]) => { void waiting.then(() => real.open(h)) } }
+    return {
+      ...real,
+      get isOpen() {
+        return real.isOpen
+      },
+      get isConnecting() {
+        return true
+      },
+      open: (h: Parameters<typeof real.open>[0]) => {
+        void waiting.then(() => real.open(h))
+      },
+    }
   }
-  render(createElement(LiveComponentsProvider, {
-    url: 'ws://app.test/api/live/ws', transport: slow, reconnectInterval: 20, children: createElement(NoteView),
-  }))
+  render(
+    createElement(LiveComponentsProvider, {
+      url: 'ws://app.test/api/live/ws',
+      transport: slow,
+      reconnectInterval: 20,
+      children: createElement(NoteView),
+    }),
+  )
   fireEvent.change(input(), { target: { value: 'cedo' } })
   await sleep(wait)
-  act(() => { note.$updateLocal({ owner: 'x' }) }) // força um render
+  act(() => {
+    note.$updateLocal({ owner: 'x' })
+  }) // força um render
   expect(input().value).toBe('cedo')
 
   accept()

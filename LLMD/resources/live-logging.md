@@ -15,10 +15,10 @@
 
 ## Two Logging Channels
 
-| Channel | Env Var | Default | Purpose |
-|---------|---------|---------|---------|
-| **Console** | `LIVE_LOGGING` | `false` | Server terminal output |
-| **Debug Panel** | `DEBUG_LIVE` | `false` | Live Debugger WebSocket stream |
+| Channel         | Env Var        | Default | Purpose                        |
+| --------------- | -------------- | ------- | ------------------------------ |
+| **Console**     | `LIVE_LOGGING` | `false` | Server terminal output         |
+| **Debug Panel** | `DEBUG_LIVE`   | `false` | Live Debugger WebSocket stream |
 
 The debug panel receives **all** `liveLog`/`liveWarn` calls as `LOG` events (with `category`, `level`, `message`, and `details`) regardless of the `LIVE_LOGGING` console setting. This keeps the console clean while making everything visible in the debug panel.
 
@@ -89,14 +89,14 @@ The debug panel also receives all other debug events (`COMPONENT_MOUNT`, `STATE_
 
 ## Categories
 
-| Category | What It Logs |
-|----------|-------------|
-| `lifecycle` | Mount, unmount, rehydration, recovery, migration |
-| `messages` | Received/sent WebSocket messages, file uploads, queue operations |
-| `state` | Signing, backup, compression, encryption, validation |
-| `performance` | Monitoring init, alerts, optimization suggestions |
-| `rooms` | Room create/join/leave, emit, broadcast |
-| `websocket` | Connection open/close/cleanup, pool management, auth |
+| Category      | What It Logs                                                     |
+| ------------- | ---------------------------------------------------------------- |
+| `lifecycle`   | Mount, unmount, rehydration, recovery, migration                 |
+| `messages`    | Received/sent WebSocket messages, file uploads, queue operations |
+| `state`       | Signing, backup, compression, encryption, validation             |
+| `performance` | Monitoring init, alerts, optimization suggestions                |
+| `rooms`       | Room create/join/leave, emit, broadcast                          |
+| `websocket`   | Connection open/close/cleanup, pool management, auth             |
 
 ## Type Definition
 
@@ -159,7 +159,7 @@ Open the debug panel WebSocket at `/api/live/debug/ws` to see all events in real
 // Only this component will show console logs
 export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   static componentName = 'LiveChat'
-  static logging = true  // See everything for this component in console
+  static logging = true // See everything for this component in console
 }
 
 // All other components remain silent in console
@@ -174,7 +174,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
 ```typescript
 export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   static componentName = 'LiveChat'
-  static logging = ['rooms'] as const  // Only room events in console
+  static logging = ['rooms'] as const // Only room events in console
 }
 ```
 
@@ -188,29 +188,31 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
 
 ## Files Reference
 
-| File | Purpose |
-|------|---------|
-| `core/server/live/LiveLogger.ts` | Logger implementation, registry, shouldLog logic, debugger forwarding |
-| `core/server/live/LiveDebugger.ts` | Debug event bus, `LOG` event type, debug client management |
-| `core/server/live/ComponentRegistry.ts` | Reads `static logging` on mount/unmount, uses `liveLog` |
-| `core/server/live/websocket-plugin.ts` | Uses `liveLog` for WebSocket events |
-| `core/server/live/WebSocketConnectionManager.ts` | Uses `liveLog`/`liveWarn` for connection pool management |
-| `core/server/live/FileUploadManager.ts` | Uses `liveLog`/`liveWarn` for upload operations |
-| `core/server/live/StateSignature.ts` | Uses `liveLog`/`liveWarn` for state operations |
-| `core/server/live/LiveRoomManager.ts` | Uses `liveLog` for room lifecycle |
-| `core/server/live/LiveComponentPerformanceMonitor.ts` | Uses `liveLog`/`liveWarn` for perf |
-| `config/system/runtime.config.ts` | `DEBUG_LIVE` env var config |
-| `core/types/types.ts` | `LiveComponent` base class with `static logging` property |
+| File                                                  | Purpose                                                               |
+| ----------------------------------------------------- | --------------------------------------------------------------------- |
+| `core/server/live/LiveLogger.ts`                      | Logger implementation, registry, shouldLog logic, debugger forwarding |
+| `core/server/live/LiveDebugger.ts`                    | Debug event bus, `LOG` event type, debug client management            |
+| `core/server/live/ComponentRegistry.ts`               | Reads `static logging` on mount/unmount, uses `liveLog`               |
+| `core/server/live/websocket-plugin.ts`                | Uses `liveLog` for WebSocket events                                   |
+| `core/server/live/WebSocketConnectionManager.ts`      | Uses `liveLog`/`liveWarn` for connection pool management              |
+| `core/server/live/FileUploadManager.ts`               | Uses `liveLog`/`liveWarn` for upload operations                       |
+| `core/server/live/StateSignature.ts`                  | Uses `liveLog`/`liveWarn` for state operations                        |
+| `core/server/live/LiveRoomManager.ts`                 | Uses `liveLog` for room lifecycle                                     |
+| `core/server/live/LiveComponentPerformanceMonitor.ts` | Uses `liveLog`/`liveWarn` for perf                                    |
+| `config/system/runtime.config.ts`                     | `DEBUG_LIVE` env var config                                           |
+| `core/types/types.ts`                                 | `LiveComponent` base class with `static logging` property             |
 
 ## Critical Rules
 
 **ALWAYS:**
+
 - Use `as const` on logging arrays for type safety
 - Keep components silent by default (no `static logging`)
 - Use `DEBUG_LIVE=true` for debugging instead of `static logging` on components
 - Use specific categories instead of `true` when possible
 
 **NEVER:**
+
 - Use `console.log` directly in Live Component code — use `liveLog()`
 - Forget that `console.error` is always visible (not gated)
 - Enable `LIVE_LOGGING` or `DEBUG_LIVE` in production

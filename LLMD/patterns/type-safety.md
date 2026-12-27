@@ -39,25 +39,28 @@ import { Elysia, t } from 'elysia'
 const UserSchema = t.Object({
   id: t.Number(),
   name: t.String(),
-  email: t.String()
+  email: t.String(),
 })
 
 const GetUsersResponseSchema = t.Object({
   success: t.Boolean(),
   users: t.Array(UserSchema),
-  count: t.Number()
+  count: t.Number(),
 })
 
-export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', async () => {
-    return { 
-      success: true, 
-      users: [], 
-      count: 0 
+export const usersRoutes = new Elysia({ prefix: '/users' }).get(
+  '/',
+  async () => {
+    return {
+      success: true,
+      users: [],
+      count: 0,
     }
-  }, {
-    response: GetUsersResponseSchema  // ← Type inference source
-  })
+  },
+  {
+    response: GetUsersResponseSchema, // ← Type inference source
+  },
+)
 ```
 
 ## Frontend Type Inference
@@ -84,20 +87,20 @@ import { api } from '@client/src/lib/eden-api'
 
 async function loadUsers() {
   const { data, error } = await api.users.get()
-  
+
   // TypeScript knows the exact shape:
   // data: { success: boolean, users: User[], count: number } | undefined
   // error: Error | undefined
-  
+
   if (error) {
     console.error('Failed to load users:', error)
     return
   }
-  
+
   if (data) {
     // TypeScript knows data.users is User[]
     console.log(`Loaded ${data.count} users`)
-    data.users.forEach(user => {
+    data.users.forEach((user) => {
       // TypeScript knows user has id, name, email
       console.log(user.name, user.email)
     })
@@ -225,47 +228,56 @@ The real codebase uses `t.Union` for routes that return different shapes dependi
 
 ```typescript
 // Backend — discriminated union response schema
-const CreateUserResponseSchema = t.Union([
-  t.Object({
-    success: t.Literal(true),
-    user: UserSchema,
-    message: t.Optional(t.String())
-  }),
-  t.Object({
-    success: t.Literal(false),
-    error: t.String()
-  })
-], {
-  description: 'Response after attempting to create a user'
-})
+const CreateUserResponseSchema = t
+  .Union(
+    [
+      t.Object({
+        success: t.Literal(true),
+        user: UserSchema,
+        message: t.Optional(t.String()),
+      }),
+      t.Object({
+        success: t.Literal(false),
+        error: t.String(),
+      }),
+    ],
+    {
+      description: 'Response after attempting to create a user',
+    },
+  )
 
-// Route with per-status-code responses
-.post('/', async ({ body, set }) => {
-  const result = await UsersController.createUser(body)
-  if (!result.success) {
-    set.status = 409
-    return result
-  }
-  set.status = 201
-  return result
-}, {
-  body: CreateUserRequestSchema,
-  response: {
-    201: CreateUserResponseSchema,
-    400: t.Object({ success: t.Literal(false), error: t.String() }),
-    409: t.Object({ success: t.Literal(false), error: t.String() })
-  }
-})
+  // Route with per-status-code responses
+  .post(
+    '/',
+    async ({ body, set }) => {
+      const result = await UsersController.createUser(body)
+      if (!result.success) {
+        set.status = 409
+        return result
+      }
+      set.status = 201
+      return result
+    },
+    {
+      body: CreateUserRequestSchema,
+      response: {
+        201: CreateUserResponseSchema,
+        400: t.Object({ success: t.Literal(false), error: t.String() }),
+        409: t.Object({ success: t.Literal(false), error: t.String() }),
+      },
+    },
+  )
 
 // Frontend — TypeScript narrows via the discriminant field
 const { data, error } = await api.users.post({
-  name: 'Jane', email: 'jane@example.com'
+  name: 'Jane',
+  email: 'jane@example.com',
 })
 
 if (data?.success) {
-  console.log(data.user.name)   // TS knows `user` exists
+  console.log(data.user.name) // TS knows `user` exists
 } else if (data) {
-  console.error(data.error)     // TS knows `error` exists
+  console.error(data.error) // TS knows `error` exists
 }
 ```
 
@@ -290,6 +302,7 @@ export interface CreateUserRequest {
 ```
 
 **Use in backend:**
+
 ```typescript
 import type { User, CreateUserRequest } from '@shared/types'
 
@@ -300,6 +313,7 @@ async function createUser(data: CreateUserRequest): Promise<User> {
 ```
 
 **Use in frontend:**
+
 ```typescript
 import type { User } from '@shared/types'
 
@@ -313,16 +327,18 @@ function UserCard({ user }: { user: User }) {
 ### Scenario: Add new field to User
 
 **Step 1: Update backend schema**
+
 ```typescript
 const UserSchema = t.Object({
   id: t.Number(),
   name: t.String(),
   email: t.String(),
-  role: t.String()  // ← New field
+  role: t.String(), // ← New field
 })
 ```
 
 **Step 2: Frontend automatically gets type error**
+
 ```typescript
 // This code now has TypeScript error:
 function UserCard({ user }: { user: User }) {
@@ -336,13 +352,14 @@ function UserCard({ user }: { user: User }) {
 ```
 
 **Step 3: Update shared type**
+
 ```typescript
 // app/shared/types/user.types.ts
 export interface User {
   id: number
   name: string
   email: string
-  role: string  // ← Add field
+  role: string // ← Add field
 }
 ```
 
@@ -351,27 +368,30 @@ export interface User {
 ### Scenario: Change response structure
 
 **Before:**
+
 ```typescript
 response: t.Object({
-  users: t.Array(UserSchema)
+  users: t.Array(UserSchema),
 })
 ```
 
 **After:**
+
 ```typescript
 response: t.Object({
   data: t.Object({
     users: t.Array(UserSchema),
-    total: t.Number()
-  })
+    total: t.Number(),
+  }),
 })
 ```
 
 **Frontend code breaks at compile time:**
+
 ```typescript
 const { data } = await api.users.get()
-console.log(data.users)  // ← TypeScript error: Property 'users' does not exist
-                         //    Did you mean 'data.data.users'?
+console.log(data.users) // ← TypeScript error: Property 'users' does not exist
+//    Did you mean 'data.data.users'?
 ```
 
 ## Common Type Issues and Solutions
@@ -379,6 +399,7 @@ console.log(data.users)  // ← TypeScript error: Property 'users' does not exis
 ### Issue 1: Missing Response Schema
 
 **Problem:**
+
 ```typescript
 .get('/users', async () => {
   return { users: [] }
@@ -387,12 +408,14 @@ console.log(data.users)  // ← TypeScript error: Property 'users' does not exis
 ```
 
 **Result:** Frontend loses type inference
+
 ```typescript
 const { data } = await api.users.get()
 //    ^? any
 ```
 
 **Solution:** Always define response schema
+
 ```typescript
 .get('/users', async () => {
   return { users: [] }
@@ -406,6 +429,7 @@ const { data } = await api.users.get()
 ### Issue 2: Type Mismatch Between Schema and Return
 
 **Problem:**
+
 ```typescript
 .get('/users', async () => {
   return { users: [], count: 0 }  // Returns count
@@ -420,22 +444,25 @@ const { data } = await api.users.get()
 **Result:** Runtime data doesn't match types
 
 **Solution:** Keep schema and return value in sync
+
 ```typescript
 response: t.Object({
   users: t.Array(UserSchema),
-  count: t.Number()  // ← Add to schema
+  count: t.Number(), // ← Add to schema
 })
 ```
 
 ### Issue 3: Using `any` Type
 
 **Problem:**
+
 ```typescript
-const { data } = await api.users.get() as any
-data.anything  // No type checking
+const { data } = (await api.users.get()) as any
+data.anything // No type checking
 ```
 
 **Solution:** Trust Eden Treaty inference
+
 ```typescript
 const { data } = await api.users.get()
 // data is properly typed, no need for 'as any'
@@ -444,6 +471,7 @@ const { data } = await api.users.get()
 ### Issue 4: Wrapping Eden Treaty
 
 **Problem:**
+
 ```typescript
 // DON'T DO THIS
 async function apiCall(endpoint: string) {
@@ -455,6 +483,7 @@ async function apiCall(endpoint: string) {
 **Result:** Loses all type inference
 
 **Solution:** Use Eden Treaty directly
+
 ```typescript
 // DO THIS
 const { data, error } = await api.users.get()
@@ -463,6 +492,7 @@ const { data, error } = await api.users.get()
 ## Type Safety Best Practices
 
 **DO:**
+
 - ✅ Define response schema for every route
 - ✅ Use `t.Object()` for all schemas
 - ✅ Define shared types in `app/shared/types/`
@@ -471,6 +501,7 @@ const { data, error } = await api.users.get()
 - ✅ Trust TypeScript errors - they prevent runtime bugs
 
 **DON'T:**
+
 - ❌ Omit response schemas
 - ❌ Use `any` type
 - ❌ Wrap Eden Treaty in custom functions

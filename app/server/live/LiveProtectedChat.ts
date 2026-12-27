@@ -53,7 +53,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
   constructor(
     initialState: Partial<ProtectedChatState>,
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
@@ -103,11 +103,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
     }
 
     // Atualiza estado local + notifica outros na sala
-    this.emitRoomEventWithState(
-      'NEW_MESSAGE',
-      message,
-      { messages: [...this.state.messages, message].slice(-50) }
-    )
+    this.emitRoomEventWithState('NEW_MESSAGE', message, { messages: [...this.state.messages, message].slice(-50) })
 
     return { success: true, messageId: message.id }
   }
@@ -117,7 +113,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
    * (protegido via static actionAuth)
    */
   async deleteMessage(payload: { messageId: number }) {
-    const messages = this.state.messages.filter(m => m.id !== payload.messageId)
+    const messages = this.state.messages.filter((m) => m.id !== payload.messageId)
     this.setState({ messages })
 
     // Notificar outros na sala

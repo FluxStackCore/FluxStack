@@ -20,7 +20,7 @@ export const appConfig = defineConfig({
 
   // Security
   trustProxy: config.boolean('APP_TRUST_PROXY', false),
-  sessionSecret: config.string('APP_SESSION_SECRET', '')
+  sessionSecret: config.string('APP_SESSION_SECRET', ''),
 })
 
 // Export type

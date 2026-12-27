@@ -4,7 +4,9 @@ test.describe('Auth Demo', () => {
   test('should render auth demo page', async ({ page }) => {
     await page.goto('/auth')
 
-    await expect(page.getByRole('heading', { name: 'Authenticate the Live connection' })).toBeVisible({ timeout: 25_000 })
+    await expect(page.getByRole('heading', { name: 'Authenticate the Live connection' })).toBeVisible({
+      timeout: 25_000,
+    })
 
     // Input de token (placeholder real do redesign)
     await expect(page.getByPlaceholder('admin-token, user-token, mod-token')).toBeVisible()

@@ -1,19 +1,41 @@
 // Os helpers de middleware precisam agir nas rotas de quem dá `.use()` neles.
 import { describe, it, expect } from 'vitest'
 import { Elysia } from 'elysia'
-import { composeMiddleware, createDerive, createGuard, createMiddleware, createRateLimit } from '@core/server/middleware'
+import {
+  composeMiddleware,
+  createDerive,
+  createGuard,
+  createMiddleware,
+  createRateLimit,
+} from '@core/server/middleware'
 
 const get = (path: string) => new Request(`http://localhost${path}`)
-const setStatus = (set: unknown, status: number) => { (set as { status: number }).status = status }
-const deny = (name: string, status = 403) => createGuard({
-  name, check: () => false, onFail: (set) => { setStatus(set, status); return 'negado' },
-})
+const setStatus = (set: unknown, status: number) => {
+  ;(set as { status: number }).status = status
+}
+const deny = (name: string, status = 403) =>
+  createGuard({
+    name,
+    check: () => false,
+    onFail: (set) => {
+      setStatus(set, status)
+      return 'negado'
+    },
+  })
 const limit = (name: string) => createRateLimit({ name, maxRequests: 1, windowMs: 60_000, keyGenerator: () => 'k' })
 
 describe('helpers de middleware', () => {
   it('createMiddleware bloqueia', async () => {
     const app = new Elysia()
-      .use(createMiddleware({ name: 'm', handler: ({ set }) => { set.status = 401; return 'negado' } }))
+      .use(
+        createMiddleware({
+          name: 'm',
+          handler: ({ set }) => {
+            set.status = 401
+            return 'negado'
+          },
+        }),
+      )
       .get('/x', () => 'ok')
     expect((await app.handle(get('/x'))).status).toBe(401)
   })

@@ -55,7 +55,7 @@ export class MetricsCollector {
     requestDuration: [],
     requestSize: [],
     responseSize: [],
-    errorRate: 0
+    errorRate: 0,
   }
 
   // Create metrics
@@ -68,9 +68,9 @@ export class MetricsCollector {
       value: 0,
       inc: (value = 1, _labels) => {
         counter.value = (counter.value || 0) + value
-      }
+      },
     }
-    
+
     this.metrics.set(name, counter)
     return counter
   }
@@ -90,9 +90,9 @@ export class MetricsCollector {
       },
       dec: (value = 1, _labels) => {
         gauge.value = (gauge.value || 0) - value
-      }
+      },
     }
-    
+
     this.metrics.set(name, gauge)
     return gauge
   }
@@ -107,26 +107,33 @@ export class MetricsCollector {
       observe: (value, _labels) => {
         histogram.values = histogram.values || []
         histogram.values.push(value)
-      }
+      },
     }
-    
+
     this.metrics.set(name, histogram)
     return histogram
   }
 
   // HTTP metrics
-  recordHttpRequest(_method: string, _path: string, statusCode: number, duration: number, requestSize?: number, responseSize?: number): void {
+  recordHttpRequest(
+    _method: string,
+    _path: string,
+    statusCode: number,
+    duration: number,
+    requestSize?: number,
+    responseSize?: number,
+  ): void {
     this.httpMetrics.requestsTotal++
     this.httpMetrics.requestDuration.push(duration)
-    
+
     if (requestSize) {
       this.httpMetrics.requestSize.push(requestSize)
     }
-    
+
     if (responseSize) {
       this.httpMetrics.responseSize.push(responseSize)
     }
-    
+
     if (statusCode >= 400) {
       this.httpMetrics.errorRate = this.calculateErrorRate()
     }
@@ -136,20 +143,20 @@ export class MetricsCollector {
   getSystemMetrics(): SystemMetrics {
     const memUsage = process.memoryUsage()
     const cpuUsage = process.cpuUsage()
-    
+
     return {
       memoryUsage: {
         rss: memUsage.rss,
         heapTotal: memUsage.heapTotal,
         heapUsed: memUsage.heapUsed,
-        external: memUsage.external
+        external: memUsage.external,
       },
       cpuUsage: {
         user: cpuUsage.user,
-        system: cpuUsage.system
+        system: cpuUsage.system,
       },
       eventLoopLag: this.measureEventLoopLag(),
-      uptime: process.uptime()
+      uptime: process.uptime(),
     }
   }
 
@@ -165,37 +172,37 @@ export class MetricsCollector {
   // Export metrics in Prometheus format
   exportPrometheus(): string {
     let output = ''
-    
+
     for (const metric of this.metrics.values()) {
       output += `# HELP ${metric.name} ${metric.help}\n`
       output += `# TYPE ${metric.name} ${metric.type}\n`
-      
+
       if (metric.type === 'counter' || metric.type === 'gauge') {
         output += `${metric.name} ${metric.value || 0}\n`
       } else if (metric.type === 'histogram' && metric.values) {
         const values = metric.values.sort((a, b) => a - b)
         const buckets = (metric as Histogram).buckets
-        
+
         for (const bucket of buckets) {
-          const count = values.filter(v => v <= bucket).length
+          const count = values.filter((v) => v <= bucket).length
           output += `${metric.name}_bucket{le="${bucket}"} ${count}\n`
         }
-        
+
         output += `${metric.name}_bucket{le="+Inf"} ${values.length}\n`
         output += `${metric.name}_count ${values.length}\n`
         output += `${metric.name}_sum ${values.reduce((sum, v) => sum + v, 0)}\n`
       }
-      
+
       output += '\n'
     }
-    
+
     return output
   }
 
   private calculateErrorRate(): number {
     const totalRequests = this.httpMetrics.requestsTotal
     if (totalRequests === 0) return 0
-    
+
     // This is a simplified calculation - in a real implementation,
     // you'd track error counts separately
     return 0 // Placeholder

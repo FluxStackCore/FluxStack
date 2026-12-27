@@ -8,11 +8,7 @@
 //   - "user-token"  → role: user, permissions: básicas
 //   - "mod-token"   → role: moderator, permissions: moderação
 
-import type {
-  LiveAuthProvider,
-  LiveAuthCredentials,
-  LiveAuthContext,
-} from '@fluxstack/live'
+import type { LiveAuthProvider, LiveAuthCredentials, LiveAuthContext } from '@fluxstack/live'
 import { AuthenticatedContext } from '@fluxstack/live'
 
 interface DevUser {
@@ -51,9 +47,7 @@ const DEV_USERS: Record<string, DevUser> = {
  * - Fora de produção → ligado por padrão, com opt-out explícito via
  *   DEV_AUTH_ENABLED=false (ou 0/no/off).
  */
-export function shouldEnableDevAuth(
-  env: Record<string, string | undefined> = process.env,
-): boolean {
+export function shouldEnableDevAuth(env: Record<string, string | undefined> = process.env): boolean {
   if (env.NODE_ENV === 'production') return false
   const flag = env.DEV_AUTH_ENABLED?.trim().toLowerCase()
   if (flag && ['false', '0', 'no', 'off'].includes(flag)) return false
@@ -77,7 +71,7 @@ export class DevAuthProvider implements LiveAuthProvider {
         roles: user.roles,
         permissions: user.permissions,
       },
-      token
+      token,
     )
   }
 }

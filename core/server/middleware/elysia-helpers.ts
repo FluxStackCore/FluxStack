@@ -60,11 +60,11 @@ export interface DeriveMiddlewareOptions<TDerived extends Record<string, unknown
  * ```
  */
 export function createMiddleware<TDerived extends Record<string, unknown>>(
-  options: DeriveMiddlewareOptions<TDerived>
+  options: DeriveMiddlewareOptions<TDerived>,
 ): ReturnType<typeof deriveMiddleware<TDerived>>
 export function createMiddleware(options: MiddlewareOptions): ReturnType<typeof blockingMiddleware>
 export function createMiddleware<TDerived extends Record<string, unknown>>(
-  options: MiddlewareOptions | DeriveMiddlewareOptions<TDerived>
+  options: MiddlewareOptions | DeriveMiddlewareOptions<TDerived>,
 ) {
   if (options.nonBlocking) {
     return deriveMiddleware(options)
@@ -124,14 +124,13 @@ export function createGuard<TContext = unknown>(options: {
   check: (context: TContext) => boolean | Promise<boolean>
   onFail: (set: unknown, context: TContext) => unknown
 }) {
-  return new Elysia({ name: options.name })
-    .onBeforeHandle({ as: 'scoped' }, async (ctx) => {
-      const passed = await options.check(ctx as TContext)
-      if (!passed) {
-        return options.onFail(ctx.set, ctx as TContext)
-      }
-      return undefined
-    })
+  return new Elysia({ name: options.name }).onBeforeHandle({ as: 'scoped' }, async (ctx) => {
+    const passed = await options.check(ctx as TContext)
+    if (!passed) {
+      return options.onFail(ctx.set, ctx as TContext)
+    }
+    return undefined
+  })
 }
 
 /**
@@ -159,59 +158,67 @@ export function createRateLimit(options: {
     maxRequests,
     windowMs,
     // IP do socket; headers de proxy só com TRUST_PROXY=true (são forjáveis).
-    keyGenerator = ({ request, server }: { request: Request; server?: { requestIP?: (r: Request) => { address?: string } | null } | null }) =>
+    keyGenerator = ({
+      request,
+      server,
+    }: {
+      request: Request
+      server?: { requestIP?: (r: Request) => { address?: string } | null } | null
+    }) =>
       resolveClientIP(request, {
         trustProxy: isTrustProxyEnabled(),
         socketAddress: server?.requestIP?.(request)?.address,
       }),
-    message = 'Too many requests'
+    message = 'Too many requests',
   } = options
 
   const requests = new Map<string, { count: number; resetTime: number }>()
 
   // Cleanup old entries periodically (store ref for proper disposal)
-  const cleanupInterval = setInterval(() => {
-    const now = Date.now()
-    for (const [key, data] of requests.entries()) {
-      if (now > data.resetTime) {
-        requests.delete(key)
+  const cleanupInterval = setInterval(
+    () => {
+      const now = Date.now()
+      for (const [key, data] of requests.entries()) {
+        if (now > data.resetTime) {
+          requests.delete(key)
+        }
       }
-    }
-  }, Math.max(windowMs, 60000)) // At least every minute
+    },
+    Math.max(windowMs, 60000),
+  ) // At least every minute
 
   // Prevent interval from keeping the process alive
   if (cleanupInterval.unref) {
     cleanupInterval.unref()
   }
 
-  return new Elysia({ name })
-    .onBeforeHandle({ as: 'scoped' }, (ctx) => {
-      const key = keyGenerator(ctx)
-      const now = Date.now()
-      const entry = requests.get(key)
+  return new Elysia({ name }).onBeforeHandle({ as: 'scoped' }, (ctx) => {
+    const key = keyGenerator(ctx)
+    const now = Date.now()
+    const entry = requests.get(key)
 
-      if (entry) {
-        if (now > entry.resetTime) {
-          // Reset window
-          requests.set(key, { count: 1, resetTime: now + windowMs })
-        } else if (entry.count >= maxRequests) {
-          // Rate limit exceeded
-          ;(ctx as { set: { status: number } }).set.status = 429
-          return {
-            success: false,
-            error: 'RATE_LIMIT_EXCEEDED',
-            message
-          }
-        } else {
-          // Increment count
-          entry.count++
+    if (entry) {
+      if (now > entry.resetTime) {
+        // Reset window
+        requests.set(key, { count: 1, resetTime: now + windowMs })
+      } else if (entry.count >= maxRequests) {
+        // Rate limit exceeded
+        ;(ctx as { set: { status: number } }).set.status = 429
+        return {
+          success: false,
+          error: 'RATE_LIMIT_EXCEEDED',
+          message,
         }
       } else {
-        // First request
-        requests.set(key, { count: 1, resetTime: now + windowMs })
+        // Increment count
+        entry.count++
       }
-      return undefined
-    })
+    } else {
+      // First request
+      requests.set(key, { count: 1, resetTime: now + windowMs })
+    }
+    return undefined
+  })
 }
 
 /**
@@ -227,10 +234,7 @@ export function createRateLimit(options: {
  * app.use(protectedRoute).get('/protected', () => 'Protected content')
  * ```
  */
-export function composeMiddleware(options: {
-  name: string
-  middlewares: AnyElysia[]
-}) {
+export function composeMiddleware(options: { name: string; middlewares: AnyElysia[] }) {
   let composed: AnyElysia = new Elysia({ name: options.name })
 
   for (const middleware of options.middlewares) {

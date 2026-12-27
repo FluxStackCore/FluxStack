@@ -51,7 +51,7 @@ export class RateLimiter {
     // Nova entrada
     const newEntry: RateLimitEntry = {
       count: 1,
-      expiresAt: now + (decaySeconds * 1000),
+      expiresAt: now + decaySeconds * 1000,
     }
     await this.cache.set(cacheKey, newEntry, decaySeconds)
     return 1

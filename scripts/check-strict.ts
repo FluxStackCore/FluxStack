@@ -18,19 +18,19 @@ async function tsc(label: string, args: string[], keep: (line: string) => boolea
   const exitCode = await proc.exited
   const all = output.split(/\r?\n/).filter((line) => /error TS\d+/.test(line))
   // Falha sem erro de tipo reconhecível (tsc não rodou, tsconfig inválido): não passar calado.
-  const errors = exitCode !== 0 && all.length === 0 ? [output.trim() || `tsc saiu com código ${exitCode}`] : all.filter(keep)
+  const errors =
+    exitCode !== 0 && all.length === 0 ? [output.trim() || `tsc saiu com código ${exitCode}`] : all.filter(keep)
   console.log(`${errors.length === 0 ? '✓' : '✗'} ${label}: ${errors.length} erro(s)`)
   for (const line of errors) console.log(`    ${line}`)
   return errors.length === 0
 }
 
 const results = await Promise.all([
-  tsc('core/ (rígido)', [
-    '--noUncheckedIndexedAccess',
-    '--exactOptionalPropertyTypes',
-    '--noImplicitOverride',
-    '--noImplicitReturns',
-  ], (line) => line.startsWith('core/')),
+  tsc(
+    'core/ (rígido)',
+    ['--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes', '--noImplicitOverride', '--noImplicitReturns'],
+    (line) => line.startsWith('core/'),
+  ),
   tsc('tests/unit', ['-p', 'tsconfig.tests.json'], () => true),
 ])
 process.exit(results.every(Boolean) ? 0 : 1)

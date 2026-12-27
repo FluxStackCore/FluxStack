@@ -7,5 +7,5 @@ export {
   getErrorMessage,
   getDefaultBaseUrl,
   treaty,
-  type EdenClientOptions
+  type EdenClientOptions,
 } from './eden'

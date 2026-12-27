@@ -20,7 +20,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     activeRoom: null as string | null,
     rooms: [] as { id: string; name: string; isPrivate: boolean }[],
     messages: {} as Record<string, ChatMessage[]>,
-    customRooms: [] as DirectoryEntry[]
+    customRooms: [] as DirectoryEntry[],
   }
 
   // Track event unsubscribers per room
@@ -30,14 +30,15 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   constructor(
     initialState: Partial<typeof LiveRoomChat.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
     // Auto-join the directory room so we can see rooms created by others
     const dir = this.$room(DirectoryRoom, 'main')
     // join() é assíncrono: a instância da sala só existe depois que ele resolve.
-    dir.join()
+    dir
+      .join()
       .then(() => {
         // Load existing custom rooms from directory state
         this.setState({ customRooms: dir.state.rooms || [] })
@@ -50,22 +51,26 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     const unsubs: (() => void)[] = []
     try {
       // Listen for new rooms being added
-      unsubs.push(dir.on('room:added', (entry: DirectoryEntry) => {
-        const current = this.state.customRooms.filter(r => r.id !== entry.id)
-        this.setState({ customRooms: [...current, entry] })
-      }))
+      unsubs.push(
+        dir.on('room:added', (entry: DirectoryEntry) => {
+          const current = this.state.customRooms.filter((r) => r.id !== entry.id)
+          this.setState({ customRooms: [...current, entry] })
+        }),
+      )
 
       // Listen for rooms being removed
-      unsubs.push(dir.on('room:removed', (data: { id: string }) => {
-        this.setState({
-          customRooms: this.state.customRooms.filter(r => r.id !== data.id)
-        })
-      }))
+      unsubs.push(
+        dir.on('room:removed', (data: { id: string }) => {
+          this.setState({
+            customRooms: this.state.customRooms.filter((r) => r.id !== data.id),
+          })
+        }),
+      )
 
       this.directoryUnsubs = unsubs
     } catch (error) {
       // Cleanup any listeners that were successfully registered
-      unsubs.forEach(fn => fn())
+      unsubs.forEach((fn) => fn())
       throw error
     }
   }
@@ -78,7 +83,10 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   protected override onRehydrate(): void {
     const { rooms, activeRoom } = this.state
     this.setState({ rooms: [], messages: {}, activeRoom: null })
-    void this.rejoinRooms(rooms.filter(r => !r.isPrivate), activeRoom)
+    void this.rejoinRooms(
+      rooms.filter((r) => !r.isPrivate),
+      activeRoom,
+    )
   }
 
   private async rejoinRooms(rooms: { id: string; name: string }[], activeRoom: string | null) {
@@ -109,15 +117,18 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
         room.on('chat:message', (msg: ChatMessage) => {
           const msgs = this.state.messages[roomId] || []
           this.setState({
-            messages: { ...this.state.messages, [roomId]: [...msgs, msg].slice(-100) }
+            messages: { ...this.state.messages, [roomId]: [...msgs, msg].slice(-100) },
           })
-        })
+        }),
       ])
     }
 
     this.setState({
-      rooms: [...this.state.rooms.filter(r => r.id !== roomId), { id: roomId, name: roomName, isPrivate: room.state.isPrivate }],
-      messages: { ...this.state.messages, [roomId]: room.state.messages }
+      rooms: [
+        ...this.state.rooms.filter((r) => r.id !== roomId),
+        { id: roomId, name: roomName, isPrivate: room.state.isPrivate },
+      ],
+      messages: { ...this.state.messages, [roomId]: room.state.messages },
     })
     return true
   }
@@ -136,7 +147,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // Criar sobre uma sala existente deixaria trocar a senha e tomar a sala.
     // enterRoom registra a sala antes do primeiro await: duas criações
     // simultâneas não passam as duas por aqui.
-    if (DEFAULT_CHAT_ROOMS.some(r => r.id === roomId) || this.roomExists(roomId)) {
+    if (DEFAULT_CHAT_ROOMS.some((r) => r.id === roomId) || this.roomExists(roomId)) {
       return { success: false, error: 'Já existe uma sala com esse nome' }
     }
     if (!(await this.enterRoom(roomId, roomName))) {
@@ -154,7 +165,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     this.setState({
       activeRoom: roomId,
-      rooms: this.state.rooms.map(r => r.id === roomId ? { ...r, isPrivate: !!password } : r)
+      rooms: this.state.rooms.map((r) => (r.id === roomId ? { ...r, isPrivate: !!password } : r)),
     })
 
     return { success: true, roomId }
@@ -182,18 +193,18 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     const { roomId } = payload
 
     // Cleanup listeners
-    this.roomListeners.get(roomId)?.forEach(fn => fn())
+    this.roomListeners.get(roomId)?.forEach((fn) => fn())
     this.roomListeners.delete(roomId)
     await this.$room(ChatRoom, roomId).leave()
 
     // Update state
-    const rooms = this.state.rooms.filter(r => r.id !== roomId)
+    const rooms = this.state.rooms.filter((r) => r.id !== roomId)
     const { [roomId]: _, ...restMessages } = this.state.messages
 
     this.setState({
       rooms,
-      activeRoom: this.state.activeRoom === roomId ? (rooms[0]?.id || null) : this.state.activeRoom,
-      messages: restMessages
+      activeRoom: this.state.activeRoom === roomId ? rooms[0]?.id || null : this.state.activeRoom,
+      messages: restMessages,
     })
 
     return { success: true }
@@ -229,9 +240,9 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   }
 
   destroy() {
-    for (const fns of this.roomListeners.values()) fns.forEach(fn => fn())
+    for (const fns of this.roomListeners.values()) fns.forEach((fn) => fn())
     this.roomListeners.clear()
-    this.directoryUnsubs.forEach(fn => fn())
+    this.directoryUnsubs.forEach((fn) => fn())
     this.directoryUnsubs = []
     super.destroy()
   }

@@ -62,167 +62,183 @@ export const authRoutes = new Elysia({
 })
 
   // ───── Register ─────
-  .post('/register', async (ctx) => {
-    const { body, set } = ctx
+  .post(
+    '/register',
+    async (ctx) => {
+      const { body, set } = ctx
 
-    try {
-      // Já entra na conta criada
-      const user = await registerUser(
-        { name: body.name, email: body.email, password: body.password },
-        buildRequestContext(ctx),
-      )
-      if (!user) {
-        set.status = 422
-        return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
-      }
+      try {
+        // Já entra na conta criada
+        const user = await registerUser(
+          { name: body.name, email: body.email, password: body.password },
+          buildRequestContext(ctx),
+        )
+        if (!user) {
+          set.status = 422
+          return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
+        }
 
-      set.status = 201
-      return {
-        success: true as const,
-        user: user.toJSON(),
+        set.status = 201
+        return {
+          success: true as const,
+          user: user.toJSON(),
+        }
+      } catch (error: unknown) {
+        const classified = classifyAuthError(error)
+        set.status = classified.status as 422 | 500
+        return {
+          success: false as const,
+          error: classified.error,
+          message: classified.message,
+        }
       }
-    } catch (error: unknown) {
-      const classified = classifyAuthError(error)
-      set.status = classified.status as 422 | 500
-      return {
-        success: false as const,
-        error: classified.error,
-        message: classified.message,
-      }
-    }
-  }, {
-    body: RegisterBodySchema,
-    response: {
-      201: AuthUserResponseSchema,
-      422: AuthErrorResponseSchema,
-      500: AuthErrorResponseSchema,
     },
-    detail: {
-      summary: 'Register',
-      description: 'Create a new user account and auto-login',
+    {
+      body: RegisterBodySchema,
+      response: {
+        201: AuthUserResponseSchema,
+        422: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Register',
+        description: 'Create a new user account and auto-login',
+      },
     },
-  })
+  )
 
   // ───── Login ─────
-  .post('/login', async (ctx) => {
-    const { body, set } = ctx
+  .post(
+    '/login',
+    async (ctx) => {
+      const { body, set } = ctx
 
-    try {
-      const login = await attemptLogin(body, buildRequestContext(ctx))
+      try {
+        const login = await attemptLogin(body, buildRequestContext(ctx))
 
-      if (!login.ok && login.retryAfter !== undefined) {
-        set.status = 429
-        set.headers['Retry-After'] = String(login.retryAfter)
+        if (!login.ok && login.retryAfter !== undefined) {
+          set.status = 429
+          set.headers['Retry-After'] = String(login.retryAfter)
+          return {
+            success: false as const,
+            error: 'TooManyAttempts',
+            message: `Too many login attempts. Try again in ${login.retryAfter} seconds.`,
+          }
+        }
+        if (!login.ok) {
+          set.status = 401
+          return {
+            success: false as const,
+            error: 'InvalidCredentials',
+            message: 'Invalid email or password.',
+          }
+        }
+        const { user, guard } = login
+
+        // Montar response
+        const response: {
+          success: true
+          user: ReturnType<typeof user.toJSON>
+          token?: string
+        } = {
+          success: true as const,
+          user: user.toJSON(),
+        }
+
+        // Se for token guard, incluir token na response
+        if ('getLastGeneratedToken' in guard) {
+          const tokenGuard = guard as Guard & { getLastGeneratedToken(): string | null }
+          const token = tokenGuard.getLastGeneratedToken()
+          if (token) {
+            response.token = token
+          }
+        }
+
+        return response
+      } catch (error: unknown) {
+        const classified = classifyAuthError(error)
+        set.status = classified.status as 500
         return {
           success: false as const,
-          error: 'TooManyAttempts',
-          message: `Too many login attempts. Try again in ${login.retryAfter} seconds.`,
+          error: classified.error,
+          message: classified.message,
         }
       }
-      if (!login.ok) {
-        set.status = 401
-        return {
-          success: false as const,
-          error: 'InvalidCredentials',
-          message: 'Invalid email or password.',
-        }
-      }
-      const { user, guard } = login
-
-      // Montar response
-      const response: {
-        success: true
-        user: ReturnType<typeof user.toJSON>
-        token?: string
-      } = {
-        success: true as const,
-        user: user.toJSON(),
-      }
-
-      // Se for token guard, incluir token na response
-      if ('getLastGeneratedToken' in guard) {
-        const tokenGuard = guard as Guard & { getLastGeneratedToken(): string | null }
-        const token = tokenGuard.getLastGeneratedToken()
-        if (token) {
-          response.token = token
-        }
-      }
-
-      return response
-    } catch (error: unknown) {
-      const classified = classifyAuthError(error)
-      set.status = classified.status as 500
-      return {
-        success: false as const,
-        error: classified.error,
-        message: classified.message,
-      }
-    }
-  }, {
-    body: LoginBodySchema,
-    response: {
-      200: LoginResponseSchema,
-      401: AuthErrorResponseSchema,
-      429: AuthErrorResponseSchema,
-      500: AuthErrorResponseSchema,
     },
-    detail: {
-      summary: 'Login',
-      description: 'Authenticate with email and password. Returns user data and session cookie (or token).',
+    {
+      body: LoginBodySchema,
+      response: {
+        200: LoginResponseSchema,
+        401: AuthErrorResponseSchema,
+        429: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Login',
+        description: 'Authenticate with email and password. Returns user data and session cookie (or token).',
+      },
     },
-  })
+  )
 
   // ───── Logout ─────
   .use(auth())
-  .post('/logout', async (ctx) => {
-    const guard = ctx.auth
+  .post(
+    '/logout',
+    async (ctx) => {
+      const guard = ctx.auth
 
-    try {
-      if (guard) {
-        await guard.logout()
+      try {
+        if (guard) {
+          await guard.logout()
+        }
+
+        return {
+          success: true as const,
+          message: 'Logged out successfully.',
+        }
+      } catch (error: unknown) {
+        const classified = classifyAuthError(error)
+        ctx.set.status = classified.status as 500
+        return {
+          success: false as const,
+          error: classified.error,
+          message: classified.message,
+        }
       }
+    },
+    {
+      response: {
+        200: t.Object({
+          success: t.Literal(true),
+          message: t.String(),
+        }),
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Logout',
+        description: 'Destroy the current session and clear the cookie.',
+      },
+    },
+  )
+
+  // ───── Me (current user) ─────
+  .get(
+    '/me',
+    async (ctx) => {
+      const user = ctx.user
 
       return {
         success: true as const,
-        message: 'Logged out successfully.',
+        user: user.toJSON(),
       }
-    } catch (error: unknown) {
-      const classified = classifyAuthError(error)
-      ctx.set.status = classified.status as 500
-      return {
-        success: false as const,
-        error: classified.error,
-        message: classified.message,
-      }
-    }
-  }, {
-    response: {
-      200: t.Object({
-        success: t.Literal(true),
-        message: t.String(),
-      }),
-      500: AuthErrorResponseSchema,
     },
-    detail: {
-      summary: 'Logout',
-      description: 'Destroy the current session and clear the cookie.',
+    {
+      response: {
+        200: AuthUserResponseSchema,
+      },
+      detail: {
+        summary: 'Current User',
+        description: 'Returns the currently authenticated user.',
+      },
     },
-  })
-
-  // ───── Me (current user) ─────
-  .get('/me', async (ctx) => {
-    const user = ctx.user
-
-    return {
-      success: true as const,
-      user: user.toJSON(),
-    }
-  }, {
-    response: {
-      200: AuthUserResponseSchema,
-    },
-    detail: {
-      summary: 'Current User',
-      description: 'Returns the currently authenticated user.',
-    },
-  })
+  )

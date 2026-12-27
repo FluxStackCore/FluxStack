@@ -1,5 +1,10 @@
 import { test, expect } from '../fixtures'
-import { recordLiveTraffic, openCounterAndIncrement, assertRealtimeBetweenClients, assertReconnectsAfterOffline } from './helpers'
+import {
+  recordLiveTraffic,
+  openCounterAndIncrement,
+  assertRealtimeBetweenClients,
+  assertReconnectsAfterOffline,
+} from './helpers'
 
 // Servidor :3102 com cliente VITE_LIVE_TRANSPORT=http (long-polling + POST).
 test.describe('Transporte HTTP (long-polling)', () => {

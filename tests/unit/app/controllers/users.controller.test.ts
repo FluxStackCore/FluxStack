@@ -33,7 +33,7 @@ describe('UsersController', () => {
     it('should create a new user successfully', async () => {
       const userData: CreateUserRequest = {
         name: 'Test User',
-        email: 'test@example.com'
+        email: 'test@example.com',
       }
 
       const result = await UsersController.createUser(userData)
@@ -50,7 +50,7 @@ describe('UsersController', () => {
     it('should prevent duplicate email addresses', async () => {
       const userData: CreateUserRequest = {
         name: 'Test User',
-        email: 'duplicate@example.com'
+        email: 'duplicate@example.com',
       }
 
       await UsersController.createUser(userData)
@@ -64,16 +64,16 @@ describe('UsersController', () => {
     it('should generate unique IDs for different users', async () => {
       const user1Data: CreateUserRequest = {
         name: 'User 1',
-        email: 'user1@example.com'
+        email: 'user1@example.com',
       }
 
       const user2Data: CreateUserRequest = {
         name: 'User 2',
-        email: 'user2@example.com'
+        email: 'user2@example.com',
       }
 
       const result1 = await UsersController.createUser(user1Data)
-      await new Promise(resolve => setTimeout(resolve, 2))
+      await new Promise((resolve) => setTimeout(resolve, 2))
       const result2 = await UsersController.createUser(user2Data)
 
       expect(result1.success).toBe(true)
@@ -86,7 +86,7 @@ describe('UsersController', () => {
     it('should return user when found', async () => {
       const userData: CreateUserRequest = {
         name: 'Findable User',
-        email: 'findable@example.com'
+        email: 'findable@example.com',
       }
 
       const createResult = await UsersController.createUser(userData)
@@ -111,7 +111,7 @@ describe('UsersController', () => {
     it('should delete existing user successfully', async () => {
       const userData: CreateUserRequest = {
         name: 'Deletable User',
-        email: 'deletable@example.com'
+        email: 'deletable@example.com',
       }
 
       const createResult = await UsersController.createUser(userData)

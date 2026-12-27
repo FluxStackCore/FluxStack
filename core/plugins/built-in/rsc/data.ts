@@ -43,7 +43,7 @@ export function cacheEntryFor<Args extends unknown[]>(source: string, options: C
     warned.add(key)
     console.warn(
       `[cache] cached('${key}') foi criado durante um render. Defina no topo do módulo: ` +
-      'variáveis capturadas não entram na chave e o dado de uma pessoa pode aparecer para outra.',
+        'variáveis capturadas não entram na chave e o dado de uma pessoa pode aparecer para outra.',
     )
   }
   // Em dev, salvar o arquivo recria a função: o dado calculado pelo código antigo não vale mais.
@@ -54,7 +54,9 @@ export function cacheEntryFor<Args extends unknown[]>(source: string, options: C
     try {
       argsKey = stableKey(args)
     } catch (err) {
-      throw new TypeError(`cached('${key}'): argumento inválido: ${err instanceof Error ? err.message : String(err)}`, { cause: err })
+      throw new TypeError(`cached('${key}'): argumento inválido: ${err instanceof Error ? err.message : String(err)}`, {
+        cause: err,
+      })
     }
     const version = pageCacheRegistry.isDev ? instance : source
     return {
@@ -78,7 +80,9 @@ export function cached<Args extends unknown[], Result>(
       try {
         return serialize(value)
       } catch (err) {
-        throw new TypeError(`cached('${options.key}'): ${err instanceof Error ? err.message : String(err)}`, { cause: err })
+        throw new TypeError(`cached('${options.key}'): ${err instanceof Error ? err.message : String(err)}`, {
+          cause: err,
+        })
       }
     })
     // Cada chamada recebe a própria cópia: alterar o objeto não estraga o guardado.

@@ -4,7 +4,7 @@
  */
 
 // Import namespace for type alias
-import type { FluxStack } from "../plugins/types"
+import type { FluxStack } from '../plugins/types'
 
 // Re-export plugin types
 export type {
@@ -21,8 +21,8 @@ export type {
   TransformContext,
   BuildAssetContext,
   BuildErrorContext,
-  PluginEventContext
-} from "../plugins/types"
+  PluginEventContext,
+} from '../plugins/types'
 
 // Export Plugin as a standalone type for convenience
 export type Plugin = FluxStack.Plugin
@@ -76,13 +76,7 @@ export interface PluginMetrics {
   warnings: number
 }
 
-export type PluginHook = 
-  | 'setup'
-  | 'onServerStart'
-  | 'onServerStop'
-  | 'onRequest'
-  | 'onResponse'
-  | 'onError'
+export type PluginHook = 'setup' | 'onServerStart' | 'onServerStop' | 'onRequest' | 'onResponse' | 'onError'
 
 export type PluginPriority = 'highest' | 'high' | 'normal' | 'low' | 'lowest' | number
 

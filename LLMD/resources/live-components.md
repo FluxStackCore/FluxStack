@@ -31,10 +31,10 @@ import type { CounterDemo as _Client } from '@client/src/live/CounterDemo'
 
 export class LiveLocalCounter extends LiveComponent<typeof LiveLocalCounter.defaultState> {
   static componentName = 'LiveLocalCounter'
-  static publicActions = ['increment', 'decrement', 'reset'] as const  // REQUIRED
+  static publicActions = ['increment', 'decrement', 'reset'] as const // REQUIRED
   static defaultState = {
     count: 0,
-    clicks: 0
+    clicks: 0,
   }
 
   // Declarar propriedades do estado (TypeScript)
@@ -85,7 +85,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
   static defaultState = {
     count: 0,
     lastUpdatedBy: null as string | null,
-    connectedUsers: 0
+    connectedUsers: 0,
   }
 
   private roomId: string
@@ -95,7 +95,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
   constructor(
     initialState: Partial<typeof LiveCounter.defaultState> = {},
     ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string }
+    options?: { room?: string; userId?: string },
   ) {
     super(initialState, ws, options)
 
@@ -107,13 +107,13 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
     this.setState({
       count: room.state.count,
       lastUpdatedBy: room.state.lastUpdatedBy,
-      connectedUsers: room.state.onlineCount
+      connectedUsers: room.state.onlineCount,
     })
 
     this.unsubscribeCounter = room.on('counter:updated', (data) => {
       this.setState({
         count: data.count,
-        lastUpdatedBy: data.updatedBy
+        lastUpdatedBy: data.updatedBy,
       })
     })
 
@@ -267,8 +267,12 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
     clearInterval(this._pollTimer)
   }
 
-  async doWork() { /* ... */ }
-  private poll() { /* ... */ }
+  async doWork() {
+    /* ... */
+  }
+  private poll() {
+    /* ... */
+  }
 }
 ```
 
@@ -300,19 +304,19 @@ Rehydration (reconnect with saved state):
 
 ### Rules
 
-| Hook | Async? | When |
-|------|--------|------|
-| `onConnect()` | No | WebSocket established, before mount |
-| `onMount()` | **Yes** | After all setup (rooms, auth, DI) |
-| `onRehydrate(prevState)` | No | After state restored from localStorage |
-| `onStateChange(changes)` | No | After every state mutation |
-| `onRoomJoin(roomId)` | No | After `$room.join()` |
-| `onRoomLeave(roomId)` | No | After `$room.leave()` |
-| `onAction(action, payload)` | **Yes** | Before action execution (return `false` to cancel) |
-| `onClientJoin(connId, count)` | No | Singleton: new client connected |
-| `onClientLeave(connId, count)` | No | Singleton: client disconnected |
-| `onDisconnect()` | No | Connection lost (NOT intentional unmount) |
-| `onDestroy()` | No | Before internal cleanup |
+| Hook                           | Async?  | When                                               |
+| ------------------------------ | ------- | -------------------------------------------------- |
+| `onConnect()`                  | No      | WebSocket established, before mount                |
+| `onMount()`                    | **Yes** | After all setup (rooms, auth, DI)                  |
+| `onRehydrate(prevState)`       | No      | After state restored from localStorage             |
+| `onStateChange(changes)`       | No      | After every state mutation                         |
+| `onRoomJoin(roomId)`           | No      | After `$room.join()`                               |
+| `onRoomLeave(roomId)`          | No      | After `$room.leave()`                              |
+| `onAction(action, payload)`    | **Yes** | Before action execution (return `false` to cancel) |
+| `onClientJoin(connId, count)`  | No      | Singleton: new client connected                    |
+| `onClientLeave(connId, count)` | No      | Singleton: client disconnected                     |
+| `onDisconnect()`               | No      | Connection lost (NOT intentional unmount)          |
+| `onDestroy()`                  | No      | Before internal cleanup                            |
 
 - All hooks are optional -- override only what you need
 - All hook errors are caught and logged -- they never break the system
@@ -348,7 +352,7 @@ export class LiveMigration extends LiveComponent<typeof LiveMigration.defaultSta
   // Define shape and defaults for persistent data
   static persistent = {
     cache: {} as Record<string, string>,
-    runCount: 0
+    runCount: 0,
   }
 
   protected onMount() {
@@ -375,6 +379,7 @@ export class LiveMigration extends LiveComponent<typeof LiveMigration.defaultSta
 ```
 
 **Key facts:**
+
 - `this.$persistent` reads from `globalThis.__fluxstack_persistent_{ComponentName}`
 - Each component class has its own namespace
 - Defaults come from `static persistent` -- initialized once, then persisted
@@ -388,12 +393,12 @@ When `static singleton = true`, only ONE server-side instance exists. All client
 ```typescript
 export class LiveDashboard extends LiveComponent<typeof LiveDashboard.defaultState> {
   static componentName = 'LiveDashboard'
-  static singleton = true  // All clients share this instance
+  static singleton = true // All clients share this instance
   static publicActions = ['refresh', 'addAlert'] as const
   static defaultState = {
     visitors: 0,
     alerts: [] as string[],
-    lastRefresh: ''
+    lastRefresh: '',
   }
 
   protected async onMount() {
@@ -425,6 +430,7 @@ export class LiveDashboard extends LiveComponent<typeof LiveDashboard.defaultSta
 ```
 
 **How it works:**
+
 - First client to mount creates the singleton instance
 - Subsequent clients join the existing instance and receive current state
 - `emit` / `setState` / `this.state.x = y` broadcast to ALL connected WebSockets
@@ -479,13 +485,13 @@ Use `setState` for multiple properties at once (single emit):
 this.setState({
   count: newCount,
   lastUpdatedBy: userId,
-  updatedAt: new Date().toISOString()
+  updatedAt: new Date().toISOString(),
 })
 
 // Function updater (access previous state)
-this.setState(prev => ({
+this.setState((prev) => ({
   count: prev.count + 1,
-  lastUpdatedBy: userId
+  lastUpdatedBy: userId,
 }))
 ```
 
@@ -553,8 +559,8 @@ export class Chat extends LiveComponent<typeof Chat.defaultState, ChatPrivate> {
   static defaultState = { messages: [] as string[] }
 
   async connect(payload: { token: string }) {
-    this.$private.token = payload.token     // autocomplete
-    this.$private.retryCount = 0            // must be number
+    this.$private.token = payload.token // autocomplete
+    this.$private.retryCount = 0 // must be number
     // this.$private.tokkken = 'x'          // TypeScript error (typo)
   }
 }
@@ -563,6 +569,7 @@ export class Chat extends LiveComponent<typeof Chat.defaultState, ChatPrivate> {
 The second generic defaults to `Record<string, unknown>` (every value is `unknown` until narrowed), so existing components work without changes.
 
 **Key facts:**
+
 - Starts as an empty `{}` -- no static default needed
 - Mutations do NOT trigger any WebSocket messages
 - Cleared automatically on `destroy()`
@@ -620,15 +627,16 @@ constructor(initialState, ws, options) {
 
 ```typescript
 // Emit event to all room members
-this.emitRoomEvent('MESSAGE_SENT', { 
+this.emitRoomEvent('MESSAGE_SENT', {
   message: 'Hello',
-  userId: this.userId 
+  userId: this.userId,
 })
 
 // Emit event AND update local state
-this.emitRoomEventWithState('COUNT_CHANGED',
-  { count: newCount },        // Event data
-  { count: newCount }         // State update
+this.emitRoomEventWithState(
+  'COUNT_CHANGED',
+  { count: newCount }, // Event data
+  { count: newCount }, // State update
 )
 ```
 
@@ -647,13 +655,17 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     username: '',
     count: 0,
     lastUpdatedBy: null as string | null,
-    onlineCount: 0
+    onlineCount: 0,
   }
 
   private counterUnsub: (() => void) | null = null
   private presenceUnsub: (() => void) | null = null
 
-  constructor(initialState: Partial<typeof LiveSharedCounter.defaultState> = {}, ws: FluxStackWebSocket, options?: { room?: string; userId?: string }) {
+  constructor(
+    initialState: Partial<typeof LiveSharedCounter.defaultState> = {},
+    ws: FluxStackWebSocket,
+    options?: { room?: string; userId?: string },
+  ) {
     super(initialState, ws, options)
 
     const room = this.$room(CounterRoom, 'global')
@@ -663,7 +675,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     this.setState({
       count: room.state.count,
       lastUpdatedBy: room.state.lastUpdatedBy,
-      onlineCount: room.state.onlineCount
+      onlineCount: room.state.onlineCount,
     })
 
     // Listen for updates from other users
@@ -691,6 +703,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
 ```
 
 **$room API:**
+
 - `this.$room(RoomClass, instanceId)` -- typed room handle with custom methods
 - `this.$room('roomId')` -- untyped room handle (legacy)
 - `this.$rooms` -- list of room IDs this component participates in
@@ -709,35 +722,35 @@ export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
     email: '',
     message: '',
     submitted: false,
-    submittedAt: null as string | null
+    submittedAt: null as string | null,
   }
 
   async submit() {
     const { name, email, message } = this.state
-    
+
     if (!name || !email) {
       throw new Error('Nome e email sao obrigatorios')
     }
-    
+
     this.setState({
       submitted: true,
-      submittedAt: new Date().toISOString()
+      submittedAt: new Date().toISOString(),
     })
-    
+
     return {
       success: true,
       data: { name, email, message },
-      submittedAt: this.state.submittedAt
+      submittedAt: this.state.submittedAt,
     }
   }
 
   async validate() {
     const errors: Record<string, string> = {}
-    
+
     if (!this.state.name) errors.name = 'Nome e obrigatorio'
     if (!this.state.email) errors.email = 'Email e obrigatorio'
     else if (!this.state.email.includes('@')) errors.email = 'Email invalido'
-    
+
     return { valid: Object.keys(errors).length === 0, errors }
   }
 }
@@ -792,6 +805,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 ```
 
 **Auth levels:**
+
 - `this.state` -- client reads AND writes (bidirectional)
 - `this.$private` -- client NEVER sees (server-only)
 - `this.$auth` -- set by framework, immutable (read-only)
@@ -904,9 +918,9 @@ Components are auto-discovered from `app/server/live/`:
 
 ```typescript
 // app/server/live/auto-generated-components.ts (auto-generated by @fluxstack/live)
-import { LiveAdminPanel } from "./LiveAdminPanel"
-import { LiveCounter } from "./LiveCounter"
-import { LiveForm } from "./LiveForm"
+import { LiveAdminPanel } from './LiveAdminPanel'
+import { LiveCounter } from './LiveCounter'
+import { LiveForm } from './LiveForm'
 // ... etc
 
 export const liveComponentClasses = [
@@ -1005,7 +1019,7 @@ export class LiveNotes extends LiveComponent<{ count: number }, {}, { message: {
 
   send(payload: { text: string }) {
     this.state.count++
-    this.broadcast('message', { text: payload.text })  // typed: 'message' + { text }
+    this.broadcast('message', { text: payload.text }) // typed: 'message' + { text }
   }
 }
 ```
@@ -1018,7 +1032,7 @@ import { LiveNotes } from '@server/live/LiveNotes'
 export function Notes() {
   const notes = Live.use(LiveNotes, { room: 'notes' })
   notes.$onBroadcast((event) => {
-    console.log(event.type, event.data)  // typed by the third generic of LiveNotes
+    console.log(event.type, event.data) // typed by the third generic of LiveNotes
   })
   return <button onClick={() => notes.send({ text: 'hi' })}>Send</button>
 }
@@ -1069,29 +1083,29 @@ Built-in performance tracking:
 import type { PerformanceMonitor } from '@fluxstack/live'
 
 // Collected automatically: render times, action execution times, state changes, errors
-declare const monitor: PerformanceMonitor  // liveServer.performanceMonitor
+declare const monitor: PerformanceMonitor // liveServer.performanceMonitor
 declare const componentId: string
 
-const metrics = monitor.getComponentMetrics(componentId)  // metrics of one component (or null)
+const metrics = monitor.getComponentMetrics(componentId) // metrics of one component (or null)
 const all = monitor.getAllMetrics()
-const alerts = monitor.getAlerts()                        // slow actions / renders
+const alerts = monitor.getAlerts() // slow actions / renders
 ```
 
 ## Existing Components
 
 The app includes these live components in `app/server/live/`:
 
-| Component | Description | Features |
-|-----------|-------------|----------|
-| `LiveLocalCounter` | Simple counter, no room events | Direct state access, `declare` |
-| `LiveCounter` | Shared counter using typed `CounterRoom` | `$room(CounterRoom, roomId)`, `presence:changed` |
+| Component           | Description                              | Features                                           |
+| ------------------- | ---------------------------------------- | -------------------------------------------------- |
+| `LiveLocalCounter`  | Simple counter, no room events           | Direct state access, `declare`                     |
+| `LiveCounter`       | Shared counter using typed `CounterRoom` | `$room(CounterRoom, roomId)`, `presence:changed`   |
 | `LiveSharedCounter` | Shared counter using typed `CounterRoom` | `$room(CounterRoom, 'global')`, `presence:changed` |
-| `LiveForm` | Reactive form with server validation | `setValue`, `validate`, `submit` |
-| `LivePingPong` | Binary codec demo (msgpack) | Typed `PingRoom`, round-trip timing |
-| `LiveRoomChat` | Multi-room chat with directory | `ChatRoom`, `DirectoryRoom`, password rooms |
-| `LiveProtectedChat` | Auth-required chat | `static auth`, `static actionAuth`, roles |
-| `LiveAdminPanel` | Admin panel with RBAC | Component + per-action auth, audit trail |
-| `LiveUpload` | Chunked file upload via WebSocket | Filename validation, progress tracking |
+| `LiveForm`          | Reactive form with server validation     | `setValue`, `validate`, `submit`                   |
+| `LivePingPong`      | Binary codec demo (msgpack)              | Typed `PingRoom`, round-trip timing                |
+| `LiveRoomChat`      | Multi-room chat with directory           | `ChatRoom`, `DirectoryRoom`, password rooms        |
+| `LiveProtectedChat` | Auth-required chat                       | `static auth`, `static actionAuth`, roles          |
+| `LiveAdminPanel`    | Admin panel with RBAC                    | Component + per-action auth, audit trail           |
+| `LiveUpload`        | Chunked file upload via WebSocket        | Filename validation, progress tracking             |
 
 ## Component Organization
 
@@ -1124,6 +1138,7 @@ app/client/src/live/
 ```
 
 Each server file contains:
+
 - `static componentName` - Component identifier
 - `static publicActions` - **REQUIRED** whitelist of client-callable methods
 - `static defaultState` - Initial state object
@@ -1136,10 +1151,10 @@ Each server file contains:
 ```typescript
 export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> {
   static $options = {
-    deepDiff: true,        // Enable deep diff for plain objects (default: true)
-    roomDeepDiff: true,    // Enable deep diff for room state (default: true)
-    deepDiffDepth: 3,      // Max recursion depth (default: 3)
-    serverOnlyRoomState: false,  // When true, client ROOM_STATE_SET is rejected
+    deepDiff: true, // Enable deep diff for plain objects (default: true)
+    roomDeepDiff: true, // Enable deep diff for room state (default: true)
+    deepDiffDepth: 3, // Max recursion depth (default: 3)
+    serverOnlyRoomState: false, // When true, client ROOM_STATE_SET is rejected
   }
 }
 ```
@@ -1147,6 +1162,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 ## Critical Rules
 
 **ALWAYS:**
+
 - Define `static componentName` matching class name
 - Define `static publicActions` listing ALL client-callable methods (MANDATORY)
 - Define `static defaultState` inside the class
@@ -1161,6 +1177,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 - Use `static singleton = true` for shared cross-client state
 
 **NEVER:**
+
 - Omit `static publicActions` (component will deny ALL remote actions)
 - Export separate `defaultState` constant (use static)
 - Create constructor just to call super() (not needed)
@@ -1173,6 +1190,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 - Store sensitive data (tokens, API keys, secrets) in `state` -- use `$private` instead
 
 **STATE UPDATES -- all auto-sync via Proxy:**
+
 ```typescript
 // Direct access (1 prop -> 1 STATE_DELTA)
 declare count: number
@@ -1214,7 +1232,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
     fileUrl: '',
     bytesUploaded: 0,
     totalBytes: 0,
-    error: null as string | null
+    error: null as string | null,
   }
 
   async startUpload(payload: { fileName: string; fileSize: number; fileType: string }) {
@@ -1246,7 +1264,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
       fileUrl: '',
       bytesUploaded: 0,
       totalBytes: payload.fileSize,
-      error: null
+      error: null,
     })
 
     return { success: true }
@@ -1287,11 +1305,13 @@ export function UploadDemo() {
 ### Files Involved
 
 **Server**
+
 - `app/server/live/LiveUpload.ts`
 - `core/server/live/FileUploadManager.ts` (chunk handling + file assembly)
 - `core/server/live/websocket-plugin.ts` (upload message routing)
 
 **Client**
+
 - `core/client/hooks/useChunkedUpload.ts` (streaming chunks)
 - `core/client/hooks/useLiveUpload.ts` (Live Component wrapper)
 - `app/client/src/components/LiveUploadWidget.tsx` (UI)

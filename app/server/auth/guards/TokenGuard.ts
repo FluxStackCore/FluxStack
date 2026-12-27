@@ -12,12 +12,7 @@
  * Tokens são armazenados no cache com referência ao userId.
  */
 
-import type {
-  Guard,
-  Authenticatable,
-  UserProvider,
-  RequestContext,
-} from '../contracts'
+import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import type { CacheDriver } from '@server/cache/contracts'
 
 interface StoredToken {
@@ -43,7 +38,7 @@ export class TokenGuard implements Guard {
     name: string,
     provider: UserProvider,
     cache: CacheDriver,
-    tokenTtlSeconds: number = 86400 // 24h default
+    tokenTtlSeconds: number = 86400, // 24h default
   ) {
     this.name = name
     this.provider = provider
@@ -127,13 +122,13 @@ export class TokenGuard implements Guard {
     const tokenData: StoredToken = {
       userId: user.getAuthId(),
       createdAt: Date.now(),
-      expiresAt: this.tokenTtl > 0 ? Date.now() + (this.tokenTtl * 1000) : null,
+      expiresAt: this.tokenTtl > 0 ? Date.now() + this.tokenTtl * 1000 : null,
     }
     await this.cache.set(`auth_token:${hashedToken}`, tokenData, this.tokenTtl || undefined)
 
     // Armazenar lista de tokens do user (para revogação em massa)
     const userTokensKey = `user_tokens:${user.getAuthId()}`
-    const existingTokens = await this.cache.get<string[]>(userTokensKey) ?? []
+    const existingTokens = (await this.cache.get<string[]>(userTokensKey)) ?? []
     existingTokens.push(hashedToken)
     await this.cache.set(userTokensKey, existingTokens)
 
@@ -166,7 +161,7 @@ export class TokenGuard implements Guard {
    */
   async revokeAllTokens(userId: string | number): Promise<void> {
     const userTokensKey = `user_tokens:${userId}`
-    const tokens = await this.cache.get<string[]>(userTokensKey) ?? []
+    const tokens = (await this.cache.get<string[]>(userTokensKey)) ?? []
 
     for (const hashedToken of tokens) {
       await this.cache.delete(`auth_token:${hashedToken}`)
@@ -200,7 +195,7 @@ export class TokenGuard implements Guard {
     const bytes = new Uint8Array(32)
     crypto.getRandomValues(bytes)
     return Array.from(bytes)
-      .map(b => b.toString(16).padStart(2, '0'))
+      .map((b) => b.toString(16).padStart(2, '0'))
       .join('')
   }
 

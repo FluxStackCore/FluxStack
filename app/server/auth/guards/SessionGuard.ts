@@ -10,12 +10,7 @@
  * 3. POST /logout → logout() → destroi sessão → remove cookie
  */
 
-import type {
-  Guard,
-  Authenticatable,
-  UserProvider,
-  RequestContext,
-} from '../contracts'
+import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import type { SessionManager } from '../sessions/SessionManager'
 
 export class SessionGuard implements Guard {
@@ -79,10 +74,7 @@ export class SessionGuard implements Guard {
     return (await this.user()) === null
   }
 
-  async attempt(
-    credentials: Record<string, unknown>,
-    _remember?: boolean
-  ): Promise<Authenticatable | null> {
+  async attempt(credentials: Record<string, unknown>, _remember?: boolean): Promise<Authenticatable | null> {
     // 1. Buscar usuário pelas credenciais (SEM password)
     const user = await this.provider.retrieveByCredentials(credentials)
     if (!user) return null

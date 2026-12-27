@@ -23,12 +23,12 @@ bun run dev --backend-only     # Elysia only (port 3000)
 bun run dev --frontend-port 8080  # Custom Vite port
 ```
 
-| Option | Short | Type | Default | Description |
-|--------|-------|------|---------|-------------|
-| `--port` | `-p` | number | 3000 | Backend server port |
-| `--frontend-port` | | number | 5173 | Frontend server port |
-| `--frontend-only` | `-f` | boolean | false | Run only Vite dev server |
-| `--backend-only` | `-b` | boolean | false | Run only Elysia server |
+| Option            | Short | Type    | Default | Description              |
+| ----------------- | ----- | ------- | ------- | ------------------------ |
+| `--port`          | `-p`  | number  | 3000    | Backend server port      |
+| `--frontend-port` |       | number  | 5173    | Frontend server port     |
+| `--frontend-only` | `-f`  | boolean | false   | Run only Vite dev server |
+| `--backend-only`  | `-b`  | boolean | false   | Run only Elysia server   |
 
 ## Build Commands
 
@@ -42,13 +42,14 @@ bun run build --frontend-only  # Vite build only
 bun run build --backend-only   # Server bundle only
 ```
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `--frontend-only` | boolean | false | Build only frontend |
-| `--backend-only` | boolean | false | Build only backend |
-| `--production` | boolean | true | Enable minification |
+| Option            | Type    | Default | Description         |
+| ----------------- | ------- | ------- | ------------------- |
+| `--frontend-only` | boolean | false   | Build only frontend |
+| `--backend-only`  | boolean | false   | Build only backend  |
+| `--production`    | boolean | true    | Enable minification |
 
 **Output:**
+
 - Frontend: `dist/client/`
 - Backend: `dist/index.js`
 - Config: `dist/config/`
@@ -70,20 +71,20 @@ bun run cli g route api/users
 bun run cli g plugin my-plugin
 ```
 
-| Type | Description | Output Location |
-|------|-------------|-----------------|
-| `controller` | Business logic handler | `app/server/controllers/` |
-| `route` | API endpoint | `app/server/routes/` |
-| `component` | React component | `app/client/src/components/` |
-| `service` | Reusable service | `app/server/services/` |
-| `plugin` | FluxStack plugin | `plugins/` |
+| Type         | Description            | Output Location              |
+| ------------ | ---------------------- | ---------------------------- |
+| `controller` | Business logic handler | `app/server/controllers/`    |
+| `route`      | API endpoint           | `app/server/routes/`         |
+| `component`  | React component        | `app/client/src/components/` |
+| `service`    | Reusable service       | `app/server/services/`       |
+| `plugin`     | FluxStack plugin       | `plugins/`                   |
 
-| Option | Short | Type | Description |
-|--------|-------|------|-------------|
-| `--path` | `-p` | string | Custom output path |
-| `--template` | `-t` | string | Template variant |
-| `--force` | `-f` | boolean | Overwrite existing |
-| `--dry-run` | | boolean | Preview without creating |
+| Option       | Short | Type    | Description              |
+| ------------ | ----- | ------- | ------------------------ |
+| `--path`     | `-p`  | string  | Custom output path       |
+| `--template` | `-t`  | string  | Template variant         |
+| `--force`    | `-f`  | boolean | Overwrite existing       |
+| `--dry-run`  |       | boolean | Preview without creating |
 
 ### interactive (wizard)
 
@@ -107,12 +108,13 @@ bun run cli plugin:add fluxstack-plugin-auth
 bun run cli plugin:add @acme/fplugin-payments --skip-audit
 ```
 
-| Option | Description |
-|--------|-------------|
-| `--skip-audit` | Skip npm security audit |
+| Option                | Description              |
+| --------------------- | ------------------------ |
+| `--skip-audit`        | Skip npm security audit  |
 | `--skip-confirmation` | Skip confirmation prompt |
 
 **Actions performed:**
+
 1. Validates plugin name
 2. Runs npm audit (unless skipped)
 3. Installs plugin
@@ -131,10 +133,10 @@ bun run cli plugin:remove fluxstack-plugin-auth
 bun run cli plugin:remove my-plugin --keep-installed
 ```
 
-| Option | Description |
-|--------|-------------|
-| `--skip-confirmation` | Skip confirmation prompt |
-| `--keep-installed` | Only remove from whitelist, keep package |
+| Option                | Description                              |
+| --------------------- | ---------------------------------------- |
+| `--skip-confirmation` | Skip confirmation prompt                 |
+| `--keep-installed`    | Only remove from whitelist, keep package |
 
 ### plugin:list
 
@@ -150,11 +152,11 @@ bun run cli plugin:list --whitelisted
 bun run cli plugin:list --json
 ```
 
-| Option | Description |
-|--------|-------------|
-| `--installed` | Show only installed NPM plugins |
-| `--whitelisted` | Show only whitelisted plugins |
-| `--json` | Output as JSON |
+| Option          | Description                     |
+| --------------- | ------------------------------- |
+| `--installed`   | Show only installed NPM plugins |
+| `--whitelisted` | Show only whitelisted plugins   |
+| `--json`        | Output as JSON                  |
 
 ### plugin:deps
 
@@ -171,12 +173,12 @@ bun run cli plugin:deps check             # Check for conflicts
 bun run cli plugin:deps clean             # Remove unused deps
 ```
 
-| Subcommand | Description |
-|------------|-------------|
-| `install` | Install plugin dependencies |
-| `list` | Show plugin dependencies |
-| `check` | Detect dependency conflicts |
-| `clean` | Remove unused dependencies |
+| Subcommand | Description                 |
+| ---------- | --------------------------- |
+| `install`  | Install plugin dependencies |
+| `list`     | Show plugin dependencies    |
+| `check`    | Detect dependency conflicts |
+| `clean`    | Remove unused dependencies  |
 
 ## Project Commands
 
@@ -201,6 +203,7 @@ bun run cli make:plugin my-custom-plugin
 ```
 
 **Creates:**
+
 ```
 plugins/my-custom-plugin/
 ├── index.ts        # Plugin entry
@@ -261,11 +264,11 @@ bun run create           # Create new FluxStack project
 
 ## Environment Variables for CLI
 
-| Variable | Effect |
-|----------|--------|
-| `LOG_LEVEL` | Set log verbosity (debug, info, warn, error) |
-| `NODE_ENV` | development/production mode |
-| `FLUXSTACK_MODE` | full-stack/backend-only/frontend-only |
+| Variable         | Effect                                       |
+| ---------------- | -------------------------------------------- |
+| `LOG_LEVEL`      | Set log verbosity (debug, info, warn, error) |
+| `NODE_ENV`       | development/production mode                  |
+| `FLUXSTACK_MODE` | full-stack/backend-only/frontend-only        |
 
 ## Related
 

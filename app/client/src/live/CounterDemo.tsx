@@ -9,11 +9,13 @@ type CounterProxy = ReturnType<typeof Live.use>
 
 function ConnectionPill({ connected }: { connected: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${
-      connected
-        ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-        : 'border-red-400/25 bg-red-400/10 text-red-200'
-    }`}>
+    <span
+      className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${
+        connected
+          ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+          : 'border-red-400/25 bg-red-400/10 text-red-200'
+      }`}
+    >
       <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
       {connected ? 'Connected' : 'Offline'}
     </span>
@@ -35,9 +37,8 @@ function CounterCard({
 }) {
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
   const mounted = counter.$componentId !== null
-  const valueClass = accent === 'warm'
-    ? 'bg-gradient-to-r from-amber-300 via-orange-300 to-rose-300'
-    : 'bg-theme-gradient'
+  const valueClass =
+    accent === 'warm' ? 'bg-gradient-to-r from-amber-300 via-orange-300 to-rose-300' : 'bg-theme-gradient'
 
   return (
     <article className="flex min-h-[430px] w-full flex-col rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
@@ -53,7 +54,9 @@ function CounterCard({
       </div>
 
       <div className="flex flex-1 items-center justify-center py-8">
-        <div className={`bg-clip-text text-7xl font-semibold tabular-nums tracking-tight text-transparent sm:text-8xl ${valueClass}`}>
+        <div
+          className={`bg-clip-text text-7xl font-semibold tabular-nums tracking-tight text-transparent sm:text-8xl ${valueClass}`}
+        >
           {counter.$state.count}
         </div>
       </div>

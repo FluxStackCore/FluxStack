@@ -1,6 +1,6 @@
 import { swagger } from '@elysiajs/swagger'
 import type { FluxStack, PluginContext } from '@core/plugins/types'
-import { getElysiaApp } from "@core/plugins/host-app"
+import { getElysiaApp } from '@core/plugins/host-app'
 import { appConfig, serverConfig, pluginsConfig } from '@config'
 
 type Plugin = FluxStack.Plugin
@@ -9,12 +9,13 @@ type Plugin = FluxStack.Plugin
 function parseServers(str: string): Array<{ url: string; description: string }> {
   if (!str?.trim()) return []
 
-  return str.split(',')
-    .map(s => {
-      const [url, desc] = s.split('|').map(p => p.trim())
+  return str
+    .split(',')
+    .map((s) => {
+      const [url, desc] = s.split('|').map((p) => p.trim())
       return { url: url || '', description: desc || 'Server' }
     })
-    .filter(s => s.url)
+    .filter((s) => s.url)
 }
 
 export const swaggerPlugin: Plugin = {
@@ -38,7 +39,7 @@ export const swaggerPlugin: Plugin = {
     if (servers.length === 0) {
       servers.push({
         url: `http://${serverConfig.server.host}:${serverConfig.server.port}`,
-        description: 'Development server'
+        description: 'Development server',
       })
     }
 
@@ -49,9 +50,9 @@ export const swaggerPlugin: Plugin = {
         info: {
           title: (pluginsConfig.swaggerTitle as string) ?? (appConfig.name as string) ?? 'FluxStack API',
           version: (pluginsConfig.swaggerVersion as string) ?? (appConfig.version as string) ?? '1.0.0',
-          description: (pluginsConfig.swaggerDescription as string) ?? 'API documentation'
+          description: (pluginsConfig.swaggerDescription as string) ?? 'API documentation',
         },
-        servers
+        servers,
       },
       exclude: (pluginsConfig.swaggerExcludePaths as string[]) ?? [],
       swaggerOptions: {
@@ -59,8 +60,8 @@ export const swaggerPlugin: Plugin = {
         displayRequestDuration: pluginsConfig.swaggerDisplayRequestDuration,
         filter: pluginsConfig.swaggerEnableFilter,
         showExtensions: pluginsConfig.swaggerShowExtensions,
-        tryItOutEnabled: pluginsConfig.swaggerTryItOutEnabled
-      }
+        tryItOutEnabled: pluginsConfig.swaggerTryItOutEnabled,
+      },
     }
 
     // Add Basic Auth if enabled
@@ -75,12 +76,9 @@ export const swaggerPlugin: Plugin = {
           return { error: 'Authentication required' }
         }
 
-        const [username, password] = Buffer.from(authHeader.substring(6), 'base64')
-          .toString('utf-8')
-          .split(':')
+        const [username, password] = Buffer.from(authHeader.substring(6), 'base64').toString('utf-8').split(':')
 
-        if (username !== pluginsConfig.swaggerAuthUsername ||
-            password !== pluginsConfig.swaggerAuthPassword) {
+        if (username !== pluginsConfig.swaggerAuthUsername || password !== pluginsConfig.swaggerAuthPassword) {
           set.status = 401
           set.headers['WWW-Authenticate'] = 'Basic realm="Swagger"'
           return { error: 'Invalid credentials' }
@@ -100,7 +98,7 @@ export const swaggerPlugin: Plugin = {
 
     const url = `http://${serverConfig.server.host}:${serverConfig.server.port}${pluginsConfig.swaggerPath}`
     context.logger.debug(`Swagger available at: ${url}`)
-  }
+  },
 }
 
 export default swaggerPlugin

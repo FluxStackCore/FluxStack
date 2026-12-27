@@ -10,13 +10,13 @@ Binary Delta allows Live Components to send state updates as raw binary frames i
 
 ## When to Use Binary vs JSON
 
-| Scenario | Use | Why |
-|---|---|---|
-| Forms, chat, CRUD | **JSON** (default `setState`) | Low frequency, readability matters |
-| Dashboard metrics | **JSON** | Updates every few seconds |
-| Game state (30-60 fps) | **Binary Delta** | Hundreds of updates/sec, payload size matters |
-| Real-time collaboration (cursors) | **Binary Delta** | High frequency, small payloads |
-| IoT sensor streams | **Binary Delta** | Continuous data, compact encoding |
+| Scenario                          | Use                           | Why                                           |
+| --------------------------------- | ----------------------------- | --------------------------------------------- |
+| Forms, chat, CRUD                 | **JSON** (default `setState`) | Low frequency, readability matters            |
+| Dashboard metrics                 | **JSON**                      | Updates every few seconds                     |
+| Game state (30-60 fps)            | **Binary Delta**              | Hundreds of updates/sec, payload size matters |
+| Real-time collaboration (cursors) | **Binary Delta**              | High frequency, small payloads                |
+| IoT sensor streams                | **Binary Delta**              | Continuous data, compact encoding             |
 
 **Rule of thumb:** If you're sending state updates more than ~10 times per second, Binary Delta will reduce bandwidth and latency significantly.
 
@@ -29,12 +29,12 @@ Each binary frame has this structure:
   1B      1B        N bytes            M bytes
 ```
 
-| Field | Size | Description |
-|---|---|---|
-| `0x01` | 1 byte | BINARY_STATE_DELTA marker |
-| `idLen` | 1 byte | Length of componentId string |
-| `componentId` | N bytes | UTF-8 encoded component ID |
-| `payload` | M bytes | Your custom-encoded delta |
+| Field         | Size    | Description                  |
+| ------------- | ------- | ---------------------------- |
+| `0x01`        | 1 byte  | BINARY_STATE_DELTA marker    |
+| `idLen`       | 1 byte  | Length of componentId string |
+| `componentId` | N bytes | UTF-8 encoded component ID   |
+| `payload`     | M bytes | Your custom-encoded delta    |
 
 Total overhead: **2 + componentId.length** bytes. The payload is entirely yours to define.
 
@@ -79,18 +79,37 @@ function encodePosition(delta: Partial<Position>): Uint8Array {
   let flags = 0
   let size = 1 // flags byte
 
-  if (delta.x !== undefined) { flags |= 0x01; size += 4 }
-  if (delta.y !== undefined) { flags |= 0x02; size += 4 }
-  if (delta.speed !== undefined) { flags |= 0x04; size += 4 }
+  if (delta.x !== undefined) {
+    flags |= 0x01
+    size += 4
+  }
+  if (delta.y !== undefined) {
+    flags |= 0x02
+    size += 4
+  }
+  if (delta.speed !== undefined) {
+    flags |= 0x04
+    size += 4
+  }
 
   const buffer = new ArrayBuffer(size)
   const dv = new DataView(buffer)
   let offset = 0
 
-  dv.setUint8(offset, flags); offset += 1
-  if (delta.x !== undefined) { dv.setFloat32(offset, delta.x, true); offset += 4 }
-  if (delta.y !== undefined) { dv.setFloat32(offset, delta.y, true); offset += 4 }
-  if (delta.speed !== undefined) { dv.setFloat32(offset, delta.speed, true); offset += 4 }
+  dv.setUint8(offset, flags)
+  offset += 1
+  if (delta.x !== undefined) {
+    dv.setFloat32(offset, delta.x, true)
+    offset += 4
+  }
+  if (delta.y !== undefined) {
+    dv.setFloat32(offset, delta.y, true)
+    offset += 4
+  }
+  if (delta.speed !== undefined) {
+    dv.setFloat32(offset, delta.speed, true)
+    offset += 4
+  }
 
   return new Uint8Array(buffer)
 }
@@ -101,7 +120,7 @@ export class LiveTracker extends LiveComponent<typeof LiveTracker.defaultState> 
   static defaultState = {
     x: 0,
     y: 0,
-    speed: 0
+    speed: 0,
   }
 
   declare x: number
@@ -113,10 +132,7 @@ export class LiveTracker extends LiveComponent<typeof LiveTracker.defaultState> 
   protected onMount() {
     // Send position 30 times per second
     this._interval = setInterval(() => {
-      this.sendBinaryDelta(
-        { x: this.x + Math.random(), y: this.y + Math.random() },
-        encodePosition
-      )
+      this.sendBinaryDelta({ x: this.x + Math.random(), y: this.y + Math.random() }, encodePosition)
     }, 33) // ~30fps
   }
 
@@ -125,10 +141,7 @@ export class LiveTracker extends LiveComponent<typeof LiveTracker.defaultState> 
   }
 
   async updatePosition(payload: { x: number; y: number }) {
-    this.sendBinaryDelta(
-      { x: payload.x, y: payload.y },
-      encodePosition
-    )
+    this.sendBinaryDelta({ x: payload.x, y: payload.y }, encodePosition)
     return { success: true }
   }
 }
@@ -188,7 +201,7 @@ import { LiveConnection, LiveComponentHandle } from '@fluxstack/live-client'
 
 const conn = new LiveConnection({ url: 'ws://localhost:3000/api/live/ws' })
 const tracker = new LiveComponentHandle(conn, 'LiveTracker', {
-  initialState: { x: 0, y: 0, speed: 0 }
+  initialState: { x: 0, y: 0, speed: 0 },
 })
 
 await tracker.mount()
@@ -213,26 +226,47 @@ Use `DataView` with typed fields. Best for fixed schemas with numbers.
 // Shared between server and client (e.g. app/shared/codec/trackerCodec.ts)
 
 export function encode(delta: Partial<{ x: number; y: number }>): Uint8Array {
-  let flags = 0, size = 1
-  if (delta.x !== undefined) { flags |= 0x01; size += 4 }
-  if (delta.y !== undefined) { flags |= 0x02; size += 4 }
+  let flags = 0,
+    size = 1
+  if (delta.x !== undefined) {
+    flags |= 0x01
+    size += 4
+  }
+  if (delta.y !== undefined) {
+    flags |= 0x02
+    size += 4
+  }
 
   const buf = new ArrayBuffer(size)
   const dv = new DataView(buf)
   let off = 0
-  dv.setUint8(off, flags); off += 1
-  if (delta.x !== undefined) { dv.setFloat32(off, delta.x, true); off += 4 }
-  if (delta.y !== undefined) { dv.setFloat32(off, delta.y, true); off += 4 }
+  dv.setUint8(off, flags)
+  off += 1
+  if (delta.x !== undefined) {
+    dv.setFloat32(off, delta.x, true)
+    off += 4
+  }
+  if (delta.y !== undefined) {
+    dv.setFloat32(off, delta.y, true)
+    off += 4
+  }
   return new Uint8Array(buf)
 }
 
 export function decode(buffer: Uint8Array): Partial<{ x: number; y: number }> {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   let off = 0
-  const flags = dv.getUint8(off); off += 1
+  const flags = dv.getUint8(off)
+  off += 1
   const result: Partial<{ x: number; y: number }> = {}
-  if (flags & 0x01) { result.x = dv.getFloat32(off, true); off += 4 }
-  if (flags & 0x02) { result.y = dv.getFloat32(off, true); off += 4 }
+  if (flags & 0x01) {
+    result.x = dv.getFloat32(off, true)
+    off += 4
+  }
+  if (flags & 0x02) {
+    result.y = dv.getFloat32(off, true)
+    off += 4
+  }
   return result
 }
 ```
@@ -261,14 +295,14 @@ For state with many optional fields (like game state with tanks, bullets, explos
 
 ```typescript
 // Field presence flags
-const FLAG_TANKS      = 0x01
-const FLAG_BULLETS    = 0x02
+const FLAG_TANKS = 0x01
+const FLAG_BULLETS = 0x02
 const FLAG_EXPLOSIONS = 0x04
 
 function encode(delta: Partial<{ tanks: unknown[]; bullets: unknown[]; explosions: unknown[] }>): Uint8Array {
   let flags = 0
-  if (delta.tanks)      flags |= FLAG_TANKS
-  if (delta.bullets)    flags |= FLAG_BULLETS
+  if (delta.tanks) flags |= FLAG_TANKS
+  if (delta.bullets) flags |= FLAG_BULLETS
   if (delta.explosions) flags |= FLAG_EXPLOSIONS
 
   // Calculate total size, allocate buffer, write fields...
@@ -288,7 +322,7 @@ const textDecoder = new TextDecoder()
 // Write: [1 byte length][N bytes UTF-8]
 function writeString(dv: DataView, offset: number, str: string): number {
   const bytes = textEncoder.encode(str)
-  dv.setUint8(offset, bytes.length)  // max 255 chars
+  dv.setUint8(offset, bytes.length) // max 255 chars
   offset += 1
   for (let i = 0; i < bytes.length; i++) {
     dv.setUint8(offset + i, bytes[i] ?? 0)
@@ -330,19 +364,19 @@ export interface GameState {
   matchTime: number
 }
 
-const FLAG_TANKS      = 0x01
-const FLAG_BULLETS    = 0x02
+const FLAG_TANKS = 0x01
+const FLAG_BULLETS = 0x02
 const FLAG_EXPLOSIONS = 0x04
-const FLAG_LASERS     = 0x08
+const FLAG_LASERS = 0x08
 
 export function encodeGameState(delta: Partial<GameState>): Uint8Array {
-  let size = 1 + 4  // flags (1B) + matchTime (4B)
+  let size = 1 + 4 // flags (1B) + matchTime (4B)
   let flags = 0
 
   const tanks = delta.tanks
   if (tanks) {
     flags |= FLAG_TANKS
-    size += 2  // tank count (uint16)
+    size += 2 // tank count (uint16)
     for (const t of tanks) {
       const idBytes = new TextEncoder().encode(t.id)
       // 1B idLen + id + 4 floats (x,z,rot,tRot) + hp (2B) + alive (1B) + laserCharge (4B)
@@ -356,20 +390,30 @@ export function encodeGameState(delta: Partial<GameState>): Uint8Array {
   const dv = new DataView(buffer)
   let offset = 0
 
-  dv.setUint8(offset, flags); offset += 1
-  dv.setUint32(offset, delta.matchTime ?? 0, true); offset += 4
+  dv.setUint8(offset, flags)
+  offset += 1
+  dv.setUint32(offset, delta.matchTime ?? 0, true)
+  offset += 4
 
   if (tanks) {
-    dv.setUint16(offset, tanks.length, true); offset += 2
+    dv.setUint16(offset, tanks.length, true)
+    offset += 2
     for (const t of tanks) {
       offset = writeString(dv, offset, t.id)
-      dv.setFloat32(offset, t.x, true); offset += 4
-      dv.setFloat32(offset, t.z, true); offset += 4
-      dv.setFloat32(offset, t.rot, true); offset += 4
-      dv.setFloat32(offset, t.tRot, true); offset += 4
-      dv.setUint16(offset, t.hp, true); offset += 2
-      dv.setUint8(offset, t.alive ? 1 : 0); offset += 1
-      dv.setFloat32(offset, t.laserCharge, true); offset += 4
+      dv.setFloat32(offset, t.x, true)
+      offset += 4
+      dv.setFloat32(offset, t.z, true)
+      offset += 4
+      dv.setFloat32(offset, t.rot, true)
+      offset += 4
+      dv.setFloat32(offset, t.tRot, true)
+      offset += 4
+      dv.setUint16(offset, t.hp, true)
+      offset += 2
+      dv.setUint8(offset, t.alive ? 1 : 0)
+      offset += 1
+      dv.setFloat32(offset, t.laserCharge, true)
+      offset += 4
     }
   }
 
@@ -380,23 +424,33 @@ export function decodeGameState(buffer: Uint8Array): Partial<GameState> {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   let offset = 0
 
-  const flags = dv.getUint8(offset); offset += 1
-  const matchTime = dv.getUint32(offset, true); offset += 4
+  const flags = dv.getUint8(offset)
+  offset += 1
+  const matchTime = dv.getUint32(offset, true)
+  offset += 4
   const result: Partial<GameState> = { matchTime }
 
   if (flags & FLAG_TANKS) {
-    const count = dv.getUint16(offset, true); offset += 2
+    const count = dv.getUint16(offset, true)
+    offset += 2
     const tanks: TankDynamic[] = []
     for (let i = 0; i < count; i++) {
       let id: string
       ;[id, offset] = readString(dv, offset)
-      const x = dv.getFloat32(offset, true); offset += 4
-      const z = dv.getFloat32(offset, true); offset += 4
-      const rot = dv.getFloat32(offset, true); offset += 4
-      const tRot = dv.getFloat32(offset, true); offset += 4
-      const hp = dv.getUint16(offset, true); offset += 2
-      const alive = dv.getUint8(offset) === 1; offset += 1
-      const laserCharge = dv.getFloat32(offset, true); offset += 4
+      const x = dv.getFloat32(offset, true)
+      offset += 4
+      const z = dv.getFloat32(offset, true)
+      offset += 4
+      const rot = dv.getFloat32(offset, true)
+      offset += 4
+      const tRot = dv.getFloat32(offset, true)
+      offset += 4
+      const hp = dv.getUint16(offset, true)
+      offset += 2
+      const alive = dv.getUint8(offset) === 1
+      offset += 1
+      const laserCharge = dv.getFloat32(offset, true)
+      offset += 4
       tanks.push({ id, x, z, rot, tRot, hp, alive, laserCharge })
     }
     result.tanks = tanks
@@ -422,7 +476,7 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
     tanks: [] as TankDynamic[],
     bullets: [] as unknown[],
     explosions: [] as unknown[],
-    matchTime: 0
+    matchTime: 0,
   }
 
   private _loop?: ReturnType<typeof setInterval>
@@ -436,9 +490,9 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
           tanks: this.state.tanks,
           bullets: this.state.bullets,
           explosions: this.state.explosions,
-          matchTime: this.state.matchTime
+          matchTime: this.state.matchTime,
         },
-        encodeGameState
+        encodeGameState,
       )
     }, 33)
   }
@@ -475,24 +529,24 @@ export function BattleTanks() {
 
 For a game with 8 tanks, 20 bullets, and 3 explosions at 30fps:
 
-| Method | Payload Size | Per Second | Savings |
-|---|---|---|---|
-| JSON (`setState`) | ~2.4 KB | ~72 KB/s | baseline |
-| Binary (DataView) | ~0.5 KB | ~15 KB/s | **~80%** |
+| Method            | Payload Size | Per Second | Savings  |
+| ----------------- | ------------ | ---------- | -------- |
+| JSON (`setState`) | ~2.4 KB      | ~72 KB/s   | baseline |
+| Binary (DataView) | ~0.5 KB      | ~15 KB/s   | **~80%** |
 
 Binary encoding is especially effective when state contains many numeric fields (floats, integers) since JSON encodes numbers as variable-length text while DataView uses fixed-size typed representations.
 
 ## Key Differences: `sendBinaryDelta` vs `setState`
 
-| | `setState` | `sendBinaryDelta` |
-|---|---|---|
-| **Format** | JSON | Custom binary |
-| **Batching** | Merged per microtask | Immediate send |
-| **Deduplication** | Yes (by componentId) | No |
-| **Encoder** | Built-in (JSON.stringify) | You provide it |
-| **Client decoder** | Built-in (JSON.parse) | You provide it |
-| **Best for** | Low-frequency, readable data | High-frequency, compact data |
-| **State update** | Yes | Yes (same internal behavior) |
+|                    | `setState`                   | `sendBinaryDelta`            |
+| ------------------ | ---------------------------- | ---------------------------- |
+| **Format**         | JSON                         | Custom binary                |
+| **Batching**       | Merged per microtask         | Immediate send               |
+| **Deduplication**  | Yes (by componentId)         | No                           |
+| **Encoder**        | Built-in (JSON.stringify)    | You provide it               |
+| **Client decoder** | Built-in (JSON.parse)        | You provide it               |
+| **Best for**       | Low-frequency, readable data | High-frequency, compact data |
+| **State update**   | Yes                          | Yes (same internal behavior) |
 
 Both methods update internal state identically. The difference is only in how the data is serialized and sent over the wire.
 
@@ -509,17 +563,21 @@ Both methods update internal state identically. The difference is only in how th
 ## Files
 
 **Core (Server)**
+
 - `packages/core/src/component/LiveComponent.ts` - `sendBinaryDelta()` method
 - `packages/core/src/component/managers/ComponentStateManager.ts` - Wire format implementation
 
 **Client (Browser)**
+
 - `packages/client/src/component.ts` - `setBinaryDecoder()` method
 - `packages/client/src/connection.ts` - `handleBinaryMessage()` + `registerBinaryHandler()`
 
 **React**
+
 - `packages/react/src/hooks/useLiveComponent.ts` - `binaryDecoder` option in `UseLiveComponentOptions`
 
 **Tests**
+
 - `packages/core/src/__tests__/component/LiveComponent.binary.test.ts` - Wire format and behavior tests
 - `packages/core/src/__tests__/component/fixtures/gameCodec.ts` - Full game codec example
 

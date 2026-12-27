@@ -3,8 +3,8 @@
  * FluxStack testing infrastructure exports
  */
 
-export { 
-  setupFluxStackTests, 
-  createMockLogger, 
-  createMockServiceContext 
+export {
+  setupFluxStackTests,
+  createMockLogger,
+  createMockServiceContext,
 } from './setup'

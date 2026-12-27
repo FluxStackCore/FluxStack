@@ -83,14 +83,18 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 
   private static hashPassword(password: string): string {
     const salt = randomBytes(16).toString('hex')
-    const hash = createHash('sha256').update(salt + password).digest('hex')
+    const hash = createHash('sha256')
+      .update(salt + password)
+      .digest('hex')
     return salt + ':' + hash
   }
 
   private static verifyPassword(password: string, stored: string): boolean {
     const [salt, hash] = stored.split(':')
     if (!salt || !hash) return false
-    const computed = createHash('sha256').update(salt + password).digest('hex')
+    const computed = createHash('sha256')
+      .update(salt + password)
+      .digest('hex')
     const bufA = Buffer.from(computed, 'hex')
     const bufB = Buffer.from(hash, 'hex')
     return bufA.length === bufB.length && timingSafeEqual(bufA, bufB)
@@ -169,10 +173,10 @@ abstract class LiveRoom<TState, TMeta, TEvents> {
 ```typescript
 interface RoomJoinContext {
   componentId: string
-  session?: LiveAuthSession   // Auth session of the joining peer (when authenticated)
-  userId?: string             // @deprecated: use session?.id
-  payload?: unknown           // Arbitrary data passed from room.join({ ... }) (validate it!)
-  membership: TMembership     // Per-member server-only bag, handed back to onLeave
+  session?: LiveAuthSession // Auth session of the joining peer (when authenticated)
+  userId?: string // @deprecated: use session?.id
+  payload?: unknown // Arbitrary data passed from room.join({ ... }) (validate it!)
+  membership: TMembership // Per-member server-only bag, handed back to onLeave
 }
 
 interface RoomLeaveContext {
@@ -189,12 +193,12 @@ interface RoomEventContext {
 
 ### Public State vs Private Meta
 
-| | `state` | `meta` |
-|---|---|---|
-| **Visibility** | Synced to all room members | Server-only, never leaves |
-| **Access** | `this.state.x` / `this.setState({})` | `this.meta.x` (direct mutation) |
-| **Use for** | Messages, counts, flags | Passwords, secrets, internal data |
-| **Broadcast** | Yes, via deep diff | Never |
+|                | `state`                              | `meta`                            |
+| -------------- | ------------------------------------ | --------------------------------- |
+| **Visibility** | Synced to all room members           | Server-only, never leaves         |
+| **Access**     | `this.state.x` / `this.setState({})` | `this.meta.x` (direct mutation)   |
+| **Use for**    | Messages, counts, flags              | Passwords, secrets, internal data |
+| **Broadcast**  | Yes, via deep diff                   | Never                             |
 
 ### Other Typed Room Examples
 
@@ -242,8 +246,8 @@ export class CounterRoom extends LiveRoom<CounterState, {}, CounterEvents> {
 ```typescript
 // app/server/live/rooms/PingRoom.ts
 interface PingEvents {
-  'ping': { from: string; timestamp: number; seq: number }
-  'pong': { from: string; timestamp: number; seq: number; serverTime: number }
+  ping: { from: string; timestamp: number; seq: number }
+  pong: { from: string; timestamp: number; seq: number; serverTime: number }
 }
 
 export class PingRoom extends LiveRoom<PingState, {}, PingEvents> {
@@ -305,9 +309,9 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // room.emit('chat:message', { id: '1', user: 'Bot', text: 'Hi', timestamp: Date.now() })
 
     // Framework properties
-    console.log(room.id)          // 'chat:lobby'
+    console.log(room.id) // 'chat:lobby'
     console.log(room.memberCount) // 5
-    console.log(room.state)       // { messages: [...], onlineCount: 5, isPrivate: true }
+    console.log(room.state) // { messages: [...], onlineCount: 5, isPrivate: true }
 
     return { success: true }
   }
@@ -433,14 +437,14 @@ export class DirectoryRoom extends LiveRoom<DirectoryState, {}, DirectoryEvents>
 
   addRoom(entry: DirectoryEntry) {
     this.setState({
-      rooms: [...this.state.rooms.filter(r => r.id !== entry.id), entry]
+      rooms: [...this.state.rooms.filter((r) => r.id !== entry.id), entry],
     })
     this.emit('room:added', entry)
   }
 
   removeRoom(id: string) {
     this.setState({
-      rooms: this.state.rooms.filter(r => r.id !== id)
+      rooms: this.state.rooms.filter((r) => r.id !== id),
     })
     this.emit('room:removed', { id })
   }
@@ -518,12 +522,16 @@ class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 
   // Implement these with a salted hash and constant-time comparison
   // (see full ChatRoom example above).
-  private static hashPassword(password: string): string { throw new Error('see full example') }
-  private static verifyPassword(password: string, stored: string): boolean { throw new Error('see full example') }
+  private static hashPassword(password: string): string {
+    throw new Error('see full example')
+  }
+  private static verifyPassword(password: string, stored: string): boolean {
+    throw new Error('see full example')
+  }
 
   setPassword(password: string | null) {
     this.meta.password = password ? ChatRoom.hashPassword(password) : null
-    this.setState({ isPrivate: password !== null })  // Visible to clients
+    this.setState({ isPrivate: password !== null }) // Visible to clients
   }
 
   onJoin(ctx: RoomJoinContext) {
@@ -583,7 +591,7 @@ const handlePasswordSubmit = async () => {
   const result = await chat.joinRoom({
     roomId: prompt.roomId,
     roomName: prompt.roomName,
-    password: passwordInput
+    password: passwordInput,
   })
   if (result && !result.success) {
     showError('Invalid password')
@@ -622,17 +630,17 @@ const rooms = this.$rooms // ['notifications', 'chat:lobby']
 
 ### Typed vs Untyped Comparison
 
-| Feature | Typed `$room(Class, id)` | Untyped `$room('id')` |
-|---|---|---|
-| Lifecycle hooks | onJoin, onLeave, onCreate, onDestroy | None |
-| Private metadata | `meta` (server-only) | None |
-| Custom methods | addMessage(), setPassword(), etc. | None |
-| Join rejection | `return false` in onJoin | Not possible |
-| Type safety | Full (state, events, methods) | None |
-| Server-only join | Enforced | Client can join directly |
-| Max members | `$options.maxMembers` | No limit |
-| Auto-discovery | Yes (rooms/ directory) | N/A |
-| Use case | Complex room logic | Simple pub/sub |
+| Feature          | Typed `$room(Class, id)`             | Untyped `$room('id')`    |
+| ---------------- | ------------------------------------ | ------------------------ |
+| Lifecycle hooks  | onJoin, onLeave, onCreate, onDestroy | None                     |
+| Private metadata | `meta` (server-only)                 | None                     |
+| Custom methods   | addMessage(), setPassword(), etc.    | None                     |
+| Join rejection   | `return false` in onJoin             | Not possible             |
+| Type safety      | Full (state, events, methods)        | None                     |
+| Server-only join | Enforced                             | Client can join directly |
+| Max members      | `$options.maxMembers`                | No limit                 |
+| Auto-discovery   | Yes (rooms/ directory)               | N/A                      |
+| Use case         | Complex room logic                   | Simple pub/sub           |
 
 **Both can be used in the same component:**
 
@@ -676,27 +684,32 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     activeRoom: null as string | null,
     rooms: [] as { id: string; name: string; isPrivate: boolean }[],
     messages: {} as Record<string, ChatMessage[]>,
-    customRooms: [] as DirectoryEntry[]
+    customRooms: [] as DirectoryEntry[],
   }
 
   private roomListeners = new Map<string, (() => void)[]>()
   private directoryUnsubs: (() => void)[] = []
 
-  constructor(initialState: Partial<typeof LiveRoomChat.defaultState> = {}, ws: FluxStackWebSocket, options?: { room?: string; userId?: string }) {
+  constructor(
+    initialState: Partial<typeof LiveRoomChat.defaultState> = {},
+    ws: FluxStackWebSocket,
+    options?: { room?: string; userId?: string },
+  ) {
     super(initialState, ws, options)
 
     // Auto-join directory for room discovery (join() is async)
     const dir = this.$room(DirectoryRoom, 'main')
-    dir.join()
+    dir
+      .join()
       .then(() => this.setState({ customRooms: dir.state.rooms || [] }))
       .catch((error: unknown) => console.error('failed to join directory room:', error))
 
     const unsubAdd = dir.on('room:added', (entry: DirectoryEntry) => {
-      const current = this.state.customRooms.filter(r => r.id !== entry.id)
+      const current = this.state.customRooms.filter((r) => r.id !== entry.id)
       this.setState({ customRooms: [...current, entry] })
     })
     const unsubRemove = dir.on('room:removed', (data: { id: string }) => {
-      this.setState({ customRooms: this.state.customRooms.filter(r => r.id !== data.id) })
+      this.setState({ customRooms: this.state.customRooms.filter((r) => r.id !== data.id) })
     })
     this.directoryUnsubs = [unsubAdd, unsubRemove]
   }
@@ -711,8 +724,10 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     // Register in directory so all users see it
     this.$room(DirectoryRoom, 'main').addRoom({
-      id: payload.roomId, name: payload.roomName,
-      isPrivate: !!payload.password, createdBy: this.state.username || 'Anonymous'
+      id: payload.roomId,
+      name: payload.roomName,
+      isPrivate: !!payload.password,
+      createdBy: this.state.username || 'Anonymous',
     })
 
     const unsub = room.on('chat:message', (msg: ChatMessage) => {
@@ -723,8 +738,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     this.setState({
       activeRoom: payload.roomId,
-      rooms: [...this.state.rooms.filter(r => r.id !== payload.roomId), { id: payload.roomId, name: payload.roomName, isPrivate: !!payload.password }],
-      messages: { ...this.state.messages, [payload.roomId]: [] }
+      rooms: [
+        ...this.state.rooms.filter((r) => r.id !== payload.roomId),
+        { id: payload.roomId, name: payload.roomName, isPrivate: !!payload.password },
+      ],
+      messages: { ...this.state.messages, [payload.roomId]: [] },
     })
     return { success: true, roomId: payload.roomId }
   }
@@ -747,8 +765,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     this.setState({
       activeRoom: payload.roomId,
-      rooms: [...this.state.rooms.filter(r => r.id !== payload.roomId), { id: payload.roomId, name: payload.roomName || payload.roomId, isPrivate: room.state.isPrivate }],
-      messages: { ...this.state.messages, [payload.roomId]: room.state.messages || [] }
+      rooms: [
+        ...this.state.rooms.filter((r) => r.id !== payload.roomId),
+        { id: payload.roomId, name: payload.roomName || payload.roomId, isPrivate: room.state.isPrivate },
+      ],
+      messages: { ...this.state.messages, [payload.roomId]: room.state.messages || [] },
     })
     return { success: true, roomId: payload.roomId }
   }
@@ -764,9 +785,9 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   }
 
   destroy() {
-    for (const fns of this.roomListeners.values()) fns.forEach(fn => fn())
+    for (const fns of this.roomListeners.values()) fns.forEach((fn) => fn())
     this.roomListeners.clear()
-    this.directoryUnsubs.forEach(fn => fn())
+    this.directoryUnsubs.forEach((fn) => fn())
     this.directoryUnsubs = []
     super.destroy()
   }
@@ -782,20 +803,17 @@ import { LiveRoomChat } from '@server/live/LiveRoomChat'
 
 export function RoomChatDemo() {
   const chat = Live.use(LiveRoomChat, {
-    initialState: { ...LiveRoomChat.defaultState, username: 'User123' }
+    initialState: { ...LiveRoomChat.defaultState, username: 'User123' },
   })
 
   // Joined rooms from component state
-  const joinedRoomIds = chat.$state.rooms.map(r => r.id)
+  const joinedRoomIds = chat.$state.rooms.map((r) => r.id)
 
   // Custom rooms from shared directory (visible to ALL users)
   const customRooms = chat.$state.customRooms || []
 
   // Combine default + custom rooms for sidebar
-  const allRooms = [
-    ...DEFAULT_ROOMS,
-    ...customRooms.filter(r => !DEFAULT_ROOMS.some(d => d.id === r.id))
-  ]
+  const allRooms = [...DEFAULT_ROOMS, ...customRooms.filter((r) => !DEFAULT_ROOMS.some((d) => d.id === r.id))]
 
   // Join with password handling
   const handleJoinRoom = async (roomId: string, roomName: string, isPrivate?: boolean) => {
@@ -815,7 +833,10 @@ export function RoomChatDemo() {
 
   // Create room with optional password
   const handleCreateRoom = async (name: string, password?: string) => {
-    const roomId = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '')
+    const roomId = name
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9-]/g, '')
     await chat.createRoom({ roomId, roomName: name, password })
   }
 }
@@ -938,7 +959,7 @@ roomManager.getRoomState(roomId)
 roomManager.isInRoom(componentId, roomId)
 roomManager.getComponentRooms(componentId)
 roomManager.getMemberCount(roomId)
-roomManager.getRoomInstance(roomId)  // Get LiveRoom instance (typed rooms only)
+roomManager.getRoomInstance(roomId) // Get LiveRoom instance (typed rooms only)
 roomManager.getStats()
 ```
 
@@ -947,6 +968,7 @@ roomManager.getStats()
 ## Best Practices
 
 **DO:**
+
 - Use typed rooms for rooms with business logic (auth, validation, custom methods)
 - Use `meta` for sensitive data (passwords, tokens, internal flags)
 - Use `onJoin` to validate/reject joins
@@ -956,6 +978,7 @@ roomManager.getStats()
 - Load existing room state on join: `room.state.messages`
 
 **DON'T:**
+
 - Store sensitive data in `state` (it's synced to all clients)
 - Forget to check `result.rejected` after `room.join()`
 - Update component state directly in `sendMessage` when using room events (causes duplicates)
@@ -963,6 +986,7 @@ roomManager.getStats()
 - Skip the DirectoryRoom when users need to discover dynamically-created rooms
 
 **Common Pitfall — Duplicate Messages:**
+
 ```typescript
 // WRONG: event handler + manual setState = duplicate
 async sendMessage(payload: { text: string }) {
@@ -982,23 +1006,23 @@ async sendMessage(payload: { text: string }) {
 
 ## Files Reference
 
-| File | Purpose |
-|------|---------|
-| `app/server/live/rooms/ChatRoom.ts` | Example typed room with password support |
-| `app/server/live/rooms/DirectoryRoom.ts` | Shared room directory for discovery |
-| `app/server/live/LiveRoomChat.ts` | Chat component using typed rooms |
-| `app/client/src/live/RoomChatDemo.tsx` | Frontend React component |
-| `core/server/live/websocket-plugin.ts` | Room auto-discovery and LiveServer setup |
+| File                                     | Purpose                                  |
+| ---------------------------------------- | ---------------------------------------- |
+| `app/server/live/rooms/ChatRoom.ts`      | Example typed room with password support |
+| `app/server/live/rooms/DirectoryRoom.ts` | Shared room directory for discovery      |
+| `app/server/live/LiveRoomChat.ts`        | Chat component using typed rooms         |
+| `app/client/src/live/RoomChatDemo.tsx`   | Frontend React component                 |
+| `core/server/live/websocket-plugin.ts`   | Room auto-discovery and LiveServer setup |
 
 ### @fluxstack/live Package Files
 
-| File | Purpose |
-|------|---------|
-| `packages/core/src/rooms/LiveRoom.ts` | LiveRoom base class |
-| `packages/core/src/rooms/RoomRegistry.ts` | Room type → class mapping |
-| `packages/core/src/rooms/LiveRoomManager.ts` | Room membership, broadcasting, lifecycle |
-| `packages/core/src/component/managers/ComponentRoomProxy.ts` | `$room` proxy (typed + untyped) |
-| `packages/core/src/server/LiveServer.ts` | Server-side join enforcement |
+| File                                                         | Purpose                                  |
+| ------------------------------------------------------------ | ---------------------------------------- |
+| `packages/core/src/rooms/LiveRoom.ts`                        | LiveRoom base class                      |
+| `packages/core/src/rooms/RoomRegistry.ts`                    | Room type → class mapping                |
+| `packages/core/src/rooms/LiveRoomManager.ts`                 | Room membership, broadcasting, lifecycle |
+| `packages/core/src/component/managers/ComponentRoomProxy.ts` | `$room` proxy (typed + untyped)          |
+| `packages/core/src/server/LiveServer.ts`                     | Server-side join enforcement             |
 
 ## Related
 

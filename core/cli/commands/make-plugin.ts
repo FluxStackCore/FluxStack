@@ -15,15 +15,15 @@ export const makePluginCommand: CLICommand = {
   examples: [
     'flux make:plugin my-plugin              # Create basic plugin',
     'flux make:plugin my-plugin --template full    # Create full plugin with server/client',
-    'flux make:plugin auth --template server       # Create server-only plugin'
+    'flux make:plugin auth --template server       # Create server-only plugin',
   ],
   arguments: [
     {
       name: 'name',
       description: 'Name of the plugin to create',
       required: true,
-      type: 'string'
-    }
+      type: 'string',
+    },
   ],
   options: [
     {
@@ -32,28 +32,28 @@ export const makePluginCommand: CLICommand = {
       description: 'Plugin template to use',
       type: 'string',
       choices: ['basic', 'full', 'server', 'client'],
-      default: 'basic'
+      default: 'basic',
     },
     {
       name: 'description',
       short: 'd',
       description: 'Plugin description',
       type: 'string',
-      default: 'A FluxStack plugin'
+      default: 'A FluxStack plugin',
     },
     {
       name: 'force',
       short: 'f',
       description: 'Overwrite existing plugin',
       type: 'boolean',
-      default: false
-    }
+      default: false,
+    },
   ],
   handler: async (args, options, context) => {
     const name = args[0] as string
 
     if (!/^[a-zA-Z0-9-_]+$/.test(name)) {
-      buildLogger.error("❌ Plugin name can only contain letters, numbers, hyphens, and underscores")
+      buildLogger.error('❌ Plugin name can only contain letters, numbers, hyphens, and underscores')
       return
     }
 
@@ -62,7 +62,7 @@ export const makePluginCommand: CLICommand = {
     const pluginGenerator = generatorRegistry.get('plugin')
 
     if (!pluginGenerator) {
-      buildLogger.error("❌ Plugin generator not found")
+      buildLogger.error('❌ Plugin generator not found')
       return
     }
 
@@ -70,7 +70,7 @@ export const makePluginCommand: CLICommand = {
       workingDir: context.workingDir,
       config: context.config,
       logger: context.logger,
-      utils: context.utils
+      utils: context.utils,
     }
 
     const generatorOptions = {
@@ -78,14 +78,14 @@ export const makePluginCommand: CLICommand = {
       template: options.template as string | undefined,
       force: options.force as boolean | undefined,
       dryRun: false,
-      description: options.description as string | undefined
+      description: options.description as string | undefined,
     }
 
     try {
       await pluginGenerator.generate(generatorContext, generatorOptions)
     } catch (error) {
-      buildLogger.error("❌ Failed to create plugin:", error instanceof Error ? error.message : String(error))
+      buildLogger.error('❌ Failed to create plugin:', error instanceof Error ? error.message : String(error))
       throw error
     }
-  }
+  },
 }

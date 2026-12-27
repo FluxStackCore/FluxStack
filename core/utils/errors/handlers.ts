@@ -1,5 +1,5 @@
-import { FluxStackError, wrapError, type ErrorMetadata, type ErrorSerializedResponse } from "./index"
-import type { Logger } from "../logger/index"
+import { FluxStackError, wrapError, type ErrorMetadata, type ErrorSerializedResponse } from './index'
+import type { Logger } from '../logger/index'
 import { v4 as uuidv4 } from 'uuid'
 
 /** Só os níveis que o tratador de erros usa; `console` também cumpre. */
@@ -24,7 +24,10 @@ export interface ErrorMetricsCollector {
 
 export interface ErrorRecoveryStrategy {
   canRecover(error: FluxStackError): boolean
-  recover(error: FluxStackError, context: ErrorHandlerContext): Promise<ErrorSerializedResponse> | ErrorSerializedResponse
+  recover(
+    error: FluxStackError,
+    context: ErrorHandlerContext,
+  ): Promise<ErrorSerializedResponse> | ErrorSerializedResponse
 }
 
 export interface ErrorHandlerOptions {
@@ -47,18 +50,16 @@ export class EnhancedErrorHandler {
       enableCorrelationId: options.enableCorrelationId ?? true,
       sanitizeErrors: options.sanitizeErrors ?? true,
       recoveryStrategies: options.recoveryStrategies ?? [],
-      customErrorMessages: options.customErrorMessages ?? {}
+      customErrorMessages: options.customErrorMessages ?? {},
     }
     this.recoveryStrategies = this.options.recoveryStrategies
   }
 
   async handle(error: Error, context: ErrorHandlerContext): Promise<ErrorSerializedResponse> {
     const { logger, isDevelopment, path, method, correlationId, userId, userAgent, ip, metricsCollector } = context
-    
+
     // Generate correlation ID if not provided and enabled
-    const finalCorrelationId = this.options.enableCorrelationId 
-      ? (correlationId || uuidv4())
-      : correlationId
+    const finalCorrelationId = this.options.enableCorrelationId ? correlationId || uuidv4() : correlationId
 
     // Create metadata from context
     const metadata: ErrorMetadata = {
@@ -68,7 +69,7 @@ export class EnhancedErrorHandler {
       ip,
       path,
       method,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     }
 
     // Convert to FluxStackError if needed
@@ -88,7 +89,7 @@ export class EnhancedErrorHandler {
             logger.info('Error recovery successful', {
               errorCode: fluxError.code,
               correlationId: finalCorrelationId,
-              strategy: strategy.constructor.name
+              strategy: strategy.constructor.name,
             })
             return recoveryResult
           } catch (recoveryError) {
@@ -96,7 +97,7 @@ export class EnhancedErrorHandler {
               errorCode: fluxError.code,
               correlationId: finalCorrelationId,
               strategy: strategy.constructor.name,
-              recoveryError: recoveryError instanceof Error ? recoveryError.message : recoveryError
+              recoveryError: recoveryError instanceof Error ? recoveryError.message : recoveryError,
             })
           }
         }
@@ -111,8 +112,8 @@ export class EnhancedErrorHandler {
       try {
         metricsCollector.recordError(fluxError, context)
       } catch (metricsError) {
-        logger.warn('Failed to record error metrics', { 
-          error: metricsError instanceof Error ? metricsError.message : metricsError 
+        logger.warn('Failed to record error metrics', {
+          error: metricsError instanceof Error ? metricsError.message : metricsError,
         })
       }
     }
@@ -133,7 +134,7 @@ export class EnhancedErrorHandler {
       context: error.context,
       metadata: error.metadata,
       isOperational: error.isOperational,
-      ...(formattedStack && { stack: formattedStack })
+      ...(formattedStack && { stack: formattedStack }),
     }
 
     // Skip logging for certain errors to reduce noise
@@ -156,18 +157,28 @@ export class EnhancedErrorHandler {
     // If stack is an array of CallSite objects (Bun), format them
     if (Array.isArray(stack)) {
       return stack
-        .map((site: { getFileName?: () => string; getLineNumber?: () => number; getColumnNumber?: () => number; getFunctionName?: () => string }, _index: number) => {
-          try {
-            const fileName = site.getFileName?.() || 'unknown'
-            const lineNumber = site.getLineNumber?.() || 0
-            const columnNumber = site.getColumnNumber?.() || 0
-            const functionName = site.getFunctionName?.() || 'anonymous'
+        .map(
+          (
+            site: {
+              getFileName?: () => string
+              getLineNumber?: () => number
+              getColumnNumber?: () => number
+              getFunctionName?: () => string
+            },
+            _index: number,
+          ) => {
+            try {
+              const fileName = site.getFileName?.() || 'unknown'
+              const lineNumber = site.getLineNumber?.() || 0
+              const columnNumber = site.getColumnNumber?.() || 0
+              const functionName = site.getFunctionName?.() || 'anonymous'
 
-            return `    at ${functionName} (${fileName}:${lineNumber}:${columnNumber})`
-          } catch {
-            return `    at ${String(site)}`
-          }
-        })
+              return `    at ${functionName} (${fileName}:${lineNumber}:${columnNumber})`
+            } catch {
+              return `    at ${String(site)}`
+            }
+          },
+        )
         .join('\n')
     }
 
@@ -179,7 +190,7 @@ export class EnhancedErrorHandler {
     if (!error.isOperational) {
       return 'error'
     }
-    
+
     if (error.statusCode >= 500) {
       return 'error'
     } else if (error.statusCode >= 400) {
@@ -198,11 +209,13 @@ export class EnhancedErrorHandler {
     // Skip logging for Vite internal routes (even if NOT_FOUND logging is enabled)
     if (error.code === 'NOT_FOUND' && typeof error.metadata?.path === 'string') {
       const path = error.metadata.path
-      if (path.startsWith('/@') ||
-          path.startsWith('/__vite') ||
-          path.includes('/.vite/') ||
-          path.endsWith('.js.map') ||
-          path.endsWith('.css.map')) {
+      if (
+        path.startsWith('/@') ||
+        path.startsWith('/__vite') ||
+        path.includes('/.vite/') ||
+        path.endsWith('.js.map') ||
+        path.endsWith('.css.map')
+      ) {
         return true
       }
     }
@@ -217,7 +230,7 @@ export class EnhancedErrorHandler {
 
   private generateErrorResponse(error: FluxStackError, isDevelopment: boolean): ErrorSerializedResponse {
     const response = error.toResponse(isDevelopment)
-    
+
     // Apply custom error messages if configured
     const customMessage = this.options.customErrorMessages[error.code]
     if (customMessage) {
@@ -256,9 +269,7 @@ export class EnhancedErrorHandler {
   }
 
   removeRecoveryStrategy(strategyClass: new (...args: unknown[]) => ErrorRecoveryStrategy): void {
-    this.recoveryStrategies = this.recoveryStrategies.filter(
-      strategy => !(strategy instanceof strategyClass)
-    )
+    this.recoveryStrategies = this.recoveryStrategies.filter((strategy) => !(strategy instanceof strategyClass))
   }
 }
 
@@ -270,18 +281,18 @@ export const errorHandler = (error: Error, context: ErrorHandlerContext) => {
 
 export const createErrorHandler = (
   baseContext: Omit<ErrorHandlerContext, 'request' | 'path' | 'method'>,
-  options?: ErrorHandlerOptions
+  options?: ErrorHandlerOptions,
 ) => {
   const handler = new EnhancedErrorHandler(options)
-  
+
   return async (error: Error, request?: Request, path?: string, method?: string) => {
     const context: ErrorHandlerContext = {
       ...baseContext,
       request,
       path,
-      method: method || request?.method
+      method: method || request?.method,
     }
-    
+
     return handler.handle(error, context)
   }
 }
@@ -291,28 +302,29 @@ export class RetryRecoveryStrategy implements ErrorRecoveryStrategy {
   constructor(
     private maxRetries: number = 3,
     private retryDelay: number = 1000,
-    private retryableCodes: string[] = ['EXTERNAL_SERVICE_ERROR', 'DATABASE_ERROR']
+    private retryableCodes: string[] = ['EXTERNAL_SERVICE_ERROR', 'DATABASE_ERROR'],
   ) {}
 
   canRecover(error: FluxStackError): boolean {
     const ctx = error.context as Record<string, unknown> | undefined
-    return this.retryableCodes.includes(error.code) &&
-           (!ctx?.retryCount || (ctx.retryCount as number) < this.maxRetries)
+    return (
+      this.retryableCodes.includes(error.code) && (!ctx?.retryCount || (ctx.retryCount as number) < this.maxRetries)
+    )
   }
 
   async recover(error: FluxStackError, context: ErrorHandlerContext): Promise<ErrorSerializedResponse> {
     const ctx = error.context as Record<string, unknown> | undefined
     const retryCount = ((ctx?.retryCount as number) || 0) + 1
-    
+
     context.logger.info('Attempting error recovery', {
       errorCode: error.code,
       retryCount,
-      maxRetries: this.maxRetries
+      maxRetries: this.maxRetries,
     })
 
     // Wait before retry
-    await new Promise(resolve => setTimeout(resolve, this.retryDelay * retryCount))
-    
+    await new Promise((resolve) => setTimeout(resolve, this.retryDelay * retryCount))
+
     // This would typically re-execute the original operation
     // For now, we'll just return a recovery response
     throw error.withMetadata({ ...error.metadata, retryCount })
@@ -322,7 +334,7 @@ export class RetryRecoveryStrategy implements ErrorRecoveryStrategy {
 export class FallbackRecoveryStrategy implements ErrorRecoveryStrategy {
   constructor(
     private fallbackResponse: unknown,
-    private applicableCodes: string[] = ['EXTERNAL_SERVICE_ERROR']
+    private applicableCodes: string[] = ['EXTERNAL_SERVICE_ERROR'],
   ) {}
 
   canRecover(error: FluxStackError): boolean {
@@ -332,7 +344,7 @@ export class FallbackRecoveryStrategy implements ErrorRecoveryStrategy {
   recover(error: FluxStackError, context: ErrorHandlerContext): ErrorSerializedResponse {
     context.logger.info('Using fallback recovery', {
       errorCode: error.code,
-      correlationId: error.metadata.correlationId
+      correlationId: error.metadata.correlationId,
     })
 
     return {
@@ -342,8 +354,8 @@ export class FallbackRecoveryStrategy implements ErrorRecoveryStrategy {
         statusCode: error.statusCode,
         details: { fallback: this.fallbackResponse },
         timestamp: new Date().toISOString(),
-        correlationId: error.metadata.correlationId as string | undefined
-      }
+        correlationId: error.metadata.correlationId as string | undefined,
+      },
     }
   }
 }

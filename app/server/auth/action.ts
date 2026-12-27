@@ -13,14 +13,17 @@ export function actionContext(): RequestContext {
   const { cookies, headers, ip } = actionRequest()
   return {
     headers: Object.fromEntries(headers),
-    cookie: new Proxy<RequestContext['cookie']>({}, {
-      get(_target, name) {
-        const value = typeof name === 'string' ? cookies.get(name) : undefined
-        return typeof name !== 'string' || value === undefined
-          ? undefined
-          : { value, set: (options: Parameters<typeof cookies.set>[2]) => cookies.set(name, value, options) }
+    cookie: new Proxy<RequestContext['cookie']>(
+      {},
+      {
+        get(_target, name) {
+          const value = typeof name === 'string' ? cookies.get(name) : undefined
+          return typeof name !== 'string' || value === undefined
+            ? undefined
+            : { value, set: (options: Parameters<typeof cookies.set>[2]) => cookies.set(name, value, options) }
+        },
       },
-    }),
+    ),
     setCookie: (name, value, options) => cookies.set(name, value, options),
     removeCookie: (name) => cookies.delete(name),
     ip,

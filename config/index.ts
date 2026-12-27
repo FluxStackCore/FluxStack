@@ -58,17 +58,17 @@ export type { AppConfig } from './system/app.config'
 export type {
   ServerConfig,
   CorsConfig,
-  ServerFullConfig
+  ServerFullConfig,
 } from './system/server.config'
 export type {
   ClientConfig,
   ViteConfig,
-  ClientBuildConfig
+  ClientBuildConfig,
 } from './system/client.config'
 export type {
   BuildConfig,
   OptimizationConfig,
-  BuildFullConfig
+  BuildFullConfig,
 } from './system/build.config'
 export type { LoggerConfig } from './system/logger.config'
 export type { PluginsConfig } from './system/plugins.config'
@@ -76,7 +76,7 @@ export type {
   MonitoringConfig,
   MetricsConfig,
   ProfilingConfig,
-  MonitoringFullConfig
+  MonitoringFullConfig,
 } from './system/monitoring.config'
 export type { SystemConfig, SystemRuntimeInfo } from './system/system.config'
 export type { AppRuntimeConfig } from './system/runtime.config'
@@ -132,7 +132,7 @@ export const config = {
   session: sessionConfig,
 
   // Plugin configs
-  cryptoAuth: cryptoAuthConfig
+  cryptoAuth: cryptoAuthConfig,
 } as const
 
 export default config

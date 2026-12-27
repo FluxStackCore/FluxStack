@@ -49,5 +49,10 @@ export async function unserializable(): Promise<unknown> {
 
 export async function whoAmI(): Promise<string> {
   const { cookies, ip, url } = actionRequest()
-  return JSON.stringify({ visto: cookies.get('visto') ?? null, ip: ip !== '', path: url.pathname, user: (await currentUser())?.toJSON().email ?? null })
+  return JSON.stringify({
+    visto: cookies.get('visto') ?? null,
+    ip: ip !== '',
+    path: url.pathname,
+    user: (await currentUser())?.toJSON().email ?? null,
+  })
 }

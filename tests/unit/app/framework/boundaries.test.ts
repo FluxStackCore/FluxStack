@@ -8,12 +8,24 @@ import { notFoundError, redirect } from '@client/src/framework/control-flow'
 import type { ErrorPageProps } from '@client/src/framework/route-table'
 
 const ErrorPage = ({ error }: ErrorPageProps) => h('p', null, `erro: ${error.message} ${error.digest ?? ''}`)
-const Throw = ({ error }: { error: () => unknown }): ReactNode => { throw error() }
+const Throw = ({ error }: { error: () => unknown }): ReactNode => {
+  throw error()
+}
 const tree = (child: ReactNode, serverError?: { message: string; digest?: string }) =>
-  h(RedirectBoundary, { fallback: 'indo' }, h(NotFoundBoundary, { fallback: 'sumiu' }, h(ErrorBoundary, { ErrorPage, serverError }, child)))
+  h(
+    RedirectBoundary,
+    { fallback: 'indo' },
+    h(NotFoundBoundary, { fallback: 'sumiu' }, h(ErrorBoundary, { ErrorPage, serverError }, child)),
+  )
 
-beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}) })
-afterEach(() => { cleanup(); vi.restoreAllMocks(); delete window.__rscRouter })
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+})
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  delete window.__rscRouter
+})
 
 it('erro comum fica no _error; notFound() passa direto por ele', () => {
   const view = render(tree(h(Throw, { error: () => new Error('x') })))
@@ -32,7 +44,19 @@ it('erro já tratado no servidor aparece direto e some quando chega página nova
 it('redirect() tardio navega substituindo a entrada atual', () => {
   const navigate = vi.fn()
   window.__rscRouter = { navigate, refresh: vi.fn(), prefetch: vi.fn(), act: vi.fn() }
-  const view = render(tree(h(Throw, { error: () => { try { redirect('/novo') } catch (e) { return e } } })))
+  const view = render(
+    tree(
+      h(Throw, {
+        error: () => {
+          try {
+            redirect('/novo')
+          } catch (e) {
+            return e
+          }
+        },
+      }),
+    ),
+  )
   expect(view.container.textContent).toBe('indo')
   expect(navigate).toHaveBeenCalledWith(new URL('http://localhost:3000/novo'), { replace: true, redirect: true })
 })

@@ -39,10 +39,10 @@ function createMockWs(): FluxStackWebSocket {
       connectionId: 'test-conn',
       components: new Map(),
       subscriptions: new Set(),
-      connectedAt: new Date()
+      connectedAt: new Date(),
     },
     remoteAddress: '127.0.0.1',
-    readyState: 1
+    readyState: 1,
   } as unknown as FluxStackWebSocket
 }
 
@@ -119,34 +119,48 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
     })
 
     it('ATTACK: should block calling emit() remotely', async () => {
-      await expect(legacy.executeAction('emit', { type: 'ADMIN_ALERT', payload: {} })).rejects.toThrow("Action 'emit' is not callable")
+      await expect(legacy.executeAction('emit', { type: 'ADMIN_ALERT', payload: {} })).rejects.toThrow(
+        "Action 'emit' is not callable",
+      )
     })
 
     it('ATTACK: should block calling setState() remotely', async () => {
-      await expect(legacy.executeAction('setState', { isAdmin: true })).rejects.toThrow("Action 'setState' is not callable")
+      await expect(legacy.executeAction('setState', { isAdmin: true })).rejects.toThrow(
+        "Action 'setState' is not callable",
+      )
     })
 
     it('ATTACK: should block calling setAuthContext() remotely to escalate privileges', async () => {
-      await expect(legacy.executeAction('setAuthContext', {
-        authenticated: true,
-        user: { id: 'hacker', roles: ['admin'] }
-      })).rejects.toThrow("Action 'setAuthContext' is not callable")
+      await expect(
+        legacy.executeAction('setAuthContext', {
+          authenticated: true,
+          user: { id: 'hacker', roles: ['admin'] },
+        }),
+      ).rejects.toThrow("Action 'setAuthContext' is not callable")
     })
 
     it('ATTACK: should block calling broadcast() remotely', async () => {
-      await expect(legacy.executeAction('broadcast', { type: 'FAKE', payload: {} })).rejects.toThrow("Action 'broadcast' is not callable")
+      await expect(legacy.executeAction('broadcast', { type: 'FAKE', payload: {} })).rejects.toThrow(
+        "Action 'broadcast' is not callable",
+      )
     })
 
     it('ATTACK: should block calling broadcastToRoom() remotely', async () => {
-      await expect(legacy.executeAction('broadcastToRoom', {})).rejects.toThrow("Action 'broadcastToRoom' is not callable")
+      await expect(legacy.executeAction('broadcastToRoom', {})).rejects.toThrow(
+        "Action 'broadcastToRoom' is not callable",
+      )
     })
 
     it('ATTACK: should block calling executeAction() recursively', async () => {
-      await expect(legacy.executeAction('executeAction', { action: 'destroy', payload: {} })).rejects.toThrow("Action 'executeAction' is not callable")
+      await expect(legacy.executeAction('executeAction', { action: 'destroy', payload: {} })).rejects.toThrow(
+        "Action 'executeAction' is not callable",
+      )
     })
 
     it('ATTACK: should block calling getSerializableState() remotely', async () => {
-      await expect(legacy.executeAction('getSerializableState', {})).rejects.toThrow("Action 'getSerializableState' is not callable")
+      await expect(legacy.executeAction('getSerializableState', {})).rejects.toThrow(
+        "Action 'getSerializableState' is not callable",
+      )
     })
 
     it('ATTACK: should block calling constructor remotely', async () => {
@@ -154,11 +168,15 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
     })
 
     it('ATTACK: should block calling subscribeToRoom() remotely', async () => {
-      await expect(legacy.executeAction('subscribeToRoom', 'admin-room')).rejects.toThrow("Action 'subscribeToRoom' is not callable")
+      await expect(legacy.executeAction('subscribeToRoom', 'admin-room')).rejects.toThrow(
+        "Action 'subscribeToRoom' is not callable",
+      )
     })
 
     it('ATTACK: should block calling emitRoomEvent() remotely', async () => {
-      await expect(legacy.executeAction('emitRoomEvent', { event: 'hack', data: {} })).rejects.toThrow("Action 'emitRoomEvent' is not callable")
+      await expect(legacy.executeAction('emitRoomEvent', { event: 'hack', data: {} })).rejects.toThrow(
+        "Action 'emitRoomEvent' is not callable",
+      )
     })
 
     it('ATTACK: should block calling onRoomEvent() remotely', async () => {
@@ -168,7 +186,9 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
 
   describe('Blocked private methods (underscore prefix)', () => {
     it('ATTACK: should block calling _internalProcess() remotely', async () => {
-      await expect(legacy.executeAction('_internalProcess', {})).rejects.toThrow("Action '_internalProcess' is not callable")
+      await expect(legacy.executeAction('_internalProcess', {})).rejects.toThrow(
+        "Action '_internalProcess' is not callable",
+      )
     })
 
     it('ATTACK: should block any method starting with _', async () => {
@@ -186,7 +206,9 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
     })
 
     it('ATTACK: should block calling hasOwnProperty() remotely', async () => {
-      await expect(legacy.executeAction('hasOwnProperty', 'state')).rejects.toThrow("Action 'hasOwnProperty' is not callable")
+      await expect(legacy.executeAction('hasOwnProperty', 'state')).rejects.toThrow(
+        "Action 'hasOwnProperty' is not callable",
+      )
     })
 
     it('ATTACK: should block calling valueOf() remotely', async () => {
@@ -206,7 +228,7 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
     })
 
     it('ATTACK: should block calling non-whitelisted method', async () => {
-      await expect(secure.executeAction('resetDatabase', {})).rejects.toThrow("not listed in publicActions")
+      await expect(secure.executeAction('resetDatabase', {})).rejects.toThrow('not listed in publicActions')
     })
 
     it('ATTACK: should block calling destroy even on secure component', async () => {
@@ -214,27 +236,33 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
     })
 
     it('ATTACK: should block calling setAuthContext on secure component', async () => {
-      await expect(secure.executeAction('setAuthContext', {
-        authenticated: true, user: { id: 'hacker', roles: ['admin'] }
-      })).rejects.toThrow("Action 'setAuthContext' is not callable")
+      await expect(
+        secure.executeAction('setAuthContext', {
+          authenticated: true,
+          user: { id: 'hacker', roles: ['admin'] },
+        }),
+      ).rejects.toThrow("Action 'setAuthContext' is not callable")
     })
   })
 
   describe('Components without publicActions block ALL remote actions', () => {
     it('should block ALL actions on component without publicActions (secure by default)', async () => {
       // Even though sendMessage exists as a method, it's blocked because publicActions is not defined
-      await expect(legacy.executeAction('sendMessage', { text: 'hello' }))
-        .rejects.toThrow('component has no publicActions defined')
+      await expect(legacy.executeAction('sendMessage', { text: 'hello' })).rejects.toThrow(
+        'component has no publicActions defined',
+      )
     })
 
     it('should block deleteMessage on component without publicActions', async () => {
-      await expect(legacy.executeAction('deleteMessage', { index: 0 }))
-        .rejects.toThrow('component has no publicActions defined')
+      await expect(legacy.executeAction('deleteMessage', { index: 0 })).rejects.toThrow(
+        'component has no publicActions defined',
+      )
     })
 
     it('should return "no publicActions" error for any action on legacy component', async () => {
-      await expect(legacy.executeAction('nonExistentMethod', {}))
-        .rejects.toThrow('component has no publicActions defined')
+      await expect(legacy.executeAction('nonExistentMethod', {})).rejects.toThrow(
+        'component has no publicActions defined',
+      )
     })
   })
 
@@ -245,7 +273,9 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
 
       try {
         await secure.executeAction('resetDatabase', {})
-      } catch { /* expected */ }
+      } catch {
+        /* expected */
+      }
 
       const msg = getLastSentMessage(ws)
       expect(msg.type).toBe('ERROR')
@@ -306,7 +336,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'photo.jpg',
         fileType: 'image/jpeg',
         fileSize: 1024 * 100, // 100KB
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(true)
     })
@@ -318,7 +348,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'document.pdf',
         fileType: 'application/pdf',
         fileSize: 1024 * 500,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(true)
     })
@@ -330,7 +360,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'malware.exe',
         fileType: 'application/x-msdownload',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('File type not allowed')
@@ -343,7 +373,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'payload.bin',
         fileType: 'application/octet-stream',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('File type not allowed')
@@ -358,7 +388,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'image.exe',
         fileType: 'image/jpeg', // Lies about MIME type
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('extension not allowed')
@@ -371,7 +401,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'setup.sh',
         fileType: 'text/plain', // Valid MIME but dangerous extension
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('extension not allowed')
@@ -384,7 +414,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'run.bat',
         fileType: 'text/plain',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('extension not allowed')
@@ -397,7 +427,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'exploit.ps1',
         fileType: 'text/plain',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('extension not allowed')
@@ -410,7 +440,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'hack.dll',
         fileType: 'application/octet-stream',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       // Could fail on MIME or extension - either is fine
@@ -426,7 +456,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'huge.jpg',
         fileType: 'image/jpeg',
         fileSize: 100 * 1024 * 1024, // 100MB
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('File too large')
@@ -439,7 +469,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: 'normal.jpg',
         fileType: 'image/jpeg',
         fileSize: 10 * 1024 * 1024, // 10MB
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(true)
     })
@@ -453,7 +483,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: '../../../etc/passwd',
         fileType: 'text/plain',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       // The path.basename should strip traversal, keeping only "passwd"
       // This should succeed because text/plain is allowed and "passwd" has no blocked extension
@@ -468,7 +498,7 @@ describe('🔒 Security: File Upload Restrictions (CWE-434)', () => {
         filename: longName,
         fileType: 'image/jpeg',
         fileSize: 1024,
-        type: 'FILE_UPLOAD_START'
+        type: 'FILE_UPLOAD_START',
       })
       expect(result.success).toBe(false)
       expect(result.error).toContain('Filename too long')
@@ -613,7 +643,7 @@ describe('🔒 Security: WebSocket Rate Limiting (CWE-770)', () => {
     expect(limiter.tryConsume()).toBe(false)
 
     // Wait for refill (100 tokens/second = 10 tokens in 100ms)
-    await new Promise(resolve => setTimeout(resolve, 150))
+    await new Promise((resolve) => setTimeout(resolve, 150))
 
     // Should have tokens again
     expect(limiter.tryConsume()).toBe(true)
@@ -645,7 +675,7 @@ describe('🔒 Security: Rehydration Component Name Validation (CWE-434)', () =>
     // Simulates an attacker trying to rehydrate ProtectedChat state into AdminPanel
     const clientState = {
       messages: ['secret message'],
-      __componentName: 'ProtectedChat' // Embedded in signed state
+      __componentName: 'ProtectedChat', // Embedded in signed state
     }
     const requestedComponent = 'AdminPanel' // Attacker requests different component
 
@@ -668,7 +698,9 @@ describe('🔒 Security: Information Disclosure Prevention (CWE-209)', () => {
 
     try {
       await component.executeAction('resetDatabase', {})
-    } catch { /* expected */ }
+    } catch {
+      /* expected */
+    }
 
     const msg = getLastSentMessage(ws)
     expect(msg.type).toBe('ERROR')
@@ -704,20 +736,24 @@ describe('🔒 Security: setValue Protection (CWE-306)', () => {
     // setValue is inherited but NOT in publicActions
     const component = new SecureComponent({}, ws)
 
-    await expect(component.executeAction('setValue', {
-      key: 'isAdmin',
-      value: true
-    })).rejects.toThrow("not listed in publicActions")
+    await expect(
+      component.executeAction('setValue', {
+        key: 'isAdmin',
+        value: true,
+      }),
+    ).rejects.toThrow('not listed in publicActions')
   })
 
   it('should block setValue on legacy components (no publicActions = secure by default)', async () => {
     // LegacyComponent doesn't define publicActions, so ALL remote actions are blocked
     const component = new LegacyComponent({}, ws)
 
-    await expect(component.executeAction('setValue', {
-      key: 'isAdmin',
-      value: true
-    })).rejects.toThrow('component has no publicActions defined')
+    await expect(
+      component.executeAction('setValue', {
+        key: 'isAdmin',
+        value: true,
+      }),
+    ).rejects.toThrow('component has no publicActions defined')
   })
 })
 
@@ -732,10 +768,12 @@ describe('🔒 Security: Comprehensive Attack Scenario Simulation', () => {
     const component = new SecureComponent({}, ws)
 
     // Step 1: Try to call setAuthContext directly
-    await expect(component.executeAction('setAuthContext', {
-      authenticated: true,
-      user: { id: 'hacker', roles: ['admin'], permissions: ['*'] }
-    })).rejects.toThrow("is not callable")
+    await expect(
+      component.executeAction('setAuthContext', {
+        authenticated: true,
+        user: { id: 'hacker', roles: ['admin'], permissions: ['*'] },
+      }),
+    ).rejects.toThrow('is not callable')
 
     // Verify auth context was NOT modified
     expect(component.$auth.authenticated).toBe(false)
@@ -745,7 +783,7 @@ describe('🔒 Security: Comprehensive Attack Scenario Simulation', () => {
     const component = new SecureComponent({}, ws)
 
     // Try to call destroy via action
-    await expect(component.executeAction('destroy', {})).rejects.toThrow("is not callable")
+    await expect(component.executeAction('destroy', {})).rejects.toThrow('is not callable')
 
     // Component should still be functional
     const result = await component.executeAction('sendMessage', { text: 'still works' })
@@ -756,21 +794,23 @@ describe('🔒 Security: Comprehensive Attack Scenario Simulation', () => {
     const component = new SecureComponent({}, ws)
 
     // resetDatabase exists but is not in publicActions
-    await expect(component.executeAction('resetDatabase', {})).rejects.toThrow("not listed in publicActions")
+    await expect(component.executeAction('resetDatabase', {})).rejects.toThrow('not listed in publicActions')
   })
 
   it('SCENARIO: Attacker tries to emit fake state updates to other clients', async () => {
     const component = new SecureComponent({}, ws)
 
     // Try to call emit directly to send fake STATE_UPDATE
-    await expect(component.executeAction('emit', ['STATE_UPDATE', { state: { isAdmin: true } }])).rejects.toThrow("is not callable")
+    await expect(component.executeAction('emit', ['STATE_UPDATE', { state: { isAdmin: true } }])).rejects.toThrow(
+      'is not callable',
+    )
   })
 
   it('SCENARIO: Attacker tries prototype pollution via toString/valueOf', async () => {
     const component = new LegacyComponent({}, ws)
 
-    await expect(component.executeAction('toString', {})).rejects.toThrow("is not callable")
-    await expect(component.executeAction('valueOf', {})).rejects.toThrow("is not callable")
-    await expect(component.executeAction('hasOwnProperty', 'state')).rejects.toThrow("is not callable")
+    await expect(component.executeAction('toString', {})).rejects.toThrow('is not callable')
+    await expect(component.executeAction('valueOf', {})).rejects.toThrow('is not callable')
+    await expect(component.executeAction('hasOwnProperty', 'state')).rejects.toThrow('is not callable')
   })
 })

@@ -25,7 +25,7 @@ import {
   createGuard,
   createRateLimit,
   composeMiddleware,
-  isDevelopment
+  isDevelopment,
 } from '../../../core/server/middleware'
 ```
 
@@ -36,22 +36,24 @@ import {
 Cria um middleware Elysia simples que pode bloquear ou adicionar ao contexto.
 
 **Parâmetros:**
+
 ```typescript
 interface MiddlewareOptions<TContext = any> {
-  name: string                    // Nome único do middleware
-  handler: (context: TContext)    // Handler que roda antes da rota
-    => void | any                 // Retorne algo para bloquear
-  nonBlocking?: boolean           // Use derive() em vez de onBeforeHandle()
+  name: string // Nome único do middleware
+  handler: (context: TContext) => // Handler que roda antes da rota
+  void | any // Retorne algo para bloquear
+  nonBlocking?: boolean // Use derive() em vez de onBeforeHandle()
 }
 ```
 
 **Exemplo:**
+
 ```typescript
 const addRequestId = createMiddleware({
   name: 'requestId',
   handler: ({ store }) => {
     Object.assign(store, { requestId: crypto.randomUUID() })
-  }
+  },
 })
 
 app.use(addRequestId)
@@ -62,21 +64,20 @@ app.use(addRequestId)
 Cria um middleware que **adiciona** dados ao contexto sem bloquear a execução.
 
 **Exemplo:**
+
 ```typescript
 const addTimestamp = createDerive({
   name: 'timestamp',
   derive: () => ({
     timestamp: Date.now(),
-    requestTime: new Date().toISOString()
-  })
+    requestTime: new Date().toISOString(),
+  }),
 })
 
-app
-  .use(addTimestamp)
-  .get('/', ({ timestamp, requestTime }) => ({
-    timestamp,
-    requestTime
-  }))
+app.use(addTimestamp).get('/', ({ timestamp, requestTime }) => ({
+  timestamp,
+  requestTime,
+}))
 ```
 
 ### `createGuard`
@@ -84,6 +85,7 @@ app
 Cria um middleware de validação/proteção que bloqueia se uma condição não for atendida.
 
 **Exemplo:**
+
 ```typescript
 const requireAuth = createGuard({
   name: 'authGuard',
@@ -94,13 +96,14 @@ const requireAuth = createGuard({
   onFail: (set) => {
     set.status = 401
     return { error: 'Unauthorized' }
-  }
+  },
 })
 
 app.use(requireAuth).get('/protected', () => 'Secret data')
 ```
 
 **Exemplo Assíncrono:**
+
 ```typescript
 const requireEmailVerified = createGuard({
   name: 'emailVerified',
@@ -115,7 +118,7 @@ const requireEmailVerified = createGuard({
   onFail: (set) => {
     set.status = 403
     return { error: 'Email verification required' }
-  }
+  },
 })
 ```
 
@@ -124,6 +127,7 @@ const requireEmailVerified = createGuard({
 Cria um middleware de rate limiting com janela deslizante.
 
 **Parâmetros:**
+
 ```typescript
 {
   name: string              // Nome do middleware
@@ -135,20 +139,21 @@ Cria um middleware de rate limiting com janela deslizante.
 ```
 
 **Exemplo:**
+
 ```typescript
 const apiRateLimit = createRateLimit({
   name: 'apiLimit',
   maxRequests: 100,
   windowMs: 60000, // 1 minuto
-  keyGenerator: ({ request }) =>
-    request.headers.get('x-api-key') || 'anonymous',
-  message: 'API rate limit exceeded'
+  keyGenerator: ({ request }) => request.headers.get('x-api-key') || 'anonymous',
+  message: 'API rate limit exceeded',
 })
 
 app.use(apiRateLimit)
 ```
 
 **Exemplo com ambiente:**
+
 ```typescript
 import { isDevelopment } from '../../../core/server/middleware'
 
@@ -159,7 +164,7 @@ const loginRateLimit = createRateLimit({
   keyGenerator: ({ request }) => {
     const ip = request.headers.get('x-forwarded-for') || 'unknown'
     return `login:${ip}`
-  }
+  },
 })
 ```
 
@@ -168,15 +173,11 @@ const loginRateLimit = createRateLimit({
 Combina múltiplos middlewares em um único plugin reutilizável.
 
 **Exemplo:**
+
 ```typescript
 const protectedAdminRoute = composeMiddleware({
   name: 'protectedAdmin',
-  middlewares: [
-    requireAuth(),
-    requireEmailVerified(),
-    requireAdmin(),
-    apiRateLimit()
-  ]
+  middlewares: [requireAuth(), requireEmailVerified(), requireAdmin(), apiRateLimit()],
 })
 
 // Use em várias rotas
@@ -214,7 +215,7 @@ export const auth = () =>
     onFail: (set) => {
       set.status = 401
       return { error: 'Authentication required' }
-    }
+    },
   })
 
 // Auth opcional
@@ -232,7 +233,7 @@ export const optionalAuth = () =>
       } catch {
         return { user: null }
       }
-    }
+    },
   })
 ```
 
@@ -251,9 +252,7 @@ export const requireRoomAccess = (paramName = 'roomId') =>
       const room = await Room.findById(roomId)
       if (!room) return false
 
-      const hasAccess = room.participants.some(
-        p => p.userId.toString() === user.id
-      )
+      const hasAccess = room.participants.some((p) => p.userId.toString() === user.id)
 
       if (hasAccess) {
         Object.assign(store, { room })
@@ -268,7 +267,7 @@ export const requireRoomAccess = (paramName = 'roomId') =>
       }
       set.status = 403
       return { error: 'Room access denied' }
-    }
+    },
   })
 ```
 
@@ -289,9 +288,9 @@ const requestLogger = createDerive({
       logEnd: () => {
         const duration = Date.now() - startTime
         console.log(`[${requestId}] Completed in ${duration}ms`)
-      }
+      },
     }
-  }
+  },
 })
 
 app.use(requestLogger).get('/', ({ logEnd }) => {
@@ -310,21 +309,19 @@ const requireRole = (...roles: string[]) =>
     check: ({ store }) => {
       const user = store.user
       if (!user?.roles) return false
-      return roles.some(role => user.roles.includes(role))
+      return roles.some((role) => user.roles.includes(role))
     },
     onFail: (set) => {
       set.status = 403
       return {
         error: 'Insufficient permissions',
-        required: roles
+        required: roles,
       }
-    }
+    },
   })
 
 // Uso
-app
-  .use(requireRole('admin', 'moderator'))
-  .delete('/posts/:id', deletePost)
+app.use(requireRole('admin', 'moderator')).delete('/posts/:id', deletePost)
 ```
 
 ## 🔄 Comparação: Antes vs Depois
@@ -341,7 +338,7 @@ export const auth = () =>
         return {
           success: false,
           error: 'Authorization header missing',
-          message: 'Authorization header missing'
+          message: 'Authorization header missing',
         }
       }
 
@@ -351,7 +348,7 @@ export const auth = () =>
         return {
           success: false,
           error: 'Invalid authorization format',
-          message: 'Invalid authorization format. Expected: Bearer <token>'
+          message: 'Invalid authorization format. Expected: Bearer <token>',
         }
       }
 
@@ -363,7 +360,7 @@ export const auth = () =>
         return {
           success: false,
           error: 'Invalid token',
-          message: err instanceof Error ? err.message : 'Invalid token'
+          message: err instanceof Error ? err.message : 'Invalid token',
         }
       }
 
@@ -373,7 +370,7 @@ export const auth = () =>
         return {
           success: false,
           error: 'User not found',
-          message: 'User not found'
+          message: 'User not found',
         }
       }
 
@@ -408,13 +405,14 @@ export const auth = () =>
       set.status = 401
       return {
         success: false,
-        error: 'Authentication required'
+        error: 'Authentication required',
       }
-    }
+    },
   })
 ```
 
 ### Benefícios:
+
 - ✅ **50% menos código**
 - ✅ **Mais legível** - lógica de validação separada da resposta de erro
 - ✅ **Mais reutilizável** - padrão consistente
@@ -442,12 +440,12 @@ const requireEmailVerification = createMiddleware({
 // ✅ Crie middlewares compostos reutilizáveis
 const protectedRoute = composeMiddleware({
   name: 'protected',
-  middlewares: [auth(), rateLimit()]
+  middlewares: [auth(), rateLimit()],
 })
 
 const adminRoute = composeMiddleware({
   name: 'admin',
-  middlewares: [protectedRoute(), requireAdmin()]
+  middlewares: [protectedRoute(), requireAdmin()],
 })
 ```
 
@@ -463,7 +461,7 @@ const debugMiddleware = createMiddleware({
       console.log('Request:', request.method, request.url)
     }
   },
-  nonBlocking: true
+  nonBlocking: true,
 })
 ```
 
@@ -477,7 +475,7 @@ const requirePremium = createGuard({
   onFail: (set) => {
     set.status = 402
     return { error: 'Premium subscription required' }
-  }
+  },
 })
 ```
 

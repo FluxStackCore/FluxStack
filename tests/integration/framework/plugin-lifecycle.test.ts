@@ -28,21 +28,24 @@ describe('Plugin Lifecycle - Integration', () => {
 
     const plugin: Plugin = {
       name: 'lifecycle-order',
-      setup: () => { hookCalls.push('setup') },
-      onBeforeServerStart: () => { hookCalls.push('onBeforeServerStart') },
-      onServerStart: () => { hookCalls.push('onServerStart') },
-      onAfterServerStart: () => { hookCalls.push('onAfterServerStart') },
+      setup: () => {
+        hookCalls.push('setup')
+      },
+      onBeforeServerStart: () => {
+        hookCalls.push('onBeforeServerStart')
+      },
+      onServerStart: () => {
+        hookCalls.push('onServerStart')
+      },
+      onAfterServerStart: () => {
+        hookCalls.push('onAfterServerStart')
+      },
     }
 
     framework.use(plugin)
     await framework.start()
 
-    expect(hookCalls).toEqual([
-      'setup',
-      'onBeforeServerStart',
-      'onServerStart',
-      'onAfterServerStart',
-    ])
+    expect(hookCalls).toEqual(['setup', 'onBeforeServerStart', 'onServerStart', 'onAfterServerStart'])
   })
 
   it('plugin dependencies resolve correctly across start()', async () => {
@@ -50,13 +53,17 @@ describe('Plugin Lifecycle - Integration', () => {
 
     const pluginBase: Plugin = {
       name: 'base-plugin',
-      setup: () => { setupOrder.push('base') },
+      setup: () => {
+        setupOrder.push('base')
+      },
     }
 
     const pluginDependent: Plugin = {
       name: 'dependent-plugin',
       dependencies: ['base-plugin'],
-      setup: () => { setupOrder.push('dependent') },
+      setup: () => {
+        setupOrder.push('dependent')
+      },
     }
 
     // Register dependent first — framework should still resolve base before dependent
@@ -84,12 +91,10 @@ describe('Plugin Lifecycle - Integration', () => {
     await framework.start()
 
     const app = framework.getApp()
-    const response = await app.handle(
-      new Request('http://localhost/api/plugin-route')
-    )
+    const response = await app.handle(new Request('http://localhost/api/plugin-route'))
     expect(response.status).toBe(200)
 
-    const data = await response.json() as { source: string }
+    const data = (await response.json()) as { source: string }
     expect(data.source).toBe('plugin')
   })
 

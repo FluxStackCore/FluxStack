@@ -17,10 +17,7 @@ const ROOT = resolve(__dirname, '../../..')
 describe('Server-Client Code Leak Detection', () => {
   describe('core/types/types.ts re-exports from @fluxstack/live', () => {
     it('types.ts re-exports LiveComponent from @fluxstack/live', () => {
-      const typesContent = readFileSync(
-        resolve(ROOT, 'core/types/types.ts'),
-        'utf-8'
-      )
+      const typesContent = readFileSync(resolve(ROOT, 'core/types/types.ts'), 'utf-8')
 
       expect(typesContent).toContain("from '@fluxstack/live'")
       expect(typesContent).toContain('LiveComponent')
@@ -34,10 +31,7 @@ describe('Server-Client Code Leak Detection', () => {
     })
 
     it('vite-plugins.ts imports liveStripPlugin from @fluxstack/live/build', () => {
-      const pluginsSource = readFileSync(
-        resolve(ROOT, 'core/build/vite-plugins.ts'),
-        'utf-8'
-      )
+      const pluginsSource = readFileSync(resolve(ROOT, 'core/build/vite-plugins.ts'), 'utf-8')
 
       expect(pluginsSource).toContain("from '@fluxstack/live/build'")
       expect(pluginsSource).toContain('liveStripPlugin')

@@ -19,9 +19,7 @@ const liveSource = [
 ].filter(({ replacement }) => existsSync(replacement))
 
 export default defineConfig({
-  plugins: [
-    tsconfigPaths()
-  ],
+  plugins: [tsconfigPaths()],
 
   resolve: {
     // Os pacotes live vêm do source (tsconfig paths) e têm o próprio node_modules:
@@ -36,7 +34,7 @@ export default defineConfig({
       { find: '@config/', replacement: resolve(__dirname, './config/') + '/' },
       { find: '@app/', replacement: resolve(__dirname, './app/') + '/' },
       { find: '@shared/', replacement: resolve(__dirname, './app/shared/') + '/' },
-    ]
+    ],
   },
 
   test: {
@@ -47,20 +45,13 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      exclude: [
-        'node_modules/',
-        'tests/',
-        '*.config.ts',
-        'dist/',
-        'ai-context/',
-        'examples/'
-      ],
+      exclude: ['node_modules/', 'tests/', '*.config.ts', 'dist/', 'ai-context/', 'examples/'],
       thresholds: {
         branches: 0,
         functions: 0,
         lines: 0,
-        statements: 0
-      }
-    }
-  }
+        statements: 0,
+      },
+    },
+  },
 })

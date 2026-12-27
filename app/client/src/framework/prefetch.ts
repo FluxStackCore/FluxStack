@@ -15,7 +15,9 @@ export class PrefetchCache {
     if (this.find(rscUrl)) return
     const entry = { page: this.load(rscUrl), expiresAt: Date.now() + MAX_AGE_MS }
     // Falhou: a navegação tenta de novo por conta própria.
-    entry.page.catch(() => { if (this.entries.get(rscUrl) === entry) this.entries.delete(rscUrl) })
+    entry.page.catch(() => {
+      if (this.entries.get(rscUrl) === entry) this.entries.delete(rscUrl)
+    })
     this.entries.set(rscUrl, entry)
     const [oldest] = this.entries.keys()
     if (this.entries.size > MAX_ENTRIES && oldest !== undefined) this.entries.delete(oldest)

@@ -10,9 +10,7 @@ import { ThemePicker } from './ThemePicker'
 import type { ColorPalette } from '../lib/theme-clock'
 import { themeConfig } from '../config/theme.config'
 
-const navItems = [
-  { to: '/', label: 'Home' },
-]
+const navItems = [{ to: '/', label: 'Home' }]
 
 const demoItems = [
   { to: '/counter', label: 'Counter' },
@@ -28,15 +26,7 @@ const allRouteItems = [...navItems, ...demoItems]
 const MAX_FAVICON_CACHE = 20
 const faviconUrlCache = new Map<string, string>()
 
-function HeaderLink({
-  href,
-  children,
-  subtle = false,
-}: {
-  href: string
-  children: ReactNode
-  subtle?: boolean
-}) {
+function HeaderLink({ href, children, subtle = false }: { href: string; children: ReactNode; subtle?: boolean }) {
   return (
     <a
       href={href}
@@ -68,7 +58,7 @@ export function AppLayout() {
   }, [location.pathname])
 
   useEffect(() => {
-    const current = allRouteItems.find(item => item.to === location.pathname)
+    const current = allRouteItems.find((item) => item.to === location.pathname)
     document.title = current ? `${current.label} - FluxStack` : 'FluxStack'
 
     const hue = `${Math.round(theme.baseHue - 270)}deg`
@@ -80,10 +70,7 @@ export function AppLayout() {
         URL.revokeObjectURL(oldestUrl)
         faviconUrlCache.delete(oldestKey)
       }
-      const colored = faviconSvg.replace(
-        '<svg ',
-        `<svg style="filter: hue-rotate(${hue})" `
-      )
+      const colored = faviconSvg.replace('<svg ', `<svg style="filter: hue-rotate(${hue})" `)
       const blob = new Blob([colored], { type: 'image/svg+xml' })
       url = URL.createObjectURL(blob)
       faviconUrlCache.set(hue, url)
@@ -98,13 +85,10 @@ export function AppLayout() {
     link.href = url
   }, [location.pathname, theme.baseHue])
 
-  const activeDemo = demoItems.some(item => item.to === location.pathname)
+  const activeDemo = demoItems.some((item) => item.to === location.pathname)
 
   return (
-    <div
-      className="min-h-screen text-white"
-      style={{ backgroundColor: `oklch(7% 0.018 ${theme.baseHue})` }}
-    >
+    <div className="min-h-screen text-white" style={{ backgroundColor: `oklch(7% 0.018 ${theme.baseHue})` }}>
       <header className="sticky top-0 z-50 border-b border-white/10 bg-black/45 backdrop-blur-2xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="group flex min-w-0 items-center gap-3">
@@ -118,9 +102,7 @@ export function AppLayout() {
                 }}
               />
             </span>
-            <span className="truncate text-sm font-semibold tracking-tight text-white">
-              FluxStack
-            </span>
+            <span className="truncate text-sm font-semibold tracking-tight text-white">FluxStack</span>
           </Link>
 
           <nav className="hidden min-w-0 flex-1 items-center justify-center md:flex">
@@ -132,9 +114,7 @@ export function AppLayout() {
                     key={item.to}
                     to={item.to}
                     className={`whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition ${
-                      active
-                        ? 'bg-white text-black shadow-sm'
-                        : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
+                      active ? 'bg-white text-black shadow-sm' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -144,7 +124,7 @@ export function AppLayout() {
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => setDemosOpen(open => !open)}
+                  onClick={() => setDemosOpen((open) => !open)}
                   className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition ${
                     activeDemo
                       ? 'bg-white text-black shadow-sm'
@@ -170,9 +150,7 @@ export function AppLayout() {
                             key={item.to}
                             to={item.to}
                             className={`rounded-md px-3 py-2 text-sm transition ${
-                              active
-                                ? 'bg-white text-black'
-                                : 'text-gray-300 hover:bg-white/[0.06] hover:text-white'
+                              active ? 'bg-white text-black' : 'text-gray-300 hover:bg-white/[0.06] hover:text-white'
                             }`}
                           >
                             {item.label}
@@ -222,9 +200,7 @@ export function AppLayout() {
                     to={item.to}
                     onClick={() => setMenuOpen(false)}
                     className={`rounded-lg px-3 py-2 text-sm transition ${
-                      active
-                        ? 'bg-white text-black'
-                        : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
+                      active ? 'bg-white text-black' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -232,9 +208,7 @@ export function AppLayout() {
                 )
               })}
               <div className="mt-2 border-t border-white/10 pt-3">
-                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
-                  Live Demos
-                </p>
+                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Live Demos</p>
                 <div className="grid gap-1">
                   {demoItems.map((item) => {
                     const active = location.pathname === item.to
@@ -244,9 +218,7 @@ export function AppLayout() {
                         to={item.to}
                         onClick={() => setMenuOpen(false)}
                         className={`rounded-lg px-3 py-2 text-sm transition ${
-                          active
-                            ? 'bg-white text-black'
-                            : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
+                          active ? 'bg-white text-black' : 'text-gray-400 hover:bg-white/[0.06] hover:text-white'
                         }`}
                       >
                         {item.label}
@@ -256,13 +228,28 @@ export function AppLayout() {
                 </div>
               </div>
               <div className="mt-2 grid gap-2 border-t border-white/10 pt-3 sm:grid-cols-3">
-                <a href="https://live-docs.marcosbrendon.com/" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-theme-active bg-theme-muted px-3 py-2 text-sm text-theme">
+                <a
+                  href="https://live-docs.marcosbrendon.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-theme-active bg-theme-muted px-3 py-2 text-sm text-theme"
+                >
                   Live Docs
                 </a>
-                <a href="/swagger" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-300">
+                <a
+                  href="/swagger"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-300"
+                >
                   API Docs
                 </a>
-                <a href="https://github.com/MarcosBrendonDePaula/FluxStack" target="_blank" rel="noopener noreferrer" className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-300">
+                <a
+                  href="https://github.com/MarcosBrendonDePaula/FluxStack"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-sm text-gray-300"
+                >
                   GitHub
                 </a>
               </div>

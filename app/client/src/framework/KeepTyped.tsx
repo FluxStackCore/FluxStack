@@ -23,5 +23,9 @@ export function KeepTyped({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     ref.current?.querySelectorAll<TextField>('input, textarea').forEach(replay)
   }, [])
-  return <div ref={ref} className="contents">{children}</div>
+  return (
+    <div ref={ref} className="contents">
+      {children}
+    </div>
+  )
 }

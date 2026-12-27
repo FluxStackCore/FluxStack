@@ -19,27 +19,39 @@ const getPosts = cached(async () => db, { key: 'stream-posts', tags: ['posts'], 
 const handler: RscHandler = async () => {
   renders++
   const encoder = new TextEncoder()
-  return new Response(new ReadableStream<Uint8Array>({
-    async start(controller) {
-      controller.enqueue(encoder.encode('<p>carregando</p>'))
-      await slow.promise
-      late()
-      controller.enqueue(encoder.encode(`<p>${await getPosts()}</p>`))
-      controller.close()
-    },
-  }), { headers: { 'Content-Type': 'text/html' } })
+  return new Response(
+    new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(encoder.encode('<p>carregando</p>'))
+        await slow.promise
+        late()
+        controller.enqueue(encoder.encode(`<p>${await getPosts()}</p>`))
+        controller.close()
+      },
+    }),
+    { headers: { 'Content-Type': 'text/html' } },
+  )
 }
-const visit = () => servePage(
-  new Request('http://localhost/blog', { headers: { cookie: `${CSRF_COOKIE}=a` } }), handler,
-  { store, registry: pageCacheRegistry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0, maxEntryBytes: 1e6, sessionCookie: 's' },
-)
+const visit = () =>
+  servePage(new Request('http://localhost/blog', { headers: { cookie: `${CSRF_COOKIE}=a` } }), handler, {
+    store,
+    registry: pageCacheRegistry,
+    cacheEnabled: true,
+    ttl: 60,
+    swr: 60,
+    browserMaxAge: 0,
+    maxEntryBytes: 1e6,
+    sessionCookie: 's',
+  })
 const stored = () => store.get<CachedPage>(`${PAGE_CACHE_PREFIX}html:/blog`)
 const v1 = '<p>carregando</p><p>v1</p>'
 
 beforeEach(() => {
   store = new MemoryPageStore()
   pageCacheRegistry.configure({ store: () => store })
-  db = 'v1'; renders = 0; late = () => {}
+  db = 'v1'
+  renders = 0
+  late = () => {}
   slow = Promise.withResolvers()
 })
 afterEach(() => pageCacheRegistry.configure(null))
@@ -69,16 +81,27 @@ describe('envio + dados guardados', () => {
     const page: RscHandler = async () => {
       renders++
       const text = await getPosts()
-      return new Response(new ReadableStream<Uint8Array>({
-        async start(controller) {
-          controller.enqueue(new TextEncoder().encode(text))
-          await end.promise
-          controller.close()
-        },
-      }))
+      return new Response(
+        new ReadableStream<Uint8Array>({
+          async start(controller) {
+            controller.enqueue(new TextEncoder().encode(text))
+            await end.promise
+            controller.close()
+          },
+        }),
+      )
     }
-    const open = () => servePage(new Request('http://localhost/blog'), page,
-      { store, registry: pageCacheRegistry, cacheEnabled: true, ttl: 60, swr: 60, browserMaxAge: 0, maxEntryBytes: 1e6, sessionCookie: 's' })
+    const open = () =>
+      servePage(new Request('http://localhost/blog'), page, {
+        store,
+        registry: pageCacheRegistry,
+        cacheEnabled: true,
+        ttl: 60,
+        swr: 60,
+        browserMaxAge: 0,
+        maxEntryBytes: 1e6,
+        sessionCookie: 's',
+      })
     const old = await open()
     db = 'v2'
     await revalidateTag('posts')
