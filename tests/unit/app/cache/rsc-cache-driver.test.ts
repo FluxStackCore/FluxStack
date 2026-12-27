@@ -5,7 +5,7 @@
 // We verify the contract is implementable and that a custom driver receives the
 // page get/set calls. (The plugin's internal resolution is exercised via the
 // e2e; here we pin the dev-facing API: implement CacheDriver + inject it.)
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, } from 'vitest'
 import type { CacheDriver } from '@app/server/cache'
 import { setRscCacheDriver } from '@core/plugins/built-in/rsc'
 import { makeCachedPage } from '@app/server/cache/RscPageCache'

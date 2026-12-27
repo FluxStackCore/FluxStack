@@ -57,7 +57,7 @@ class PublicComponent extends LiveComponent<ChatState> {
   static componentName = 'PublicComponent'
   static defaultState: ChatState = { messages: [], userCount: 0 }
 
-  async sendMessage(payload: { text: string }) {
+  async sendMessage(_payload: { text: string }) {
     return { success: true }
   }
 }
@@ -71,7 +71,7 @@ class ProtectedComponent extends LiveComponent<ChatState> {
     required: true,
   }
 
-  async sendMessage(payload: { text: string }) {
+  async sendMessage(_payload: { text: string }) {
     return { success: true, userId: this.$auth.user?.id }
   }
 }
@@ -101,7 +101,7 @@ class PermissionComponent extends LiveComponent<ChatState> {
     permissions: ['chat.read', 'chat.write'],
   }
 
-  async sendMessage(payload: { text: string }) {
+  async sendMessage(_payload: { text: string }) {
     return { success: true }
   }
 }
@@ -116,15 +116,15 @@ class ActionAuthComponent extends LiveComponent<ChatState> {
     banUser: { roles: ['admin', 'moderator'] },
   }
 
-  async sendMessage(payload: { text: string }) {
+  async sendMessage(_payload: { text: string }) {
     return { success: true }
   }
 
-  async deleteMessage(payload: { id: number }) {
+  async deleteMessage(_payload: { id: number }) {
     return { success: true }
   }
 
-  async banUser(payload: { userId: string }) {
+  async banUser(_payload: { userId: string }) {
     return { success: true }
   }
 }

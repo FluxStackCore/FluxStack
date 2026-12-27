@@ -47,7 +47,7 @@ export const devCommand: CLICommand = {
       default: false
     }
   ],
-  handler: async (args, options, _context) => {
+  handler: async (_args, options, _context) => {
     const { spawn } = await import("child_process")
 
     const frontendOnly = options['frontend-only'] === true

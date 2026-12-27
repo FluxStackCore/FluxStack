@@ -77,7 +77,7 @@ export class CliPluginDiscovery {
               (exp: unknown) => exp && typeof exp === 'object' && (exp as Record<string, unknown>).name && (exp as Record<string, unknown>).commands
             ) as Plugin
 
-            if (plugin && plugin.commands) {
+            if (plugin?.commands) {
               this.registerPluginCommands(plugin)
             }
           } catch (error) {
@@ -96,7 +96,7 @@ export class CliPluginDiscovery {
                 (exp: unknown) => exp && typeof exp === 'object' && (exp as Record<string, unknown>).name && (exp as Record<string, unknown>).commands
               ) as Plugin
 
-              if (plugin && plugin.commands) {
+              if (plugin?.commands) {
                 this.registerPluginCommands(plugin)
               }
             } catch (error) {

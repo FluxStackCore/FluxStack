@@ -40,7 +40,6 @@ export class ServiceGenerator implements Generator {
         return this.getMinimalTemplate()
       case 'repository':
         return this.getRepositoryTemplate()
-      case 'crud':
       default:
         return this.getCrudTemplate()
     }
@@ -337,7 +336,7 @@ export class {{pascalName}}Repository {
         }
       ],
       hooks: {
-        afterGenerate: async (context, options, files) => {
+        afterGenerate: async (context, _options, files) => {
           context.logger.info(`Generated service files:`)
           files.forEach(file => {
             context.logger.info(`  - ${file}`)

@@ -91,6 +91,7 @@ export function RoomChatDemo() {
       .map(r => ({ id: r.id, name: r.name, isPrivate: r.isPrivate, createdBy: r.createdBy })),
   ]
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rola a cada mensagem nova
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [activeMessages.length])

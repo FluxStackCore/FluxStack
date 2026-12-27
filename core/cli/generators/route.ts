@@ -40,7 +40,6 @@ export class RouteGenerator implements Generator {
         return this.getMinimalTemplate()
       case 'auth':
         return this.getAuthTemplate()
-      case 'crud':
       default:
         return this.getCrudTemplate()
     }

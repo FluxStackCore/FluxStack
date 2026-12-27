@@ -2,7 +2,7 @@
  * Tests for the 6 bug fixes
  */
 import '../../../tests/unit/app/auth/setup'
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, } from 'vitest'
 import { AuthManager } from '@app/server/auth/AuthManager'
 import { InMemoryUserProvider } from '@app/server/auth/providers/InMemoryProvider'
 import { SessionManager } from '@app/server/auth/sessions/SessionManager'

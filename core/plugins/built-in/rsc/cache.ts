@@ -63,7 +63,7 @@ export function makeCachedPage(html: string, contentType: string): CachedPage {
  */
 export function parseCacheDirective(directive: string | null | undefined): { off: boolean; ttl?: number } {
   if (directive === 'off') return { off: true }
-  if (directive && directive.startsWith('ttl:')) {
+  if (directive?.startsWith('ttl:')) {
     const n = Number(directive.slice(4))
     if (Number.isFinite(n) && n > 0) return { off: false, ttl: n }
   }

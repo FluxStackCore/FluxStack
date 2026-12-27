@@ -54,7 +54,7 @@ export const systemRuntimeInfo = {
   },
 
   get bunVersion() {
-    return (process.versions as any).bun || 'N/A'
+    return process.versions.bun || 'N/A'
   },
 
   get platform() {

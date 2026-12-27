@@ -30,7 +30,7 @@ import type {
 } from './contracts'
 import { SessionGuard } from './guards/SessionGuard'
 import { TokenGuard } from './guards/TokenGuard'
-import { SessionManager } from './sessions/SessionManager'
+import type { SessionManager } from './sessions/SessionManager'
 import { cacheManager } from '@server/cache'
 
 export interface AuthManagerConfig {

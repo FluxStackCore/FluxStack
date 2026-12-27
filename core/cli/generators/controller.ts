@@ -40,7 +40,6 @@ export class ControllerGenerator implements Generator {
     switch (templateName) {
       case 'minimal':
         return this.getMinimalTemplate()
-      case 'crud':
       default:
         return this.getCrudTemplate()
     }

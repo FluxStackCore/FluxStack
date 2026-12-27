@@ -81,7 +81,7 @@ function serializeCookie(name: string, value: string, options: ActionCookieOptio
   const { maxAge, path = '/', domain, httpOnly = true, sameSite = 'lax' } = options
   const secure = options.secure ?? process.env.NODE_ENV === 'production'
   if (!/^[\w!#$%&'*+.^`|~-]+$/.test(name)) throw new TypeError(`Nome de cookie inválido: ${JSON.stringify(name)}`)
-  // eslint-disable-next-line no-control-regex -- quebra de linha ou `;` criaria outro header ou atributo
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: quebra de linha ou `;` criaria outro header ou atributo
   if (/[;\x00-\x1f\x7f]/.test(path + (domain ?? ''))) throw new TypeError('Path ou domínio de cookie inválido')
   return [
     `${name}=${encodeURIComponent(value)}`,

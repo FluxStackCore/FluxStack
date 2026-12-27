@@ -38,7 +38,7 @@ export const buildCommand: CLICommand = {
       default: true
     }
   ],
-  handler: async (args, options, context) => {
+  handler: async (_args, options, context) => {
     const config = fluxStackConfig
 
     // Load plugins for build hooks. O PluginManager (de @fluxstack/plugin-kit) é dono do

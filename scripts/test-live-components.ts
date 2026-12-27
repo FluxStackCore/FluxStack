@@ -3,7 +3,6 @@
 
 import { spawn } from 'child_process'
 import { existsSync, mkdirSync } from 'fs'
-import path from 'path'
 
 interface TestOptions {
   coverage?: boolean
@@ -142,7 +141,7 @@ async function main() {
     watch: args.includes('--watch') || args.includes('-w'),
     verbose: args.includes('--verbose') || args.includes('-v'),
     filter: args.find(arg => arg.startsWith('--filter='))?.split('=')[1],
-    reporter: args.find(arg => arg.startsWith('--reporter='))?.split('=')[1] as any || 'verbose'
+    reporter: args.find(arg => arg.startsWith('--reporter='))?.split('=')[1] as TestOptions['reporter'] || 'verbose'
   }
 
   const runner = new LiveComponentsTestRunner(options)

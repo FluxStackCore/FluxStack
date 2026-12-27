@@ -16,7 +16,6 @@ async function open(page: Page) {
 const stayed = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-marca', 'sim')
 const fromServer = (page: Page) => page.getByTestId('no-servidor')
 const result = (page: Page) => page.getByTestId('resultado')
-const go = (page: Page, href: string) => page.getByRole('link', { name: `ir ${href}`, exact: true }).click()
 
 /** Anota os pedidos de página feitos pelo navegador. */
 function traffic(page: Page) {
@@ -162,7 +161,7 @@ test.describe('sem JavaScript', () => {
 })
 
 test.describe('segurança', () => {
-  const unescape = (text: string) => text.replaceAll('&quot;', '"')
+  const decodeQuotes = (text: string) => text.replaceAll('&quot;', '"')
   async function find(request: APIRequestContext) {
     const html = await (await request.get('/acoes')).text()
     const file = /&quot;id&quot;:&quot;([^&]*)#add&quot;/.exec(html)![1]!
@@ -186,7 +185,7 @@ test.describe('segurança', () => {
     const { html, id } = await find(request)
     const item = unique('csrf')
     const hidden = Object.fromEntries([...html.split('data-testid="simples"')[1]!.split('</form>')[0]!
-      .matchAll(/type="hidden" name="([^"]*)"(?: value="([^"]*)")?/g)].map((m) => [m[1]!, unescape(m[2] ?? '')]))
+      .matchAll(/type="hidden" name="([^"]*)"(?: value="([^"]*)")?/g)].map((m) => [m[1]!, decodeQuotes(m[2] ?? '')]))
     const form = (headers: Record<string, string>) =>
       request.post('/acoes', { multipart: { ...hidden, item }, headers })
     const foreign: Record<string, string>[] = [

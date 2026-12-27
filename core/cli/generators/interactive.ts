@@ -14,7 +14,7 @@ export const interactiveGenerateCommand: CliCommand = {
     'flux generate:interactive',
     'flux gi'
   ],
-  handler: async (args, options, context) => {
+  handler: async (_args, _options, context) => {
     buildLogger.info('🎯 FluxStack Interactive Code Generator\n')
     
     // Select generator type

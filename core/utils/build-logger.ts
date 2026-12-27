@@ -55,7 +55,6 @@ export interface TableRow {
 }
 
 export class BuildLogger {
-  private indent = ''
   private startTime = Date.now()
 
   /**

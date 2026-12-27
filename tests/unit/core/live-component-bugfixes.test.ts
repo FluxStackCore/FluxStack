@@ -76,7 +76,7 @@ class RateLimitedComponent extends LiveComponent<CounterState> {
 
   private _callCount = 0
 
-  protected onAction(action: string, payload: any): void | false | Promise<void | false> {
+  protected onAction(_action: string, _payload: any): void | false | Promise<void | false> {
     this._callCount++
     if (this._callCount > 2) return false // Rate limit after 2 calls
   }
@@ -113,7 +113,7 @@ class ThrowingStateChangeComponent extends LiveComponent<CounterState> {
   static defaultState: CounterState = { count: 0, name: 'test' }
   static publicActions = ['setCount'] as const
 
-  protected onStateChange(changes: Partial<CounterState>): void {
+  protected onStateChange(_changes: Partial<CounterState>): void {
     throw new Error('onStateChange exploded!')
   }
 
@@ -432,7 +432,7 @@ describe('🐛 Bug #6: onAction that throws should propagate error correctly', (
       static defaultState: CounterState = { count: 0, name: 'test' }
       static publicActions = ['doSomething'] as const
 
-      protected onAction(action: string, payload: any): void | false {
+      protected onAction(_action: string, _payload: any): void | false {
         throw new Error('Pre-validation failed: invalid token')
       }
 

@@ -15,13 +15,11 @@ export interface PluginInfo {
 
 export class FluxPluginsGenerator {
   private pluginsPath: string
-  private builtInPluginsPath: string
   private registrationFilePath: string
   private backupFilePath: string
 
   constructor() {
     this.pluginsPath = join(process.cwd(), 'plugins')
-    this.builtInPluginsPath = join(process.cwd(), 'core', 'plugins', 'built-in')
     this.registrationFilePath = join(process.cwd(), 'core', 'plugins', 'auto-registry.ts')
     this.backupFilePath = join(process.cwd(), 'core', 'plugins', 'auto-registry.backup.ts')
   }

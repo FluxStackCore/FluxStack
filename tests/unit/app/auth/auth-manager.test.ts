@@ -5,7 +5,7 @@ import { InMemoryUserProvider } from '@app/server/auth/providers/InMemoryProvide
 import { SessionManager } from '@app/server/auth/sessions/SessionManager'
 import { MemoryCacheDriver } from '@app/server/cache/MemoryDriver'
 import { HashManager, setHashManager } from '@app/server/auth/HashManager'
-import type { Guard, UserProvider, GuardConfig } from '@app/server/auth/contracts'
+import type { Guard, } from '@app/server/auth/contracts'
 
 describe('AuthManager', () => {
   let manager: AuthManager

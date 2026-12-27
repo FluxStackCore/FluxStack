@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // Import from @fluxstack/live
 import { LiveComponent, setLiveComponentContext, RoomEventBus, LiveRoomManager } from '@fluxstack/live'
-import type { GenericWebSocket as FluxStackWebSocket, LiveMessage, LiveActionAuthMap } from '@fluxstack/live'
+import type { GenericWebSocket as FluxStackWebSocket } from '@fluxstack/live'
 
 // Set up DI context for LiveComponent
 const testRoomEvents = new RoomEventBus()
@@ -70,7 +70,7 @@ class LegacyComponent extends LiveComponent<ChatState> {
     return { success: true }
   }
 
-  async deleteMessage(payload: { index: number }) {
+  async deleteMessage(_payload: { index: number }) {
     return { success: true }
   }
 
@@ -86,35 +86,17 @@ class SecureComponent extends LiveComponent<ChatState> {
   static defaultState: ChatState = { messages: [], isAdmin: false, secretKey: 'secret-456' }
   static publicActions = ['sendMessage', 'deleteMessage'] as const
 
-  async sendMessage(payload: { text: string }) {
+  async sendMessage(_payload: { text: string }) {
     return { success: true }
   }
 
-  async deleteMessage(payload: { index: number }) {
+  async deleteMessage(_payload: { index: number }) {
     return { success: true }
   }
 
   // This method is NOT in publicActions - should be blocked
   async resetDatabase() {
     return { dangerous: true }
-  }
-}
-
-// Component with action-level auth
-class AuthProtectedComponent extends LiveComponent<ChatState> {
-  static componentName = 'AuthProtectedComponent'
-  static defaultState: ChatState = { messages: [], isAdmin: false, secretKey: 'secret-789' }
-  static publicActions = ['sendMessage', 'adminAction'] as const
-  static actionAuth: LiveActionAuthMap = {
-    adminAction: { roles: ['admin'] }
-  }
-
-  async sendMessage(payload: { text: string }) {
-    return { success: true }
-  }
-
-  async adminAction() {
-    return { admin: true }
   }
 }
 

@@ -34,6 +34,7 @@ export function SharedCounterDemo() {
   const [floats, setFloats] = useState<FloatingEvent[]>([])
   const floatIdRef = useRef(0)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o proxy do componente muda a cada render
   useEffect(() => {
     const unsub = counter.$room<CounterRoom>('counter:global').on('counter:updated', (data) => {
       // Validate incoming room event data
@@ -53,7 +54,6 @@ export function SharedCounterDemo() {
     // Inscrição única na sala: o proxy de Live.use() muda a cada update de estado;
     // depender de `counter` re-inscreveria a cada render (duplicando/perdendo eventos).
     // O RoomManager por trás de `$room` é estável durante a vida do componente.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const count = counter.$state.count

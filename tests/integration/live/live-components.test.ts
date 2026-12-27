@@ -55,11 +55,6 @@ function createMockWs(): FluxStackWebSocket {
   } as unknown as FluxStackWebSocket
 }
 
-function getAllSentMessages(ws: FluxStackWebSocket): any[] {
-  const sendMock = ws.send as ReturnType<typeof vi.fn>
-  return sendMock.mock.calls.map((call: any[]) => JSON.parse(call[0]))
-}
-
 function getLastSentMessage(ws: FluxStackWebSocket): any {
   const sendMock = ws.send as ReturnType<typeof vi.fn>
   const lastCall = sendMock.mock.calls[sendMock.mock.calls.length - 1]

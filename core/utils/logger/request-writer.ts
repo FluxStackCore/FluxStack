@@ -76,7 +76,7 @@ export function formatRequestLine(level: RequestLogLevel, message: string, nowMs
   return `${consolePrefix[level]} ${cachedColorStamp} ${consoleLabel[level]} ${message}`
 }
 
-// eslint-disable-next-line no-control-regex -- remover códigos ANSI (ESC) é intencional
+// biome-ignore lint/suspicious/noControlCharactersInRegex: remover códigos ANSI (ESC) é intencional
 const ANSI = /\u001b\[[0-9;]*m/g
 
 /** Linha de arquivo no mesmo formato do winston: `[ts] [LEVEL]: msg` sem cores. */

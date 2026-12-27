@@ -1,8 +1,7 @@
 import type { PluginContext } from "@core/plugins/types"
 import { clientConfig } from '@config'
 import type { LogLevel } from "vite"
-import _conf from "@/vite.config"
-// Dynamic import t@ype for vite
+// Dynamic import type for vite
 type ViteDevServer = Awaited<ReturnType<typeof import('vite')['createServer']>>
 
 // Store vite server instance

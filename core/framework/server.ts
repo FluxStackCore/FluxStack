@@ -75,7 +75,6 @@ export class FluxStackFramework {
   private hookCache = new Map<PluginHook, HookEntry[]>()
   /** Algum plugin declarou `requestBody: true`? (null = recalcular) */
   private bodyNeeded: boolean | null = null
-  private _originalStderrWrite?: typeof process.stderr.write
 
   /** Access typed config from context (config is stored as unknown to avoid circular deps) */
   private get cfg(): import('@config').FluxStackConfig {
@@ -238,7 +237,7 @@ export class FluxStackFramework {
       const loadOrder = this.pluginRegistry.getLoadOrder()
       for (const pluginName of loadOrder) {
         const plugin = this.pluginRegistry.get(pluginName)
-        if (plugin && plugin.onConfigLoad) {
+        if (plugin?.onConfigLoad) {
           try {
             await plugin.onConfigLoad(configLoadContext)
           } catch (error) {
@@ -343,11 +342,11 @@ export class FluxStackFramework {
     const writeOriginal = originalStderrWrite.bind(process.stderr)
 
     // Override stderr.write to filter Elysia HEAD bug errors
-    process.stderr.write = function (
+    process.stderr.write = (
       chunk: string | Uint8Array,
       encoding?: BufferEncoding | ((error?: Error | null) => void),
       callback?: (error?: Error | null) => void
-    ): boolean {
+    ): boolean => {
       const str = chunk.toString()
 
       // Filter out known Elysia HEAD bug error patterns
@@ -372,7 +371,6 @@ export class FluxStackFramework {
     }
 
       // Store reference to restore original behavior if needed
-      this._originalStderrWrite = originalStderrWrite
   }
 
   /** Plugins que implementam `hook`, na ordem de carga (cacheado). */
@@ -604,11 +602,6 @@ export class FluxStackFramework {
     })
   }
 
-  private async executePluginHooks(hookName: PluginHook, context: unknown): Promise<void> {
-    const entries = this.hooksFor(hookName)
-    if (entries.length > 0) await this.runHooks(entries, hookName, context)
-  }
-
   /** Executa os hooks em ordem; erro de um plugin é logado e não interrompe os demais. */
   private async runHooks(entries: HookEntry[], hookName: PluginHook, context: unknown): Promise<void> {
     for (const { name, plugin, fn } of entries) {
@@ -666,25 +659,23 @@ export class FluxStackFramework {
 
   private async executePluginErrorHooks(errorContext: { handled?: boolean; error: Error; request: Request; [key: string]: unknown }): Promise<Response | null> {
     for (const { name: pluginName, fn: onErrorFn } of this.hooksFor('onError')) {
-      {
-        try {
-          await onErrorFn(errorContext)
+      try {
+        await onErrorFn(errorContext)
 
-          // If this plugin handled the error, check if it provides a response
-          if (errorContext.handled) {
-            // For Vite plugin, we'll handle the proxy here
-            if (pluginName === 'vite' && errorContext.error.constructor.name === 'NotFoundError') {
-              return await this.handleViteProxy(errorContext)
-            }
-
-            // For other plugins, return a basic success response
-            return new Response('OK', { status: 200 })
+        // If this plugin handled the error, check if it provides a response
+        if (errorContext.handled) {
+          // For Vite plugin, we'll handle the proxy here
+          if (pluginName === 'vite' && errorContext.error.constructor.name === 'NotFoundError') {
+            return await this.handleViteProxy(errorContext)
           }
-        } catch (error) {
-          logger.error(`Plugin '${pluginName}' onError hook failed`, {
-            error: (error as Error).message
-          })
+
+          // For other plugins, return a basic success response
+          return new Response('OK', { status: 200 })
         }
+      } catch (error) {
+        logger.error(`Plugin '${pluginName}' onError hook failed`, {
+          error: (error as Error).message
+        })
       }
     }
 

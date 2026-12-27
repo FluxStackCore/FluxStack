@@ -2,7 +2,7 @@
 // Estado salvo no navegador: cada componente retoma o SEU, não o de outro item.
 import { createElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, it } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
 import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live-react'
 import { sleep, startLiveServer, until } from '../../utils/live-server'

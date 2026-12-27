@@ -1,5 +1,5 @@
-// Roda com `bun --conditions=react-server` (o vitest não usa o React de servidor).
-// Os m�dulos virtuais s�o do Vite; aqui s� precisam existir.
+// Roda com `bun --conditions=react-server` (o vitest nÃ£o usa o React de servidor).
+// Os módulos virtuais são do Vite; aqui só precisam existir.
 Bun.plugin({
   name: 'vite-rsc-virtual',
   setup: (build) => {

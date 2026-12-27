@@ -318,7 +318,7 @@ export const monitoringPlugin: Plugin = {
     // Record request size if available
     const contentLength = requestContext.headers['content-length']
     if (contentLength) {
-      const size = parseInt(contentLength)
+      const size = parseInt(contentLength, 10)
       recordHistogram(metricsRegistry, 'http_request_size_bytes', size, {
         method: requestContext.method
       })
@@ -367,7 +367,7 @@ export const monitoringPlugin: Plugin = {
       responseContext.path,
       responseContext.statusCode,
       duration,
-      parseInt(responseContext.headers['content-length'] || '0') || undefined,
+      parseInt(responseContext.headers['content-length'] || '0', 10) || undefined,
       responseContext.size
     )
 
@@ -623,7 +623,6 @@ function setupAlertMonitoring(context: PluginContext, registry: MetricsRegistry,
                 severity: alert.severity
               })
               break
-            case 'info':
             default:
               context.logger.info(message, { 
                 metric: alert.metric, 

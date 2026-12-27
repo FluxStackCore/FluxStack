@@ -9,7 +9,7 @@
  * all plugins are ready before the server accepts traffic.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
 import type { FluxStackConfig } from '@core/config/schema'

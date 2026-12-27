@@ -33,7 +33,7 @@ function createConsoleFormat() {
 function createFileFormat() {
   return winston.format.printf(({ timestamp, level, message }) => {
     // Remove ANSI color codes (o ESC  é intencional)
-    // eslint-disable-next-line no-control-regex
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: remove códigos ANSI (ESC)
     const cleanMessage = String(message).replace(/\u001b\[.*?m/g, '')
     return `[${timestamp}] [${level.toUpperCase()}]: ${cleanMessage}`
   })

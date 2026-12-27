@@ -421,7 +421,7 @@ MONITORING_ENABLED=true
       await this.processAssets(this.config.build.outDir ?? 'dist')
 
       // Optimize build if enabled
-      let optimizationResult
+      let optimizationResult: Awaited<ReturnType<typeof this.optimizer.optimize>> | undefined
       if (this.config.build.optimize) {
         optimizationResult = await this.optimizer.optimize(this.config.build.outDir ?? 'dist')
       }

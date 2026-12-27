@@ -3,7 +3,7 @@
 // drivers.test.ts is the safety net; here we pin the new guarantees.
 import { describe, it, expect, afterEach, beforeEach } from 'vitest'
 import { join } from 'path'
-import { rmSync, writeFileSync, readdirSync, existsSync } from 'fs'
+import { rmSync, writeFileSync, readdirSync, } from 'fs'
 import { MemoryCacheDriver } from '@app/server/cache/MemoryDriver'
 import { FileCacheDriver } from '@app/server/cache/FileDriver'
 import { HybridCacheDriver } from '@app/server/cache/HybridDriver'

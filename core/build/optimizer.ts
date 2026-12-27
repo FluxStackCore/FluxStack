@@ -130,7 +130,7 @@ export class Optimizer {
     })
   }
 
-  private async removeUnusedCSS(buildPath: string, results: OptimizationResult): Promise<void> {
+  private async removeUnusedCSS(_buildPath: string, results: OptimizationResult): Promise<void> {
     buildLogger.step("Analyzing CSS...")
 
     // This is a placeholder - real implementation would use PurgeCSS or similar
@@ -141,7 +141,7 @@ export class Optimizer {
     })
   }
 
-  private async optimizeImages(buildPath: string, results: OptimizationResult): Promise<void> {
+  private async optimizeImages(_buildPath: string, results: OptimizationResult): Promise<void> {
     buildLogger.step("Optimizing images...")
 
     // This is a placeholder - real implementation would use imagemin or similar

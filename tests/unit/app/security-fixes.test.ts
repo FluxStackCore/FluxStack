@@ -72,6 +72,7 @@ describe('LiveUpload filename validation fix verification', () => {
     if (!fileName || fileName.length > 255) {
       return 'Invalid file name: must be 1-255 characters'
     }
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: a regra testada recusa bytes de controle
     if (/[\x00-\x1f]/.test(fileName) || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
       return 'Invalid file name: contains forbidden characters'
     }

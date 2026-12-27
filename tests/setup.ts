@@ -18,7 +18,6 @@ beforeAll(() => {
   
   // Handle unhandled rejections to prevent CI failures
   // Specifically for esbuild TextEncoder errors in CI
-  const originalUnhandledRejection = process.listeners('unhandledRejection')
   process.removeAllListeners('unhandledRejection')
   
   process.on('unhandledRejection', (reason: any) => {

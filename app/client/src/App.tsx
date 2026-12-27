@@ -64,6 +64,7 @@ function AppContent() {
   const [apiResponse, setApiResponse] = useState<string>('')
   const [isLoading, setIsLoading] = useState(false)
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só ao abrir a página
   useEffect(() => {
     checkApiStatus()
   }, [])

@@ -45,7 +45,7 @@ function generateETag(size: number, lastModified: number): string {
 /** Sanitize a filename for use in Content-Disposition header */
 function sanitizeFilename(name: string): string {
   // Remover caracteres de controle é o objetivo desta regex.
-  // eslint-disable-next-line no-control-regex
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: recusa bytes de controle no caminho
   return name.replace(/[/\\:\0\x01-\x1f\x7f]/g, '_').replace(/"/g, '\\"')
 }
 
@@ -126,7 +126,7 @@ export const staticFilesPlugin: Plugin = {
       const ifModifiedSince = request?.headers?.get?.('if-modified-since')
       if (!ifNoneMatch && ifModifiedSince) {
         const clientDate = new Date(ifModifiedSince).getTime()
-        if (!isNaN(clientDate) && file.lastModified <= clientDate) {
+        if (!Number.isNaN(clientDate) && file.lastModified <= clientDate) {
           set.status = 304
           return null
         }

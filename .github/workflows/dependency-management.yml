@@ -150,7 +150,7 @@ jobs:
           fi
           
           # Check centralized configs
-          required_configs=("vite.config.ts" "tsconfig.json" "eslint.config.js")
+          required_configs=("vite.config.ts" "tsconfig.json" "biome.json")
           for config in "${required_configs[@]}"; do
             if [ -f "$config" ]; then
               echo "✅ $config centralized in root"

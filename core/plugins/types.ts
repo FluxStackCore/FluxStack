@@ -72,7 +72,7 @@ export type {
 
 // ─── Namespace backward-compat ───
 // Legacy code uses `FluxStack.Plugin` — keep that form working.
-// eslint-disable-next-line @typescript-eslint/no-namespace
+// biome-ignore lint/style/noNamespace: agrupa os tipos públicos dos plugins
 export namespace FluxStack {
   export type Plugin = BasePlugin<FluxStackConfig>
 }

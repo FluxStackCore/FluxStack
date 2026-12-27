@@ -111,8 +111,8 @@ jobs:
       - name: 📦 Install dependencies
         run: bun install
 
-      - name: 🧹 ESLint (core + app)
-        run: bunx eslint core app
+      - name: 🧹 Biome (lint)
+        run: bunx biome lint
 
       - name: 🔒 Catraca de any (core + app)
         run: bun run check:any

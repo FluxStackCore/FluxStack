@@ -3,7 +3,7 @@
  * Tests for config/app.config.ts
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, } from 'vitest'
 import { appConfig } from '@config'
 
 describe('App Configuration', () => {

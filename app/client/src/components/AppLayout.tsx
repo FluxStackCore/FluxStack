@@ -61,6 +61,7 @@ export function AppLayout() {
   const [overrideTheme, setOverrideTheme] = useState<ColorPalette | null>(null)
   const theme = overrideTheme || autoTheme
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: fecha os menus quando a rota muda
   useEffect(() => {
     setDemosOpen(false)
     setMenuOpen(false)

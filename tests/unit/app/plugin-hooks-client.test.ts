@@ -2,7 +2,7 @@
  * Tests for Plugin Client Hooks — client-side executor
  * Tests the executeHook function with new Function() pattern
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, } from 'vitest'
 import { sanitizeHooks, ALLOWED_HOOKS, computeHooksHash } from '@client/src/lib/plugin-hooks'
 import { hashPluginHooks } from '@client/src/framework/pluginHooksHash'
 

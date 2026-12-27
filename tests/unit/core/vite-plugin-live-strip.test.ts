@@ -69,7 +69,7 @@ function extractComponentMetadata(source: string) {
   }[] = []
 
   const classRegex = /export\s+class\s+(\w+)\s+extends\s+LiveComponent/g
-  let classMatch
+  let classMatch: RegExpExecArray | null
 
   while ((classMatch = classRegex.exec(source)) !== null) {
     const className = classMatch[1]

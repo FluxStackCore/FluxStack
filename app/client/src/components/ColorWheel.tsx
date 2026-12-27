@@ -9,7 +9,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
 import type { HarmonyMode } from './colorHarmony'
 
-export type { HarmonyMode }
 
 interface ColorWheelProps {
   /** Hues for each point: [primary, secondary, tertiary, complement, accent] */

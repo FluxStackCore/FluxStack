@@ -40,6 +40,8 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "typecheck:api": "tsc --noEmit -p tsconfig.api-strict.json",
+    "lint": "biome lint",
+    "format": "biome format --write",
     "check:any": "bun scripts/check-any.ts",
     "check:strict": "bun scripts/check-strict.ts",
     "test:e2e": "playwright test",
@@ -49,7 +51,7 @@
     "test:e2e:install": "playwright install chromium"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
+    "@biomejs/biome": "2.6.12",
     "@noble/curves": "1.2.0",
     "@noble/hashes": "1.3.2",
     "@playwright/test": "^1.66.1",
@@ -65,15 +67,10 @@
     "@vitest/ui": "^5.1.2",
     "baseline-browser-mapping": "^2.11.46",
     "cross-env": "^10.1.0",
-    "eslint": "^10.17.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "eslint-plugin-react-refresh": "^0.5.8",
-    "globals": "^17.15.1",
     "jsdom": "^31.3.0",
     "rollup": "5.2.1",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.77.0",
     "vite-plugin-checker": "^1.2.0",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"

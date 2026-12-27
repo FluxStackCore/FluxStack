@@ -90,6 +90,7 @@ export const FILES_TO_COPY = [
   'tsconfig.json',
   'vite.config.ts',
   'bunfig.toml',
+  'biome.json',
   '.env.example',
 ] as const
 
@@ -699,7 +700,6 @@ coverage/
 
 # Caches
 .npm
-.eslintcache
 .cache
 .vite
 

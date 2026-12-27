@@ -34,6 +34,8 @@ export class PrefetchCache {
 
   private find(rscUrl: string) {
     const entry = this.entries.get(rscUrl)
-    return entry && entry.expiresAt > Date.now() ? entry : (this.entries.delete(rscUrl), undefined)
+    if (entry && entry.expiresAt > Date.now()) return entry
+    this.entries.delete(rscUrl)
+    return undefined
   }
 }

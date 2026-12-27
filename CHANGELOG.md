@@ -5,6 +5,7 @@ All notable changes to FluxStack will be documented in this file.
 ## [Unreleased]
 
 ### Adicionado
+- **Biome no lugar do ESLint:** `bun run lint` e `bun run format`, com a configuração em `biome.json`, que vai também para os projetos gerados. As regras do React Compiler continuam como avisos.
 - Server Actions: funções `'use server'` chamáveis da tela e em `<form action>`, com e sem JavaScript. A página volta
   atualizada na mesma resposta. Entrada validada com `parseInput`, requisição e cookies em `actionRequest()`, login com
   `currentUser()`. Guia: `LLMD/resources/server-actions.md`. Exemplos: comentários do blog e `/entrar`.

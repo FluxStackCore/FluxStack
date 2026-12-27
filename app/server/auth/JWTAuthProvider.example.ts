@@ -52,6 +52,7 @@ function toJwtClaims(raw: unknown): JwtClaims | null {
  */
 export class JWTAuthProvider implements LiveAuthProvider {
   readonly name = 'jwt'
+  // biome-ignore lint/correctness/noUnusedPrivateClassMembers: usado na verificação real, comentada abaixo
   private secret: string
 
   constructor(secret: string) {
