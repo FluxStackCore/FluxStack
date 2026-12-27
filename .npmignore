@@ -115,5 +115,6 @@ uploads/
 
 # Só para desenvolver o framework
 rest-tests/
-src/
+/src/
+app/client/.live-stubs/
 .git-blame-ignore-revs
