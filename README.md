@@ -724,7 +724,7 @@ See [`.env.example`](.env.example) for the full list.
 docker build -t fluxstack-app .
 
 # Run
-docker run -p 3000:3000 fluxstack-app
+docker run --env-file .env -p 3000:3000 fluxstack-app   # needs JWT_SECRET and APP_SESSION_SECRET
 ```
 
 The Dockerfile uses a multi-stage build with `oven/bun:1.4-alpine` and runs as a non-root user.

@@ -19,7 +19,8 @@ export function createPluginListCommand(): Command {
         const info = getPluginInfo()
 
         if (options.json) {
-          buildLogger.info(JSON.stringify(info, null, 2))
+          // Direto no stdout: o prefixo do logger deixaria o JSON inválido
+          process.stdout.write(`${JSON.stringify(info, null, 2)}\n`)
           return
         }
 

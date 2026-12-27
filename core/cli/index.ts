@@ -14,6 +14,7 @@ import { buildLogger } from '@core/utils/build-logger'
 import { builtInCommands } from './commands'
 
 const command = process.argv[2]
+// Os comandos plugin:* são do Commander e leem daqui: o registro descarta opções que não conhece.
 const args = process.argv.slice(3)
 
 // Register built-in commands
@@ -41,18 +42,20 @@ async function registerBuiltInCommands() {
     ],
     options: [
       {
-        name: '--skip-audit',
+        name: 'skip-audit',
         description: 'Skip npm audit check',
+        type: 'boolean',
       },
       {
-        name: '--skip-confirmation',
+        name: 'skip-confirmation',
         description: 'Skip confirmation prompt',
+        type: 'boolean',
       },
     ],
-    handler: async (args, _options, _context) => {
+    handler: async () => {
       const { createPluginAddCommand } = await import('./commands/plugin-add')
       const cmd = createPluginAddCommand()
-      await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
+      await cmd.parseAsync(args, { from: 'user' })
     },
   })
 
@@ -70,18 +73,20 @@ async function registerBuiltInCommands() {
     ],
     options: [
       {
-        name: '--skip-confirmation',
+        name: 'skip-confirmation',
         description: 'Skip confirmation prompt',
+        type: 'boolean',
       },
       {
-        name: '--keep-installed',
+        name: 'keep-installed',
         description: 'Keep plugin installed, only remove from whitelist',
+        type: 'boolean',
       },
     ],
-    handler: async (args, _options, _context) => {
+    handler: async () => {
       const { createPluginRemoveCommand } = await import('./commands/plugin-remove')
       const cmd = createPluginRemoveCommand()
-      await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
+      await cmd.parseAsync(args, { from: 'user' })
     },
   })
 
@@ -92,22 +97,25 @@ async function registerBuiltInCommands() {
     aliases: ['plugin:ls'],
     options: [
       {
-        name: '--installed',
+        name: 'installed',
         description: 'Show only installed NPM plugins',
+        type: 'boolean',
       },
       {
-        name: '--whitelisted',
+        name: 'whitelisted',
         description: 'Show only whitelisted plugins',
+        type: 'boolean',
       },
       {
-        name: '--json',
+        name: 'json',
         description: 'Output as JSON',
+        type: 'boolean',
       },
     ],
-    handler: async (args, _options, _context) => {
+    handler: async () => {
       const { createPluginListCommand } = await import('./commands/plugin-list')
       const cmd = createPluginListCommand()
-      await cmd.parseAsync(['node', 'cli', ...args.map(String)], { from: 'user' })
+      await cmd.parseAsync(args, { from: 'user' })
     },
   })
 
@@ -115,7 +123,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:deps',
     description: 'Gerenciar dependências de plugins',
     category: 'Plugins',
-    handler: async (args, _options, _context) => {
+    handler: async () => {
       if (args.length === 0) {
         buildLogger.info(`
 ⚡ FluxStack Plugin Dependencies Manager
@@ -135,7 +143,7 @@ Examples:
       }
 
       const subcommand = args[0]
-      const subArgs = args.slice(1).map(String)
+      const subArgs = args.slice(1)
 
       const { createPluginDepsCommand } = await import('./commands/plugin-deps')
       const cmd = createPluginDepsCommand()
@@ -144,34 +152,35 @@ Examples:
         case 'install': {
           const installCmd = cmd.commands.find((c) => c.name() === 'install')
           if (installCmd) {
-            await installCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
+            await installCmd.parseAsync(subArgs, { from: 'user' })
           }
           break
         }
         case 'list': {
           const listCmd = cmd.commands.find((c) => c.name() === 'list')
           if (listCmd) {
-            await listCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
+            await listCmd.parseAsync(subArgs, { from: 'user' })
           }
           break
         }
         case 'check': {
           const checkCmd = cmd.commands.find((c) => c.name() === 'check')
           if (checkCmd) {
-            await checkCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
+            await checkCmd.parseAsync(subArgs, { from: 'user' })
           }
           break
         }
         case 'clean': {
           const cleanCmd = cmd.commands.find((c) => c.name() === 'clean')
           if (cleanCmd) {
-            await cleanCmd.parseAsync(['node', 'cli', ...subArgs], { from: 'user' })
+            await cleanCmd.parseAsync(subArgs, { from: 'user' })
           }
           break
         }
         default:
           buildLogger.error(`❌ Unknown subcommand: ${subcommand}`)
           buildLogger.error('Available subcommands: install, list, check, clean')
+          process.exitCode = 1
       }
     },
   })
@@ -189,7 +198,8 @@ Examples:
 async function main() {
   await registerBuiltInCommands()
   // Sem subcomando, mostra a ajuda (antes caía em "Unknown command: undefined" + ajuda)
-  await cliRegistry.execute(command ?? 'help', args)
+  const code = await cliRegistry.execute(command ?? 'help', args)
+  if (code !== 0) process.exitCode = code
 }
 
 main().catch((error) => {

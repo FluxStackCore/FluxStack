@@ -236,6 +236,7 @@ services:
     build: .
     ports:
       - "3000:3000"
+    env_file: .env
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -269,8 +270,9 @@ services:
 .git
 .gitignore
 README.md
-.env.local
-.env.*.local
+# Segredos entram ao rodar (env_file), nunca na imagem
+.env
+.env.*
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

@@ -30,7 +30,6 @@
     "build": "cross-env NODE_ENV=production bun run core/cli/index.ts build",
     "build:frontend": "cross-env NODE_ENV=production bun run core/cli/index.ts build --frontend-only",
     "build:backend": "cross-env NODE_ENV=production bun run core/cli/index.ts build --backend-only",
-    "build:exe": "cross-env NODE_ENV=production bun run core/cli/index.ts build && cross-env NODE_ENV=production bun run core/cli/index.ts build:exe",
     "start": "cross-env NODE_ENV=production bun dist/index.js",
     "create": "bun run core/cli/index.ts create",
     "cli": "bun run core/cli/index.ts",

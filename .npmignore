@@ -112,3 +112,8 @@ test-results/
 chrome_data/
 logs/
 uploads/
+
+# Só para desenvolver o framework
+rest-tests/
+src/
+.git-blame-ignore-revs

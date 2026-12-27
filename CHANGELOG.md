@@ -46,12 +46,14 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 - `/api/static` e `/api/uploads` recusam arquivos ocultos, e HTML enviado por usuário é baixado, não aberto.
 - Senha de sala no `LiveRoomChat` passa a ser checada; `activeRoom` e `username` não são mais graváveis pelo cliente.
 - `createGuard`, `createRateLimit` e `createMiddleware` protegem de fato as rotas (os hooks não saíam da instância).
+- O `.env` não entra mais na imagem Docker gerada em `dist/`; o `docker-compose.yml` o lê ao rodar.
 
 ### Corrigido
 
 - Login com cookie de sessão vencido no navegador entrava em loop; login por Server Action não gravava cookie com `AUTH_DEFAULT_GUARD=token`.
 - Links de arquivos enviados (`/api/uploads/*`) davam 404.
 - Log de requisições inclui páginas, recusas e erros.
+- `flux plugin:add`, `plugin:remove`, `plugin:list` e `plugin:deps` recebiam nome e opções errados; comando que falha agora sai com código diferente de 0.
 - Em desenvolvimento, várias páginas abertas juntas logo após iniciar podiam responder 500.
 - Vazamento de memória por requisição respondida por plugin; `x-request-timing-key` não vai mais nas respostas.
 
@@ -63,6 +65,7 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 
 - Tipagem completa: nenhum `any` em `core/` e `app/`; configs com valor padrão nunca são `undefined`.
 - `create-fluxstack` e `flux create` usam o mesmo gerador, com escolha entre SSR e SPA.
+- Removido o script `build:exe`, que chamava um comando inexistente.
 
 ## [1.19.0] - 2026-04-11
 

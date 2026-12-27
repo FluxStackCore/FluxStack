@@ -1,0 +1,24 @@
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+
+const project = mkdtempSync(join(tmpdir(), 'fluxstack-docker-'))
+afterAll(() => rmSync(project, { recursive: true, force: true }))
+
+describe('arquivos Docker do build', () => {
+  it('os segredos do .env ficam fora da imagem e entram ao rodar', () => {
+    writeFileSync(join(project, '.env'), 'NODE_ENV=development\nJWT_SECRET=segredo\n')
+    writeFileSync(join(project, 'package.json'), '{"name":"x"}')
+    const builder = JSON.stringify(join(process.cwd(), 'core/build/index.ts'))
+    const script = `const { FluxStackBuilder } = await import(${builder})
+      await new FluxStackBuilder({ app: { name: 'x' }, build: { outDir: 'dist' } }).createDockerFiles()`
+    const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
+    expect(run.status, run.stderr).toBe(0)
+
+    const ignored = readFileSync(join(project, 'dist/.dockerignore'), 'utf-8').split('\n')
+    expect(ignored).toContain('.env')
+    expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).toContain('env_file: .env')
+  }, 60_000)
+})
