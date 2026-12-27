@@ -66,22 +66,24 @@ import { SessionManager } from './sessions/SessionManager'
 import { InMemoryUserProvider } from './providers/InMemoryProvider'
 import { setAuthManagerForMiddleware, buildRequestContext } from './middleware'
 import { cacheManager } from '@server/cache'
+import { processSingleton } from '@core/plugins/built-in/rsc/scope'
 import { authConfig } from '@config/system/auth.config'
 import { sessionConfig } from '@config/system/session.config'
 
-let authManagerInstance: AuthManager | null = null
-let rateLimiterInstance: RateLimiter | null = null
-let sessionManagerInstance: SessionManager | null = null
+interface AuthInstances {
+  authManager: AuthManager
+  rateLimiter: RateLimiter
+  sessionManager: SessionManager
+}
+
+/** Um por processo: as Server Actions rodam em outra cópia deste módulo. */
+const instances = processSingleton<Partial<AuthInstances>>('auth', () => ({}))
 
 /**
  * Inicializa o sistema de auth.
  * Deve ser chamado uma vez no boot da aplicação.
  */
-export function initAuth(): {
-  authManager: AuthManager
-  rateLimiter: RateLimiter
-  sessionManager: SessionManager
-} {
+export function initAuth(): AuthInstances {
   // 1. Configurar Hash
   const hashManager = new HashManager({
     algorithm: authConfig.passwords.hashAlgorithm as 'bcrypt' | 'argon2id',
@@ -91,7 +93,7 @@ export function initAuth(): {
 
   // 2. Criar Session Manager
   const cache = cacheManager.driver()
-  sessionManagerInstance = new SessionManager(cache, {
+  const sessionManager = new SessionManager(cache, {
     lifetime: sessionConfig.lifetime,
     cookieName: sessionConfig.cookieName,
     httpOnly: sessionConfig.httpOnly,
@@ -102,10 +104,10 @@ export function initAuth(): {
   })
 
   // 3. Criar Rate Limiter
-  rateLimiterInstance = new RateLimiter(cache)
+  const rateLimiter = new RateLimiter(cache)
 
   // 4. Criar Auth Manager
-  authManagerInstance = new AuthManager(
+  const authManager = new AuthManager(
     {
       defaults: {
         guard: authConfig.defaults.guard,
@@ -128,47 +130,39 @@ export function initAuth(): {
         },
       },
     },
-    sessionManagerInstance
+    sessionManager
   )
 
   // 5. Registrar InMemoryProvider como default
   const inMemoryProvider = new InMemoryUserProvider()
-  authManagerInstance.registerProvider('memory', inMemoryProvider)
+  authManager.registerProvider('memory', inMemoryProvider)
 
   // 6. Conectar middleware
-  setAuthManagerForMiddleware(authManagerInstance)
+  setAuthManagerForMiddleware(authManager)
 
   if (process.env.NODE_ENV !== 'production') console.log(`🔐 Auth system initialized (guard: ${authConfig.defaults.guard}, hash: ${authConfig.passwords.hashAlgorithm})`)
 
-  return {
-    authManager: authManagerInstance,
-    rateLimiter: rateLimiterInstance,
-    sessionManager: sessionManagerInstance,
-  }
+  return Object.assign(instances, { authManager, rateLimiter, sessionManager })
+}
+
+function initialized<T>(instance: T | undefined): T {
+  if (!instance) throw new Error('Auth not initialized. Call initAuth() first.')
+  return instance
 }
 
 /** Retorna o AuthManager (deve ser chamado após initAuth) */
 export function getAuthManager(): AuthManager {
-  if (!authManagerInstance) {
-    throw new Error('Auth not initialized. Call initAuth() first.')
-  }
-  return authManagerInstance
+  return initialized(instances.authManager)
 }
 
 /** Retorna o RateLimiter (deve ser chamado após initAuth) */
 export function getRateLimiter(): RateLimiter {
-  if (!rateLimiterInstance) {
-    throw new Error('Auth not initialized. Call initAuth() first.')
-  }
-  return rateLimiterInstance
+  return initialized(instances.rateLimiter)
 }
 
 /** Retorna o SessionManager (deve ser chamado após initAuth) */
 export function getSessionManager(): SessionManager {
-  if (!sessionManagerInstance) {
-    throw new Error('Auth not initialized. Call initAuth() first.')
-  }
-  return sessionManagerInstance
+  return initialized(instances.sessionManager)
 }
 
 export { buildRequestContext }

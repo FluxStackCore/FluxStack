@@ -9,15 +9,10 @@
  */
 
 import { Elysia, t } from 'elysia'
-import {
-  getAuthManager,
-  getRateLimiter,
-  auth,
-  buildRequestContext,
-} from '@server/auth'
+import { auth, buildRequestContext } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
-import { authConfig } from '@config/system/auth.config'
+import { attemptLogin, registerUser } from '@server/auth/accounts'
 
 // ===== Schemas TypeBox (para validação + Swagger) =====
 
@@ -71,47 +66,15 @@ export const authRoutes = new Elysia({
     const { body, set } = ctx
 
     try {
-      const authManager = getAuthManager()
-      const guard = authManager.freshGuard(undefined, buildRequestContext(ctx))
-
-      // Resolver provider para criar user
-      const config = authManager.getConfig()
-      const providerName = config.guards[config.defaults.guard]?.provider ?? config.defaults.provider
-
-      // Acessar provider via guard.attempt com credenciais
-      // Alternativa: criar user via provider e depois login
-      const _guardInstance = authManager.guard()
-
-      // Criar user diretamente via provider registrado
-      // O provider é acessível via attempt/validate, mas para register
-      // precisamos acessar createUser.
-      // Solução: usar o InMemoryProvider diretamente ou o guard.
-      // Por segurança, vamos usar attempt após criar o user.
-
-      // Buscar provider via public API
-      const provider = authManager.getProvider(providerName)
-
-      if (!provider) {
-        set.status = 500
-        return { success: false as const, error: 'ServerError', message: 'Auth provider not available' }
-      }
-
-      // Verificar se email já existe
-      const existing = await provider.retrieveByCredentials({ email: body.email })
-      if (existing) {
+      // Já entra na conta criada
+      const user = await registerUser(
+        { name: body.name, email: body.email, password: body.password },
+        buildRequestContext(ctx),
+      )
+      if (!user) {
         set.status = 422
         return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
       }
-
-      // Criar usuário
-      const user = await provider.createUser({
-        name: body.name,
-        email: body.email,
-        password: body.password,
-      })
-
-      // Auto-login após registro
-      await guard.login(user)
 
       set.status = 201
       return {
@@ -144,38 +107,19 @@ export const authRoutes = new Elysia({
   .post('/login', async (ctx) => {
     const { body, set } = ctx
 
-    const rateLimiter = getRateLimiter()
-    const requestContext = buildRequestContext(ctx)
-    const throttleKey = `${body.email}|${requestContext.ip}`
-
-    // Rate limiting
-    const maxAttempts = authConfig.rateLimit.maxAttempts
-    const decaySeconds = authConfig.rateLimit.decaySeconds
-
-    if (await rateLimiter.tooManyAttempts(throttleKey, maxAttempts)) {
-      const retryAfter = await rateLimiter.availableIn(throttleKey)
-      set.status = 429
-      set.headers['Retry-After'] = String(retryAfter)
-      return {
-        success: false as const,
-        error: 'TooManyAttempts',
-        message: `Too many login attempts. Try again in ${retryAfter} seconds.`,
-      }
-    }
-
     try {
-      const authManager = getAuthManager()
-      const guard = authManager.freshGuard(undefined, requestContext)
+      const login = await attemptLogin(body, buildRequestContext(ctx))
 
-      // Tentar autenticar
-      const user = await guard.attempt({
-        email: body.email,
-        password: body.password,
-      })
-
-      if (!user) {
-        // Registrar tentativa falha
-        await rateLimiter.hit(throttleKey, decaySeconds)
+      if (!login.ok && login.retryAfter !== undefined) {
+        set.status = 429
+        set.headers['Retry-After'] = String(login.retryAfter)
+        return {
+          success: false as const,
+          error: 'TooManyAttempts',
+          message: `Too many login attempts. Try again in ${login.retryAfter} seconds.`,
+        }
+      }
+      if (!login.ok) {
         set.status = 401
         return {
           success: false as const,
@@ -183,9 +127,7 @@ export const authRoutes = new Elysia({
           message: 'Invalid email or password.',
         }
       }
-
-      // Sucesso: limpar rate limit
-      await rateLimiter.clear(throttleKey)
+      const { user, guard } = login
 
       // Montar response
       const response: {

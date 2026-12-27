@@ -1,0 +1,48 @@
+/**
+ * Entrar e criar conta, sem depender de quem chama: as rotas `/api/auth/*` e as Server
+ * Actions passam pelas mesmas regras (inclusive o limite de tentativas).
+ */
+import { authConfig } from '@config/system/auth.config'
+import type { Authenticatable, Guard, RequestContext } from './contracts'
+import { AuthServerError } from './errors'
+import { getAuthManager, getRateLimiter } from './index'
+
+export type LoginResult =
+  | { ok: true; user: Authenticatable; guard: Guard }
+  /** `retryAfter`: segundos até poder tentar de novo, se passou do limite. */
+  | { ok: false; retryAfter?: number }
+
+export async function attemptLogin(
+  { email, password }: { email: string; password: string }, context: RequestContext,
+): Promise<LoginResult> {
+  const { maxAttempts, decaySeconds } = authConfig.rateLimit
+  const rateLimiter = getRateLimiter()
+  const throttleKey = `${email}|${context.ip}`
+  if (await rateLimiter.tooManyAttempts(throttleKey, maxAttempts)) {
+    return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
+  }
+
+  const guard = getAuthManager().freshGuard(undefined, context)
+  const user = await guard.attempt({ email, password })
+  if (!user) {
+    await rateLimiter.hit(throttleKey, decaySeconds)
+    return { ok: false }
+  }
+  await rateLimiter.clear(throttleKey)
+  return { ok: true, user, guard }
+}
+
+/** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
+export async function registerUser(
+  data: { name: string; email: string; password: string }, context: RequestContext,
+): Promise<Authenticatable | null> {
+  const authManager = getAuthManager()
+  const { guards, defaults } = authManager.getConfig()
+  const provider = authManager.getProvider(guards[defaults.guard]?.provider ?? defaults.provider)
+  if (!provider) throw new AuthServerError('Auth provider not available')
+
+  if (await provider.retrieveByCredentials({ email: data.email })) return null
+  const user = await provider.createUser(data)
+  await authManager.freshGuard(undefined, context).login(user)
+  return user
+}
