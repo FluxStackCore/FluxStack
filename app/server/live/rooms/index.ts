@@ -10,5 +10,6 @@ import { ChatRoom } from './ChatRoom'
 import { CounterRoom } from './CounterRoom'
 import { DirectoryRoom } from './DirectoryRoom'
 import { PingRoom } from './PingRoom'
+import { ProtectedChatRoom } from './ProtectedChatRoom'
 
-export const liveRoomClasses = [ChatRoom, CounterRoom, DirectoryRoom, PingRoom]
+export const liveRoomClasses = [ChatRoom, CounterRoom, DirectoryRoom, PingRoom, ProtectedChatRoom]
