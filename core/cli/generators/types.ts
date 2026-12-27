@@ -11,7 +11,6 @@ export interface GeneratorContext {
 
 export interface GeneratorOptions {
   name: string
-  path?: string | undefined
   template?: string | undefined
   force?: boolean | undefined
   dryRun?: boolean | undefined

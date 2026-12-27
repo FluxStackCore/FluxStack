@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
+import { devEnv } from '@core/cli/commands/dev'
 
 /** Roda o CLI de verdade: o defeito estava entre o registro de comandos e o Commander. */
 function flux(...args: string[]) {
@@ -23,7 +24,10 @@ describe('flux plugin:*', () => {
   it('plugin:list aceita --json', () => {
     const { code, stdout } = flux('plugin:list', '--json')
     expect(code).toBe(0)
-    expect(JSON.parse(stdout)).toHaveProperty('config')
+    const info = JSON.parse(stdout)
+    expect(info).toHaveProperty('whitelisted')
+    // Biblioteca para escrever plugins, não um plugin a liberar
+    expect(info.installed).not.toContain('@fluxstack/plugin-kit')
   }, 60_000)
 
   it('plugin:deps list aceita --plugin', () => {
@@ -31,6 +35,16 @@ describe('flux plugin:*', () => {
     expect(code).toBe(0)
     expect(output).not.toMatch(/too many arguments|unknown option/i)
   }, 60_000)
+})
+
+describe('flux dev', () => {
+  it('--port e --frontend-port chegam nas variáveis que o servidor e o Vite leem', () => {
+    expect(devEnv({ port: 4000, 'frontend-port': 8080, 'backend-only': true })).toEqual({
+      PORT: '4000',
+      VITE_PORT: '8080',
+      FLUXSTACK_MODE: 'backend-only',
+    })
+  })
 })
 
 describe('flux', () => {

@@ -61,7 +61,7 @@ export const generateCommand: CliCommand = {
     'flux generate controller user',
     'flux generate component UserCard',
     'flux generate service auth',
-    'flux generate route api/users',
+    'flux generate route product',
     'flux generate plugin my-plugin',
   ],
   arguments: [
@@ -80,12 +80,6 @@ export const generateCommand: CliCommand = {
     },
   ],
   options: [
-    {
-      name: 'path',
-      short: 'p',
-      description: 'Custom path for generated files',
-      type: 'string',
-    },
     {
       name: 'template',
       short: 't',
@@ -129,7 +123,6 @@ export const generateCommand: CliCommand = {
 
     const generatorOptions: GeneratorOptions = {
       name,
-      path: options.path as string | undefined,
       template: options.template as string | undefined,
       force: options.force as boolean | undefined,
       dryRun: options['dry-run'] as boolean | undefined,

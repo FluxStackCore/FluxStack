@@ -290,145 +290,30 @@ export { default } from './{{pascalName}}'
   private getPageTemplate(): Template {
     return {
       name: 'page-component',
-      description: 'Page component with layout and SEO',
+      description: 'Page: the file name becomes the route',
       files: [
         {
-          path: 'app/client/src/pages/{{pascalName}}Page/{{pascalName}}Page.tsx',
-          content: `import React, { useEffect } from 'react'
-import './{{pascalName}}Page.css'
+          path: 'app/client/src/pages/{{kebabName}}.tsx',
+          content: `export const title = '{{pascalName}}'
+export const description = '{{pascalName}} page'
 
-export interface {{pascalName}}PageProps {
-  className?: string
-}
-
-export const {{pascalName}}Page: React.FC<{{pascalName}}PageProps> = ({ 
-  className = '',
-  ...props 
-}) => {
-  useEffect(() => {
-    // Set page title
-    document.title = '{{pascalName}} - FluxStack App'
-    
-    // Set meta description
-    const metaDescription = document.querySelector('meta[name="description"]')
-    if (metaDescription) {
-      metaDescription.setAttribute('content', '{{pascalName}} page description')
-    }
-  }, [])
-
+export default function {{pascalName}}Page() {
   return (
-    <div className={\`{{kebabName}}-page \${className}\`.trim()} {...props}>
-      <header className="{{kebabName}}-page__header">
-        <h1>{{pascalName}}</h1>
-        <p className="{{kebabName}}-page__subtitle">
-          Welcome to the {{pascalName}} page
-        </p>
-      </header>
-
-      <main className="{{kebabName}}-page__main">
-        <section className="{{kebabName}}-page__section">
-          <h2>Section Title</h2>
-          <p>Add your page content here.</p>
-        </section>
-      </main>
-
-      <footer className="{{kebabName}}-page__footer">
-        <p>&copy; {new Date().getFullYear()} FluxStack App</p>
-      </footer>
+    <div className="mx-auto max-w-3xl px-4 py-10">
+      <h1 className="text-4xl font-semibold text-white">{{pascalName}}</h1>
+      <p className="mt-4 text-gray-400">Edit app/client/src/pages/{{kebabName}}.tsx</p>
     </div>
   )
 }
-
-export default {{pascalName}}Page
-`,
-        },
-        {
-          path: 'app/client/src/pages/{{pascalName}}Page/{{pascalName}}Page.css',
-          content: `.{{kebabName}}-page {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-}
-
-.{{kebabName}}-page__header {
-  padding: 2rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  text-align: center;
-}
-
-.{{kebabName}}-page__header h1 {
-  margin: 0 0 0.5rem 0;
-  font-size: 2.5rem;
-  font-weight: 700;
-}
-
-.{{kebabName}}-page__subtitle {
-  margin: 0;
-  font-size: 1.125rem;
-  opacity: 0.9;
-}
-
-.{{kebabName}}-page__main {
-  flex: 1;
-  padding: 2rem;
-  max-width: 1200px;
-  margin: 0 auto;
-  width: 100%;
-}
-
-.{{kebabName}}-page__section {
-  margin-bottom: 2rem;
-}
-
-.{{kebabName}}-page__section h2 {
-  margin: 0 0 1rem 0;
-  font-size: 1.75rem;
-  font-weight: 600;
-  color: #2d3748;
-}
-
-.{{kebabName}}-page__section p {
-  margin: 0;
-  line-height: 1.6;
-  color: #4a5568;
-}
-
-.{{kebabName}}-page__footer {
-  padding: 1rem 2rem;
-  background-color: #f7fafc;
-  border-top: 1px solid #e2e8f0;
-  text-align: center;
-  color: #718096;
-}
-
-/* Responsive styles */
-@media (max-width: 768px) {
-  .{{kebabName}}-page__header {
-    padding: 1.5rem 1rem;
-  }
-  
-  .{{kebabName}}-page__header h1 {
-    font-size: 2rem;
-  }
-  
-  .{{kebabName}}-page__main {
-    padding: 1.5rem 1rem;
-  }
-  
-  .{{kebabName}}-page__section h2 {
-    font-size: 1.5rem;
-  }
-}
-`,
-        },
-        {
-          path: 'app/client/src/pages/{{pascalName}}Page/index.ts',
-          content: `export { {{pascalName}}Page, type {{pascalName}}PageProps } from './{{pascalName}}Page'
-export { default } from './{{pascalName}}Page'
 `,
         },
       ],
+      hooks: {
+        afterGenerate: async (context, options) => {
+          context.logger.info(`Page at /${templateEngine.names(options.name).kebabName}`)
+          context.logger.info('With RSC_ENABLED=false (SPA), add the route in app/client/src/App.tsx instead')
+        },
+      },
     }
   }
 

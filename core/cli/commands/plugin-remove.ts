@@ -74,10 +74,7 @@ export function createPluginRemoveCommand(): Command {
           buildLogger.success('✅ Plugin uninstalled successfully')
         }
 
-        // 5. Check if should disable NPM discovery
-        checkAndDisableNpmDiscovery()
-
-        // 6. Success message
+        // 5. Success message
         buildLogger.success('')
         buildLogger.success('✅ Plugin removal complete!')
         buildLogger.info('')
@@ -89,8 +86,8 @@ export function createPluginRemoveCommand(): Command {
 
         buildLogger.info('')
         buildLogger.info('🚀 Next steps:')
-        buildLogger.info('   1. Restart your dev server: bun run dev')
-        buildLogger.info('   2. Plugin will no longer be loaded')
+        buildLogger.info('   1. Remove its import and .use() from app/server/index.ts')
+        buildLogger.info('   2. Restart your dev server: bun run dev')
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to remove plugin:')
@@ -134,37 +131,4 @@ function removeFromWhitelist(pluginName: string): boolean {
 
   writeFileSync(envPath, envContent, 'utf-8')
   return true
-}
-
-/**
- * Check if whitelist is empty and disable NPM discovery if so
- */
-function checkAndDisableNpmDiscovery(): void {
-  const envPath = join(process.cwd(), '.env')
-
-  if (!existsSync(envPath)) {
-    return
-  }
-
-  let envContent = readFileSync(envPath, 'utf-8')
-  const allowedPluginsRegex = /^PLUGINS_ALLOWED=(.*)$/m
-  const match = envContent.match(allowedPluginsRegex)
-
-  if (!match) {
-    return
-  }
-
-  const currentPlugins = (match[1] ?? '')
-    .split(',')
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-
-  // If whitelist is empty, disable NPM discovery
-  if (currentPlugins.length === 0) {
-    if (/^PLUGINS_DISCOVER_NPM=true/m.test(envContent)) {
-      envContent = envContent.replace(/^PLUGINS_DISCOVER_NPM=true/m, 'PLUGINS_DISCOVER_NPM=false')
-      writeFileSync(envPath, envContent, 'utf-8')
-      buildLogger.info('   • Disabled NPM plugin discovery (whitelist empty)')
-    }
-  }
 }

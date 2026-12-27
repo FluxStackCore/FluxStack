@@ -7,6 +7,15 @@ import type { CLICommand } from '../command-registry'
 import { serverConfig, clientConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
 
+/** Variáveis do processo de dev: as portas digitadas valem mais que as do `.env`. */
+export function devEnv(options: Record<string, unknown>): Record<string, string> {
+  return {
+    PORT: String(options.port),
+    VITE_PORT: String(options['frontend-port']),
+    FLUXSTACK_MODE: options['backend-only'] === true ? 'backend-only' : 'full-stack',
+  }
+}
+
 export const devCommand: CLICommand = {
   name: 'dev',
   description: 'Start full-stack development server',
@@ -64,28 +73,12 @@ export const devCommand: CLICommand = {
     // Frontend-only: roda direto do core (não passa pelo app/server/index.ts)
     const entryPoint = frontendOnly ? 'core/client/standalone-entry.ts' : 'app/server/index.ts'
 
-    const fluxstackMode = backendOnly ? 'backend-only' : 'full-stack'
-
     buildLogger.info(`⚡ Starting ${mode} development server...`)
 
-    // SSR: o loader de asset DEVE ser preloaded (antes do grafo de imports),
-    // senão imports de .svg no AppShell resolvem para caminho de arquivo (Bun)
-    // em vez da URL do Vite — causando hydration mismatch. Só em backend que
-    // serve frontend (não frontend-only) e quando SSR está habilitado.
-    const ssrPreload =
-      !frontendOnly && process.env.SSR_ENABLED === 'true'
-        ? ['--preload', './core/plugins/built-in/ssr/bun-asset-loader.ts']
-        : []
-
-    const devProcess = spawn('bun', ['--watch', ...ssrPreload, entryPoint], {
+    const devProcess = spawn('bun', ['--watch', entryPoint], {
       stdio: 'inherit',
       cwd: process.cwd(),
-      env: {
-        ...process.env,
-        FRONTEND_PORT: String(options['frontend-port']),
-        BACKEND_PORT: String(options.port),
-        FLUXSTACK_MODE: fluxstackMode,
-      },
+      env: { ...process.env, ...devEnv(options) },
     })
 
     process.on('SIGINT', () => {

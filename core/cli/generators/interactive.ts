@@ -51,7 +51,7 @@ export const interactiveGenerateCommand: CliCommand = {
       template = (await promptSystem.select('Choose component template:', [
         { name: 'Basic - Simple component', value: 'basic' },
         { name: 'Functional - Component with hooks', value: 'functional' },
-        { name: 'Page - Page component with layout', value: 'page' },
+        { name: 'Page - The file name becomes the route', value: 'page' },
         { name: 'Form - Form component with validation', value: 'form' },
         { name: 'Full - Complete with tests and stories', value: 'full' },
       ])) as string | undefined
@@ -64,17 +64,8 @@ export const interactiveGenerateCommand: CliCommand = {
     } else if (selectedType === 'route') {
       template = (await promptSystem.select('Choose route template:', [
         { name: 'CRUD - Full REST API routes', value: 'crud' },
-        { name: 'Auth - Authentication routes', value: 'auth' },
         { name: 'Minimal - Basic routes only', value: 'minimal' },
       ])) as string | undefined
-    }
-
-    // Get custom path (optional)
-    const useCustomPath = await promptSystem.confirm('Do you want to specify a custom path?', false)
-
-    let customPath: string | undefined
-    if (useCustomPath) {
-      customPath = await promptSystem.input('Enter custom path (relative to project root):')
     }
 
     // Confirm overwrite if files exist
@@ -92,7 +83,6 @@ export const interactiveGenerateCommand: CliCommand = {
 
     const generatorOptions: GeneratorOptions = {
       name,
-      path: customPath,
       template,
       force,
       dryRun: true,
@@ -132,19 +122,10 @@ async function suggestRelatedGenerations(
 
   switch (generatedType) {
     case 'controller':
-      suggestions.push(
-        { type: 'service', description: `Generate ${name} service for business logic` },
-        { type: 'route', description: `Generate ${name} routes to expose the controller` },
-      )
+      suggestions.push({ type: 'service', description: `Generate ${name} service for business logic` })
       break
     case 'service':
       suggestions.push({ type: 'controller', description: `Generate ${name} controller to use this service` })
-      break
-    case 'route':
-      suggestions.push({ type: 'controller', description: `Generate ${name} controller for route handlers` })
-      break
-    case 'component':
-      // No automatic suggestions for components
       break
   }
 

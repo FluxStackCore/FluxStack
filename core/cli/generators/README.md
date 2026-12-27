@@ -46,7 +46,6 @@ Generates backend controllers with CRUD operations.
 ```bash
 flux generate controller user
 flux generate controller product --template minimal
-flux generate controller order --path custom/path
 ```
 
 **Generated Files:**
@@ -84,7 +83,7 @@ Generates React components with TypeScript.
 
 - `basic` (default) - Simple React component with props interface
 - `functional` - Component with hooks and state management
-- `page` - Page component with layout and SEO
+- `page` - Page: only `app/client/src/pages/{name}.tsx`, whose file name is the route
 - `form` - Form component with validation
 - `full` - Complete component with tests and Storybook stories
 
@@ -93,7 +92,7 @@ Generates React components with TypeScript.
 ```bash
 flux generate component UserCard
 flux generate component ContactForm --template form
-flux generate component HomePage --template page
+flux generate component AboutUs --template page
 ```
 
 **Generated Files:**
@@ -111,27 +110,25 @@ Generates API routes with Elysia.js.
 **Templates:**
 
 - `crud` (default) - Full REST API with validation and documentation
-- `auth` - Authentication routes (login, register, etc.)
 - `minimal` - Basic route structure
 
 **Usage:**
 
 ```bash
 flux generate route user
-flux generate route auth --template auth
+flux generate route tag --template minimal
 ```
 
 **Generated Files:**
 
 - `app/server/routes/{name}.routes.ts` - Route definitions
-- `app/server/routes/index.ts` - Route registry (if doesn't exist)
-- `app/server/middleware/{name}.middleware.ts` - Middleware (auth template)
+
+Register it with `.use({name}Routes)` in `app/server/routes/index.ts`.
 
 ## Command Options
 
 ### Global Options
 
-- `--path, -p` - Custom path for generated files
 - `--template, -t` - Template variant to use
 - `--force, -f` - Overwrite existing files
 - `--dry-run` - Preview what would be generated without creating files
@@ -144,9 +141,6 @@ flux generate controller user --dry-run
 
 # Force overwrite existing files
 flux generate component Button --force
-
-# Use custom path
-flux generate service auth --path app/custom/services
 
 # Use specific template
 flux generate component Modal --template functional
@@ -269,22 +263,13 @@ flux generate route user
 
 ### 2. Update Imports
 
-After generating routes, update your main server file:
+After generating routes, register them in `app/server/routes/index.ts`:
 
 ```typescript
-import { userRoutes } from './routes/user.routes'
+import { userRoutes } from './user.routes'
 
-app.use(userRoutes)
-```
-
-### 3. Add to Navigation
-
-After generating components, add them to your routing:
-
-```typescript
-import { UserPage } from './components/UserPage'
-
-// Add to your router
+// in apiRoutes
+  .use(userRoutes)
 ```
 
 ## Troubleshooting
@@ -333,15 +318,6 @@ flux generate service user
 flux generate route user
 flux generate component UserList
 flux generate component UserForm
-```
-
-### Custom Paths
-
-Organize files in custom directories:
-
-```bash
-flux generate controller admin/user --path app/admin/controllers
-flux generate component admin/UserPanel --path app/admin/components
 ```
 
 ### Environment-Specific Templates

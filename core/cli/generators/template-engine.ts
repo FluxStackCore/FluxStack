@@ -84,9 +84,7 @@ export class TemplateEngine {
       name: options.name,
       Name: this.capitalize(options.name),
       NAME: options.name.toUpperCase(),
-      kebabName: this.toKebabCase(options.name),
-      camelName: this.toCamelCase(options.name),
-      pascalName: this.toPascalCase(options.name),
+      ...this.names(options.name),
       snakeName: this.toSnakeCase(options.name),
       constantName: this.toConstantCase(options.name), // SCREAMING_SNAKE_CASE
       timestamp: new Date().toISOString(),
@@ -124,6 +122,10 @@ export class TemplateEngine {
         return variables[key] !== undefined ? String(variables[key]) : match
       })
     }
+  }
+
+  names(name: string) {
+    return { kebabName: this.toKebabCase(name), camelName: this.toCamelCase(name), pascalName: this.toPascalCase(name) }
   }
 
   // String transformation utilities

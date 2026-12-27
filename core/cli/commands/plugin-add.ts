@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
+import { allowPlugin } from './plugin-env'
 
 interface PluginAddOptions {
   skipAudit?: boolean
@@ -115,14 +116,13 @@ export function createPluginAddCommand(): Command {
         if (!isAlreadyInstalled) {
           buildLogger.info(`   • Installed ${pluginName}`)
         }
-        buildLogger.info('   • Enabled NPM plugin discovery (PLUGINS_DISCOVER_NPM=true)')
         buildLogger.info(`   • Added ${pluginName} to whitelist (PLUGINS_ALLOWED)`)
 
         buildLogger.info('')
         buildLogger.info('🚀 Next steps:')
-        buildLogger.info('   1. Restart your dev server: bun run dev')
-        buildLogger.info('   2. Plugin will be auto-discovered and loaded')
-        buildLogger.info('   3. Check logs for plugin initialization')
+        buildLogger.info('   1. Import the plugin in app/server/index.ts and register it with .use()')
+        buildLogger.info('      (see the plugin README for the exported name)')
+        buildLogger.info('   2. Restart your dev server: bun run dev')
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to install plugin:')
@@ -150,56 +150,16 @@ function isValidPluginName(name: string): boolean {
   return patterns.some((pattern) => pattern.test(name))
 }
 
-/**
- * Update .env file with plugin configuration
- */
 function updateEnvFile(pluginName: string): void {
   const envPath = join(process.cwd(), '.env')
+  if (!existsSync(envPath)) buildLogger.warn('⚠️  .env file not found, creating...')
 
-  if (!existsSync(envPath)) {
-    buildLogger.warn('⚠️  .env file not found, creating...')
-    writeFileSync(envPath, '', 'utf-8')
+  const env = existsSync(envPath) ? readFileSync(envPath, 'utf-8') : ''
+  const updated = allowPlugin(env, pluginName)
+  if (updated === env) {
+    buildLogger.info(`   • ${pluginName} already in PLUGINS_ALLOWED`)
+    return
   }
-
-  let envContent = readFileSync(envPath, 'utf-8')
-  let updated = false
-
-  // 1. Enable NPM plugin discovery
-  if (/^PLUGINS_DISCOVER_NPM=false/m.test(envContent)) {
-    envContent = envContent.replace(/^PLUGINS_DISCOVER_NPM=false/m, 'PLUGINS_DISCOVER_NPM=true')
-    updated = true
-    buildLogger.info('   • Set PLUGINS_DISCOVER_NPM=true')
-  } else if (!/^PLUGINS_DISCOVER_NPM=/m.test(envContent)) {
-    envContent += '\n# Plugin Discovery\nPLUGINS_DISCOVER_NPM=true\n'
-    updated = true
-    buildLogger.info('   • Added PLUGINS_DISCOVER_NPM=true')
-  }
-
-  // 2. Add plugin to whitelist
-  const allowedPluginsRegex = /^PLUGINS_ALLOWED=(.*)$/m
-  const match = envContent.match(allowedPluginsRegex)
-
-  if (match) {
-    const currentPlugins = (match[1] ?? '')
-      .split(',')
-      .map((p) => p.trim())
-      .filter((p) => p.length > 0)
-
-    if (!currentPlugins.includes(pluginName)) {
-      const newPlugins = [...currentPlugins, pluginName].join(',')
-      envContent = envContent.replace(allowedPluginsRegex, `PLUGINS_ALLOWED=${newPlugins}`)
-      updated = true
-      buildLogger.info(`   • Added ${pluginName} to PLUGINS_ALLOWED`)
-    } else {
-      buildLogger.info(`   • ${pluginName} already in PLUGINS_ALLOWED`)
-    }
-  } else {
-    envContent += `PLUGINS_ALLOWED=${pluginName}\n`
-    updated = true
-    buildLogger.info(`   • Created PLUGINS_ALLOWED with ${pluginName}`)
-  }
-
-  if (updated) {
-    writeFileSync(envPath, envContent, 'utf-8')
-  }
+  writeFileSync(envPath, updated, 'utf-8')
+  buildLogger.info(`   • Added ${pluginName} to PLUGINS_ALLOWED`)
 }

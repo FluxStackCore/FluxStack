@@ -196,11 +196,11 @@ export const {{pluginIdent}}: Plugin = {
   },
 
   /**
-   * Server start hook — runs once after the HTTP server starts listening.
+   * Server start hook — runs once, right before the HTTP server starts listening.
    */
   onServerStart: async (context: PluginContext) => {
     if (!{{camelName}}Config.enabled) return
-    context.logger.debug('[{{name}}] server started')
+    context.logger.debug('[{{name}}] ready')
   },
 
   /**
@@ -272,13 +272,13 @@ register it via \`.use()\`, and it works.
 ## Hooks this plugin uses
 
 - \`setup\` — initialize resources at startup
-- \`onServerStart\` — runs after the HTTP server binds the port
+- \`onServerStart\` — runs right before the HTTP server binds the port
 - \`onRequest\` — runs on every incoming request (remove if unused)
 - \`onResponse\` — runs on every outgoing response (remove if unused)
 - \`onError\` — runs when a handler throws
 
-See \`LLMD/reference/plugin-hooks.md\` for the full list of hooks
-and their signatures.
+The \`Plugin\` type of \`@fluxstack/plugin-kit\` lists every hook and its
+signature. Build hooks (\`onBuild\` and the like) do not run in \`bun run build\`.
 
 ## Development
 

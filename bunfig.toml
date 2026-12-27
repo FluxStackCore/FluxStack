@@ -7,12 +7,6 @@ target = "bun"
 cache = true
 lockfile = true
 
-# Path mapping for runtime execution
-[run]
-# SSR: loader que alinha imports de asset (.svg etc) com as URLs do Vite,
-# evitando hydration mismatch. Inerte se o asset não for importado no server.
-preload = ["./core/plugins/built-in/ssr/bun-asset-loader.ts"]
-
 # Path mapping (alias support) - matches tsconfig.json
 [run.alias]
 "@/*" = "./*"
