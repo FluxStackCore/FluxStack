@@ -1,9 +1,11 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs'
+import { execFileSync } from 'child_process'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import {
   createProject,
+  GITIGNORE,
   CreateProjectError,
   renderClaudeMd,
   resolveProjectTarget,
@@ -14,6 +16,22 @@ import {
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-create-'))
 afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }))
+
+describe('.gitignore do projeto', () => {
+  // O lint também lê este arquivo: o que escapar vai para o Git e enche o `bun run lint` de erros.
+  it.each([
+    'dist/index.js',
+    'app/client/dist/client/assets/index.js',
+    'app/client/.live-stubs/LiveCounter.js',
+    'core/server/live/auto-generated-components.ts',
+    'app/server/live/auto-generated-components.ts',
+  ])('ignora %s, gerado pelo dev ou pelo build', (path) => {
+    const repo = mkdtempSync(join(tmpRoot, 'git-'))
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    writeFileSync(join(repo, '.gitignore'), GITIGNORE)
+    expect(() => execFileSync('git', ['check-ignore', '-q', path], { cwd: repo })).not.toThrow()
+  })
+})
 
 describe('create-project helpers', () => {
   it('resolveProjectTarget reconhece "." e caminhos terminados em barra', () => {
