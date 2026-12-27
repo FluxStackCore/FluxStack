@@ -2,7 +2,10 @@
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { RscDocument } from './RscRoot'
 import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
-import { matchRoute } from './routes'
+import { matchRoute, routes } from './routes'
+
+/** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
+export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
 
 /** Diretiva de cache da página → header lido pelo rscPlugin (override estilo Next).
  *  'off' = não cacheia esta rota; 'ttl:<n>' = cacheia com TTL custom. */
@@ -11,6 +14,15 @@ function cacheDirectiveHeader(pathname: string): string | null {
   if (c === false) return 'off'
   if (c && typeof c === 'object' && typeof c.revalidate === 'number') return `ttl:${c.revalidate}`
   return null // sem diretiva → comportamento padrão do plugin
+}
+
+/** Tags declaradas pela página → header lido pelo rscPlugin (ver revalidateTag). */
+function cacheTagsHeader(pathname: string): string | null {
+  const match = matchRoute(pathname)
+  const c = match?.route.cache
+  if (!match || !c || !c.tags) return null
+  const tags = typeof c.tags === 'function' ? c.tags(match.params) : c.tags
+  return tags.map(encodeURIComponent).join(',') || null
 }
 
 export default async function handler(request: Request): Promise<Response> {
@@ -29,6 +41,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   // Diretiva de cache declarada pela página (override) → header pro rscPlugin.
   const cacheDirective = cacheDirectiveHeader(pathname)
+  const cacheTags = cacheTagsHeader(pathname)
 
   // Rota inexistente → 404 (o RscPage renderiza o NotFound). O rscPlugin
   // preserva o status e não cacheia respostas ≠ 200.
@@ -41,6 +54,7 @@ export default async function handler(request: Request): Promise<Response> {
   if (isRscNav) {
     const headers: Record<string, string> = { 'Content-type': 'text/x-component;charset=utf-8' }
     if (cacheDirective) headers['x-rsc-cache'] = cacheDirective
+    if (cacheTags) headers['x-rsc-cache-tags'] = cacheTags
     return new Response(rscStream, { status, headers })
   }
 
@@ -51,6 +65,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   const headers: Record<string, string> = { 'Content-type': 'text/html' }
   if (cacheDirective) headers['x-rsc-cache'] = cacheDirective
+  if (cacheTags) headers['x-rsc-cache-tags'] = cacheTags
   if (!existing) {
     // 1ª visita: emite um token novo via Set-Cookie (secure em https).
     headers['Set-Cookie'] = buildCsrfCookie(generateCsrfToken(), url.protocol === 'https:')

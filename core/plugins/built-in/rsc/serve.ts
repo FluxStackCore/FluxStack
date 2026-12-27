@@ -16,23 +16,30 @@
  *
  * 3. Toda resposta de página leva `Vary: Cookie, Authorization`.
  *
- * 4. Status ≠ 200 (ex.: 404 de rota inexistente) não é cacheado e o status é
+ * 4. Página com `tags` fica guardada sem prazo e sai por `revalidateTag()` /
+ *    `revalidatePath()` (ver ./revalidate.ts); as demais seguem o TTL.
+ *
+ * 5. Status ≠ 200 (ex.: 404 de rota inexistente) não é cacheado e o status é
  *    preservado.
  */
 import {
   normalizeCacheKey,
   makeCachedPage,
   parseCacheDirective,
+  parseCacheTags,
   isRequestCacheable,
   type CachedPage,
   type RscCacheStore,
 } from './cache'
+import { PageCacheRegistry, type Produced } from './revalidate'
 import { buildCsrfCookie, generateCsrfToken, hasCsrfCookie } from '@core/utils/csrf'
 
 export type RscHandler = (request: Request) => Promise<Response>
 
 export interface ServePageOptions {
   store: RscCacheStore
+  /** Renders em andamento e páginas conhecidas; sem ele, cada chamada é isolada. */
+  registry?: PageCacheRegistry
   cacheEnabled: boolean
   /** TTL padrão (s) no server e s-maxage do CDN. */
   ttl: number
@@ -68,6 +75,7 @@ function appendVary(headers: Headers): void {
 export function toPrivateResponse(response: Response): Response {
   const headers = new Headers(response.headers)
   headers.delete('x-rsc-cache')
+  headers.delete('x-rsc-cache-tags')
   headers.set('Cache-Control', NO_STORE)
   appendVary(headers)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
@@ -107,51 +115,65 @@ export function serveCachedPage(
   return new Response(entry.html, { status: 200, headers })
 }
 
-/**
- * Renderiza (ou serve do cache) uma rota de página.
- * Lança se o handler falhar em todas as tentativas (o plugin faz fallback).
- */
-export async function servePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
-  const url = new URL(request.url)
-  const cacheable = isRequestCacheable(request, opts)
-  const { key, isRscNav } = normalizeCacheKey(url.pathname)
-
-  if (cacheable) {
-    const hit = await opts.store.get<CachedPage>(key)
-    if (hit) return serveCachedPage(request, hit, isRscNav, opts)
-  }
-
+/** Chama o handler, com novas tentativas (dev: cold-start). Lança se todas falharem. */
+async function callHandler(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
   const attempts = Math.max(1, opts.attempts ?? 1)
   let response: Response | null = null
   for (let i = 0; i < attempts; i++) {
     try {
       const headers = new Headers(request.headers)
       for (const [k, v] of Object.entries(opts.handlerHeaders ?? {})) headers.set(k, v)
-      response = await handler(new Request(url.href, { method: request.method, headers }))
+      response = await handler(new Request(request.url, { method: request.method, headers }))
       break
     } catch (e) {
       if (i === attempts - 1) throw e
     }
   }
   if (!response) throw new Error('RSC handler returned no response')
+  return response
+}
 
-  const { off: pageOff, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
+/** Monta uma página pública e guarda no cache (visita sem cópia ou remontagem). */
+export function producePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<CachedPage | Response> {
+  const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
 
-  // Não-cacheável (auth/sessão/query), página optou por 'off' ou status ≠ 200
-  // (404, 500, redirect...) → resposta dinâmica, status preservado, nada gravado.
-  if (!cacheable || pageOff || response.status !== 200) {
-    return toPrivateResponse(response)
+  const render = async (): Promise<Produced> => {
+    const response = await callHandler(request, handler, opts)
+    const { off, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
+    // Página optou por 'off' ou status ≠ 200 (404, 500, redirect...) → resposta
+    // dinâmica, status preservado, nada gravado.
+    if (off || response.status !== 200) return { response: toPrivateResponse(response) }
+
+    // Materializa o HTML (user-agnostic). O Set-Cookie do handler é descartado:
+    // serveCachedPage decide se (e como) setar o cookie.
+    const tags = parseCacheTags(response.headers.get('x-rsc-cache-tags'))
+    const contentType = response.headers.get('content-type') ||
+      (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
+    const page: CachedPage = { ...makeCachedPage(await response.text(), contentType), tags, ttl: pageTtl }
+    return {
+      page,
+      // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.
+      ttl: pageTtl ?? (tags.length > 0 ? 0 : opts.ttl),
+      store: Buffer.byteLength(page.html, 'utf8') <= opts.maxEntryBytes,
+    }
   }
 
-  // MISS público: materializa o HTML (user-agnostic), grava e serve. O Set-Cookie
-  // do handler é descartado — serveCachedPage decide se (e como) setar o cookie.
-  const html = await response.text()
-  const contentType = response.headers.get('content-type') ||
-    (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
-  const entry = makeCachedPage(html, contentType)
-  const ttl = pageTtl && pageTtl > 0 ? pageTtl : opts.ttl
-  if (Buffer.byteLength(html, 'utf8') <= opts.maxEntryBytes) {
-    await opts.store.set<CachedPage>(key, entry, ttl)
+  return (opts.registry ?? new PageCacheRegistry()).produce(opts.store, key, render)
+}
+
+/**
+ * Renderiza (ou serve do cache) uma rota de página.
+ * Lança se o handler falhar em todas as tentativas (o plugin faz fallback).
+ */
+export async function servePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
+  // Auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
+  if (!isRequestCacheable(request, opts)) {
+    return toPrivateResponse(await callHandler(request, handler, opts))
   }
-  return serveCachedPage(request, entry, isRscNav, { ...opts, ttl })
+
+  const registry = opts.registry ?? new PageCacheRegistry()
+  const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
+  const page = (await registry.read(opts.store, key)) ?? (await producePage(request, handler, { ...opts, registry }))
+  if (page instanceof Response) return page
+  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: page.ttl ?? opts.ttl })
 }

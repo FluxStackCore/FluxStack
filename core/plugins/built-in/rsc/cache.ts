@@ -15,13 +15,19 @@ import type { CacheDriver } from '@core/types/cache'
 export type { CacheDriver } from '@core/types/cache'
 
 /** O que o cache de página precisa de um driver (qualquer `CacheDriver` serve). */
-export type RscCacheStore = Pick<CacheDriver, 'get' | 'set'>
+export type RscCacheStore = Pick<CacheDriver, 'get' | 'set' | 'delete'>
 
 /** Valor armazenado para uma página renderizada. */
 export interface CachedPage {
   html: string
   etag: string          // strong ETag sobre `html`
   contentType: string
+  /** Dados de que a página depende (ver revalidate.ts). */
+  tags?: string[]
+  /** Início do render (ms): dado alterado depois disso não está na página. */
+  createdAt?: number
+  /** Prazo próprio da página (s), usado também no s-maxage do CDN. */
+  ttl?: number
 }
 
 /** Namespace das chaves, para não colidir com outros usuários do cache. */
@@ -58,6 +64,11 @@ export function parseCacheDirective(directive: string | null | undefined): { off
     if (Number.isFinite(n) && n > 0) return { off: false, ttl: n }
   }
   return { off: false }
+}
+
+/** Tags da página (header `x-rsc-cache-tags`, separadas por vírgula e codificadas). */
+export function parseCacheTags(header: string | null | undefined): string[] {
+  return header ? header.split(',').filter(Boolean).map(decodeURIComponent) : []
 }
 
 /** Nome de cookie com cara de sessão/autenticação (além do configurado). */
@@ -111,6 +122,10 @@ export class MemoryPageStore implements RscCacheStore {
       return null
     }
     return e.value as T
+  }
+
+  async delete(key: string): Promise<boolean> {
+    return this.entries.delete(key)
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds = 0): Promise<void> {

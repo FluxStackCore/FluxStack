@@ -19,6 +19,10 @@
 export type { CacheDriver } from './contracts'
 export { CacheManager, cacheManager } from './CacheManager'
 
+// Páginas do SSR: descarta a cópia guardada no servidor e já monta a nova.
+// Use depois de alterar um dado: `await revalidateTag('posts')`.
+export { revalidateTag, revalidatePath } from '@core/plugins/built-in/rsc/revalidate'
+
 // Drivers de EXEMPLO — o dev escolhe (ou implementa o seu via `implements CacheDriver`).
 export { MemoryCacheDriver } from './MemoryDriver'   // RAM (rápido, efêmero)
 export { FileCacheDriver } from './FileDriver'       // disco (persiste)

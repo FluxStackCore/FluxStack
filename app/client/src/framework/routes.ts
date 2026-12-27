@@ -29,8 +29,15 @@ export interface PageProps {
  * cacheia rotas públicas GET; uma página pode ajustar/desligar isso:
  *   export const cache = false                  // nunca cacheia esta rota
  *   export const cache = { revalidate: 120 }    // cacheia com TTL custom (s)
+ *   export const cache = { tags: ['posts'] }    // sem prazo: sai com revalidateTag('posts')
+ *   export const cache = { tags: ({ slug }) => ['posts', `post:${slug}`] }
+ *
+ * `revalidateTag`/`revalidatePath` vêm de '@server/cache' e são chamados no
+ * servidor, depois de alterar o dado.
  */
-export type PageCacheDirective = false | { revalidate?: number }
+export type PageCacheDirective =
+  | false
+  | { revalidate?: number; tags?: string[] | ((params: RouteParams) => string[]) }
 
 export interface PageModule {
   default: ComponentType<PageProps>

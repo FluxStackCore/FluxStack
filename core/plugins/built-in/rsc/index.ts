@@ -25,10 +25,12 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 // Contrato + helpers do cache de página e o gerador do cookie CSRF moram no CORE
 // (antes vinham de @server/cache e @client/src/framework/csrf — dependência
 // invertida core→app). O app injeta o storage via setRscCacheDriver().
-import { MemoryPageStore, type RscCacheStore } from './cache'
-import { servePage, type RscHandler } from './serve'
+import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
+import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
+import { pageCacheRegistry } from './revalidate'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
+export { revalidateTag, revalidatePath } from './revalidate'
 export {
   normalizeCacheKey, computeEtag, makeCachedPage, parseCacheDirective,
   isRequestCacheable, hasSessionCookie, MemoryPageStore, PAGE_CACHE_PREFIX,
@@ -104,6 +106,8 @@ function isPageRoute(path: string): boolean {
 let viteServer: { environments: Record<string, unknown> } | null = null
 /** Handler RSC buildado (prod) — importado uma vez e cacheado. */
 let prodHandler: RscHandler | null = null
+/** Páginas fixas do build (prod), para preparar ao ligar. */
+let prodStaticPaths: string[] = []
 
 /** Normaliza a URL da request para absoluta (handler RSC precisa de URL completa). */
 function absoluteUrl(ctx: RequestContext): string {
@@ -131,10 +135,41 @@ async function getHandler(): Promise<RscHandler | null> {
   // prod: importa o handler buildado uma vez
   if (!prodHandler) {
     if (!existsSync(PROD_RSC_HANDLER)) return null
-    const mod = await import(/* @vite-ignore */ PROD_RSC_HANDLER) as { default: RscHandler }
+    const mod = await import(/* @vite-ignore */ PROD_RSC_HANDLER) as { default: RscHandler; staticPaths?: string[] }
     prodHandler = mod.default
+    prodStaticPaths = mod.staticPaths ?? []
   }
   return prodHandler
+}
+
+/** Regras de cache/Set-Cookie/Vary/status: ver ./serve.ts */
+function pageOptions(): ServePageOptions {
+  return {
+    store: pageStore(),
+    registry: pageCacheRegistry,
+    cacheEnabled: CACHE_ENABLED,
+    ttl: CACHE_TTL,
+    swr: SWR,
+    browserMaxAge: BROWSER_MAX_AGE,
+    maxEntryBytes: MAX_ENTRY_BYTES,
+    sessionCookie: SESSION_COOKIE,
+    // Hash confiável dos plugin client-hooks (calculado NESTE processo, onde
+    // os hooks são registrados) — o entry RSC roda em ambiente isolado.
+    handlerHeaders: { 'x-plugin-hooks-hash': pluginHooksHash() },
+    // Cold-start (dev): a 1ª render pode suspender enquanto o grafo client
+    // carrega; um retry cobre. Em prod o handler já está pronto.
+    attempts: IS_DEV ? 2 : 1,
+  }
+}
+
+/** Remonta uma página guardada, como um visitante anônimo. */
+async function rebuildPage(key: string): Promise<void> {
+  const handler = await getHandler()
+  if (!handler) return
+  const [variant = 'html', ...rest] = key.slice(PAGE_CACHE_PREFIX.length).split(':')
+  const path = rest.join(':')
+  const url = `http://localhost${path}${variant === 'rsc' ? '.rsc' : ''}`
+  await producePage(new Request(url), handler, pageOptions())
 }
 
 export const rscPlugin: Plugin = {
@@ -159,9 +194,19 @@ export const rscPlugin: Plugin = {
     context.logger.debug(`RSC plugin active (priority ${PLUGIN_PRIORITY}, ${IS_DEV ? 'dev' : 'prod'})`)
   },
 
-  // DEV: captura o Vite dev server (do vitePlugin) para o runner.
+  // DEV: captura o Vite dev server (do vitePlugin) para o runner. PROD: cache.
   onServerStart: async (context: PluginContext) => {
-    if (!(pluginsConfig as Record<string, unknown>).rscEnabled || !IS_DEV) return
+    if (!(pluginsConfig as Record<string, unknown>).rscEnabled) return
+    if (!IS_DEV) {
+      // PROD: liga revalidateTag/revalidatePath e prepara as páginas fixas em
+      // segundo plano, para nem a primeira visita esperar o render.
+      if (!CACHE_ENABLED) return
+      pageCacheRegistry.configure({ store: pageStore, rebuild: rebuildPage })
+      void getHandler()
+        .then(() => pageCacheRegistry.schedule(prodStaticPaths.map((path) => normalizeCacheKey(path).key)))
+        .catch((err) => context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }))
+      return
+    }
     const cfg = (context as PluginContext & { viteConfig?: { server?: unknown } }).viteConfig
     if (cfg?.server) {
       viteServer = cfg.server as { environments: Record<string, unknown> }
@@ -188,25 +233,10 @@ export const rscPlugin: Plugin = {
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 
-      // Regras de cache/Set-Cookie/Vary/status: ver ./serve.ts
       const response = await servePage(new Request(absoluteUrl(ctx), {
         method: ctx.method,
         headers: ctx.request.headers,
-      }), handler, {
-        store: pageStore(),
-        cacheEnabled: CACHE_ENABLED,
-        ttl: CACHE_TTL,
-        swr: SWR,
-        browserMaxAge: BROWSER_MAX_AGE,
-        maxEntryBytes: MAX_ENTRY_BYTES,
-        sessionCookie: SESSION_COOKIE,
-        // Hash confiável dos plugin client-hooks (calculado NESTE processo, onde
-        // os hooks são registrados) — o entry RSC roda em ambiente isolado.
-        handlerHeaders: { 'x-plugin-hooks-hash': pluginHooksHash() },
-        // Cold-start (dev): a 1ª render pode suspender enquanto o grafo client
-        // carrega; um retry cobre. Em prod o handler já está pronto.
-        attempts: IS_DEV ? 2 : 1,
-      })
+      }), handler, pageOptions())
       ctx.handled = true
       ctx.response = response
     } catch (err) {
