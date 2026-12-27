@@ -9,8 +9,8 @@ interface TestOptions {
   coverage?: boolean
   watch?: boolean
   verbose?: boolean
-  filter?: string
-  reporter?: 'default' | 'verbose' | 'json' | 'junit'
+  filter?: string | undefined
+  reporter?: 'default' | 'verbose' | 'json' | 'junit' | undefined
 }
 
 class LiveComponentsTestRunner {
@@ -33,12 +33,13 @@ class LiveComponentsTestRunner {
     this.ensureDirectories()
 
     // Build vitest command
-    const command = this.buildCommand()
+    const [executable = 'npx', ...commandArgs] = this.buildCommand()
+    const command = [executable, ...commandArgs]
     
     console.log(`📋 Running command: ${command.join(' ')}\n`)
 
     // Execute tests
-    const testProcess = spawn(command[0], command.slice(1), {
+    const testProcess = spawn(executable, commandArgs, {
       stdio: 'inherit',
       shell: true,
       cwd: process.cwd()

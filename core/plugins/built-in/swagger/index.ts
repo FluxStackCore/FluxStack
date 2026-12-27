@@ -66,7 +66,7 @@ export const swaggerPlugin: Plugin = {
     // Add Basic Auth if enabled
     if (pluginsConfig.swaggerAuthEnabled && pluginsConfig.swaggerAuthPassword) {
       getElysiaApp(context).onBeforeHandle({ as: 'global' }, ({ request, set, path }) => {
-        if (!path.startsWith((pluginsConfig.swaggerPath as string) ?? '/swagger')) return
+        if (!path.startsWith((pluginsConfig.swaggerPath as string) ?? '/swagger')) return undefined
 
         const authHeader = request.headers.get('authorization')
         if (!authHeader?.startsWith('Basic ')) {
@@ -85,6 +85,7 @@ export const swaggerPlugin: Plugin = {
           set.headers['WWW-Authenticate'] = 'Basic realm="Swagger"'
           return { error: 'Invalid credentials' }
         }
+        return undefined
       })
 
       context.logger.debug(`Swagger auth enabled (user: ${pluginsConfig.swaggerAuthUsername})`)

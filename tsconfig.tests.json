@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Num teste, se `lista[0]` faltar o próprio teste falha
+    "noUncheckedIndexedAccess": false
+  },
+  "include": ["tests/unit/**/*.ts"],
+  "exclude": []
+}

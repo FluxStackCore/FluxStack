@@ -17,7 +17,7 @@ export interface StartupInfo {
   apiPrefix?: string
   environment: string
   pluginCount?: number
-  vitePort?: number
+  vitePort?: number | undefined
   viteEmbedded?: boolean // true when Vite runs programmatically with backend
   swaggerPath?: string
   liveComponents?: string[]

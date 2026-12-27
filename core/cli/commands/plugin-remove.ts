@@ -125,7 +125,7 @@ function removeFromWhitelist(pluginName: string): boolean {
     return false
   }
 
-  const currentPlugins = match[1]
+  const currentPlugins = (match[1] ?? '')
     .split(',')
     .map(p => p.trim())
     .filter(p => p.length > 0)
@@ -162,7 +162,7 @@ function checkAndDisableNpmDiscovery(): void {
     return
   }
 
-  const currentPlugins = match[1]
+  const currentPlugins = (match[1] ?? '')
     .split(',')
     .map(p => p.trim())
     .filter(p => p.length > 0)

@@ -1,9 +1,9 @@
 export interface ErrorMetadata {
-  correlationId?: string
-  userId?: string
-  requestId?: string
-  userAgent?: string
-  ip?: string
+  correlationId?: string | undefined
+  userId?: string | undefined
+  requestId?: string | undefined
+  userAgent?: string | undefined
+  ip?: string | undefined
   [key: string]: unknown
 }
 
@@ -14,8 +14,8 @@ export interface ErrorSerializedResponse {
     statusCode: number
     details?: unknown
     timestamp: string
-    correlationId?: string
-    stack?: string
+    correlationId?: string | undefined
+    stack?: string | undefined
   }
 }
 
@@ -26,7 +26,7 @@ export class FluxStackError extends Error {
   public readonly timestamp: Date
   public readonly metadata: ErrorMetadata
   public readonly isOperational: boolean
-  public readonly userMessage?: string
+  public readonly userMessage?: string | undefined
 
   constructor(
     message: string,

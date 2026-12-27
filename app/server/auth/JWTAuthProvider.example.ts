@@ -117,8 +117,9 @@ export class JWTAuthProvider implements LiveAuthProvider {
   private decodeToken(token: string): JwtClaims | null {
     try {
       const parts = token.split('.')
-      if (parts.length !== 3) return null
-      const payload = toJwtClaims(JSON.parse(atob(parts[1])))
+      const body = parts[1]
+      if (parts.length !== 3 || body === undefined) return null
+      const payload = toJwtClaims(JSON.parse(atob(body)))
       if (!payload) return null
       // Em produção: verificar expiração, assinatura, etc.
       if (payload.exp && payload.exp * 1000 < Date.now()) return null

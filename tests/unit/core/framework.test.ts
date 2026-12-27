@@ -3,10 +3,22 @@ import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
 import type { FluxStackConfig } from '@core/config/schema'
 
+// FluxStackContext.config é `unknown` no core; o guard estreita para o tipo real
+function isFluxStackConfig(config: unknown): config is FluxStackConfig {
+  return typeof config === 'object' && config !== null && 'server' in config && 'client' in config
+}
+
+function configOf(framework: FluxStackFramework): FluxStackConfig {
+  const { config } = framework.getContext()
+  if (!isFluxStackConfig(config)) throw new Error('context.config não tem o formato de FluxStackConfig')
+  return config
+}
+
 describe('FluxStackFramework', () => {
   let framework: FluxStackFramework
 
   beforeEach(() => {
+    // Config parcial de propósito: o construtor só faz merge raso e o tipo do core exige objetos completos
     framework = new FluxStackFramework({
       server: {
         port: 3001,
@@ -19,24 +31,23 @@ describe('FluxStackFramework', () => {
           credentials: false,
           maxAge: 86400
         },
-        middleware: []
       }
-    })
+    } as unknown as Partial<FluxStackConfig>)
   })
 
   describe('constructor', () => {
     it('should create framework with default config', () => {
       const defaultFramework = new FluxStackFramework()
-      const context = defaultFramework.getContext()
+      const config = configOf(defaultFramework)
       
       // Environment variables now control default values
-      expect(context.config.server.port).toBeDefined()
-      expect(context.config.server.apiPrefix).toBe('/api')
-      expect(context.config.client.port).toBeDefined()
+      expect(config.server.port).toBeDefined()
+      expect(config.server.apiPrefix).toBe('/api')
+      expect(config.client.port).toBeDefined()
     })
 
     it('should create framework with custom config', () => {
-      const config: Partial<FluxStackConfig> = {
+      const config = {
         server: {
           port: 4000,
           host: 'localhost',
@@ -48,7 +59,6 @@ describe('FluxStackFramework', () => {
             credentials: false,
             maxAge: 86400
           },
-          middleware: []
         },
         client: {
           port: 5174,
@@ -65,12 +75,13 @@ describe('FluxStackFramework', () => {
         }
       }
       
-      const customFramework = new FluxStackFramework(config)
-      const context = customFramework.getContext()
+      // Config parcial de propósito: o construtor só faz merge raso e o tipo do core exige objetos completos
+      const customFramework = new FluxStackFramework(config as unknown as Partial<FluxStackConfig>)
+      const customConfig = configOf(customFramework)
       
-      expect(context.config.server.port).toBe(4000)
-      expect(context.config.client.port).toBe(5174)
-      expect(context.config.server.apiPrefix).toBe('/custom-api')
+      expect(customConfig.server.port).toBe(4000)
+      expect(customConfig.client.port).toBe(5174)
+      expect(customConfig.server.apiPrefix).toBe('/custom-api')
     })
 
     it('should set development mode correctly', () => {

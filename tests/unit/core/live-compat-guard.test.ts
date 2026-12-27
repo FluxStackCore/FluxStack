@@ -42,7 +42,7 @@ describe('registerAuthProvider (#84)', () => {
     }))
     const { registerAuthProvider } = await import('../../../core/server/live/index')
 
-    const fakeProvider = { authenticate: vi.fn() }
+    const fakeProvider = { name: 'fake', authenticate: vi.fn() }
     registerAuthProvider(fakeProvider)
 
     expect(pending).toHaveLength(1)
@@ -57,7 +57,7 @@ describe('registerAuthProvider (#84)', () => {
     }))
     const { registerAuthProvider } = await import('../../../core/server/live/index')
 
-    const fakeProvider = { authenticate: vi.fn() }
+    const fakeProvider = { name: 'fake', authenticate: vi.fn() }
     registerAuthProvider(fakeProvider)
 
     expect(useAuth).toHaveBeenCalledWith(fakeProvider)

@@ -39,11 +39,12 @@ function getHueName(hue: number): string {
 }
 
 function huesToPalette(hues: number[]): ColorPalette {
-  return buildPaletteFromHues(hues[0], 'midday', {
-    secondary: hues[1],
-    tertiary: hues[2],
-    complement: hues[3],
-    accent: hues[4],
+  const [primary = 0, secondary, tertiary, complement, accent] = hues
+  return buildPaletteFromHues(primary, 'midday', {
+    secondary,
+    tertiary,
+    complement,
+    accent,
   })
 }
 
@@ -124,7 +125,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
     const updated = [...hues]
     updated[index] = hue
     // Pad to 5 hues
-    while (updated.length < 5) updated.push(updated[0])
+    while (updated.length < 5) updated.push(updated[0] ?? hue)
     const p = huesToPalette(updated)
     applyPalette(p)
     onOverride(p)
@@ -151,9 +152,11 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
 
   const showConfig = useCallback(() => {
     const h = hues.map(h => Math.round(h))
+    // hues sempre traz os 5 pontos; o 0 só cobre o índice inexistente para o tipo
+    const at = (i: number) => h[i] ?? 0
     // Calculate relative offset from primary, normalized to -180..+180
     const offset = (target: number) => {
-      const d = ((target - h[0]) % 360 + 540) % 360 - 180
+      const d = ((target - at(0)) % 360 + 540) % 360 - 180
       return d >= 0 ? `+${d}°` : `${d}°`
     }
 
@@ -161,17 +164,17 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
       ? `export const themeConfig: ThemeConfig = {
   mode: 'custom',
   palette: {
-    primary:    ${h[0]},  // ${getHueName(h[0])} (base)
-    secondary:  ${h[1]},  // ${getHueName(h[1])} (${offset(h[1])} from primary)
-    tertiary:   ${h[2]},  // ${getHueName(h[2])} (${offset(h[2])} from primary)
-    complement: ${h[3]},  // ${getHueName(h[3])} (${offset(h[3])} from primary)
-    accent:     ${h[4]},  // ${getHueName(h[4])} (${offset(h[4])} from primary)
+    primary:    ${h[0]},  // ${getHueName(at(0))} (base)
+    secondary:  ${h[1]},  // ${getHueName(at(1))} (${offset(at(1))} from primary)
+    tertiary:   ${h[2]},  // ${getHueName(at(2))} (${offset(at(2))} from primary)
+    complement: ${h[3]},  // ${getHueName(at(3))} (${offset(at(3))} from primary)
+    accent:     ${h[4]},  // ${getHueName(at(4))} (${offset(at(4))} from primary)
   },
   showPicker: false,
 }`
       : `export const themeConfig: ThemeConfig = {
   mode: 'fixed',
-  hue: ${h[0]},  // ${getHueName(h[0])}
+  hue: ${h[0]},  // ${getHueName(at(0))}
   showPicker: false,
 }`
     setShowConfigModal(true)
@@ -215,7 +218,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
             <span className="text-[10px] px-1.5 py-0.5 rounded-full"
               style={{ backgroundColor: displayPalette.primaryMuted, color: displayPalette.textPrimary }}
             >
-              {harmonyMode === 'custom' ? 'custom' : Math.round(hues[0]) + '°'}
+              {harmonyMode === 'custom' ? 'custom' : Math.round(hues[0] ?? palette.baseHue) + '°'}
             </span>
           )}
         </div>

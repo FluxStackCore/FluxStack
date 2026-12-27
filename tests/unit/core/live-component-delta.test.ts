@@ -20,7 +20,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 /** Flush pending queueMicrotask callbacks (WsSendBatcher) */

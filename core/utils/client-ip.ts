@@ -13,7 +13,7 @@ export interface ClientIPOptions {
   /** Confiar em headers de proxy (XFF etc.). */
   trustProxy: boolean
   /** IP do socket (ex.: `server.requestIP(request)?.address`). */
-  socketAddress?: string | null
+  socketAddress?: string | null | undefined
 }
 
 const TRUE_VALUES = new Set(['true', '1', 'yes', 'on'])

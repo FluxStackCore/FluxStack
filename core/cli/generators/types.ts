@@ -11,10 +11,10 @@ export interface GeneratorContext {
 
 export interface GeneratorOptions {
   name: string
-  path?: string
-  template?: string
-  force?: boolean
-  dryRun?: boolean
+  path?: string | undefined
+  template?: string | undefined
+  force?: boolean | undefined
+  dryRun?: boolean | undefined
   [key: string]: unknown
 }
 
@@ -67,5 +67,5 @@ export interface PromptConfig {
   message: string
   default?: unknown
   choices?: Array<{ name: string; value: unknown; description?: string }>
-  validate?: (value: unknown) => boolean | string
+  validate?: ((value: unknown) => boolean | string) | undefined
 }

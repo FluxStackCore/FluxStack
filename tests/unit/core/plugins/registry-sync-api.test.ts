@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { PluginRegistry, type FluxStack } from '@fluxstack/plugin-kit'
+import type { FluxStackConfig } from '@core/config/schema'
 
 function makePlugin(overrides: Partial<FluxStack.Plugin> & { name: string }): FluxStack.Plugin {
   return { ...overrides }
@@ -251,15 +252,15 @@ describe('PluginRegistry sync API (#77)', () => {
       const { FluxStackFramework } = await import('@core/framework/server')
 
       const hookOrder: string[] = []
+      // Config parcial de propósito: o construtor só faz merge raso e o tipo do core exige objetos completos
       const framework = new FluxStackFramework({
         server: {
           port: 0,
           host: 'localhost',
           apiPrefix: '/api',
           cors: { origins: ['*'], methods: ['GET'], headers: ['Content-Type'], credentials: false, maxAge: 86400 },
-          middleware: []
         }
-      })
+      } as unknown as Partial<FluxStackConfig>)
 
       framework.use({
         name: 'e2e-sync',

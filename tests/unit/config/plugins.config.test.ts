@@ -10,7 +10,7 @@ describe('Plugins Configuration', () => {
   describe('Plugin Management', () => {
     it('should have enabled plugins array', () => {
       expect(Array.isArray(pluginsConfig.enabled)).toBe(true)
-      pluginsConfig.enabled.forEach(plugin => {
+      pluginsConfig.enabled?.forEach(plugin => {
         expect(typeof plugin).toBe('string')
       })
     })

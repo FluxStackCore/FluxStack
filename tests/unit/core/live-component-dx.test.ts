@@ -26,7 +26,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 // ===== Test Helpers =====
@@ -106,6 +105,29 @@ class AsyncLifecycleComponent extends LiveComponent<CounterState> {
   }
 }
 
+// $persistent é Record<string, unknown> no core; os guards abaixo dão o formato das classes de teste
+// e mantêm a MESMA referência, então as mutações continuam valendo
+interface PersistentShape { cache: Record<string, string>; runCount: number }
+function isPersistentShape(value: Record<string, unknown>): value is Record<string, unknown> & PersistentShape {
+  return typeof value.cache === 'object' && value.cache !== null && typeof value.runCount === 'number'
+}
+function persistentOf(component: { $persistent: Record<string, unknown> }) {
+  const persistent = component.$persistent
+  if (!isPersistentShape(persistent)) throw new Error('$persistent sem o formato de PersistentComponent')
+  return persistent
+}
+
+interface DeepPersistentShape { nested: { items: string[]; meta: { version: number } } }
+function isDeepPersistentShape(value: Record<string, unknown>): value is Record<string, unknown> & DeepPersistentShape {
+  const { nested } = value
+  return typeof nested === 'object' && nested !== null && 'items' in nested && 'meta' in nested
+}
+function deepPersistentOf(component: { $persistent: Record<string, unknown> }) {
+  const persistent = component.$persistent
+  if (!isDeepPersistentShape(persistent)) throw new Error('$persistent sem o formato de DeepPersistentComponent')
+  return persistent
+}
+
 // Component with HMR persistence
 class PersistentComponent extends LiveComponent<CounterState> {
   static componentName = 'PersistentComponent'
@@ -117,7 +139,7 @@ class PersistentComponent extends LiveComponent<CounterState> {
   }
 
   protected onMount() {
-    this.$persistent.runCount++
+    persistentOf(this).runCount++
   }
 
   async increment() {
@@ -261,15 +283,15 @@ describe('LiveComponent DX Enhancements', () => {
 
       // First instance
       const comp1 = new PersistentComponent({}, ws)
-      comp1.$persistent.runCount = 5
-      comp1.$persistent.cache['key1'] = 'value1'
+      persistentOf(comp1).runCount = 5
+      persistentOf(comp1).cache['key1'] = 'value1'
 
       // Second instance (simulates HMR reload)
       const comp2 = new PersistentComponent({}, ws)
 
       // Data should persist via globalThis
       expect(comp2.$persistent.runCount).toBe(5)
-      expect(comp2.$persistent.cache['key1']).toBe('value1')
+      expect(persistentOf(comp2).cache['key1']).toBe('value1')
     })
 
     it('different component classes have separate persistent stores', () => {
@@ -1209,14 +1231,14 @@ describe('LiveComponent DX — Extended Coverage', () => {
       }
 
       const comp1 = new DeepPersistentComponent({}, ws)
-      comp1.$persistent.nested.items.push('item1')
-      comp1.$persistent.nested.items.push('item2')
-      comp1.$persistent.nested.meta.version = 2
+      deepPersistentOf(comp1).nested.items.push('item1')
+      deepPersistentOf(comp1).nested.items.push('item2')
+      deepPersistentOf(comp1).nested.meta.version = 2
 
       // New instance (HMR)
       const comp2 = new DeepPersistentComponent({}, ws)
-      expect(comp2.$persistent.nested.items).toEqual(['item1', 'item2'])
-      expect(comp2.$persistent.nested.meta.version).toBe(2)
+      expect(deepPersistentOf(comp2).nested.items).toEqual(['item1', 'item2'])
+      expect(deepPersistentOf(comp2).nested.meta.version).toBe(2)
     })
 
     it('$persistent allows adding new keys at runtime', () => {

@@ -15,11 +15,11 @@
  */
 
 export interface CorsSettings {
-  origins?: readonly string[]
-  methods?: readonly string[]
-  headers?: readonly string[]
-  credentials?: boolean
-  maxAge?: number
+  origins?: readonly string[] | undefined
+  methods?: readonly string[] | undefined
+  headers?: readonly string[] | undefined
+  credentials?: boolean | undefined
+  maxAge?: number | undefined
 }
 
 export interface CorsRequestInfo {

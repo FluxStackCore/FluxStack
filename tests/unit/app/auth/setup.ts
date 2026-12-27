@@ -45,8 +45,8 @@ const BunMock = {
       // Fallback: extract salt and re-derive
       const parts = hash.split('$').filter(Boolean)
       // Format: prefix$cost$salt$derived or prefix$v=19$params$salt$derived
-      let salt: string
-      let derived: string
+      let salt: string | undefined
+      let derived: string | undefined
 
       if (hash.startsWith('$argon2id$')) {
         // $argon2id$v=19$m=...,t=...,p=...$salt$derived
@@ -58,6 +58,8 @@ const BunMock = {
         derived = parts[parts.length - 1]
       }
 
+      // Hash malformado: não confere
+      if (salt === undefined || derived === undefined) return false
       const reHash = pbkdf2Sync(password, salt, 1000, 32, 'sha256').toString('hex')
       return reHash === derived
     },

@@ -12,11 +12,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
+import type { FluxStackConfig } from '@core/config/schema'
 
 describe('Issue #75: Plugin initialization race condition', () => {
   let framework: FluxStackFramework
 
   beforeEach(() => {
+    // Config parcial de propósito: o construtor só faz merge raso e o tipo do core exige objetos completos
     framework = new FluxStackFramework({
       server: {
         port: 0, // avoids binding conflicts
@@ -29,9 +31,8 @@ describe('Issue #75: Plugin initialization race condition', () => {
           credentials: false,
           maxAge: 86400
         },
-        middleware: []
       }
-    })
+    } as unknown as Partial<FluxStackConfig>)
   })
 
   describe('constructor no longer fires async plugin init', () => {

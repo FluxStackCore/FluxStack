@@ -38,6 +38,8 @@
     "strict": true,
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true,
+    // lista[i] e mapa[chave] podem não existir: o tipo inclui undefined
+    "noUncheckedIndexedAccess": true,
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },

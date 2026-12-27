@@ -142,8 +142,8 @@ export function toPackageName(dirName: string): string {
 // ─── Prompts interativos (compartilhados pelos dois entry points) ────────────
 
 export interface PromptInput {
-  projectName?: string
-  mode?: RenderMode
+  projectName?: string | undefined
+  mode?: RenderMode | undefined
 }
 
 const MODE_CHOICES = [
@@ -402,8 +402,8 @@ export interface ClaudeMdInput {
   packageName: string
   mode: RenderMode
   frameworkVersion: string
-  liveVersion?: string
-  repoUrl?: string
+  liveVersion?: string | undefined
+  repoUrl?: string | undefined
 }
 
 /** CLAUDE.md curto e correto para o projeto novo (substitui o do repo, defasado). */

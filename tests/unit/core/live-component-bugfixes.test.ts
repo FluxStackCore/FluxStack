@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import type { MockInstance } from 'vitest'
 
 /**
  * 🐛 Bug Regression Tests for Live Components
@@ -31,7 +32,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 // ===== Test Helpers =====
@@ -276,7 +276,7 @@ describe('🐛 Bug #2: setState should skip emit when values are unchanged', () 
 describe('🐛 Bug #3: onStateChange errors should be logged, not silently swallowed', () => {
   let ws: FluxStackWebSocket
   let component: ThrowingStateChangeComponent
-  let consoleErrorSpy: ReturnType<typeof vi.spyOn>
+  let consoleErrorSpy: MockInstance<typeof console.error>
 
   beforeEach(() => {
     ws = createMockWs()

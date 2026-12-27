@@ -152,19 +152,19 @@ function getPluginInfo(): PluginInfo {
     // Check NPM discovery enabled
     const npmDiscoveryMatch = envContent.match(/^PLUGINS_DISCOVER_NPM=(.*)$/m)
     if (npmDiscoveryMatch) {
-      info.config.npmDiscoveryEnabled = npmDiscoveryMatch[1].toLowerCase() === 'true'
+      info.config.npmDiscoveryEnabled = npmDiscoveryMatch[1]?.toLowerCase() === 'true'
     }
 
     // Check project discovery enabled
     const projectDiscoveryMatch = envContent.match(/^PLUGINS_DISCOVER_PROJECT=(.*)$/m)
     if (projectDiscoveryMatch) {
-      info.config.projectDiscoveryEnabled = projectDiscoveryMatch[1].toLowerCase() === 'true'
+      info.config.projectDiscoveryEnabled = projectDiscoveryMatch[1]?.toLowerCase() === 'true'
     }
 
     // Get whitelisted plugins
     const whitelistMatch = envContent.match(/^PLUGINS_ALLOWED=(.*)$/m)
     if (whitelistMatch) {
-      info.whitelisted = whitelistMatch[1]
+      info.whitelisted = (whitelistMatch[1] ?? '')
         .split(',')
         .map(p => p.trim())
         .filter(p => p.length > 0)

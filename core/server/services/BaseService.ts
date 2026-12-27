@@ -24,7 +24,7 @@ export interface ServiceContainer {
 export abstract class BaseService {
   protected config: Record<string, unknown>
   protected logger: Logger
-  protected services?: ServiceContainer
+  protected services?: ServiceContainer | undefined
 
   constructor(context: ServiceContext) {
     this.config = context.config

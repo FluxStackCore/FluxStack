@@ -188,7 +188,8 @@ Examples:
 // Initialize and run CLI
 async function main() {
   await registerBuiltInCommands()
-  await cliRegistry.execute(command, args)
+  // Sem subcomando, mostra a ajuda (antes caía em "Unknown command: undefined" + ajuda)
+  await cliRegistry.execute(command ?? 'help', args)
 }
 
 main().catch((error) => {

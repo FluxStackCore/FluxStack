@@ -21,7 +21,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 // WsSendBatcher in v0.3.0 uses queueMicrotask — flush pending sends

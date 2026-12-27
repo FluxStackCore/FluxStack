@@ -11,7 +11,7 @@ describe('App Configuration', () => {
     it('should have a valid app name', () => {
       expect(appConfig.name).toBeDefined()
       expect(typeof appConfig.name).toBe('string')
-      expect(appConfig.name.length).toBeGreaterThan(0)
+      expect(appConfig.name?.length).toBeGreaterThan(0)
     })
 
     it('should have a valid semver version', () => {
@@ -55,7 +55,7 @@ describe('App Configuration', () => {
 
     it('should have literal type for environment', () => {
       // Environment should be literal type, not just string
-      const env: 'development' | 'production' | 'test' = appConfig.env
+      const env: 'development' | 'production' | 'test' | undefined = appConfig.env
       expect(env).toBeDefined()
     })
   })

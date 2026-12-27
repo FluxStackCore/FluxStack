@@ -74,9 +74,9 @@ export class HashManager {
         return true // Hash não é bcrypt, precisa migrar
       }
       // Verificar rounds: $2b$10$ → rounds = 10
-      const roundsMatch = hash.match(/^\$2[ab]\$(\d+)\$/)
-      if (roundsMatch) {
-        const currentRounds = parseInt(roundsMatch[1], 10)
+      const rounds = hash.match(/^\$2[ab]\$(\d+)\$/)?.[1]
+      if (rounds !== undefined) {
+        const currentRounds = parseInt(rounds, 10)
         return currentRounds !== this.bcryptRounds
       }
       return false

@@ -23,17 +23,20 @@ export function createFluxStore<T>(
 ) {
   const { name, persist: shouldPersist = false, storage = 'localStorage', version = 1, migrate } = options
 
-  if (shouldPersist && name) {
+  // Sem storage (SSR, navegador bloqueado) a store funciona só em memória.
+  const persistStorage = shouldPersist && name
+    ? createJSONStorage<T>(() => storage === 'localStorage' ? localStorage : sessionStorage)
+    : undefined
+
+  if (name && persistStorage) {
     return create<T>()(
       persist(
         storeFactory,
         {
           name,
-          storage: createJSONStorage(() => 
-            storage === 'localStorage' ? localStorage : sessionStorage
-          ),
+          storage: persistStorage,
           version,
-          migrate: migrate as ((persistedState: unknown, version: number) => T) | undefined,
+          ...(migrate ? { migrate: migrate as (persistedState: unknown, version: number) => T } : {}),
           onRehydrateStorage: () => (state) => {
             console.log('FluxStack: Store rehydrated', name, state)
           }

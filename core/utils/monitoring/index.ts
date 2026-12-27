@@ -2,7 +2,7 @@ export interface Metric {
   name: string
   type: 'counter' | 'gauge' | 'histogram'
   help: string
-  labels?: string[]
+  labels?: string[] | undefined
   value?: number
   values?: number[]
 }

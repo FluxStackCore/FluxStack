@@ -16,7 +16,7 @@ interface Metric {
   name: string
   value: number
   timestamp: number
-  labels?: Record<string, string>
+  labels?: Record<string, string> | undefined
 }
 
 interface Counter extends Metric {
@@ -510,10 +510,10 @@ function startSystemMetricsCollection(context: PluginContext, collector: Metrics
 
       // Load average (Unix-like systems only)
       if (process.platform !== 'win32') {
-        const loadAvg = os.loadavg()
-        recordGauge(metricsRegistry, 'system_load_average_1m', loadAvg[0])
-        recordGauge(metricsRegistry, 'system_load_average_5m', loadAvg[1])
-        recordGauge(metricsRegistry, 'system_load_average_15m', loadAvg[2])
+        const [load1, load5, load15] = os.loadavg()
+        if (load1 !== undefined) recordGauge(metricsRegistry, 'system_load_average_1m', load1)
+        if (load5 !== undefined) recordGauge(metricsRegistry, 'system_load_average_5m', load5)
+        if (load15 !== undefined) recordGauge(metricsRegistry, 'system_load_average_15m', load15)
       }
 
       // Event loop lag measurement

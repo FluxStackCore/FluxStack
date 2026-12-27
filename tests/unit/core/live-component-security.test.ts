@@ -27,7 +27,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 // ===== Test Helpers =====
@@ -216,12 +215,12 @@ describe('🔒 Security: Arbitrary Method Execution (CWE-94)', () => {
   describe('publicActions whitelist enforcement', () => {
     it('should allow calling whitelisted action', async () => {
       const result = await secure.executeAction('sendMessage', { text: 'hello' })
-      expect(result.success).toBe(true)
+      expect(result).toMatchObject({ success: true })
     })
 
     it('should allow calling another whitelisted action', async () => {
       const result = await secure.executeAction('deleteMessage', { index: 0 })
-      expect(result.success).toBe(true)
+      expect(result).toMatchObject({ success: true })
     })
 
     it('ATTACK: should block calling non-whitelisted method', async () => {
@@ -644,8 +643,8 @@ describe('🔒 Security: Rehydration Component Name Validation (CWE-434)', () =>
   // We test the validation concept since the full registry requires more setup
 
   it('should detect component name mismatch in signed state', () => {
-    const signedStateComponentName = 'ProtectedChat'
-    const requestedComponentName = 'AdminPanel'
+    const signedStateComponentName: string = 'ProtectedChat'
+    const requestedComponentName: string = 'AdminPanel'
 
     // This is the check that was added to rehydrateComponent
     const isMismatch = signedStateComponentName !== requestedComponentName
@@ -768,7 +767,7 @@ describe('🔒 Security: Comprehensive Attack Scenario Simulation', () => {
 
     // Component should still be functional
     const result = await component.executeAction('sendMessage', { text: 'still works' })
-    expect(result.success).toBe(true)
+    expect(result).toMatchObject({ success: true })
   })
 
   it('SCENARIO: Attacker tries to access non-whitelisted dangerous method', async () => {

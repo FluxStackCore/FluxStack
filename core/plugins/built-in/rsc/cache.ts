@@ -23,11 +23,11 @@ export interface CachedPage {
   etag: string          // strong ETag sobre `html`
   contentType: string
   /** Dados de que a página depende (ver revalidate.ts). */
-  tags?: string[]
+  tags?: string[] | undefined
   /** Início do render (ms): dado alterado depois disso não está na página. */
-  createdAt?: number
+  createdAt?: number | undefined
   /** Prazo próprio da página (s), usado também no s-maxage do CDN. */
-  ttl?: number
+  ttl?: number | undefined
 }
 
 /** Namespace das chaves, para não colidir com outros usuários do cache. */

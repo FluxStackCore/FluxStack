@@ -30,7 +30,7 @@ export interface ErrorHandlingOptions {
 
 export interface FluxStackError extends Error {
   statusCode?: number
-  code?: string
+  code?: string | undefined
   details?: unknown
 }
 

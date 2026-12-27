@@ -30,7 +30,7 @@ describe('Server Configuration', () => {
     it('should have valid host', () => {
       expect(serverConfig.server.host).toBeDefined()
       expect(typeof serverConfig.server.host).toBe('string')
-      expect(serverConfig.server.host.length).toBeGreaterThan(0)
+      expect(serverConfig.server.host?.length).toBeGreaterThan(0)
     })
 
     it('should have valid API prefix', () => {
@@ -54,25 +54,25 @@ describe('Server Configuration', () => {
   describe('CORS Settings', () => {
     it('should have origins array', () => {
       expect(Array.isArray(serverConfig.cors.origins)).toBe(true)
-      expect(serverConfig.cors.origins.length).toBeGreaterThan(0)
-      serverConfig.cors.origins.forEach(origin => {
+      expect(serverConfig.cors.origins?.length).toBeGreaterThan(0)
+      serverConfig.cors.origins?.forEach(origin => {
         expect(typeof origin).toBe('string')
       })
     })
 
     it('should have methods array with valid HTTP methods', () => {
       expect(Array.isArray(serverConfig.cors.methods)).toBe(true)
-      expect(serverConfig.cors.methods.length).toBeGreaterThan(0)
+      expect(serverConfig.cors.methods?.length).toBeGreaterThan(0)
 
       const validMethods = ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS', 'HEAD']
-      serverConfig.cors.methods.forEach(method => {
+      serverConfig.cors.methods?.forEach(method => {
         expect(validMethods).toContain(method)
       })
     })
 
     it('should have headers array', () => {
       expect(Array.isArray(serverConfig.cors.headers)).toBe(true)
-      expect(serverConfig.cors.headers.length).toBeGreaterThan(0)
+      expect(serverConfig.cors.headers?.length).toBeGreaterThan(0)
     })
 
     it('should have credentials as boolean', () => {

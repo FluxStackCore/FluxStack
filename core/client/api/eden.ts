@@ -83,7 +83,7 @@ function createDefaultOnUnauthorized(tokenKey: string): () => void {
  */
 function isDev(): boolean {
   try {
-    return import.meta.env?.DEV ?? false
+    return Boolean(import.meta.env?.DEV)
   } catch {
     return false
   }

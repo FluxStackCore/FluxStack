@@ -32,6 +32,7 @@ export function getCallerInfo(): CallerInfo {
     // Find the first frame that is not from the logger
     for (let i = 2; i < stack.length; i++) {
       const callSite = stack[i]
+      if (callSite === undefined) continue
       const fileName = callSite.getFileName()
 
       if (

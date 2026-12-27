@@ -40,7 +40,7 @@ export class Room<TState, TEvents extends Record<string, unknown>> {
   private destroyed = false
 
   // Callback para notificar o sistema global
-  private onSystemEvent?: (event: string, data: unknown) => void
+  private onSystemEvent?: ((event: string, data: unknown) => void) | undefined
 
   constructor(
     id: string,

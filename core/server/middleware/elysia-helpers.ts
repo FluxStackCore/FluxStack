@@ -110,6 +110,7 @@ export function createGuard<TContext = unknown>(options: {
       if (!passed) {
         return options.onFail((ctx as unknown as TContext & { set: unknown }).set, ctx as unknown as TContext)
       }
+      return undefined
     })
 }
 
@@ -189,6 +190,7 @@ export function createRateLimit(options: {
         // First request
         requests.set(key, { count: 1, resetTime: now + windowMs })
       }
+      return undefined
     })
 }
 

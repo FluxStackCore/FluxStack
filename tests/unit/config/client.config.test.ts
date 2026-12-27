@@ -46,7 +46,7 @@ describe('Client Configuration', () => {
     it('should have valid outDir', () => {
       expect(clientConfig.build.outDir).toBeDefined()
       expect(typeof clientConfig.build.outDir).toBe('string')
-      expect(clientConfig.build.outDir.length).toBeGreaterThan(0)
+      expect(clientConfig.build.outDir?.length).toBeGreaterThan(0)
     })
 
     it('should have boolean build flags', () => {

@@ -122,7 +122,7 @@ export class CliPluginDiscovery {
           ...command,
           name: `${plugin.name}:${command.name}`,
           category: command.category || `Plugin: ${plugin.name}`,
-          aliases: command.aliases?.map(alias => `${plugin.name}:${alias}`)
+          ...(command.aliases ? { aliases: command.aliases.map(alias => `${plugin.name}:${alias}`) } : {})
         }
 
         cliRegistry.register(prefixedCommand)

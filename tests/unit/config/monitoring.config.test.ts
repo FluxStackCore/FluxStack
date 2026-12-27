@@ -99,7 +99,7 @@ describe('Monitoring Configuration', () => {
 
     it('should have valid output directory', () => {
       expect(typeof monitoringConfig.profiling.outputDir).toBe('string')
-      expect(monitoringConfig.profiling.outputDir.length).toBeGreaterThan(0)
+      expect(monitoringConfig.profiling.outputDir?.length).toBeGreaterThan(0)
     })
 
     it('should have valid max profiles', () => {

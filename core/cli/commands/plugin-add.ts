@@ -186,7 +186,7 @@ function updateEnvFile(pluginName: string): void {
   const match = envContent.match(allowedPluginsRegex)
 
   if (match) {
-    const currentPlugins = match[1]
+    const currentPlugins = (match[1] ?? '')
       .split(',')
       .map(p => p.trim())
       .filter(p => p.length > 0)

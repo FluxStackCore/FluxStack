@@ -25,7 +25,6 @@ const testRoomManager = new LiveRoomManager(testRoomEvents)
 setLiveComponentContext({
   roomEvents: testRoomEvents,
   roomManager: testRoomManager,
-  debugger: { enabled: false, trackStateChange: () => {}, trackAction: () => {}, trackError: () => {} } as any,
 })
 
 // ===== Test Helpers =====
@@ -213,14 +212,14 @@ describe('LiveAuthContext', () => {
     })
 
     it('should deny all role checks', () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       expect(ctx.hasRole('admin')).toBe(false)
       expect(ctx.hasAnyRole(['admin'])).toBe(false)
       expect(ctx.hasAllRoles(['admin'])).toBe(false)
     })
 
     it('should deny all permission checks', () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       expect(ctx.hasPermission('read')).toBe(false)
       expect(ctx.hasAnyPermission(['read'])).toBe(false)
       expect(ctx.hasAllPermissions(['read'])).toBe(false)
@@ -315,13 +314,13 @@ describe('LiveAuthManager', () => {
 
   describe('Component Authorization', () => {
     it('should allow public component (no auth config)', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeComponent(ctx, undefined)
       expect(result.allowed).toBe(true)
     })
 
     it('should deny unauthenticated user on required component', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeComponent(ctx, { required: true })
       expect(result.allowed).toBe(false)
       expect(result.reason).toContain('Authentication required')
@@ -360,13 +359,13 @@ describe('LiveAuthManager', () => {
     })
 
     it('should deny anonymous for role-protected component', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeComponent(ctx, { roles: ['admin'] })
       expect(result.allowed).toBe(false)
     })
 
     it('should deny anonymous for permission-protected component', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeComponent(ctx, { permissions: ['chat.read'] })
       expect(result.allowed).toBe(false)
     })
@@ -378,7 +377,7 @@ describe('LiveAuthManager', () => {
     })
 
     it('should allow action without auth config', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'sendMessage', undefined)
       expect(result.allowed).toBe(true)
     })
@@ -418,7 +417,7 @@ describe('LiveAuthManager', () => {
     })
 
     it('should deny anonymous for action requiring auth', async () => {
-      const ctx = ANONYMOUS_CONTEXT
+      const ctx: LiveAuthContext = ANONYMOUS_CONTEXT
       const result = await manager.authorizeAction(ctx, 'TestComponent', 'deleteMessage', {
         permissions: ['chat.admin']
       })

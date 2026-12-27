@@ -232,8 +232,7 @@ export class FluxStackFramework {
       // Execute onConfigLoad hooks for all plugins
       const configLoadContext = {
         config: this.context.config as import('@config').FluxStackConfig,
-        envVars: process.env as Record<string, string | undefined>,
-        configPath: undefined
+        envVars: process.env as Record<string, string | undefined>
       }
 
       const loadOrder = this.pluginRegistry.getLoadOrder()
@@ -281,6 +280,7 @@ export class FluxStackFramework {
           // (set.headers já tem os headers CORS; o Elysia os mescla na Response)
           return new Response(null, { status: 204 })
         }
+        return undefined
       })
       .options("*", ({ set }) => {
         // OPTIONS que não é preflight CORS
@@ -447,7 +447,7 @@ export class FluxStackFramework {
       const validationHooks = this.hooksFor('onRequestValidation')
       const routeHooks = this.hooksFor('onBeforeRoute')
       // Caminho rápido: nenhum plugin quer ver a requisição antes da rota.
-      if (requestHooks.length === 0 && validationHooks.length === 0 && routeHooks.length === 0) return
+      if (requestHooks.length === 0 && validationHooks.length === 0 && routeHooks.length === 0) return undefined
 
       const requestContext = this.createRequestContext(request, this.parseRequestURL(request))
       if (this.needsRequestBody()) requestContext.body = await requestContext.readBody()
@@ -475,6 +475,7 @@ export class FluxStackFramework {
         const handledResponse = await this.executePluginBeforeRouteHooks(requestContext, routeHooks)
         if (handledResponse) return handledResponse
       }
+      return undefined
     })
 
     this.app.onAfterHandle(async ({ request, response, set, path }) => {
@@ -628,7 +629,7 @@ export class FluxStackFramework {
         try {
           await hookFn({
             pluginName,
-            pluginVersion,
+            ...(pluginVersion !== undefined ? { pluginVersion } : {}),
             timestamp: Date.now(),
             error
           })
@@ -642,7 +643,7 @@ export class FluxStackFramework {
   }
 
   private async executePluginBeforeRouteHooks(
-    requestContext: { handled?: boolean; response?: Response },
+    requestContext: { handled?: boolean | undefined; response?: Response | undefined },
     entries: HookEntry[] = this.hooksFor('onBeforeRoute'),
   ): Promise<Response | null> {
     for (const { name, fn } of entries) {
@@ -692,8 +693,8 @@ export class FluxStackFramework {
 
       // Forward request to Vite
       const response = await fetch(viteUrl, {
-        method: errorContext.method,
-        headers: errorContext.headers
+        ...(errorContext.method !== undefined ? { method: errorContext.method } : {}),
+        ...(errorContext.headers !== undefined ? { headers: errorContext.headers } : {})
       })
 
       // Return a proper Response object with all headers and status

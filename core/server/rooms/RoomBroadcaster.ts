@@ -12,7 +12,7 @@ interface RoomConnection {
   id: string
   ws: WebSocketLike
   rooms: Set<string>
-  userId?: string
+  userId?: string | undefined
 }
 
 interface BroadcastMessage {
@@ -157,7 +157,7 @@ export class RoomBroadcaster<TState, TEvents extends Record<string, unknown>> {
     roomId: string,
     event: string,
     data: unknown,
-    options?: { exclude?: string | string[] }
+    options?: { exclude?: string | string[] | undefined }
   ): number {
     const roomConns = this.roomConnections.get(roomId)
     if (!roomConns || roomConns.size === 0) return 0

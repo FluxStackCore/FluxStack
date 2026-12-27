@@ -89,7 +89,7 @@ export const correlationIdMiddleware = () => {
 /** Informações da request disponíveis para handlers/logs (NUNCA ecoadas na resposta). */
 export interface RequestContextInfo {
   ip: string
-  userAgent?: string
+  userAgent?: string | undefined
 }
 
 /**

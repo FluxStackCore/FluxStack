@@ -127,14 +127,15 @@ export class BuildLogger {
     }
 
     // Calculate column widths
-    const widths = columns.map(col => {
-      if (col.width) return col.width
+    const sized = columns.map(col => {
+      if (col.width) return { col, width: col.width }
       const maxContentWidth = Math.max(
         col.header.length,
         ...rows.map(row => String(row[col.key] || '').length)
       )
-      return Math.min(maxContentWidth, 40) // Max 40 chars per column
+      return { col, width: Math.min(maxContentWidth, 40) } // Max 40 chars per column
     })
+    const widths = sized.map(s => s.width)
 
     const _totalWidth = widths.reduce((sum, w) => sum + w, 0) + (columns.length - 1) * 3 + 4
 
@@ -148,8 +149,8 @@ export class BuildLogger {
     )
 
     // Print header
-    const headerRow = columns.map((col, i) => {
-      const content = this.padContent(col.header, widths[i], 'center')
+    const headerRow = sized.map(({ col, width }) => {
+      const content = this.padContent(col.header, width, 'center')
       return colors.bright + colors.white + content + colors.reset
     }).join(colors.gray + ' │ ' + colors.reset)
 
@@ -166,9 +167,9 @@ export class BuildLogger {
 
     // Print rows
     rows.forEach((row, _rowIndex) => {
-      const rowContent = columns.map((col, i) => {
+      const rowContent = sized.map(({ col, width }) => {
         const value = String(row[col.key] || '')
-        const content = this.padContent(value, widths[i], col.align || 'left')
+        const content = this.padContent(value, width, col.align || 'left')
         const color = col.color ? colors[col.color] : ''
         return color + content + colors.reset
       }).join(colors.gray + ' │ ' + colors.reset)

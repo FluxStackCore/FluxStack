@@ -68,7 +68,7 @@ export class FluxStackBuilder {
   private config: ResolvedFluxStackConfig
   private bundler: Bundler
   private optimizer: Optimizer
-  private pluginRegistry?: PluginRegistry
+  private pluginRegistry?: PluginRegistry | undefined
 
   constructor(config: FluxStackConfig, pluginRegistry?: PluginRegistry) {
     this.config = config as ResolvedFluxStackConfig
@@ -348,10 +348,7 @@ MONITORING_ENABLED=true
 
         // Execute onBuildError hooks
         const buildErrorContext: BuildErrorContext = {
-          error: new Error(errorMessage),
-          file: undefined,
-          line: undefined,
-          column: undefined
+          error: new Error(errorMessage)
         }
         await this.executePluginHooks('onBuildError', buildErrorContext)
 
@@ -429,10 +426,7 @@ MONITORING_ENABLED=true
 
       // Execute onBuildError hooks
       const buildErrorContext: BuildErrorContext = {
-        error: error instanceof Error ? error : new Error(errorMessage),
-        file: undefined,
-        line: undefined,
-        column: undefined
+        error: error instanceof Error ? error : new Error(errorMessage)
       }
       await this.executePluginHooks('onBuildError', buildErrorContext)
 
@@ -444,7 +438,7 @@ MONITORING_ENABLED=true
         errors: [{
           message: errorMessage,
           code: 'BUILD_EXCEPTION',
-          stack: error instanceof Error ? error.stack : undefined
+          ...(error instanceof Error && error.stack !== undefined ? { stack: error.stack } : {})
         }],
         stats: {
           totalSize: 0,
@@ -587,8 +581,7 @@ MONITORING_ENABLED=true
             const assetContext: BuildAssetContext = {
               assetPath: fullPath,
               assetType,
-              size: stat.size,
-              content: undefined // Could read file if plugins need it
+              size: stat.size
             }
 
             await this.executePluginHooks('onBuildAsset', assetContext)

@@ -5,14 +5,14 @@ import { v4 as uuidv4 } from 'uuid'
 export interface ErrorHandlerContext {
   logger: Logger
   isDevelopment: boolean
-  request?: Request
-  path?: string
-  method?: string
-  correlationId?: string
-  userId?: string
-  userAgent?: string
-  ip?: string
-  metricsCollector?: ErrorMetricsCollector
+  request?: Request | undefined
+  path?: string | undefined
+  method?: string | undefined
+  correlationId?: string | undefined
+  userId?: string | undefined
+  userAgent?: string | undefined
+  ip?: string | undefined
+  metricsCollector?: ErrorMetricsCollector | undefined
 }
 
 export interface ErrorMetricsCollector {
@@ -216,8 +216,9 @@ export class EnhancedErrorHandler {
     const response = error.toResponse(isDevelopment)
     
     // Apply custom error messages if configured
-    if (this.options.customErrorMessages[error.code]) {
-      response.error.message = this.options.customErrorMessages[error.code]
+    const customMessage = this.options.customErrorMessages[error.code]
+    if (customMessage) {
+      response.error.message = customMessage
     }
 
     // Sanitize sensitive information in production

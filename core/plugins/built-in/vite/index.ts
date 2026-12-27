@@ -78,7 +78,7 @@ function createStaticFallback() {
 
   return (c: { request?: Request }) => {
     const req = c.request
-    if (!req) return
+    if (!req) return undefined
 
     // Fast pathname extraction — avoid full URL parse when possible
     const rawUrl = req.url
@@ -172,6 +172,7 @@ function createStaticFallback() {
         }
       })
     }
+    return undefined
   }
 }
 
@@ -193,7 +194,7 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
     const response = await fetch(`http://${host}:${port}${ctx.path}${url.search}`, {
       method: ctx.method,
       headers: ctx.headers,
-      body: ctx.method !== 'GET' && ctx.method !== 'HEAD' ? ctx.request.body : undefined
+      ...(ctx.method !== 'GET' && ctx.method !== 'HEAD' && ctx.request.body ? { body: ctx.request.body } : {})
     })
 
     ctx.handled = true

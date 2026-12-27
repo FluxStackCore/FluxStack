@@ -30,7 +30,7 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
       server: {
         port,
         host,
-        strictPort: clientConfig.vite.strictPort as boolean | undefined
+        ...(clientConfig.vite.strictPort !== undefined ? { strictPort: clientConfig.vite.strictPort } : {})
       },
       logLevel
     })

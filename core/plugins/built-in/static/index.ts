@@ -33,7 +33,7 @@ export const staticPlugin: Plugin = {
     // Static fallback handler (runs last)
     const staticFallback = (c: { request: Request }) => {
       const req = c.request
-      if (!req) return
+      if (!req) return undefined
 
       const url = new URL(req.url)
       let pathname = decodeURIComponent(url.pathname)
@@ -85,6 +85,7 @@ export const staticPlugin: Plugin = {
       } catch (_) {
         // Index not found → let request continue (404)
       }
+      return undefined
     }
 
     // Register as catch-all fallback (runs after all other routes)

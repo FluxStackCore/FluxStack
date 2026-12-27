@@ -114,8 +114,7 @@ export class CliCommandRegistry {
 
       // Validate required arguments
       if (command.arguments) {
-        for (let i = 0; i < command.arguments.length; i++) {
-          const arg = command.arguments[i]
+        for (const [i, arg] of command.arguments.entries()) {
           if (arg.required && !parsedArgs[i]) {
             buildLogger.error(`❌ Missing required argument: ${arg.name}`)
             this.showCommandHelp(command)
@@ -152,6 +151,8 @@ export class CliCommandRegistry {
     let i = 0
     while (i < args.length) {
       const arg = args[i]
+      if (arg === undefined) { i++; continue }
+      const next = args[i + 1]
       
       // Handle options (--name or -n)
       if (arg.startsWith('--')) {
@@ -163,12 +164,14 @@ export class CliCommandRegistry {
             parsedOptions[optionName] = true
           } else if (option.type === 'array') {
             parsedOptions[optionName] = parsedOptions[optionName] || []
-            if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-              (parsedOptions[optionName] as unknown[]).push(args[++i])
+            if (next !== undefined && !next.startsWith('-')) {
+              (parsedOptions[optionName] as unknown[]).push(next)
+              i++
             }
           } else {
-            if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-              parsedOptions[optionName] = this.convertType(args[++i], option.type)
+            if (next !== undefined && !next.startsWith('-')) {
+              parsedOptions[optionName] = this.convertType(next, option.type)
+              i++
             }
           }
         }
@@ -182,8 +185,9 @@ export class CliCommandRegistry {
           if (option.type === 'boolean') {
             parsedOptions[option.name] = true
           } else {
-            if (i + 1 < args.length && !args[i + 1].startsWith('-')) {
-              parsedOptions[option.name] = this.convertType(args[++i], option.type)
+            if (next !== undefined && !next.startsWith('-')) {
+              parsedOptions[option.name] = this.convertType(next, option.type)
+              i++
             }
           }
         }
@@ -205,9 +209,9 @@ export class CliCommandRegistry {
     
     // Apply defaults
     if (command.arguments) {
-      for (let i = 0; i < command.arguments.length; i++) {
-        if (parsedArgs[i] === undefined && command.arguments[i].default !== undefined) {
-          parsedArgs[i] = command.arguments[i].default
+      for (const [i, argDef] of command.arguments.entries()) {
+        if (parsedArgs[i] === undefined && argDef.default !== undefined) {
+          parsedArgs[i] = argDef.default
         }
       }
     }
