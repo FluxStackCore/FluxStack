@@ -1,6 +1,6 @@
 # Documentation Maintenance Guide
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -42,6 +42,7 @@ Content...
 | New CLI command       | `reference/cli-commands.md`                                  |
 | New plugin hook       | `reference/plugin-hooks.md`, `core/plugin-system.md`         |
 | New config option     | `config/environment-vars.md`, `config/declarative-system.md` |
+| New environment variable | `config/environment-vars.md`                              |
 | Changed API pattern   | `resources/routes-eden.md`, `patterns/type-safety.md`        |
 | New framework feature | Relevant `core/*.md` file                                    |
 | Build system change   | `core/build-system.md`                                       |
@@ -52,9 +53,8 @@ Content...
 When FluxStack version changes:
 
 1. Update `**Version:**` header in all `.md` files
-2. Update `MIGRATION.md` if needed
-3. Add new entries to `reference/troubleshooting.md` for version-specific issues
-4. Update `INDEX.md` if new documents added
+2. Add new entries to `reference/troubleshooting.md` for version-specific issues
+3. Update `INDEX.md` if new documents added
 
 ## Adding New Documentation
 
@@ -89,7 +89,7 @@ When FluxStack version changes:
 
 ```bash
 # Find all internal links
-grep -r "\]\(./" LLMD/ | grep "\.md"
+grep -rnoE "\]\([^)h][^)]*\.md" LLMD/
 
 # Verify each path exists
 ```
@@ -106,7 +106,7 @@ Each document should have working links in:
 ```
 LLMD/
 ├── INDEX.md              # Navigation hub (update for new docs)
-├── MIGRATION.md          # Changes from ai-context/
+├── agent.md              # Guide for AI agents
 ├── MAINTENANCE.md        # This file
 ├── core/
 │   ├── framework-lifecycle.md
@@ -119,7 +119,15 @@ LLMD/
 ├── resources/
 │   ├── routes-eden.md
 │   ├── controllers.md
+│   ├── rest-auth.md
+│   ├── page-cache.md
+│   ├── server-actions.md
 │   ├── live-components.md
+│   ├── live-auth.md
+│   ├── live-rooms.md
+│   ├── live-logging.md
+│   ├── live-upload.md
+│   ├── live-binary-delta.md
 │   └── plugins-external.md
 ├── patterns/
 │   ├── project-structure.md
@@ -128,6 +136,7 @@ LLMD/
 └── reference/
     ├── cli-commands.md
     ├── plugin-hooks.md
+    ├── routing.md
     └── troubleshooting.md
 ```
 
@@ -148,9 +157,7 @@ export const route = new Elysia().get('/', () => ({ status: 'ok' }))
 ```bash
 # ✅ Include expected output when helpful
 bun run dev
-# ⚡ Starting Full-stack development server...
-# Backend: http://localhost:3000
-# Frontend: http://localhost:5173
+# app, API and /swagger at http://localhost:3000
 ```
 
 ### Avoid
@@ -176,8 +183,7 @@ const x = doSomething() // What is doSomething?
 
 1. Create new document if needed
 2. Update INDEX.md
-3. Add to MIGRATION.md for notable changes
-4. Cross-reference from related docs
+3. Cross-reference from related docs
 
 ## Quality Checklist
 
@@ -194,4 +200,3 @@ Before committing documentation changes:
 ## Related
 
 - [INDEX.md](./INDEX.md) - Main navigation
-- [MIGRATION.md](./MIGRATION.md) - Version changes

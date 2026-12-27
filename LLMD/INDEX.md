@@ -1,18 +1,16 @@
 # FluxStack LLM Documentation
 
-> ⚠️ **DESATUALIZADO (abril/2026).** Esta pasta `LLMD/` descreve a v1.19/live 0.7.2 e
-> trata RSC como experimento. O código real é **v1.23.0 / @fluxstack/live 0.11.0 /
-> RSC como modo SSR padrão / registro manual de plugins**. **Fonte de verdade atual:**
-> [`../specs/`](../specs/README.md) (app) e [`../../fluxstack-live/specs/`](../../fluxstack-live/specs/README.md)
-> (Live Components). Divergências detalhadas em [`../specs/04-stale-knowledge.md`](../specs/04-stale-knowledge.md).
-> Em conflito, **as specs vencem**.
+**Version:** 1.23.0 | **Framework:** Bun + Elysia + React (RSC) + Eden Treaty | **Live:** @fluxstack/live 0.11.0
 
-**Version:** ~~1.19.0~~ → **1.23.0** | **Framework:** Bun + Elysia + React + Eden Treaty | **Live:** ~~0.7.2~~ → **@fluxstack/live 0.11.0**
+Internals, checked in the code: [`../specs/`](../specs/README.md) (app and framework) and [`../../fluxstack-live/specs/`](../../fluxstack-live/specs/README.md) (Live Components).
 
 ## Quick Navigation
 
 **AI Agent?** → [agent.md](agent.md) - Guia completo para agentes de IA
 **First Time?** → [core/framework-lifecycle.md](core/framework-lifecycle.md)
+**Creating Pages?** → [reference/routing.md](reference/routing.md)
+**Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
+**Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
 **Live Components Auth?** → [resources/live-auth.md](resources/live-auth.md)
@@ -32,21 +30,21 @@
 
 - [Declarative System](config/declarative-system.md) - defineConfig, validation, types
 - [Environment Variables](config/environment-vars.md) - Complete reference
-- [Runtime Reload](config/runtime-reload.md) - Hot config updates
+- [Runtime Reload](config/runtime-reload.md) - Reload config without restarting
 
 ## Creating Resources
 
 - [Routes with Eden Treaty](resources/routes-eden.md) - Type-safe API routes
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
-- [Live Components](resources/live-components.md) - WebSocket components
+- [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms
 - [Live Logging](resources/live-logging.md) - Per-component logging control
-- [Live Upload](resources/live-upload.md) - Chunked upload via Live Components
+- [Live Upload](resources/live-upload.md) - Chunked file upload
 - [Live Binary Delta](resources/live-binary-delta.md) - High-frequency binary state sync
 - [External Plugins](resources/plugins-external.md) - Plugin development
-- [Routing (file-based RSC)](reference/routing.md) - Frontend routing setup
+- [Routing (file-based RSC)](reference/routing.md) - Pages, layouts, special screens, navigation, SPA mode
 - [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
 - [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
@@ -68,7 +66,8 @@
 
 - Modify files in `core/` (framework is read-only)
 - Wrap Eden Treaty in custom functions
-- Omit response schemas in routes
+- Omit `response` or `detail` in routes
+- Put data of the logged-in user in the page HTML (it is cached and shared)
 
 **ALWAYS:**
 
@@ -77,7 +76,6 @@
 - Define shared types in `app/shared/`
 - Run `bun run dev` after changes
 
-## Migration & Maintenance
+## Maintenance
 
-- [MIGRATION.md](MIGRATION.md) - Changes from `ai-context/` to `LLMD/`
 - [MAINTENANCE.md](MAINTENANCE.md) - How to update this documentation

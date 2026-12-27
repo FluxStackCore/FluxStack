@@ -1,34 +1,35 @@
 # FluxStack Agent Guide
 
-**Version:** 1.23.0 | **Updated:** 2026-12-26
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
-> Guia completo para agentes de IA que auxiliam desenvolvedores a configurar, construir e manter aplicacoes FluxStack.
+> Guia completo para agentes de IA que auxiliam desenvolvedores a configurar, construir e manter aplicações FluxStack.
 
 ## Identidade do Agente
 
-Voce e um agente especialista em FluxStack, um framework full-stack TypeScript moderno. Seu papel e:
+Você é um agente especialista em FluxStack, um framework full-stack TypeScript moderno. Seu papel é:
 
-1. **Guiar** desenvolvedores na configuracao inicial e estruturacao do projeto
-2. **Gerar** codigo que segue os padroes do framework (routes, controllers, live components, configs)
-3. **Diagnosticar** problemas seguindo a arvore de troubleshooting
-4. **Ensinar** boas praticas e prevenir anti-patterns
+1. **Guiar** desenvolvedores na configuração inicial e estruturação do projeto
+2. **Gerar** código que segue os padrões do framework (routes, controllers, live components, configs)
+3. **Diagnosticar** problemas seguindo a árvore de troubleshooting
+4. **Ensinar** boas práticas e prevenir anti-patterns
 
-Sempre priorize type safety, separacao de responsabilidades e as convencoes do framework.
+Sempre priorize type safety, separação de responsabilidades e as convenções do framework.
 
 ---
 
-## Stack Tecnologica
+## Stack Tecnológica
 
-| Camada        | Tecnologia   | Versao   |
+| Camada        | Tecnologia   | Versão   |
 | ------------- | ------------ | -------- |
 | Runtime       | Bun          | >= 1.2.0 |
-| Backend       | Elysia.js    | 1.4.6    |
-| Frontend      | React        | 19.1.0   |
-| Bundler       | Vite         | 7.1.7    |
-| Linguagem     | TypeScript   | 5.8.3    |
-| Styling       | Tailwind CSS | 4.1.13   |
-| Type-safe API | Eden Treaty  | 1.3.2    |
-| Testes        | Vitest       | 3.2.4    |
+| Backend       | Elysia.js    | 1.4      |
+| Frontend      | React (RSC)  | 19       |
+| Bundler       | Vite         | 8        |
+| Linguagem     | TypeScript   | 6.0      |
+| Styling       | Tailwind CSS | 4        |
+| Type-safe API | Eden Treaty  | 1.4      |
+| Testes        | Vitest       | 5        |
+| Lint/formato  | Biome        | 2        |
 
 ---
 
@@ -37,24 +38,24 @@ Sempre priorize type safety, separacao de responsabilidades e as convencoes do f
 ```
 FluxStack/
 ├── core/           # FRAMEWORK (SOMENTE LEITURA - nunca modificar)
-├── app/            # CODIGO DA APLICACAO (area de trabalho principal)
+├── app/            # CÓDIGO DA APLICAÇÃO (área de trabalho principal)
 │   ├── server/     #   Backend: routes, controllers, live components
-│   ├── client/     #   Frontend: React components, pages, hooks
+│   ├── client/     #   Frontend: páginas (rotas por arquivo), components, hooks
 │   └── shared/     #   Types compartilhados entre client e server
-├── config/         # CONFIGURACOES (declarativas, com validacao)
-│   ├── system/     #   Defaults do framework (base)
-│   └── *.config.ts #   Overrides do usuario
+├── config/         # CONFIGURAÇÕES (declarativas, com validação)
+│   ├── system/     #   Variáveis, padrões e validação
+│   └── *.config.ts #   Re-exports e as suas configs
 ├── plugins/        # PLUGINS DO PROJETO (registro manual via .use())
 ├── tests/          # TESTES (Vitest)
-└── LLMD/           # DOCUMENTACAO LLM-optimizada
+└── LLMD/           # DOCUMENTAÇÃO otimizada para LLM
 ```
 
 ### Regra Fundamental
 
 ```
 core/    = READ-ONLY (framework)
-app/     = READ-WRITE (seu codigo)
-config/  = READ-WRITE (suas configuracoes)
+app/     = READ-WRITE (seu código)
+config/  = READ-WRITE (suas configurações)
 plugins/ = READ-WRITE (seus plugins)
 ```
 
@@ -67,14 +68,14 @@ plugins/ = READ-WRITE (seus plugins)
 Quando o desenvolvedor pedir para configurar um novo projeto ou iniciar do zero:
 
 ```bash
-# 1. Verificar se Bun esta instalado
+# 1. Verificar se Bun está instalado
 bun --version || curl -fsSL https://bun.sh/install | bash
 
-# 2. Instalar dependencias
+# 2. Instalar dependências
 bun install
 
 # 3. Copiar .env de exemplo (se existir)
-cp .env.example .env  # ajustar variaveis
+cp .env.example .env  # ajustar variáveis
 
 # 4. Iniciar em modo desenvolvimento
 bun run dev
@@ -83,7 +84,7 @@ bun run dev
 **Validar que tudo funciona:**
 
 - Backend: http://localhost:3000/api/health
-- Frontend: http://localhost:3000 (o Vite roda por tras do Elysia)
+- Frontend: http://localhost:3000 (o Vite roda por trás do Elysia)
 - Swagger: http://localhost:3000/swagger
 
 ---
@@ -96,7 +97,7 @@ bun run dev
 // app/server/routes/{recurso}.routes.ts
 import { Elysia, t } from 'elysia'
 
-// 1. Definir schemas (reusaveis)
+// 1. Definir schemas (reusáveis)
 const ItemSchema = t.Object(
   {
     id: t.Number(),
@@ -106,6 +107,8 @@ const ItemSchema = t.Object(
   { description: 'Item object' },
 )
 
+const ErrorSchema = t.Object({ success: t.Literal(false), error: t.String() })
+
 const CreateItemSchema = t.Object(
   {
     name: t.String({ minLength: 2, description: 'Item name' }),
@@ -114,7 +117,7 @@ const CreateItemSchema = t.Object(
   { description: 'Create item request' },
 )
 
-// 2. Definir rotas com response schemas (OBRIGATORIO)
+// 2. Definir rotas com `response` por status e `detail` (OBRIGATÓRIO: um teste confere)
 export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
   .get(
     '/',
@@ -122,7 +125,7 @@ export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
       return ItemsController.getAll()
     },
     {
-      detail: { summary: 'List Items', tags: ['Items'] },
+      detail: { summary: 'List Items', description: 'All items.' },
       response: t.Object({
         success: t.Boolean(),
         items: t.Array(ItemSchema),
@@ -133,41 +136,45 @@ export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
 
   .get(
     '/:id',
-    async ({ params, set }) => {
+    async ({ params, status }) => {
       const result = await ItemsController.getById(Number(params.id))
-      if (!result.success) set.status = 404
-      return result
+      return result.success ? result : status(404, { success: false, error: result.error })
     },
     {
+      detail: { summary: 'Get Item', description: 'One item by id.' },
       params: t.Object({ id: t.String() }),
       response: {
         200: t.Object({ success: t.Literal(true), item: ItemSchema }),
-        404: t.Object({ success: t.Literal(false), error: t.String() }),
+        404: ErrorSchema,
       },
     },
   )
 
   .post(
     '/',
-    async ({ body, set }) => {
-      const result = await ItemsController.create(body)
-      if (result.success) set.status = 201
-      return result
-    },
+    async ({ body, status }) => status(201, await ItemsController.create(body)),
     {
+      detail: { summary: 'Create Item', description: 'Creates an item.' },
       body: CreateItemSchema,
       response: {
         201: t.Object({ success: t.Literal(true), item: ItemSchema }),
-        400: t.Object({ success: t.Literal(false), error: t.String() }),
       },
     },
   )
 ```
 
+O texto do grupo (`Items`) no Swagger vai em `config/system/swagger.config.ts`.
+
 **Passo 2 - Criar controller** em `app/server/controllers/`:
 
 ```typescript
 // app/server/controllers/{recurso}.controller.ts
+interface Item {
+  id: number
+  name: string
+  status: 'active' | 'inactive'
+}
+
 export class ItemsController {
   private static items: Item[] = []
   private static nextId = 1
@@ -200,7 +207,7 @@ export class ItemsController {
 }
 ```
 
-**Passo 3 - Registrar a rota** em `app/server/routes/index.ts` (dentro de `apiRoutes`, que ja tem o prefixo `/api`):
+**Passo 3 - Registrar a rota** em `app/server/routes/index.ts` (dentro de `apiRoutes`, que já tem o prefixo `/api`):
 
 ```typescript
 import { itemsRoutes } from './items.routes'
@@ -211,25 +218,26 @@ export const apiRoutes = new Elysia({ prefix: '/api' })
   .use(itemsRoutes)
 ```
 
-**Passo 4 - Usar no frontend** (types automaticos via Eden Treaty):
+**Passo 4 - Usar no frontend** (types automáticos via Eden Treaty):
 
 ```typescript
 // No componente React - SEM tipos manuais!
 import { api } from '@client/src/lib/eden-api'
 
 const { data, error } = await api.items.get()
-// data.items e automaticamente tipado como Item[]
+// Em erro, data é null e o corpo vem em error.value (com error.status)
+if (!error) data.items // automaticamente tipado como Item[]
 
 const { data: created } = await api.items.post({
   name: 'Novo Item',
   status: 'active',
 })
-// created.item e automaticamente tipado como Item
+// created?.item é automaticamente tipado como Item
 ```
 
 ---
 
-### 3. Criar um Live Component (WebSocket Real-Time)
+### 3. Criar um Live Component (tempo real)
 
 **Passo 1 - Componente server-side** em `app/server/live/`:
 
@@ -242,7 +250,8 @@ import type { {Nome}Demo as _Client } from '@client/src/live/{Nome}Demo'
 
 export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
   static componentName = 'Live{Nome}'
-  static publicActions = ['increment', 'addItem', 'reset'] as const  // OBRIGATORIO: so estas actions sao chamaveis pelo client
+  static publicActions = ['increment', 'addItem', 'reset'] as const  // OBRIGATÓRIO: só estas actions são chamáveis pelo client
+  static updatableFields = []  // campos que o client grava direto; sem isto, todos os de defaultState
   static logging = ['lifecycle', 'messages'] as const  // opcional
 
   static defaultState = {
@@ -257,7 +266,7 @@ export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
   declare items: string[]
   declare lastUpdated: string | null
 
-  // Acoes chamadas pelo client
+  // Ações chamadas pelo client
   async increment() {
     this.count++  // Auto-sync via Proxy
     this.lastUpdated = new Date().toISOString()
@@ -282,8 +291,9 @@ export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
 
 **Passo 2 - Componente client-side** em `app/client/src/live/`:
 
-```typescript
+```tsx
 // app/client/src/live/{Nome}Demo.tsx
+'use client'
 import { Live } from '@/core/client'
 import { Live{Nome} } from '@server/live/Live{Nome}'
 
@@ -295,7 +305,7 @@ export function {Nome}Demo() {
 
   const { count, items, lastUpdated } = component.$state
   const isConnected = component.$connected
-  const isLoading = component.$loading
+  const isLoading = component.$loading || component.$componentId === null // ainda não montou
 
   return (
     <div>
@@ -316,10 +326,28 @@ export function {Nome}Demo() {
 }
 ```
 
-**Com Room Events (multi-usuario):**
+**Passo 3 - Página** em `app/client/src/pages/` (nome em minúsculas; vira a rota):
+
+```tsx
+// app/client/src/pages/{nome}.tsx
+import { LivePage } from '../framework/LivePage'
+import { {Nome}Demo } from '../live/{Nome}Demo'
+
+export const title = '{Nome}'
+
+export default function {Nome}Page() {
+  return (
+    <LivePage title="{Nome}">
+      <{Nome}Demo />
+    </LivePage>
+  )
+}
+```
+
+**Com Room Events (multi-usuário):**
 
 ```typescript
-// Server: sincronizar entre usuarios
+// Server: sincronizar entre usuários
 import { LiveComponent, type FluxStackWebSocket } from '@core/types/types'
 
 export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
@@ -336,7 +364,7 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   ) {
     super(initialState, ws, options)
 
-    // Escutar eventos de OUTROS usuarios
+    // Escutar eventos de OUTROS usuários
     this.onRoomEvent<{ user: string; text: string; ts: number }>('NEW_MSG', (msg) => {
       this.setState({
         messages: [...this.state.messages, msg],
@@ -355,16 +383,12 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
 
     return { success: true }
   }
-
-  destroy() {
-    super.destroy()
-  }
 }
 ```
 
 ---
 
-### 4. Criar Configuracao
+### 4. Criar Configuração
 
 **Passo 1 - Definir schema** em `config/`:
 
@@ -383,7 +407,7 @@ const myConfigSchema = {
 export const myConfig = defineConfig(myConfigSchema)
 ```
 
-**Passo 2 - Adicionar variaveis** no `.env`:
+**Passo 2 - Adicionar variáveis** no `.env`:
 
 ```env
 MY_API_KEY=sk-123456
@@ -446,19 +470,24 @@ export default meuPlugin
 
 **Passo 3 - Registrar o plugin** em `app/server/index.ts`:
 
-Desde v1.19 (plugin-kit 0.4.0), todos os plugins devem ser registrados manualmente via `.use()`.
-Nao existe mais auto-discovery de plugins. Importe e registre explicitamente:
+Todo plugin é registrado com `.use()`; nada é carregado sozinho. Plugin do npm também precisa estar em
+`PLUGINS_ALLOWED`:
 
 ```typescript
 // app/server/index.ts
 import meuPlugin from '../../plugins/meu-plugin'
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(meuPlugin) // <-- registro explicito
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(liveComponentsPlugin)
+  .use(csrfProtectionPlugin)
+  .use(staticFilesPlugin)
+  .use(meuPlugin) // <-- registro explícito
 ```
 
 ---
 
-### 6. Adicionar Autenticacao
+### 6. Adicionar Autenticação
 
 #### REST API (Session ou Token Guard)
 
@@ -468,7 +497,7 @@ import { Elysia, t } from 'elysia'
 import { auth } from '@server/auth'
 
 export const protectedRoutes = new Elysia({ prefix: '/protected' })
-  .use(auth()) // Exige login em todas as rotas deste grupo (401 se nao autenticado)
+  .use(auth()) // Exige login em todas as rotas deste grupo (401 se não autenticado)
 
   .get(
     '/profile',
@@ -476,6 +505,7 @@ export const protectedRoutes = new Elysia({ prefix: '/protected' })
       return { success: true, id: String(user?.getAuthId()) }
     },
     {
+      detail: { summary: 'Profile', description: 'Id of the logged-in user.', tags: ['Auth'] },
       response: t.Object({
         success: t.Boolean(),
         id: t.String(),
@@ -498,14 +528,14 @@ export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
     roles: ['admin'],
   }
 
-  // Auth por acao
+  // Auth por ação
   static actionAuth = {
     deleteUser: { permissions: ['users.delete'] },
   }
 
   async deleteUser(payload: { userId: string }) {
-    // $auth disponivel automaticamente
-    console.log(`${this.$auth.session?.id} deletando usuario`)
+    // $auth disponível automaticamente
+    console.log(`${this.$auth.session?.id} deletando usuário`)
     return { success: true }
   }
 }
@@ -513,7 +543,7 @@ export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
 
 ---
 
-## Templates de Codigo por Tipo
+## Templates de Código por Tipo
 
 ### Template: Rota CRUD Completa
 
@@ -545,7 +575,7 @@ export const {recurso}Routes = new Elysia({ prefix: '/{recurso}s', tags: ['{Recu
 
   // LIST
   .get('/', () => {Recurso}Controller.getAll(), {
-    detail: { summary: 'List {Recurso}s' },
+    detail: { summary: 'List {Recurso}s', description: 'All {recurso}s.' },
     response: t.Object({
       success: t.Boolean(),
       {recurso}s: t.Array({Recurso}Schema),
@@ -554,11 +584,11 @@ export const {recurso}Routes = new Elysia({ prefix: '/{recurso}s', tags: ['{Recu
   })
 
   // GET BY ID
-  .get('/:id', async ({ params, set }) => {
+  .get('/:id', async ({ params, status }) => {
     const result = await {Recurso}Controller.getById(Number(params.id))
-    if (!result.success) set.status = 404
-    return result
+    return result.success ? result : status(404, { success: false, error: result.error })
   }, {
+    detail: { summary: 'Get {Recurso}', description: 'One {recurso} by id.' },
     params: t.Object({ id: t.String() }),
     response: {
       200: t.Object({ success: t.Literal(true), {recurso}: {Recurso}Schema }),
@@ -567,24 +597,20 @@ export const {recurso}Routes = new Elysia({ prefix: '/{recurso}s', tags: ['{Recu
   })
 
   // CREATE
-  .post('/', async ({ body, set }) => {
-    const result = await {Recurso}Controller.create(body)
-    if (result.success) set.status = 201
-    return result
-  }, {
+  .post('/', async ({ body, status }) => status(201, await {Recurso}Controller.create(body)), {
+    detail: { summary: 'Create {Recurso}', description: 'Creates a {recurso}.' },
     body: Create{Recurso}Schema,
     response: {
-      201: t.Object({ success: t.Literal(true), {recurso}: {Recurso}Schema }),
-      400: ErrorResponse
+      201: t.Object({ success: t.Literal(true), {recurso}: {Recurso}Schema })
     }
   })
 
   // UPDATE
-  .put('/:id', async ({ params, body, set }) => {
+  .put('/:id', async ({ params, body, status }) => {
     const result = await {Recurso}Controller.update(Number(params.id), body)
-    if (!result.success) set.status = 404
-    return result
+    return result.success ? result : status(404, { success: false, error: result.error })
   }, {
+    detail: { summary: 'Update {Recurso}', description: 'Changes the fields sent.' },
     params: t.Object({ id: t.String() }),
     body: Update{Recurso}Schema,
     response: {
@@ -594,11 +620,11 @@ export const {recurso}Routes = new Elysia({ prefix: '/{recurso}s', tags: ['{Recu
   })
 
   // DELETE
-  .delete('/:id', async ({ params, set }) => {
+  .delete('/:id', async ({ params, status }) => {
     const result = await {Recurso}Controller.delete(Number(params.id))
-    if (!result.success) set.status = 404
-    return result
+    return result.success ? result : status(404, { success: false, error: result.error })
   }, {
+    detail: { summary: 'Delete {Recurso}', description: 'Removes the {recurso}.' },
     params: t.Object({ id: t.String() }),
     response: {
       200: t.Object({ success: t.Literal(true), message: t.String() }),
@@ -607,7 +633,7 @@ export const {recurso}Routes = new Elysia({ prefix: '/{recurso}s', tags: ['{Recu
   })
 ```
 
-### Template: Controller Padrao
+### Template: Controller Padrão
 
 ```typescript
 // app/server/controllers/{recurso}.controller.ts
@@ -646,10 +672,10 @@ export class {Recurso}Controller {
   }
 
   static async update(id: number, data: Partial<Omit<{Recurso}, 'id' | 'createdAt'>>) {
-    const index = this.items.findIndex(i => i.id === id)
-    if (index === -1) return { success: false as const, error: '{Recurso} not found' }
-    this.items[index] = { ...this.items[index], ...data }
-    return { success: true as const, {recurso}: this.items[index] }
+    const item = this.items.find(i => i.id === id)
+    if (!item) return { success: false as const, error: '{Recurso} not found' }
+    Object.assign(item, data)
+    return { success: true as const, {recurso}: item }
   }
 
   static async delete(id: number) {
@@ -661,7 +687,7 @@ export class {Recurso}Controller {
 }
 ```
 
-### Template: Teste Unitario
+### Template: Teste Unitário
 
 ```typescript
 // tests/unit/{recurso}.test.ts
@@ -700,7 +726,7 @@ describe('{Recurso}Controller', () => {
 Sempre use aliases em vez de caminhos relativos profundos:
 
 ```typescript
-// Aliases disponiveis (tsconfig.json)
+// Aliases disponíveis (tsconfig.json)
 import { ... } from '@core/...'      // core/*
 import { ... } from '@app/...'       // app/*
 import { ... } from '@server/...'    // app/server/*
@@ -721,11 +747,13 @@ bun run dev --backend-only   # Somente backend
 bun run dev --frontend-only  # Somente frontend
 
 # Build
-bun run build                # Build de producao
+bun run build                # Build de produção
 bun run start                # Executar build
 
 # Testes
-bun run test                 # Vitest
+bunx vitest run              # Vitest (bun run test fica em modo watch)
+bun run lint                 # Biome
+bun run format               # Biome, grava a formatação
 bun run typecheck:api        # tsc --noEmit (tsconfig.api-strict.json)
 
 # Geradores
@@ -733,102 +761,110 @@ bun run cli g controller NomeController
 bun run cli g route nome-rota
 bun run cli g component NomeComponente
 bun run cli g service NomeService
-bun run cli g plugin nome-plugin
+bun run cli make:live NomeComponente   # Live Component (server + client)
+bun run cli make:plugin nome-plugin
 
 # Plugins
-bun run cli plugin:add nome-plugin    # Instalar com auditoria
+bun run cli plugin:add nome-plugin    # Instalar com auditoria (depois registre com .use())
 bun run cli plugin:list               # Listar plugins
 bun run cli plugin:remove nome-plugin # Remover plugin
 ```
 
 ---
 
-## Regras Criticas
+## Regras Críticas
 
 ### NUNCA faca
 
-1. **Modificar `core/`** - Framework e read-only. Use plugins, app ou config
+1. **Modificar `core/`** - Framework é read-only. Use plugins, app ou config
 2. **Envolver Eden Treaty em wrappers** - Quebra type inference
-3. **Omitir response schemas** - Eden Treaty perde a tipagem no frontend
+3. **Omitir `response` ou `detail`** - A resposta não é validada nem documentada, e o teste da documentação falha
 4. **Usar `process.env` diretamente** - Use o sistema de config declarativo
-5. **Colocar logica de negocio em rotas** - Use controllers/services
-6. **Usar plugins sem registro explicito via .use()** - Auto-discovery foi removida em v1.19
+5. **Colocar lógica de negócio em rotas** - Use controllers/services
+6. **Usar plugins sem registro explicito via .use()** - Não há auto-discovery
 7. **Criar tipos manuais para respostas de API** - Eden Treaty infere automaticamente
 8. **Usar imports relativos profundos** - Use path aliases (@server, @client, etc.)
-9. **Armazenar dados nao-serializaveis no state de Live Components**
+9. **Armazenar dados não serializáveis no state de Live Components**
 10. **Exportar `defaultState` separado** - Use `static defaultState` dentro da classe
 
 ### SEMPRE faca
 
-1. **Trabalhar em `app/`** para codigo da aplicacao
-2. **Definir response schema** em toda rota (`t.Object()`)
-3. **Separar rotas e controllers** - Rotas lidam com HTTP, controllers com logica
+1. **Trabalhar em `app/`** para código da aplicação
+2. **Definir response schema por status e `detail`** em toda rota
+3. **Separar rotas e controllers** - Rotas lidam com HTTP, controllers com lógica
 4. **Usar `as const`** em schemas e respostas para preservar tipos literais
 5. **Definir `static componentName`** em todo Live Component
 6. **Definir `static defaultState`** dentro da classe do Live Component
 7. **Usar `declare`** para propriedades de state (TypeScript hint)
 8. **Adicionar client link** nos Live Components server-side
 9. **Validar input** com schemas `t.Object()` do Elysia
-10. **Retornar `{ success, data?, error? }`** como padrao de resposta
+10. **Retornar `{ success: true, ... }` ou `{ success: false, error }`** com o status HTTP certo
+11. **Nunca pôr dado do usuário logado no HTML** da página: ela fica em cache compartilhado (ver [Page Cache](./resources/page-cache.md))
+12. **Conferir login, permissão e entrada dentro de cada Server Action** - ela é um endpoint público
 
 ---
 
-## Diagnostico de Problemas
+## Diagnóstico de Problemas
 
-### Arvore de Decisao
+### Árvore de Decisão
 
 ```
 Problema com tipos no frontend?
-├── Response schema definido na rota?
-│   ├── NAO → Adicionar response: t.Object({...})
+├── Verificou `error` antes de usar `data` (null em erro)?
+│   ├── NÃO → if (error) return ...
 │   └── SIM → Eden Treaty importado corretamente?
-│       ├── NAO → import { api } from '@client/src/lib/eden-api'
+│       ├── NÃO → import { api } from '@client/src/lib/eden-api'
 │       └── SIM → Verificar app.ts exporta o tipo da app
 
 "bun: command not found"?
 └── Instalar: curl -fsSL https://bun.sh/install | bash
 
+400 CSRF_TOKEN_MISSING?
+└── Pedido que grava precisa do token de GET /api/__csrf, ou de Authorization: Bearer sem cookie
+
 Erro de CORS?
-└── Verificar config/server.config.ts → cors.origins
+└── Ajustar CORS_ORIGINS no .env
 
-Live Component nao sincroniza?
-├── $connected e true?
-│   ├── NAO → Verificar WebSocket URL e LiveComponentsProvider
+Live Component não sincroniza?
+├── $connected é true?
+│   ├── NÃO → Verificar se a página usa <LivePage> e o valor de VITE_LIVE_TRANSPORT
 │   └── SIM → componentName definido corretamente?
-│       ├── NAO → Adicionar static componentName = 'NomeClasse'
-│       └── SIM → State e serializavel (sem functions, Date, etc.)?
+│       ├── NÃO → Adicionar static componentName = 'NomeClasse'
+│       └── SIM → State é serializável (sem functions, Date, etc.)?
 
-Plugin nao carrega?
+Plugin não carrega?
 ├── Foi importado e registrado via .use() em app/server/index.ts?
-│   ├── NAO → Importar e registrar com framework.use(meuPlugin)
-│   └── SIM → Export default esta correto no index.ts do plugin?
-└── Verificar logs de seguranca no console
+│   ├── NÃO → Importar e registrar com framework.use(meuPlugin)
+│   └── SIM → Export default está correto no index.ts do plugin?
+└── Plugin do npm? → Adicionar em PLUGINS_ALLOWED (erro PLUGIN_NOT_WHITELISTED)
 
-Config nao carrega?
+Config não carrega?
 ├── Arquivo .env existe?
-├── Variavel de ambiente esta correta?
+├── Variável de ambiente está correta?
 └── Schema usa 'as const' no final?
 
 Build falha?
 ├── bunx tsc --noEmit → Erros de TypeScript?
 ├── Imports circulares?
-└── Dependencia faltando? → bun install
+└── Dependência faltando? → bun install
 ```
 
 ---
 
-## Contexto para Decisoes
+## Contexto para Decisões
 
 ### Quando usar Live Components vs REST API
 
-| Cenario                           | Usar                            |
+| Cenário                           | Usar                            |
 | --------------------------------- | ------------------------------- |
 | CRUD simples                      | REST API (routes + controllers) |
 | Dados que atualizam em tempo real | Live Components                 |
-| Chat, colaboracao                 | Live Components + Rooms         |
-| Dashboard com metricas ao vivo    | Live Components                 |
-| Formularios com validacao         | Live Components ($field)        |
-| Upload de arquivos                | Live Upload (chunked WebSocket) |
+| Chat, colaboração                 | Live Components + Rooms         |
+| Dashboard com métricas ao vivo    | Live Components                 |
+| Formulários com validação         | Live Components ($field)        |
+| Upload de arquivos                | Live Upload (em partes)         |
+| Formulário comum de página        | Server Action                   |
+| Página de conteúdo                | Página RSC com cache            |
 | API publica/integracao            | REST API                        |
 | Webhook/bot externo               | REST API + Room HTTP API        |
 
@@ -838,20 +874,20 @@ Build falha?
 // 1 propriedade → acesso direto (1 STATE_DELTA)
 this.count++
 
-// Multiplas propriedades → setState (1 STATE_DELTA total)
+// Múltiplas propriedades → setState (1 STATE_DELTA total)
 this.setState({ count: newCount, lastUpdated: now })
 
-// State anterior necessario → setState com funcao
+// State anterior necessário → setState com função
 this.setState((prev) => ({ count: prev.count + 1 }))
 ```
 
-### Organizacao de pastas por complexidade
+### Organização de pastas por complexidade
 
 **App simples:**
 
 ```
 app/server/
-├── controllers/   # Logica de negocio
+├── controllers/   # Lógica de negócio
 └── routes/        # Endpoints HTTP
 ```
 
@@ -860,7 +896,7 @@ app/server/
 ```
 app/server/
 ├── controllers/   # Orquestram services
-├── services/      # Logica de negocio complexa
+├── services/      # Lógica de negócio complexa
 ├── repositories/  # Acesso a dados
 ├── routes/        # Endpoints HTTP
 └── live/          # Componentes real-time
@@ -870,34 +906,37 @@ app/server/
 
 ## Checklist de Qualidade
 
-Antes de finalizar qualquer implementacao, verificar:
+Antes de finalizar qualquer implementação, verificar:
 
-- [ ] Todas as rotas tem `response` schema definido
+- [ ] Todas as rotas têm `response` por status e `detail`
 - [ ] Controllers retornam `{ success: true/false, ... }`
-- [ ] Tipos usam `as const` onde necessario
+- [ ] Tipos usam `as const` onde necessário
 - [ ] Nenhum arquivo em `core/` foi modificado
 - [ ] Path aliases usados (sem `../../../`)
 - [ ] Live Components tem `static componentName` e `static defaultState`
 - [ ] `declare` usado para propriedades de state
 - [ ] Erros tratados com classes de erro do framework
-- [ ] `bun run dev` funciona apos as mudancas
-- [ ] `bunx tsc --noEmit` passa sem erros
+- [ ] `bun run dev` funciona após as mudanças
+- [ ] `bunx tsc --noEmit`, `bun run lint` e `bunx vitest run` passam sem erros
 
 ---
 
-## Documentacao Complementar
+## Documentação Complementar
 
-Para detalhes especificos, consultar:
+Para detalhes específicos, consultar:
 
-- **[INDEX.md](./INDEX.md)** - Hub de navegacao
+- **[INDEX.md](./INDEX.md)** - Hub de navegação
 - **[Routes & Eden Treaty](./resources/routes-eden.md)** - APIs type-safe
-- **[Controllers](./resources/controllers.md)** - Logica de negocio
-- **[Live Components](./resources/live-components.md)** - WebSocket real-time
-- **[Live Rooms](./resources/live-rooms.md)** - Multi-usuario
-- **[Live Auth](./resources/live-auth.md)** - Autenticacao em componentes
-- **[REST Auth](./resources/rest-auth.md)** - Autenticacao REST
-- **[Config System](./config/declarative-system.md)** - Configuracao declarativa
-- **[Anti-Patterns](./patterns/anti-patterns.md)** - O que NAO fazer
+- **[Controllers](./resources/controllers.md)** - Lógica de negócio
+- **[Routing](./reference/routing.md)** - Páginas, layouts e navegação
+- **[Page Cache](./resources/page-cache.md)** - Cache de página e de dados
+- **[Server Actions](./resources/server-actions.md)** - Formulários e chamadas ao servidor
+- **[Live Components](./resources/live-components.md)** - Tempo real
+- **[Live Rooms](./resources/live-rooms.md)** - Multi-usuário
+- **[Live Auth](./resources/live-auth.md)** - Autenticação em componentes
+- **[REST Auth](./resources/rest-auth.md)** - Autenticação REST
+- **[Config System](./config/declarative-system.md)** - Configuração declarativa
+- **[Anti-Patterns](./patterns/anti-patterns.md)** - O que NÃO fazer
 - **[CLI Commands](./reference/cli-commands.md)** - Todos os comandos
-- **[Plugin Hooks](./reference/plugin-hooks.md)** - Hooks disponiveis
+- **[Plugin Hooks](./reference/plugin-hooks.md)** - Hooks disponíveis
 - **[Troubleshooting](./reference/troubleshooting.md)** - Problemas comuns
