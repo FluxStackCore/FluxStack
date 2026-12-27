@@ -7,14 +7,14 @@
       "dependencies": {
         "@elysiajs/eden": "^1.4.9",
         "@elysiajs/swagger": "^1.3.1",
-        "@fluxstack/config": "^1.0.0",
-        "@fluxstack/live": "^0.10.0",
-        "@fluxstack/live-client": "^0.10.0",
-        "@fluxstack/live-elysia": "^0.10.0",
-        "@fluxstack/live-react": "^0.10.0",
-        "@fluxstack/plugin-crypto-auth": "^1.0.0",
-        "@fluxstack/plugin-csrf-protection": "^1.2.0",
-        "@fluxstack/plugin-kit": "^0.4.0",
+        "@fluxstack/config": "^1.1.0",
+        "@fluxstack/live": "^0.11.0",
+        "@fluxstack/live-client": "^0.11.0",
+        "@fluxstack/live-elysia": "^0.11.0",
+        "@fluxstack/live-react": "^0.11.0",
+        "@fluxstack/plugin-crypto-auth": "^1.1.0",
+        "@fluxstack/plugin-csrf-protection": "^1.3.0",
+        "@fluxstack/plugin-kit": "^0.5.0",
         "@sinclair/typebox": "^0.34.41",
         "@types/prompts": "^2.4.9",
         "@vitejs/plugin-react": "^6.4.0",
@@ -116,21 +116,21 @@
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
-    "@fluxstack/config": ["@fluxstack/config@1.0.0", "", {}, "sha512-4w8Mt4cuKszKeFJWH5PD1nbLzKu+v2ZfbRpNElout8GirjfgdYls5GMHFrHPxbWWb6iFLnZj5hicVpJiVXIsJQ=="],
+    "@fluxstack/config": ["@fluxstack/config@1.1.0", "", {}, "sha512-a8qssHluwnWEPRjS++VgQ3dwb49kJxWNWTqoFbbyHl+ThqhMbhXXNwkItt55femBnEGLW68gT57getKl73ug3g=="],
 
-    "@fluxstack/live": ["@fluxstack/live@0.10.0", "", { "peerDependencies": { "zod": "^4.3.6" } }, "sha512-q9u69padUieFMRsfX19I4REy7O4lKcKeHbN5ae9e/wiXqiBk0LCGuCF6FcASxKwTBbxsGJbaSP/O5SdYxS0CXg=="],
+    "@fluxstack/live": ["@fluxstack/live@0.11.0", "", { "peerDependencies": { "zod": "^4.3.6" } }, "sha512-Tk6i1fF4PuMWYBQMiOUQc0id2v+YyGfLJxpsAlofcUNm5G3w3LYo3U6MRSmY6MUeNzPw+9r8PzlmiYzQlFUnZA=="],
 
-    "@fluxstack/live-client": ["@fluxstack/live-client@0.10.0", "", { "dependencies": { "@fluxstack/live": "^0.10.0" } }, "sha512-bZmfHuM+L6+VTURSfCVUisc9zwQWdhwFJEcdv/HyZWixQHPy+yr6LKT1HcF2U32NWIogN49OssbfEu44vLT9bg=="],
+    "@fluxstack/live-client": ["@fluxstack/live-client@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0" } }, "sha512-0f16KVDAPh52xwwuQzsyE51MI8SJmXakopqWW/wrTqnngPS9EVTZ27klPC0vG6vhzgQD6Fkfi+q7muLTNP6OXQ=="],
 
-    "@fluxstack/live-elysia": ["@fluxstack/live-elysia@0.10.0", "", { "dependencies": { "@fluxstack/live": "^0.10.0" }, "peerDependencies": { "elysia": ">=1.0.0" } }, "sha512-YNY0XGAS+UdJpdwhBJcxQsyFNRMZrXFClNeD04Rgoo3ThkHgHDGadDCRfCVhwW2sdXZEb4/SSesGkV9nUWVBYQ=="],
+    "@fluxstack/live-elysia": ["@fluxstack/live-elysia@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0" }, "peerDependencies": { "elysia": ">=1.0.0" } }, "sha512-zW9HzJmt7SWHIK1hvPtxY/gPbL3U70ggb7O43dxdLJbw2KEAYYq2Gux8/+qAI5RAAkGeBfUmW0TXpK0sorpGdA=="],
 
-    "@fluxstack/live-react": ["@fluxstack/live-react@0.10.0", "", { "dependencies": { "@fluxstack/live": "^0.10.0", "@fluxstack/live-client": "^0.10.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-oxgfGM+6AiTQFkp5InUfe65zV8+sx8GVdUg5A1FxOPavSwKHt6IPG+f9q341e+2o4LE/NuldWlk/Fhn1gSMlVw=="],
+    "@fluxstack/live-react": ["@fluxstack/live-react@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0", "@fluxstack/live-client": "^0.11.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-hTiIzf9If8Ld5n7M/xyWgb9q+X+jrw5pRyNB0NzwfVaG86D7TId7zPiHFYEgjVyvSu+Q7iSHWtmRd0hXBFvSFg=="],
 
-    "@fluxstack/plugin-crypto-auth": ["@fluxstack/plugin-crypto-auth@1.0.0", "", { "peerDependencies": { "@fluxstack/config": "^1.0.0", "@fluxstack/live": "^0.5.0", "@noble/curves": "^1.2.0", "@noble/hashes": "^1.3.0", "elysia": "^1.4.0" } }, "sha512-PtkD4lZwCY6sjyy/F+EIvbHMTnDlVNjX9teNhYlXH3/eodEb2vuD3TusgZtd8IyghG9Zfra4y/OLLzKkyQZdvA=="],
+    "@fluxstack/plugin-crypto-auth": ["@fluxstack/plugin-crypto-auth@1.1.0", "", { "peerDependencies": { "@fluxstack/config": "^1.0.0", "@fluxstack/live": "^0.10.0 || ^0.11.0", "@noble/curves": "^1.2.0", "@noble/hashes": "^1.3.0", "elysia": "^1.4.0", "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-aewgKewm0BG3tz7pQjlh/2SDiCh4C6vGhUR0EhLDS83BRzs5EY38o2TPYM3HINTSUnjkWwwmAlOoDLE/vJMeFw=="],
 
-    "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.2.0", "", { "peerDependencies": { "@fluxstack/config": ">=1.0.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-ceG+uuEYacr5lNM/BxIxm3v7IettIaGUwoAgs/9NT0X92+d+SS/MJC5RicH5GwEgZXzU4j8rLiPxvL0Xxc2EcA=="],
+    "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.3.0", "", { "peerDependencies": { "@fluxstack/config": ">=1.0.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-xjDh4yligYgX04tp7fOs9wkfWEWADyin7tYMIo0m4r8ZmPXRYy81p3UnGtWiIWUSAnIvEGu9nzidBfwu6A5tyw=="],
 
-    "@fluxstack/plugin-kit": ["@fluxstack/plugin-kit@0.4.0", "", {}, "sha512-p0SX/Ni+SwDdvxU7uAhpHZ2Yh2tJZiT82erjRhBrDfAccX5EufdhB8Igc4Bn+pJqm3v6WzvMwLM5utlteBRVcw=="],
+    "@fluxstack/plugin-kit": ["@fluxstack/plugin-kit@0.5.0", "", {}, "sha512-jWoGRtTZIlx2wsloNCBIK7nb0ylbd735YZQPagTHUEC5ndgIn0YwH1lXTKkgW0urZhd8445MocimlYYLSOSLOg=="],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 
