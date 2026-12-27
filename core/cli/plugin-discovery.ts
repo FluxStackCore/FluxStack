@@ -94,7 +94,7 @@ export class CliPluginDiscovery {
           }
         }
 
-        // ✅ Buscar em subdiretórios (plugins/nome-plugin/index.ts)
+        // Buscar em subdiretórios (plugins/nome-plugin/index.ts)
         if (entry.isDirectory()) {
           const pluginIndexPath = join(localPluginsDir, entry.name, 'index.ts')
 

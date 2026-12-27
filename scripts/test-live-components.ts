@@ -1,5 +1,5 @@
 #!/usr/bin/env tsx
-// 🧪 Live Components Test Runner Script
+// Live Components Test Runner Script
 
 import { spawn } from 'child_process'
 import { existsSync, mkdirSync } from 'fs'

@@ -1,4 +1,4 @@
-// 🔥 FluxStack Client Library - Main Entry Point
+// FluxStack Client Library - Main Entry Point
 // This is the primary interface for all FluxStack client functionality
 
 // Re-export everything from the main index

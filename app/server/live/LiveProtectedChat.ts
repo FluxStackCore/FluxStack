@@ -1,4 +1,4 @@
-// 🔒 LiveProtectedChat - Exemplo de Live Component com autenticação
+// LiveProtectedChat - Exemplo de Live Component com autenticação
 //
 // Demonstra como usar o sistema de auth em Live Components:
 // - static auth: define que o componente requer autenticação
@@ -32,12 +32,12 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
     isAdmin: false,
   }
 
-  // 🔒 Auth: componente requer autenticação
+  // Auth: componente requer autenticação
   static auth: LiveComponentAuth = {
     required: true,
   }
 
-  // 🔒 Auth por action: deleteMessage requer permissão 'chat.admin'
+  // Auth por action: deleteMessage requer permissão 'chat.admin'
   static actionAuth: LiveActionAuthMap = {
     deleteMessage: { permissions: ['chat.admin'] },
     clearMessages: { roles: ['admin'] },
@@ -66,7 +66,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
       room.on('presence:changed', ({ userCount }) => this.setState({ userCount }))
     }
 
-    // 🔒 Usar $auth para identificar o usuário
+    // Usar $auth para identificar o usuário
     const userId = this.$auth.session?.id || this.userId || 'anonymous'
     const isAdmin = this.$auth.hasRole('admin')
 

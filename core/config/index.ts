@@ -2,9 +2,9 @@
  * FluxStack Core Config
  * Re-exports configuration from @config for backward compatibility
  *
- * ✅ All configs now live in /config (modular and type-safe)
- * ✅ No more composer or schema - configs use defineConfig directly
- * ❌ DEPRECATED: Use @config directly instead of @core/config
+ * All configs now live in /config (modular and type-safe)
+ * No more composer or schema - configs use defineConfig directly
+ * DEPRECATED: Use @config directly instead of @core/config
  */
 
 import type { FluxStackConfig } from '@config'
@@ -19,7 +19,7 @@ const helpers = {
 }
 
 // ============================================================================
-// 📦 TYPE RE-EXPORTS (for backward compatibility)
+// TYPE RE-EXPORTS (for backward compatibility)
 // ============================================================================
 
 /**
@@ -48,7 +48,7 @@ export type LoggingConfig = import('@config').LoggerConfig
 export type PluginConfig = import('@config').PluginsConfig
 
 // ============================================================================
-// 🚀 CONFIG LOADING FUNCTIONS (for backward compatibility)
+// CONFIG LOADING FUNCTIONS (for backward compatibility)
 // ============================================================================
 
 /**

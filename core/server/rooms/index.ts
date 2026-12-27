@@ -1,4 +1,4 @@
-// 🔥 FluxStack Room System - Exports
+// FluxStack Room System - Exports
 
 export { Room, RoomSystem, createRoomSystem } from './RoomSystem'
 export type {

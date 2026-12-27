@@ -2,9 +2,9 @@
  * FluxStack Configuration - Main Entry Point
  * Re-exports the complete FluxStack configuration from system/
  *
- * ✨ 100% modular configuration using defineConfig
- * ✨ No composer needed - direct config composition
- * ✨ All configs are type-safe with automatic validation
+ * 100% modular configuration using defineConfig
+ * No composer needed - direct config composition
+ * All configs are type-safe with automatic validation
  *
  * To customize configuration, edit the individual config files:
  * - system/app.config.ts - Application metadata

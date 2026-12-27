@@ -1,4 +1,4 @@
-// 🔒 Exemplo: Como criar um LiveAuthProvider customizado (JWT)
+// Exemplo: Como criar um LiveAuthProvider customizado (JWT)
 //
 // Este arquivo mostra como criar um provider de autenticação para Live Components.
 // Copie e adapte para o seu caso de uso.

@@ -1,4 +1,4 @@
-// 🧪 DevAuthProvider - Provider de desenvolvimento para testes de auth
+// DevAuthProvider - Provider de desenvolvimento para testes de auth
 //
 // Aceita tokens simples para facilitar testes da demo de autenticação.
 // NÃO USAR EM PRODUÇÃO!

@@ -19,7 +19,7 @@ export class LiveLocalCounter extends LiveComponent<typeof LiveLocalCounter.defa
   declare count: number
   declare clicks: number
 
-  // 🔥 Agora usa this.count diretamente!
+  // Agora usa this.count diretamente!
   async increment() {
     this.count++
     this.clicks++

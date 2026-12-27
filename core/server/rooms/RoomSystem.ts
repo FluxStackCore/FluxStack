@@ -1,4 +1,4 @@
-// 🔥 FluxStack Room System - Pub/Sub tipado para comunicação entre componentes
+// FluxStack Room System - Pub/Sub tipado para comunicação entre componentes
 
 import { logger } from '@core/utils/logger'
 

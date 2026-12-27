@@ -1,4 +1,4 @@
-// 🔒 LiveAdminPanel - Exemplo completo de Live Component com autenticação
+// LiveAdminPanel - Exemplo completo de Live Component com autenticação
 //
 // Demonstra todos os cenários de auth:
 //  1. Componente público (sem auth)          → LiveCounter
@@ -58,7 +58,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   }
 
   // ─────────────────────────────────────────
-  // 🔒 Auth: requer autenticação + role admin
+  // Auth: requer autenticação + role admin
   // ─────────────────────────────────────────
   static auth: LiveComponentAuth = {
     required: true,
@@ -66,7 +66,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   }
 
   // ─────────────────────────────────────────
-  // 🔒 Auth por action: permissões granulares
+  // Auth por action: permissões granulares
   // ─────────────────────────────────────────
   static actionAuth: LiveActionAuthMap = {
     deleteUser: { permissions: ['users.delete'] },
@@ -133,7 +133,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   }
 
   /**
-   * 🔒 Deleta um usuário.
+   * Deleta um usuário.
    * Requer permissão 'users.delete' (via static actionAuth).
    * Se o usuário não tiver essa permissão, o framework bloqueia ANTES
    * de executar este método.
@@ -152,7 +152,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   }
 
   /**
-   * 🔒 Limpa o audit log.
+   * Limpa o audit log.
    * Requer role 'admin' (via static actionAuth).
    */
   async clearAudit() {

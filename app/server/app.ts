@@ -1,5 +1,5 @@
 /**
- * 🎯 Application Instance - Single Source of Truth
+ * Application Instance - Single Source of Truth
  *
  * This instance is used by:
  * - index.ts (full-stack & backend-only modes via FLUXSTACK_MODE env)

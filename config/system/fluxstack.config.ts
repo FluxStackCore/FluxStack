@@ -2,9 +2,9 @@
  * FluxStack Main Configuration
  * Composes all modular system configs into a single unified configuration
  *
- * ✨ 100% modular and type-safe using defineConfig
- * ✨ No composer needed - direct config composition
- * ✨ All configs use defineConfig for automatic validation and inference
+ * 100% modular and type-safe using defineConfig
+ * No composer needed - direct config composition
+ * All configs use defineConfig for automatic validation and inference
  */
 
 import { appConfig } from './app.config'

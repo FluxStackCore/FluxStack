@@ -77,11 +77,11 @@ export default defineConfig({
   },
 
   server: {
-    port: clientConfig.vite.port, // ✅ From config
-    host: clientConfig.vite.host, // ✅ From config
-    strictPort: clientConfig.vite.strictPort, // ✅ From config
-    open: clientConfig.vite.open, // ✅ From config
-    allowedHosts: clientConfig.vite.allowedHosts, // ✅ From config (VITE_ALLOWED_HOSTS)
+    port: clientConfig.vite.port,
+    host: clientConfig.vite.host,
+    strictPort: clientConfig.vite.strictPort,
+    open: clientConfig.vite.open,
+    allowedHosts: clientConfig.vite.allowedHosts, // VITE_ALLOWED_HOSTS
 
     // Allow Vite to serve files outside the client root (needed for monorepo aliases)
     fs: {
@@ -110,13 +110,13 @@ export default defineConfig({
   },
 
   build: {
-    target: clientConfig.build.target, // ✅ From config
-    outDir: resolve(rootDir, clientConfig.build.outDir ?? 'dist/client'), // ✅ From config
-    sourcemap: clientConfig.build.sourceMaps, // ✅ From config
-    minify: clientConfig.build.minify, // ✅ From config
-    assetsDir: clientConfig.build.assetsDir, // ✅ From config
-    cssCodeSplit: clientConfig.build.cssCodeSplit, // ✅ From config
-    chunkSizeWarningLimit: clientConfig.build.chunkSizeWarningLimit, // ✅ From config
-    emptyOutDir: clientConfig.build.emptyOutDir, // ✅ From config
+    target: clientConfig.build.target,
+    outDir: resolve(rootDir, clientConfig.build.outDir ?? 'dist/client'),
+    sourcemap: clientConfig.build.sourceMaps,
+    minify: clientConfig.build.minify,
+    assetsDir: clientConfig.build.assetsDir,
+    cssCodeSplit: clientConfig.build.cssCodeSplit,
+    chunkSizeWarningLimit: clientConfig.build.chunkSizeWarningLimit,
+    emptyOutDir: clientConfig.build.emptyOutDir,
   },
 })

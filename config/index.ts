@@ -1,5 +1,5 @@
 /**
- * ⚡ FluxStack Configuration Index
+ * FluxStack Configuration Index
  *
  * Centralized configuration using Laravel-style declarative schemas
  *
@@ -17,7 +17,7 @@
  * console.log(monitoringConfig.metrics.enabled)  // boolean
  * ```
  *
- * ✨ For type safety with optional features (database, auth, email, storage):
+ * For type safety with optional features (database, auth, email, storage):
  * Import types from this file instead of core:
  * ```ts
  * import type { DatabaseConfig, JWTConfig, EmailConfig, StorageConfig } from '@config'
@@ -25,7 +25,7 @@
  */
 
 // ============================================================================
-// 📦 CONFIG EXPORTS
+// CONFIG EXPORTS
 // ============================================================================
 
 // System configs (from config/system/)
@@ -49,7 +49,7 @@ export { fluxStackConfig, config as fluxConfig, type FluxStackConfig } from './f
 export { cryptoAuthConfig } from '@fluxstack/plugin-crypto-auth/config'
 
 // ============================================================================
-// 📝 TYPE EXPORTS
+// TYPE EXPORTS
 // ============================================================================
 
 // System config types
@@ -87,7 +87,7 @@ export type { SessionConfig } from './system/session.config'
 export type { CryptoAuthConfig } from '@fluxstack/plugin-crypto-auth/config'
 
 // ============================================================================
-// 🎯 UNIFIED CONFIG OBJECT
+// UNIFIED CONFIG OBJECT
 // ============================================================================
 
 import { appConfig } from './system/app.config'
