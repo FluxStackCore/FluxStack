@@ -1,14 +1,15 @@
 /**
- * Login dentro de uma Server Action, com os mesmos guards das rotas.
+ * Login dentro de uma Server Action, com as mesmas contas e regras das rotas `/api/auth`.
  *
  *   const user = await currentUser()
  *   if (!user) redirect('/entrar')
  */
 import { actionRequest } from '@core/plugins/built-in/rsc/action-context'
+import { attemptLogin, registerUser, type LoginResult } from './accounts'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
 
-/** A requisição da ação no formato que o auth usa (`attemptLogin`, `registerUser`). */
+/** A requisição da ação no formato que o auth usa (guards e `accounts.ts`). */
 export function actionContext(): RequestContext {
   const { cookies, headers, ip } = actionRequest()
   return {
@@ -30,9 +31,26 @@ export function actionContext(): RequestContext {
   }
 }
 
-/** Guard desta requisição: `attempt()`, `login()`, `logout()`, `user()`. */
-export function actionGuard(name?: string): Guard {
+/**
+ * Uma ação é chamada pela página, e o que o navegador manda de volta sozinho é o cookie.
+ * Por isso aqui vale o guard `session` mesmo num app cujo padrão é `token`
+ * (AUTH_DEFAULT_GUARD): com `token`, o login daria certo e ninguém ficaria logado.
+ */
+export const ACTION_GUARD = 'session'
+
+/** Guard desta requisição: `login()`, `logout()`, `user()`. */
+export function actionGuard(name = ACTION_GUARD): Guard {
   return getAuthManager().freshGuard(name, actionContext())
+}
+
+/** Entra com e-mail e senha, com limite de tentativas. */
+export function login(credentials: Parameters<typeof attemptLogin>[0]): Promise<LoginResult> {
+  return attemptLogin(credentials, actionContext(), ACTION_GUARD)
+}
+
+/** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
+export function register(data: Parameters<typeof registerUser>[0]): Promise<Authenticatable | null> {
+  return registerUser(data, actionContext(), ACTION_GUARD)
 }
 
 /** Quem está logado, ou null. Confira em TODA ação que exige login: ela é um endpoint público. */

@@ -4,6 +4,7 @@
 import FluxStackLogo from '@client/src/assets/fluxstack.svg'
 import { RscLink } from './RscLink'
 import { routes } from './routes'
+import { UserMenu } from './UserMenu'
 
 export function RscNav({ active }: { active: string }) {
   const navItems = routes.filter((r) => r.inNav)
@@ -31,7 +32,8 @@ export function RscNav({ active }: { active: string }) {
             )
           })}
         </nav>
-        <RscLink href="/swagger" external className="ml-auto text-sm text-gray-400 hover:text-white">
+        <UserMenu active={active} />
+        <RscLink href="/swagger" external className="text-sm text-gray-400 hover:text-white">
           API docs
         </RscLink>
       </div>

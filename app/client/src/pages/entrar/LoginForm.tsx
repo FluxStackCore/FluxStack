@@ -1,5 +1,6 @@
 'use client'
 import { useActionState } from 'react'
+import { useSessionUser } from '../../hooks/useSessionUser'
 import { signIn, signUp, type LoginState } from './actions'
 
 const NO_STATE: LoginState = {}
@@ -10,6 +11,8 @@ export function LoginForm() {
   const [login, enter, entering] = useActionState(signIn, NO_STATE)
   const [account, create, creating] = useActionState(signUp, NO_STATE)
   const pending = entering || creating
+  const user = useSessionUser()
+  if (user) return <p className="mt-6 text-gray-300">Você entrou como {user.name}.</p>
   return (
     <div className="mt-6 grid gap-8 sm:grid-cols-2">
       <form action={enter} className="space-y-3" aria-label="Entrar">

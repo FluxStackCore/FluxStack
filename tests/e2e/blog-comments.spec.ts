@@ -76,3 +76,15 @@ for (const javaScriptEnabled of [true, false]) {
     })
   })
 }
+
+test('o menu mostra quem entrou, e o HTML não', async ({ page, request }) => {
+  await signUp(page, 'Bia')
+  await expect(page.getByRole('link', { name: 'Olá, Bia' })).toBeVisible()
+  await page.reload()
+  await page.getByRole('link', { name: 'Olá, Bia' }).click()
+  await expect(page.getByText('Você entrou como Bia.')).toBeVisible()
+  expect(await (await request.get('/entrar')).text()).not.toContain('Bia')
+
+  await page.getByRole('button', { name: 'Sair da conta' }).click()
+  await expect(page.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible()
+})

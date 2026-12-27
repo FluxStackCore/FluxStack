@@ -6,13 +6,15 @@
  * - POST /api/auth/login    — Login (email + password)
  * - POST /api/auth/logout   — Logout (destroi sessão)
  * - GET  /api/auth/me       — Retorna usuário autenticado
+ * - GET  /api/auth/session  — Quem está logado neste navegador, ou null
  */
 
 import { Elysia, t } from 'elysia'
-import { auth, buildRequestContext } from '@server/auth'
+import { auth, buildRequestContext, getAuthManager } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
 import { attemptLogin, registerUser } from '@server/auth/accounts'
+import { ACTION_GUARD } from '@server/auth/action'
 
 // ===== Schemas TypeBox (para validação + Swagger) =====
 
@@ -176,6 +178,24 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Login',
         description: 'Authenticate with email and password. Returns user data and session cookie (or token).',
+      },
+    },
+  )
+
+  // ───── Sessão do navegador ─────
+  .get(
+    '/session',
+    async (ctx) => {
+      ctx.set.headers['Cache-Control'] = 'private, no-store'
+      const user = await getAuthManager().freshGuard(ACTION_GUARD, buildRequestContext(ctx)).user()
+      return { user: user ? { name: user.toJSON().name ?? 'Sem nome' } : null }
+    },
+    {
+      response: t.Object({ user: t.Nullable(t.Object({ name: t.String() })) }),
+      detail: {
+        summary: 'Browser Session',
+        description:
+          'Who is logged in with the session cookie, or null. Pages are cached and shared, so they ask here.',
       },
     },
   )

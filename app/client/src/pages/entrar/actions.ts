@@ -1,7 +1,6 @@
 'use server'
 import { parseInput, t } from '@server/action'
-import { attemptLogin, registerUser } from '@server/auth/accounts'
-import { actionContext, actionGuard } from '@server/auth/action'
+import { actionGuard, login, register } from '@server/auth/action'
 import { redirect } from '../../framework/control-flow'
 
 export interface LoginState {
@@ -23,21 +22,21 @@ const firstOf = (errors: Record<string, string>) => Object.values(errors)[0] ?? 
 export async function signIn(_state: LoginState, form: FormData): Promise<LoginState> {
   const input = parseInput(Login, form)
   if (!input.ok) return { error: firstOf(input.errors) }
-  const login = await attemptLogin(input.data, actionContext())
-  if (login.ok) redirect('/blog')
+  const result = await login(input.data)
+  if (result.ok) redirect('/blog')
   return {
     email: input.data.email,
     error:
-      login.retryAfter === undefined
+      result.retryAfter === undefined
         ? 'E-mail ou senha incorretos.'
-        : `Muitas tentativas. Tente de novo em ${login.retryAfter} segundos.`,
+        : `Muitas tentativas. Tente de novo em ${result.retryAfter} segundos.`,
   }
 }
 
 export async function signUp(_state: LoginState, form: FormData): Promise<LoginState> {
   const input = parseInput(NewAccount, form)
   if (!input.ok) return { error: firstOf(input.errors) }
-  const user = await registerUser(input.data, actionContext())
+  const user = await register(input.data)
   if (!user) return { error: 'Este e-mail já está em uso.', email: input.data.email }
   redirect('/blog')
 }

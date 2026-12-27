@@ -75,8 +75,9 @@ cookies.set('tema', 'escuro', { maxAge: 31536000 }) // httpOnly, sameSite=lax e 
 Só funciona **dentro** da ação. No render e em `cached()` ela lança, porque a página é igual para todos e fica
 em cache. Leia o que precisar na ação e passe como argumento.
 
-Login: `currentUser()` e `actionGuard()` em `@server/auth/action`; `attemptLogin` e `registerUser` em
-`@server/auth/accounts`, com o mesmo limite de tentativas das rotas `/api/auth`.
+Login: `login()`, `register()`, `currentUser()` e `actionGuard()` em `@server/auth/action`, com as mesmas contas e o mesmo
+limite de tentativas das rotas `/api/auth`. Usam sempre o guard `session` (cookie), mesmo com `AUTH_DEFAULT_GUARD=token`.
+Para mostrar na tela quem entrou, use `useSessionUser()`: a página é igual para todos e não pode trazer o nome no HTML.
 
 ## Atualizar a tela
 

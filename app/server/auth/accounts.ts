@@ -15,6 +15,7 @@ export type LoginResult =
 export async function attemptLogin(
   { email, password }: { email: string; password: string },
   context: RequestContext,
+  guardName?: string,
 ): Promise<LoginResult> {
   const { maxAttempts, decaySeconds } = authConfig.rateLimit
   const rateLimiter = getRateLimiter()
@@ -23,7 +24,7 @@ export async function attemptLogin(
     return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
   }
 
-  const guard = getAuthManager().freshGuard(undefined, context)
+  const guard = getAuthManager().freshGuard(guardName, context)
   const user = await guard.attempt({ email, password })
   if (!user) {
     await rateLimiter.hit(throttleKey, decaySeconds)
@@ -37,6 +38,7 @@ export async function attemptLogin(
 export async function registerUser(
   data: { name: string; email: string; password: string },
   context: RequestContext,
+  guardName?: string,
 ): Promise<Authenticatable | null> {
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()
@@ -45,6 +47,6 @@ export async function registerUser(
 
   if (await provider.retrieveByCredentials({ email: data.email })) return null
   const user = await provider.createUser(data)
-  await authManager.freshGuard(undefined, context).login(user)
+  await authManager.freshGuard(guardName, context).login(user)
   return user
 }
