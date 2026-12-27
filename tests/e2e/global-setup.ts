@@ -20,6 +20,10 @@ export default async function globalSetup(config: FullConfig) {
         const fixtures = (await context.request.get('/lento')).ok() // servidor `rsc`: outras páginas
         for (const path of fixtures ? ['/', '/artigos/a', '/artigos/erro', '/tardio/ok'] : PAGES) {
           await page.goto(path)
+          // Criado pelo entry.browser logo depois de hidratar.
+          await page.locator('[data-ws-keepalive]')
+            .waitFor({ state: 'attached', timeout: 120_000 })
+            .catch(() => { /* idem abaixo */ })
           // O placeholder do LivePage some quando o cliente hidratou e montou o Live.
           await page
             .getByText('Conectando ao Live')

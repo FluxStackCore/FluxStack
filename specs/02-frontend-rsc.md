@@ -75,7 +75,20 @@ O token CSRF é gerado **no SSR**, embutido como `<meta name="csrf-token">` no `
 e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token — sem o
 `fetch('/api/__csrf')` extra. Padrão Rails/Laravel/Livewire.
 
-### 1.7 Eden Treaty + plugin client-hooks — `lib/eden-api.ts`, `lib/plugin-hooks.ts`
+### 1.7 Envio aos poucos e cache — `core/plugins/built-in/rsc/{serve,broadcast,revalidate}.ts`
+
+- **Sem cópia guardada:** `producePage` lê o render num `PageBroadcast`. Cada visitante recebe os pedaços conforme
+  saem, inclusive quem chega no meio; a página inteira vai para o cache no fim. Um render por chave.
+- Se o render termina em até 10 ms, a página sai inteira, com ETag e `public`. Em envio sai `private, no-store`,
+  porque ainda não se sabe se vai dar certo.
+- **Desconexão:** o render continua até o fim; só aquele visitante sai da lista.
+- **Falha:** o handler avisa pelo segundo argumento (`hooks.onError`), inclusive erros que viraram tela de erro com
+  status 200. A página não é guardada. Se o próprio stream cair, quem já recebia tem a conexão cortada (não dá para
+  desfazer o que foi enviado) e o próximo visitante ganha um render novo.
+- **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`
+  espera o render novo, que é o que fica guardado.
+
+### 1.8 Eden Treaty + plugin client-hooks — `lib/eden-api.ts`, `lib/plugin-hooks.ts`
 
 `eden-api.ts:34-78` cria o client tipado e executa hooks `onEdenInit`. O endpoint
 `/api/__plugins/client-hooks` devolve **strings de JS** registradas por plugins do

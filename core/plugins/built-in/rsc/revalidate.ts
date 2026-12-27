@@ -138,6 +138,12 @@ export class PageCacheRegistry {
     }
   }
 
+  /** O render em andamento de `key` já ficou velho? (vale para as tags informadas) */
+  isInvalidated(key: string, tags: string[]): boolean {
+    const flight = this.flights.get(key)
+    return flight !== undefined && (flight.path || tags.some((tag) => flight.tags.has(tag)))
+  }
+
   /** Descarta as páginas ligadas à tag e agenda a remontagem. */
   async invalidateTag(tag: string): Promise<void> {
     const store = this.getStore?.()

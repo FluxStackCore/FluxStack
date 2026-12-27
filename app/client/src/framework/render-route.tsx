@@ -35,6 +35,13 @@ function publicError(error: unknown) {
   return { message: detail || 'Não foi possível montar esta página.', digest: errorDigest(error) }
 }
 
+/** Texto para o log. No build, o `stack` pode vir sem a mensagem (ou vazio). */
+function describe(error: unknown): string {
+  if (!(error instanceof Error)) return String(error)
+  const { stack = '' } = error
+  return stack.includes(error.message) ? stack : `${String(error)}\n${stack}`
+}
+
 /** Uma tentativa. Rejeita se a parte da página fora de <Suspense> falhar. */
 async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOptions): Promise<ReadableStream<Uint8Array>> {
   const abort = new AbortController()
@@ -46,7 +53,7 @@ async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOpti
     const known = errorDigest(error)
     if (known) return known
     const code = crypto.randomUUID().slice(0, 8)
-    console.error(`[RSC] erro ${code} em ${page.pathname}: ${error instanceof Error ? error.stack : String(error)}`)
+    console.error(`[RSC] erro ${code} em ${page.pathname}: ${describe(error)}`)
     return code
   }
 

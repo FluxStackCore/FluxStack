@@ -21,6 +21,10 @@
  *
  * 5. Status ≠ 200 (ex.: 404 de rota inexistente) não é cacheado e o status é
  *    preservado.
+ *
+ * 6. Sem cópia guardada, a página sai aos poucos, conforme o render avança, e é
+ *    guardada no fim (ver ./broadcast.ts). Enquanto não terminou não se sabe se vai
+ *    dar certo: a resposta sai `private, no-store`, e render com erro não é guardado.
  */
 import {
   normalizeCacheKey,
@@ -31,10 +35,16 @@ import {
   type CachedPage,
   type RscCacheStore,
 } from './cache'
+import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { buildCsrfCookie, generateCsrfToken, hasCsrfCookie } from '@core/utils/csrf'
 
-export type RscHandler = (request: Request) => Promise<Response>
+export interface RscHandlerHooks {
+  /** Algo falhou no render, mesmo que a página mostre uma tela de erro com status 200. */
+  onError?: () => void
+}
+
+export type RscHandler = (request: Request, hooks?: RscHandlerHooks) => Promise<Response>
 
 export interface ServePageOptions {
   store: RscCacheStore
@@ -60,6 +70,18 @@ export interface ServePageOptions {
 export const PAGE_VARY = 'Cookie, Authorization'
 const NO_STORE = 'private, no-store'
 
+/** Páginas sem parte lenta terminam nesse tempo e saem inteiras, com ETag e cacheáveis no CDN. */
+const WHOLE_PAGE_WAIT_MS = 10
+
+/** Renders em envio de cada registro. */
+const boards = new WeakMap<PageCacheRegistry, BroadcastBoard>()
+
+function boardOf(registry: PageCacheRegistry): BroadcastBoard {
+  const board = boards.get(registry) ?? new BroadcastBoard()
+  boards.set(registry, board)
+  return board
+}
+
 function appendVary(headers: Headers): void {
   const current = headers.get('vary')
   if (!current) {
@@ -77,8 +99,24 @@ export function toPrivateResponse(response: Response): Response {
   headers.delete('x-rsc-cache')
   headers.delete('x-rsc-cache-tags')
   headers.set('Cache-Control', NO_STORE)
+  headers.set('X-Accel-Buffering', 'no') // nginx na frente não deve juntar os pedaços
   appendVary(headers)
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
+}
+
+/** Cookie CSRF para quem ainda não tem. Só no documento HTML; `.rsc` é navegação de
+ *  quem já carregou um. */
+function newCsrfCookie(request: Request, isRscNav: boolean): string | null {
+  if (isRscNav || hasCsrfCookie(request.headers.get('cookie'))) return null
+  return buildCsrfCookie(generateCsrfToken(), new URL(request.url).protocol === 'https:')
+}
+
+/** Página ainda em render: cada pedaço sai assim que fica pronto. */
+function serveBroadcast(request: Request, broadcast: PageBroadcast, isRscNav: boolean): Response {
+  const cookie = newCsrfCookie(request, isRscNav)
+  return toPrivateResponse(new Response(broadcast.stream(), {
+    headers: { 'Content-Type': broadcast.contentType, ...(cookie ? { 'Set-Cookie': cookie } : {}) },
+  }))
 }
 
 /** Serve uma página a partir do valor cacheado (user-agnostic). */
@@ -94,13 +132,11 @@ export function serveCachedPage(
     Vary: PAGE_VARY,
   })
 
-  // O visitante precisa do cookie CSRF? (só no documento HTML; .rsc é navegação
-  // de quem já carregou o documento.) Se sim: private + Set-Cookie, nunca public.
-  const needsCsrf = !isRscNav && !hasCsrfCookie(request.headers.get('cookie'))
-  if (needsCsrf) {
+  // Com Set-Cookie: private, nunca public.
+  const cookie = newCsrfCookie(request, isRscNav)
+  if (cookie) {
     headers.set('Cache-Control', NO_STORE)
-    const secure = new URL(request.url).protocol === 'https:'
-    headers.set('Set-Cookie', buildCsrfCookie(generateCsrfToken(), secure))
+    headers.set('Set-Cookie', cookie)
     return new Response(entry.html, { status: 200, headers })
   }
 
@@ -116,14 +152,14 @@ export function serveCachedPage(
 }
 
 /** Chama o handler, com novas tentativas (dev: cold-start). Lança se todas falharem. */
-async function callHandler(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
+async function callHandler(request: Request, handler: RscHandler, opts: ServePageOptions, hooks?: RscHandlerHooks): Promise<Response> {
   const attempts = Math.max(1, opts.attempts ?? 1)
   let response: Response | null = null
   for (let i = 0; i < attempts; i++) {
     try {
       const headers = new Headers(request.headers)
       for (const [k, v] of Object.entries(opts.handlerHeaders ?? {})) headers.set(k, v)
-      response = await handler(new Request(request.url, { method: request.method, headers }))
+      response = await handler(new Request(request.url, { method: request.method, headers }), hooks)
       break
     } catch (e) {
       if (i === attempts - 1) throw e
@@ -133,32 +169,75 @@ async function callHandler(request: Request, handler: RscHandler, opts: ServePag
   return response
 }
 
-/** Monta uma página pública e guarda no cache (visita sem cópia ou remontagem). */
-export function producePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<CachedPage | Response> {
+/** O cache guarda texto; payload com bytes binários (null) não é guardado. */
+function decodeText(bytes: Uint8Array): string | null {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Monta uma página pública e guarda no cache (visita sem cópia ou remontagem).
+ * Resolve com ela completa; para receber antes, ver `openPage`. `alreadyServed`: o
+ * visitante já está recebendo o render de outro e não precisa de um próprio.
+ */
+export function producePage(
+  request: Request, handler: RscHandler, opts: ServePageOptions, alreadyServed = () => false,
+): Promise<CachedPage | Response> {
   const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
+  const registry = opts.registry ?? new PageCacheRegistry()
+
+  let started = false
 
   const render = async (): Promise<Produced> => {
-    const response = await callHandler(request, handler, opts)
+    if (!started && alreadyServed()) return { response: new Response(null) }
+    started = true
+    let failed = false
+    const response = await callHandler(request, handler, opts, { onError: () => { failed = true } })
     const { off, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
     // Página optou por 'off' ou status ≠ 200 (404, 500, redirect...) → resposta
     // dinâmica, status preservado, nada gravado.
-    if (off || response.status !== 200) return { response: toPrivateResponse(response) }
+    if (off || response.status !== 200 || !response.body) return { response: toPrivateResponse(response) }
 
-    // Materializa o HTML (user-agnostic). O Set-Cookie do handler é descartado:
-    // serveCachedPage decide se (e como) setar o cookie.
+    // O Set-Cookie do handler é descartado: quem serve decide se (e como) setar o cookie.
     const tags = parseCacheTags(response.headers.get('x-rsc-cache-tags'))
     const contentType = response.headers.get('content-type') ||
       (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
-    const page: CachedPage = { ...makeCachedPage(await response.text(), contentType), tags, ttl: pageTtl }
+    const broadcast = new PageBroadcast(response.body, contentType, tags)
+    boardOf(registry).publish(key, broadcast)
+
+    const bytes = await broadcast.done
+    const text = failed ? null : decodeText(bytes)
+    // Só quem pediu recebe a página com erro; quem esperava junto tenta um render próprio.
+    if (text === null) return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
+    const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl }
     return {
       page,
       // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.
       ttl: pageTtl ?? (tags.length > 0 ? 0 : opts.ttl),
-      store: Buffer.byteLength(page.html, 'utf8') <= opts.maxEntryBytes,
+      store: bytes.byteLength <= opts.maxEntryBytes,
     }
   }
 
-  return (opts.registry ?? new PageCacheRegistry()).produce(opts.store, key, render)
+  return registry.produce(opts.store, key, render)
+}
+
+/** Página sem cópia guardada: completa se terminar logo, senão em envio. */
+async function openPage(
+  request: Request, key: string, handler: RscHandler, opts: ServePageOptions & { registry: PageCacheRegistry },
+): Promise<CachedPage | Response | PageBroadcast> {
+  let served = false
+  const whole = producePage(request, handler, opts, () => served)
+  whole.catch(() => {}) // pode falhar depois que o visitante já está recebendo o envio
+  const accepts = ({ tags }: PageBroadcast) => !opts.registry.isInvalidated(key, tags)
+  const first = await boardOf(opts.registry).next(key, accepts, whole)
+  if (!(first instanceof PageBroadcast)) return first
+
+  const slow = new Promise<true>((resolve) => { setTimeout(() => resolve(true), WHOLE_PAGE_WAIT_MS) })
+  served = (await Promise.race([first.done, slow])) === true
+  return served ? first : whole
 }
 
 /**
@@ -173,7 +252,8 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
 
   const registry = opts.registry ?? new PageCacheRegistry()
   const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
-  const page = (await registry.read(opts.store, key)) ?? (await producePage(request, handler, { ...opts, registry }))
+  const page = (await registry.read(opts.store, key)) ?? (await openPage(request, key, handler, { ...opts, registry }))
   if (page instanceof Response) return page
+  if (page instanceof PageBroadcast) return serveBroadcast(request, page, isRscNav)
   return serveCachedPage(request, page, isRscNav, { ...opts, ttl: page.ttl ?? opts.ttl })
 }

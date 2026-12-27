@@ -76,6 +76,19 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
 - **Status HTTP:** 404, 500 e 307 saem corretos quando acontecem antes do envio. Com `_loading.tsx` (ou dentro
   de um `<Suspense>`), o envio começa antes: o status fica 200 e o navegador mostra a tela ou segue o redirect.
 
+## Envio aos poucos
+
+O que está pronto sai na hora; a parte lenta chega depois, na mesma resposta. Basta separá-la num
+`<Suspense>` (ou usar `_loading.tsx` para a página inteira):
+
+```tsx
+<h1>Painel</h1>
+<Suspense fallback={<p>Carregando vendas…</p>}><Vendas /></Suspense>
+```
+
+Vale também na primeira visita de uma página cacheável, que é enviada e guardada ao mesmo tempo. Página cujo
+render teve erro não é guardada. Com proxy na frente, desligue o buffer dele (o nginx já é avisado por header).
+
 ## Navegação
 
 `RscLink` busca `<caminho>.rsc` e troca só o conteúdo. Cuida de query, hash, voltar/avançar e rolagem.
