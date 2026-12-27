@@ -24,6 +24,10 @@ function getPackageVersion(): string {
   return packageJson.version
 }
 
+function getPackageName(): unknown {
+  return (JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf-8')) as PackageJson).name
+}
+
 /**
  * Update version.ts with the version from package.json
  */
@@ -47,6 +51,8 @@ export const FLUXSTACK_VERSION = '${version}'
  */
 function syncVersion(silent = false): void {
   try {
+    // Num projeto criado, o package.json tem a versão do app, não a do framework.
+    if (getPackageName() !== 'create-fluxstack') return
     const packageVersion = getPackageVersion()
     updateVersionFile(packageVersion, silent)
     if (!silent) {

@@ -14,7 +14,8 @@ import type { FluxStackConfig } from '../config'
 import { pluginsConfig } from '@config'
 import { RESULT_MARK } from './prerender'
 import type { BuildResult, BundleResult } from '../types/build'
-import { Bundler } from './bundler'
+import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
+import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
@@ -199,8 +200,8 @@ WORKDIR /app
 # Copy package.json first for better caching
 COPY package.json ./
 
-# Install dependencies
-RUN bun install --frozen-lockfile
+# Only what the built server imports, at the exact versions used in the build
+RUN bun install --production
 
 # Copy built application
 COPY . .
@@ -336,28 +337,19 @@ LOG_LEVEL=info
       buildLogger.success('Default environment file created')
     }
 
-    // Copy package.json for Docker build
-    const packageJsonPath = join(process.cwd(), 'package.json')
-    const distPackageJsonPath = join(distDir, 'package.json')
-
-    buildLogger.step('Copying package.json...')
-
-    if (existsSync(packageJsonPath)) {
-      copyFileSync(packageJsonPath, distPackageJsonPath)
-      buildLogger.success('Package.json copied successfully')
-    } else {
-      buildLogger.warn('package.json not found, creating minimal version...')
-      const minimalPackageJson = {
-        name: 'fluxstack-app',
-        version: '1.0.0',
-        type: 'module',
-        scripts: {
-          start: 'bun run index.js',
-        },
-        dependencies: {},
-      }
-      writeFileSync(distPackageJsonPath, JSON.stringify(minimalPackageJson, null, 2))
-    }
+    // Só o que o servidor pronto usa: o resto do node_modules já cumpriu o papel no build.
+    const { name = 'fluxstack-app', version = '1.0.0' } = existsSync('package.json')
+      ? (JSON.parse(readFileSync('package.json', 'utf-8')) as { name?: string; version?: string })
+      : {}
+    const dependencies = runtimeDependencies(
+      [distDir, join(CLIENT_DIST, 'rsc'), join(CLIENT_DIST, 'ssr')],
+      BUILD_ONLY_PACKAGES,
+    )
+    writeFileSync(
+      join(distDir, 'package.json'),
+      `${JSON.stringify({ name, version, private: true, type: 'module', dependencies }, null, 2)}\n`,
+    )
+    buildLogger.success(`package.json: ${Object.keys(dependencies).length} runtime dependencies`)
 
     buildLogger.success('Docker configuration completed')
   }

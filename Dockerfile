@@ -2,20 +2,7 @@
 # Multi-stage build for optimized production image
 
 # =====================================
-# Stage 1: Dependencies
-# =====================================
-FROM oven/bun:1.4-alpine AS deps
-
-WORKDIR /app
-
-# Copy package files
-COPY package.json bun.lock ./
-
-# Install production dependencies only
-RUN bun install --production --frozen-lockfile
-
-# =====================================
-# Stage 2: Builder
+# Stage 1: Builder
 # =====================================
 FROM oven/bun:1.4-alpine AS builder
 
@@ -31,8 +18,11 @@ COPY . .
 # Build the application
 RUN bun run build && mkdir -p public
 
+# Só as bibliotecas que o servidor pronto importa (o build escreve a lista em dist/package.json)
+RUN mkdir /runtime && cp dist/package.json /runtime/ && cd /runtime && bun install --production
+
 # =====================================
-# Stage 3: Production Runner
+# Stage 2: Production Runner
 # =====================================
 FROM oven/bun:1.4-alpine AS runner
 
@@ -49,8 +39,8 @@ RUN addgroup -g 1001 -S fluxstack && \
     adduser -S fluxstack -u 1001 && \
     mkdir uploads logs && chown fluxstack:fluxstack /app uploads logs
 
-# Copy production dependencies from deps stage
-COPY --from=deps --chown=fluxstack:fluxstack /app/node_modules ./node_modules
+# Runtime dependencies
+COPY --from=builder --chown=fluxstack:fluxstack /runtime/node_modules ./node_modules
 
 # Copy built application from builder stage
 COPY --from=builder --chown=fluxstack:fluxstack /app/dist ./dist

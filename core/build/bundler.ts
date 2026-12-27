@@ -5,6 +5,17 @@ import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 
+/** Ferramentas de build: fora do pacote do servidor e desnecessárias em produção. */
+export const BUILD_ONLY_PACKAGES = [
+  '@tailwindcss/vite',
+  'tailwindcss',
+  'lightningcss',
+  'vite',
+  '@vitejs/plugin-react',
+  'rollup',
+  'vite-plugin-checker',
+]
+
 export interface BundlerConfig {
   target: 'bun' | 'node' | 'docker'
   outDir: string
@@ -278,17 +289,7 @@ export class Bundler {
    * Get list of external dependencies that should not be bundled
    */
   private getExternalDependencies(options: BundleOptions = {}): string[] {
-    return [
-      '@tailwindcss/vite',
-      'tailwindcss',
-      'lightningcss',
-      'vite',
-      '@vitejs/plugin-react',
-      'rollup',
-      'vite-plugin-checker',
-      ...(this.config.external || []),
-      ...(options.external || []),
-    ]
+    return [...BUILD_ONLY_PACKAGES, ...(this.config.external || []), ...(options.external || [])]
   }
 
   /**

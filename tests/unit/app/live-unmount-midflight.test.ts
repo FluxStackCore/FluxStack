@@ -88,8 +88,7 @@ it('na re-hidratação (F5 ou volta da conexão)', async () => {
   view.rerender(tree(true))
   await until(() => members() === 1, 'voltar')
   view.rerender(tree(false))
-  await sleep(80)
-  expect([mounted(), members()]).toEqual([0, 0])
+  await until(() => mounted() === 0 && members() === 0, 'sair de novo')
 })
 
 // Navegar com um provider por página, ou o Fast Refresh remontar o App: a conexão
