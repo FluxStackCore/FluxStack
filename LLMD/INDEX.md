@@ -48,6 +48,7 @@
 - [External Plugins](resources/plugins-external.md) - Plugin development
 - [Routing (file-based RSC)](reference/routing.md) - Frontend routing setup
 - [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
+- [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
 ## Patterns & Rules
 

@@ -100,6 +100,10 @@ Use `prefetch={false}` quando só abrir a página já tem efeito (ex.: `/sair`) 
 
 Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
 
+## Formulários
+
+Use Server Actions: [`../resources/server-actions.md`](../resources/server-actions.md).
+
 ## Páginas com Live Components
 
 Envolva com `LivePage` (conexão Live + `ParamsProvider` + isolamento de erro). O HTML já

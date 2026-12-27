@@ -442,6 +442,7 @@ bun run make:component # scaffold de Live Component
 |---|---|
 | Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
+| Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
@@ -452,6 +453,26 @@ bun run make:component # scaffold de Live Component
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
 
 \`App.tsx\`/\`main.tsx\` (React Router) só valem no modo SPA; com RSC ligado as rotas vêm de \`pages/\`.
+
+## Server Actions
+\`\`\`ts
+'use server'
+import { parseInput, t } from '@server/action'      // também: actionRequest() (cookies, IP)
+import { currentUser } from '@server/auth/action'
+import { revalidateTag } from '@server/cache'
+
+export async function rename(_state: { error?: string }, form: FormData) {
+  if (!(await currentUser())) return { error: 'Entre na sua conta.' }
+  const input = parseInput(t.Object({ name: t.String({ minLength: 1, error: 'Informe o nome.' }) }), form)
+  if (!input.ok) return { error: input.errors.name ?? 'Dados inválidos.' }
+  // ...grava input.data.name...
+  await revalidateTag('profile')                    // a tela já volta atualizada
+  return {}
+}
+// client: const [state, action] = useActionState(rename, {}); <form action={action}>
+\`\`\`
+- **Toda ação é um endpoint público**: login, permissão e validação ficam DENTRO dela.
+- Um arquivo \`'use server'\` publica tudo que exporta. \`.bind()\` e campos escondidos vão legíveis no HTML.
 
 ## Live Components
 \`\`\`ts

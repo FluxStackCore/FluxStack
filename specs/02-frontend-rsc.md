@@ -142,6 +142,31 @@ importa o bundle RSC, pede os endereços (`prerenderPaths` do entry, a partir de
 - **Hash dos plugin client-hooks:** no build os plugins não estão registrados; grava-se um marcador do
   mesmo tamanho, trocado pelo hash real ao servir.
 
+### 1.11 Server Actions — `core/plugins/built-in/rsc/action-*.ts`, `framework/{run-action,call-action}`
+
+Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
+
+1. `rscPlugin.onRequest` reconhece a ação (`claimsAction`) e, no formulário sem JavaScript, marca `originVerified`:
+   só o erro de CSRF do plugin é dispensado, porque o token não pode ir no HTML compartilhado. A troca é a
+   conferência de `Origin` com `Host`, obrigatória para os dois tipos de envio.
+2. `serveAction` (`action-gate.ts`): origem (403), formato (415), tamanho contado enquanto chega (413). Toda saída
+   passa por `toPrivateResponse` (`no-store`).
+3. `handleAction` (`run-action.tsx`, no entry RSC): decodifica, executa e renderiza a página com `renderRoute`.
+
+| Envio | Pedido | Resposta |
+|---|---|---|
+| JavaScript | `POST /pagina.rsc`, id em `x-rsc-action`, corpo do `encodeReply` | flight `{ root, action }`; com `redirect()`, a página de destino e `x-rsc-location` |
+| Formulário | `POST /pagina`, campos `$ACTION_*` | HTML com `formState`; com `redirect()`, 303 |
+
+- **Contexto:** `actionRequest()` usa um `AsyncLocalStorage` que só existe durante a função. O render seguinte e o que
+  o cache calcula (`outsideAction` em `revalidate.ts`) rodam fora dele.
+- **Ordem no navegador:** `router.act()` tem fila de uma ação por vez. `visits` detecta navegação feita durante a ação: a
+  página recebida é ignorada e a atual, buscada de novo. Durante uma ação a navegação sai da transição do React, que a
+  prenderia até a ação terminar.
+- **Cópias velhas:** a ação esvazia `prefetch.ts`, e os pedidos seguintes usam `cache: 'no-cache'`.
+- **Chave:** `action-key.ts`. O manifesto das páginas do build guarda um resumo dela; se mudar, elas não são usadas.
+- **Auth:** as instâncias ficam em `processSingleton('auth')`, porque o entry RSC tem cópia própria dos módulos.
+
 ---
 
 ## 2. Pontos de falha (confirmados)
@@ -228,7 +253,7 @@ a página normalmente.
 
 ## 5. Testes
 
-Unidade: `tests/unit/app/framework/`. E2E: `tests/e2e/rsc/`, no servidor `rsc` do Playwright, que é o app real com
+Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle` faz um build e procura código de servidor no pacote do navegador). E2E: `tests/e2e/rsc/`, no servidor `rsc` do Playwright, que é o app real com
 `FLUXSTACK_PAGES_DIR=tests/fixtures/pages` (troca a pasta de páginas em dev e no build; precisa se chamar `pages`; ver `core/build/vite-plugins.ts`).
 
 ---
@@ -236,5 +261,5 @@ Unidade: `tests/unit/app/framework/`. E2E: `tests/e2e/rsc/`, no servidor `rsc` d
 ## 6. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
-`framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,csrf}.ts` · `framework/{render-route,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
+`framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,csrf,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (legado).

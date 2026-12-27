@@ -658,6 +658,8 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
 
   Data can be cached with the same tags: `export const getPost = cached(fn, { key: 'post', tags: (slug) => [`post:${slug}`] })` (from `@server/cache`). Pages that read it are invalidated with it. See `LLMD/resources/page-cache.md`.
 
+  Forms and mutations can use Server Actions (`'use server'` functions, with or without JavaScript); the page comes back updated in the same response. See `LLMD/resources/server-actions.md`.
+
   Requests with `Authorization` or a session cookie always bypass the shared cache (`private, no-store`); responses are sent with `Vary: Cookie, Authorization`. Storage is pluggable: `setRscCacheDriver(driver)` in `app/server/index.ts`.
 - **Pages rendered at build time** — `bun run build` renders every fixed-path page, plus dynamic ones that export `staticParams`. A page that fails breaks the build; opt out with `export const prerender = false` or `RSC_PRERENDER=false`.
 - **Interactive / Live pages** — server components ship 0 JS. For client interactivity mark the component `'use client'`; wrap pages that use Live Components in `<LivePage>`: the HTML ships with the component's initial state, then it connects. `<LivePage ssr={false}>` or `<ClientOnly>` for browser-only widgets.

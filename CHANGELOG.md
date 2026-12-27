@@ -5,6 +5,9 @@ All notable changes to FluxStack will be documented in this file.
 ## [Unreleased]
 
 ### Adicionado
+- Server Actions: funções `'use server'` chamáveis da tela e em `<form action>`, com e sem JavaScript. A página volta
+  atualizada na mesma resposta. Entrada validada com `parseInput`, requisição e cookies em `actionRequest()`, login com
+  `currentUser()`. Guia: `LLMD/resources/server-actions.md`. Exemplos: comentários do blog e `/entrar`.
 - Live Components no HTML inicial: `<LivePage>` renderiza `defaultState` + `initialState` no servidor.
   `<LivePage ssr={false}>` mantém o placeholder. Um demo que quebra no servidor não derruba a página.
 - Texto digitado antes de o JavaScript carregar é mantido e chega ao componente.
