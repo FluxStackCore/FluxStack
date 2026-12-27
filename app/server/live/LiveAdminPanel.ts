@@ -42,6 +42,8 @@ interface AdminPanelState {
 export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   static componentName = 'LiveAdminPanel'
   static publicActions = ['getAuthInfo', 'init', 'listUsers', 'addUser', 'deleteUser', 'clearAudit'] as const
+  // Usuários e auditoria só mudam pelas actions, que conferem as permissões.
+  static updatableFields = []
 
   static defaultState: AdminPanelState = {
     users: [

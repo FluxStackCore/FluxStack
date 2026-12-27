@@ -66,4 +66,13 @@ describe('auth middleware usa resolveClientIP', () => {
       else process.env.TRUST_PROXY = prev
     }
   })
+
+  it('ignora o que não é IP e aceita IPv6 e porta', () => {
+    const ip = (value: string) =>
+      resolveClientIP(req({ 'x-forwarded-for': value }), { trustProxy: true, socketAddress: '10.0.0.9' })
+    expect(ip('6.6.6.6:4321, 10.0.0.1')).toBe('6.6.6.6')
+    expect(ip('[2001:db8::1]:443')).toBe('2001:db8::1')
+    expect(ip('2001:db8::1')).toBe('2001:db8::1')
+    for (const bad of ['unknown', 'x [ERROR] linha falsa', '999.1.1.1']) expect(ip(bad), bad).toBe('10.0.0.9')
+  })
 })

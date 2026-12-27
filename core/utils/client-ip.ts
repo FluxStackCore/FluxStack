@@ -8,6 +8,7 @@
  * - `TRUST_PROXY=true` (alias legado: `APP_TRUST_PROXY`) → usa os headers.
  * - Caso contrário (default) → usa o IP do socket (`server.requestIP()` no Bun).
  */
+import { isIP } from 'net'
 
 export interface ClientIPOptions {
   /** Confiar em headers de proxy (XFF etc.). */
@@ -24,17 +25,23 @@ export function isTrustProxyEnabled(env: Record<string, string | undefined> = pr
   return raw !== undefined && TRUE_VALUES.has(raw.trim().toLowerCase())
 }
 
+/** Só o que é mesmo um IP: o texto do header iria cru para o log e para as chaves de limite. */
+function ipFrom(header: string | null): string | undefined {
+  const value =
+    header
+      ?.split(',')[0]
+      ?.trim()
+      .replace(/^\[(.+)\](:\d+)?$/, '$1') ?? ''
+  const address = /^\d+(\.\d+){3}:\d+$/.test(value) ? value.slice(0, value.indexOf(':')) : value
+  return isIP(address) ? address : undefined
+}
+
 export function resolveClientIP(request: Request, opts: ClientIPOptions): string {
   if (opts.trustProxy) {
-    const xff = request.headers.get('x-forwarded-for')
-    if (xff) {
-      const first = xff.split(',')[0]?.trim()
-      if (first) return first
+    for (const name of ['x-forwarded-for', 'x-real-ip', 'cf-connecting-ip']) {
+      const ip = ipFrom(request.headers.get(name))
+      if (ip) return ip
     }
-    const realIP = request.headers.get('x-real-ip')?.trim()
-    if (realIP) return realIP
-    const cfIP = request.headers.get('cf-connecting-ip')?.trim()
-    if (cfIP) return cfIP
   }
   return opts.socketAddress || '127.0.0.1'
 }

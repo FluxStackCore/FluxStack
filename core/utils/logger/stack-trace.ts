@@ -76,9 +76,9 @@ export function getCallerInfo(): CallerInfo {
     }
   } catch {
     // Silently fail - return default caller info
+  } finally {
+    Error.prepareStackTrace = originalFunc
   }
-
-  Error.prepareStackTrace = originalFunc
   return callerInfo
 }
 

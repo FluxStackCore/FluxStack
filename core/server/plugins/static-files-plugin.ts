@@ -2,7 +2,7 @@
 
 import type { Context } from 'elysia'
 import { mkdir } from 'fs/promises'
-import { resolve, extname, basename } from 'path'
+import { resolve, extname, basename, sep } from 'path'
 import type { Plugin, PluginContext } from '../../plugins/types'
 import { pluginsConfig } from '@config'
 
@@ -50,6 +50,9 @@ const DANGEROUS_EXTENSIONS = new Set([
   '.svg', // SVG can contain embedded scripts
 ])
 
+/** O navegador executa script destes: enviados por usuários, rodariam no endereço do site. */
+const SCRIPTABLE_EXTENSIONS = new Set(['.html', '.htm', '.xhtml', '.xht', '.shtml', '.xml', '.xsl', '.mht', '.mhtml'])
+
 /** Extensions that carry a content hash in their filename (immutable) */
 const HASHED_EXT = /\.[0-9a-f]{8,}\.\w+$/
 
@@ -70,8 +73,9 @@ function sanitizeFilename(name: string): string {
 }
 
 /** Check if a MIME type or extension should force download */
-function shouldForceDownload(filePath: string, mimeType: string | undefined): boolean {
+function shouldForceDownload(filePath: string, mimeType: string | undefined, isUpload: boolean): boolean {
   const ext = extname(filePath).toLowerCase()
+  if (isUpload && SCRIPTABLE_EXTENSIONS.has(ext)) return true
   if (DANGEROUS_EXTENSIONS.has(ext)) return true
   if (mimeType && DANGEROUS_MIME_TYPES.has(mimeType)) return true
   return false
@@ -113,9 +117,19 @@ export const staticFilesPlugin: Plugin = {
         const filePath = resolve(baseDir, requestedPath)
 
         // Path traversal protection
-        if (!filePath.startsWith(baseDir)) {
+        if (!filePath.startsWith(baseDir + sep)) {
           set.status = 400
           return { error: 'Invalid path' }
+        }
+
+        // `.env`, `.git/`... nunca são públicos; `.well-known` é, por definição.
+        const hidden = filePath
+          .slice(baseDir.length)
+          .split(sep)
+          .some((part) => part.startsWith('.') && part !== '.well-known')
+        if (hidden) {
+          set.status = 404
+          return { error: 'File not found' }
         }
 
         const file = Bun.file(filePath)
@@ -170,7 +184,7 @@ export const staticFilesPlugin: Plugin = {
 
         // Force download for dangerous MIME types
         // file.type is resolved from extension by Bun — no disk I/O
-        if (shouldForceDownload(filePath, file.type)) {
+        if (shouldForceDownload(filePath, file.type, isUpload)) {
           const fileName = sanitizeFilename(basename(requestedPath) || 'download')
           set.headers['content-disposition'] = `attachment; filename="${fileName}"`
         }

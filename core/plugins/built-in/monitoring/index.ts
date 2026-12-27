@@ -161,7 +161,9 @@ function resolveMonitoringOptions(source: MonitoringResponseContext | Monitoring
   return DEFAULTS
 }
 
-function normalizeRuntimeMonitoringConfig(runtime: Record<string, unknown> | undefined): Partial<MonitoringOptions> {
+export function normalizeRuntimeMonitoringConfig(
+  runtime: Record<string, unknown> | undefined,
+): Partial<MonitoringOptions> {
   if (!runtime) return {}
   const overrides: Partial<MonitoringOptions> = {}
 
@@ -174,8 +176,13 @@ function normalizeRuntimeMonitoringConfig(runtime: Record<string, unknown> | und
     if (typeof metrics.collectInterval === 'number') overrides.collectInterval = metrics.collectInterval
     if (typeof metrics.retentionPeriod === 'number') overrides.retentionPeriod = metrics.retentionPeriod
   }
-  if (Array.isArray(runtime.exporters)) {
-    overrides.exporters = runtime.exporters as MetricsExporter[]
+  // MONITORING_EXPORTERS traz só os nomes ("prometheus,console"); o config de um plugin, objetos completos.
+  if (Array.isArray(runtime.exporters) && runtime.exporters.length > 0) {
+    overrides.exporters = (runtime.exporters as Array<MetricsExporter | MetricsExporter['type']>).map((exporter) =>
+      typeof exporter === 'string'
+        ? { ...DEFAULTS.exporters.find(({ type }) => type === exporter), type: exporter, enabled: true }
+        : exporter,
+    )
   }
   if (runtime.thresholds && typeof runtime.thresholds === 'object') {
     overrides.thresholds = { ...DEFAULTS.thresholds, ...(runtime.thresholds as Record<string, number>) }

@@ -15,7 +15,10 @@ it('gravar o stub de um Live Component não conta como edição do projeto', asy
   const component = join(project, 'app', 'server', 'live', 'LiveX.ts')
   mkdirSync(join(root, 'src'), { recursive: true })
   mkdirSync(join(project, 'app', 'server', 'live'), { recursive: true })
-  writeFileSync(component, `export class LiveX {\n  static componentName = 'LiveX'\n  static defaultState = { n: 0 }\n}\n`)
+  writeFileSync(
+    component,
+    `export class LiveX {\n  static componentName = 'LiveX'\n  static defaultState = { n: 0 }\n}\n`,
+  )
   writeFileSync(join(root, 'src', 'main.ts'), `import { LiveX } from '@server/live/LiveX'\nconsole.log(LiveX)\n`)
 
   const server = await createServer({

@@ -11,7 +11,7 @@
  *          specs/02-frontend-rsc.md (RSC/SSR)
  */
 
-import { FluxStackFramework } from '@core/server'
+import { FluxStackFramework, staticFilesPlugin } from '@core/server'
 import { vitePlugin } from '@core/plugins/built-in/vite'
 import { rscPlugin, setRscCacheDriver } from '@core/plugins/built-in/rsc'
 import { swaggerPlugin } from '@core/plugins/built-in/swagger'
@@ -45,7 +45,12 @@ if (shouldEnableDevAuth()) {
 // Inicializar sistema de autenticação
 initAuth()
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(liveComponentsPlugin)
+  .use(csrfProtectionPlugin)
+  // /api/static/* (pasta public/) e /api/uploads/* (arquivos enviados pelo LiveUpload)
+  .use(staticFilesPlugin)
 
 // Storage do cache (páginas e `cached()`) é PROGRAMÁVEL: implemente `CacheDriver` (qualquer
 // storage) e injete-o aqui. O core não conhece os drivers do app: por padrão

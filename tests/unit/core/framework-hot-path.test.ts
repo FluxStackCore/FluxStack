@@ -1,7 +1,8 @@
 // Caminho de cada requisição no FluxStackFramework (otimização 2026-09-26):
 // cache de hooks, contexto sob demanda, corpo sob demanda, sem vazamento de
 // timing nem header interno, e o comportamento dos hooks preservado.
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { t } from 'elysia'
 import type { Plugin } from '@core/plugins'
 
 type Framework = import('@core/framework/server').FluxStackFramework
@@ -257,5 +258,61 @@ describe('FluxStackFramework — caminho da requisição', () => {
     expect(await status('csrf', false)).toBe(400)
     expect(await status('csrf', true)).toBe(200)
     expect(await status('assinatura', true)).toBe(400)
+  })
+
+  it('onResponse recebe startTime do início da requisição', async () => {
+    const fw = make()
+    let age = 0
+    fw.use(
+      plugin('tempo', {
+        onResponse: (ctx) => {
+          age = Date.now() - ctx.startTime
+        },
+      }),
+    )
+    fw.getApp().get('/p', () => new Promise((resolve) => setTimeout(() => resolve('ok'), 60)))
+    await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(age).toBeGreaterThanOrEqual(50)
+  })
+
+  it('o log de requisições inclui páginas, recusas e erros, uma vez cada', async () => {
+    const { logger } = await import('@core/utils/logger')
+    const log = vi.spyOn(logger, 'request').mockImplementation(() => {})
+    const fw = new FluxStackFramework({
+      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: true },
+    } as ConstructorParameters<typeof FluxStackFramework>[0])
+    fw.use(
+      plugin('paginas', {
+        onBeforeRoute: (ctx) => {
+          if (ctx.path !== '/pagina' && ctx.path !== '/src/a.ts') return
+          ctx.handled = true
+          ctx.response = new Response('ok')
+        },
+        onRequestValidation: (ctx) => {
+          if (ctx.path !== '/recusada') return
+          ctx.isValid = false
+          ctx.errors.push({ field: 'x', message: 'não', code: 'X' })
+        },
+      }),
+    )
+    fw.getApp()
+      .get('/ok', () => 'ok')
+      .get('/quebra', () => {
+        throw new Error('quebrou')
+      })
+      .get('/numero/:id', () => 'ok', { params: t.Object({ id: t.Numeric() }) })
+    for (const path of ['/ok', '/pagina', '/recusada', '/quebra', '/numero/abc', '/nada', '/src/a.ts']) {
+      await fw.getApp().handle(new Request(`http://localhost${path}`))
+    }
+    const seen = log.mock.calls.map(([, path, status]) => [path, status])
+    log.mockRestore()
+    expect(seen).toEqual([
+      ['/ok', 200],
+      ['/pagina', 200],
+      ['/recusada', 400],
+      ['/quebra', 500],
+      ['/numero/abc', 422],
+      ['/nada', 404],
+    ])
   })
 })

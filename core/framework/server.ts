@@ -14,6 +14,7 @@ import { createPluginUtils } from '@fluxstack/plugin-kit'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
+import { isPageRoute } from '@core/utils/page-route'
 import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
 import type { Plugin } from '@core/plugins'
 
@@ -484,6 +485,7 @@ export class FluxStackFramework {
             ? validationContext.errors.filter(({ field }) => field !== 'csrf')
             : validationContext.errors
         if (!validationContext.isValid && errors.length > 0) {
+          this.logEarlyResponse(request, requestContext.path, 400)
           return new Response(JSON.stringify({ success: false, errors }), {
             status: 400,
             headers: { 'Content-Type': 'application/json' },
@@ -494,7 +496,13 @@ export class FluxStackFramework {
       // onBeforeRoute: plugins podem responder antes do roteamento (RSC, Vite, static)
       if (routeHooks.length > 0) {
         const handledResponse = await this.executePluginBeforeRouteHooks(requestContext, routeHooks)
-        if (handledResponse) return handledResponse
+        if (handledResponse) {
+          // Módulos e assets do Vite são dezenas por página: só as páginas e as falhas vão para o log.
+          if (isPageRoute(requestContext.path) || handledResponse.status >= 400) {
+            this.logEarlyResponse(request, requestContext.path, handledResponse.status)
+          }
+          return handledResponse
+        }
       }
       return undefined
     })
@@ -528,6 +536,7 @@ export class FluxStackFramework {
         const responseContext: ResponseHookContext = Object.assign(this.createRequestContext(request, url), {
           statusCode,
           duration,
+          startTime: Date.now() - duration,
         })
         responseContext.response = currentResponse
 
@@ -568,6 +577,14 @@ export class FluxStackFramework {
     })
   }
 
+  /** Log do que não passa pelo `onAfterHandle`: páginas, recusas e erros. */
+  private logEarlyResponse(request: Request, path: string, status: number): void {
+    if (this.cfg.server.enableRequestLogging === false) return
+    const start = this.requestStarts.get(request)
+    const duration = start === undefined ? 0 : Math.round(performance.now() - start)
+    logger.request(request.method, path, status, duration, this.getClientIP(request))
+  }
+
   private setupErrorHandling() {
     this.app.onError(async ({ error, request, code, set }) => {
       const url = this.parseRequestURL(request)
@@ -590,12 +607,14 @@ export class FluxStackFramework {
       // For Elysia's own errors (validation, not found, parse), let them pass through
       // Elysia sets proper status codes and messages natively
       if (code === 'VALIDATION' || code === 'PARSE' || code === 'NOT_FOUND') {
+        this.logEarlyResponse(request, url.pathname, error.status)
         return
       }
 
       // For FluxStackErrors, use their status code and message
       if (error instanceof FluxStackError) {
         set.status = error.statusCode
+        this.logEarlyResponse(request, url.pathname, error.statusCode)
         return {
           error: error.code,
           message: error.userMessage || error.message,
@@ -610,6 +629,7 @@ export class FluxStackFramework {
       })
 
       set.status = 500
+      this.logEarlyResponse(request, url.pathname, 500)
       return {
         error: 'INTERNAL_SERVER_ERROR',
         message: this.context.isDevelopment
