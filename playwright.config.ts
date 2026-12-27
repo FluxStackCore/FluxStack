@@ -44,6 +44,8 @@ function webServer(name: ServerName) {
     env: {
       NODE_ENV: 'development',
       RSC_ENABLED: process.env.RSC_ENABLED ?? 'true',
+      // 'localhost' pode escutar só em IPv6, e o fetch do Node tentar IPv4.
+      HOST: '127.0.0.1',
       PORT: String(s.port),
       VITE_PORT: String(s.vitePort),
       VITE_CACHE_DIR: `node_modules/.vite-e2e/${name}`,

@@ -2,7 +2,7 @@
 // Tela REAL do chat (RoomChatDemo) contra um LiveServer real em memória.
 import { StrictMode, createElement } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, it } from 'vitest'
 import { ChatApp, startChatServer } from '../../utils/room-chat-app'
 import { sleep, until } from '../../utils/live-server'
 
@@ -37,7 +37,10 @@ const click = async (text: string) => {
   await sleep(80)
 }
 const inRoom = () => screen.queryByPlaceholderText('Write a message...') !== null
+/** Espera o texto aparecer: com a máquina ocupada, um tempo fixo não basta. */
+const shown = (text: string) => until(() => screen.queryByText(text), `mostrar "${text}"`)
 const say = async (text: string) => {
+  await until(inRoom, 'abrir a sala')
   fireEvent.change(screen.getByPlaceholderText('Write a message...'), { target: { value: text } })
   await sleep(20)
   fireEvent.click(screen.getByText('Send'))
@@ -64,7 +67,7 @@ describe('chat: entrar em sala', () => {
     await click('General')
     await until(inRoom, 'abrir a sala')
     await say('voltei')
-    expect(screen.queryByText('voltei')).not.toBeNull()
+    await shown('voltei')
   })
 
   it('depois de uma queda, a mensagem enviada aparece', async () => {
@@ -73,8 +76,8 @@ describe('chat: entrar em sala', () => {
     await say('antes')
     await dropAndReturn()
     await say('depois')
-    expect(screen.queryByText('antes')).not.toBeNull()
-    expect(screen.queryByText('depois')).not.toBeNull()
+    await shown('antes')
+    await shown('depois')
   })
 
   it('depois de uma queda, dá para trocar para outra sala aberta', async () => {
@@ -85,6 +88,6 @@ describe('chat: entrar em sala', () => {
     await sleep(60)
     await dropAndReturn()
     await click('General')
-    expect(screen.queryByText('na general')).not.toBeNull()
+    await shown('na general')
   })
 })

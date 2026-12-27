@@ -67,7 +67,7 @@ describe('Bug 2: LiveRoomChat listener cleanup on destroy', () => {
 
     // Verify constructor has try/catch around listener registration
     expect(source).toContain('} catch (error) {')
-    expect(source).toContain('unsubs.forEach(fn => fn())')
+    expect(source).toMatch(/unsubs\.forEach\(\(?fn\)? => fn\(\)\)/)
 
     // Verify destroy cleans up both maps
     expect(source).toContain('this.roomListeners.clear()')
