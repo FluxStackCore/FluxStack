@@ -4,7 +4,7 @@ import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginH
 import { PluginRegistry, PluginManager } from "@fluxstack/plugin-kit"
 import { fluxStackConfig } from "@config"
 import { getEnvironmentInfo } from "@core/config"
-import { logger, type Logger } from "@core/utils/logger"
+import { logger, type Logger, flushRequestLog } from "@core/utils/logger"
 import { displayStartupBanner, type StartupInfo } from "@core/utils/logger/startup-banner"
 import { liveServer } from "@core/server/live"
 import { FluxStackError } from "@core/utils/errors"
@@ -17,6 +17,46 @@ import { resolveClientIP, isTrustProxyEnabled } from "@core/utils/client-ip"
 import { assertProductionSecretsFromEnv } from "@core/utils/production-secrets"
 import type { Plugin } from "@core/plugins"
 
+/** Plugin que implementa um hook, pronto para chamar. */
+interface HookEntry {
+  name: string
+  plugin: FluxStack.Plugin
+  fn: (context: unknown) => unknown
+}
+
+/** Define `obj[key]` calculado só no primeiro acesso (depois vira valor comum, gravável). */
+function defineLazy<V>(obj: object, key: string, compute: () => V): void {
+  Object.defineProperty(obj, key, {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const value = compute()
+      Object.defineProperty(obj, key, { value, writable: true, configurable: true, enumerable: true })
+      return value
+    },
+    set(value: V) {
+      Object.defineProperty(obj, key, { value, writable: true, configurable: true, enumerable: true })
+    },
+  })
+}
+
+function headersToRecord(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {}
+  headers.forEach((value, key) => { out[key] = value })
+  return out
+}
+
+/** Lê o corpo JSON (clone, para a rota ainda poder ler). Não-JSON ou inválido → undefined. */
+async function readJsonBody(request: Request): Promise<unknown> {
+  if (request.method === 'GET' || request.method === 'HEAD') return undefined
+  if (!request.headers.get('content-type')?.includes('application/json')) return undefined
+  try {
+    return await request.clone().json()
+  } catch {
+    return undefined
+  }
+}
+
 export class FluxStackFramework {
   private app: Elysia
   private context: FluxStackContext
@@ -24,7 +64,17 @@ export class FluxStackFramework {
   private pluginManager: PluginManager
   private pluginContext: PluginContext
   private isStarted: boolean = false
-  private requestTimings: Map<string, number> = new Map()
+  /**
+   * Início de cada requisição (performance.now), por objeto Request. WeakMap: o
+   * GC limpa sozinho — o Map antigo vazava toda requisição respondida cedo
+   * (onBeforeRoute: páginas RSC, Vite, static) ou com erro, e ainda expunha a
+   * chave interna como header `x-request-timing-key` na resposta.
+   */
+  private requestStarts = new WeakMap<Request, number>()
+  /** Plugins que implementam cada hook, na ordem de carga. Recalculado ao registrar plugins. */
+  private hookCache = new Map<PluginHook, HookEntry[]>()
+  /** Algum plugin declarou `requestBody: true`? (null = recalcular) */
+  private bodyNeeded: boolean | null = null
   private _originalStderrWrite?: typeof process.stderr.write
 
   /** Access typed config from context (config is stored as unknown to avoid circular deps) */
@@ -325,159 +375,172 @@ export class FluxStackFramework {
       this._originalStderrWrite = originalStderrWrite
   }
 
-  private setupHooks() {
-    // Setup onRequest hook and onBeforeRoute hook
-    this.app.onRequest(async ({ request, set }) => {
-      const startTime = Date.now()
-      const url = this.parseRequestURL(request)
-
-      // Store start time for duration calculation (using request URL as key)
-      const requestKey = `${request.method}-${url.pathname}-${startTime}`
-      this.requestTimings.set(requestKey, startTime)
-
-      // Store key in set.headers for retrieval in onAfterHandle
-      set.headers['x-request-timing-key'] = requestKey
-
-      const requestContext = {
-        request,
-        path: url.pathname,
-        method: request.method,
-        headers: (() => {
-          const headers: Record<string, string> = {}
-          request.headers.forEach((value: string, key: string) => {
-            headers[key] = value
-          })
-          return headers
-        })(),
-        query: Object.fromEntries(url.searchParams.entries()),
-        params: {},
-        body: undefined, // Will be populated if request has body
-        startTime,
-        handled: false,
-        response: undefined
-      }
-
-      // Try to parse body for validation
-      try {
-        if (request.method !== 'GET' && request.method !== 'HEAD') {
-          const contentType = request.headers.get('content-type')
-          if (contentType?.includes('application/json')) {
-            requestContext.body = await request.clone().json().catch(() => undefined)
-          }
+  /** Plugins que implementam `hook`, na ordem de carga (cacheado). */
+  private hooksFor(hook: PluginHook): HookEntry[] {
+    let entries = this.hookCache.get(hook)
+    if (!entries) {
+      entries = []
+      for (const name of this.pluginRegistry.getLoadOrder()) {
+        const plugin = this.pluginRegistry.get(name)
+        const fn = plugin?.[hook]
+        if (plugin && typeof fn === 'function') {
+          entries.push({ name, plugin, fn: fn as (context: unknown) => unknown })
         }
-      } catch {
-        // Ignore body parsing errors for now
       }
+      this.hookCache.set(hook, entries)
+    }
+    return entries
+  }
 
-      // Execute onRequest hooks for all plugins first (logging, auth, etc.)
-      await this.executePluginHooks('onRequest', requestContext)
+  /** Chamado quando o conjunto de plugins muda (registro, start). */
+  private invalidateHookCache(): void {
+    this.hookCache.clear()
+    this.bodyNeeded = null
+  }
 
-      // Execute onRequestValidation hooks (for custom validation)
-      const validationContext = {
-        ...requestContext,
-        errors: [] as Array<{ field: string; message: string; code: string }>,
-        isValid: true
-      }
-      await this.executePluginHooks('onRequestValidation', validationContext)
+  private needsRequestBody(): boolean {
+    if (this.bodyNeeded === null) {
+      this.bodyNeeded = this.pluginRegistry.getAll().some(p => (p as { requestBody?: boolean }).requestBody === true)
+    }
+    return this.bodyNeeded
+  }
 
-      // If validation failed, return error response
-      if (!validationContext.isValid && validationContext.errors.length > 0) {
-        return new Response(JSON.stringify({
-          success: false,
-          errors: validationContext.errors
-        }), {
-          status: 400,
-          headers: { 'Content-Type': 'application/json' }
+  /**
+   * Contexto de requisição para os hooks. `headers` e `query` são montados só
+   * se algum plugin ler; o corpo vem de `readBody()` (sob demanda, uma vez).
+   */
+  private createRequestContext(request: Request, url: URL) {
+    let bodyPromise: Promise<unknown> | undefined
+    const context = {
+      request,
+      path: url.pathname,
+      method: request.method,
+      params: {} as Record<string, string>,
+      body: undefined as unknown,
+      readBody: (): Promise<unknown> => (bodyPromise ??= readJsonBody(request)),
+      startTime: Date.now(),
+      handled: false,
+      response: undefined as Response | undefined,
+    } as {
+      request: Request
+      path: string
+      method: string
+      headers: Record<string, string>
+      query: Record<string, string>
+      params: Record<string, string>
+      body: unknown
+      readBody: () => Promise<unknown>
+      startTime: number
+      handled: boolean
+      response: Response | undefined
+    }
+    defineLazy(context, 'headers', () => headersToRecord(request.headers))
+    defineLazy(context, 'query', () => Object.fromEntries(url.searchParams.entries()))
+    return context
+  }
+
+  private setupHooks() {
+    this.app.onRequest(async ({ request }) => {
+      this.requestStarts.set(request, performance.now())
+
+      const requestHooks = this.hooksFor('onRequest')
+      const validationHooks = this.hooksFor('onRequestValidation')
+      const routeHooks = this.hooksFor('onBeforeRoute')
+      // Caminho rápido: nenhum plugin quer ver a requisição antes da rota.
+      if (requestHooks.length === 0 && validationHooks.length === 0 && routeHooks.length === 0) return
+
+      const requestContext = this.createRequestContext(request, this.parseRequestURL(request))
+      if (this.needsRequestBody()) requestContext.body = await requestContext.readBody()
+
+      // onRequest (logging, auth etc.)
+      if (requestHooks.length > 0) await this.runHooks(requestHooks, 'onRequest', requestContext)
+
+      // onRequestValidation (validação customizada)
+      if (validationHooks.length > 0) {
+        const validationContext = Object.assign(Object.create(requestContext) as typeof requestContext, {
+          errors: [] as Array<{ field: string; message: string; code: string }>,
+          isValid: true,
         })
+        await this.runHooks(validationHooks, 'onRequestValidation', validationContext)
+        if (!validationContext.isValid && validationContext.errors.length > 0) {
+          return new Response(JSON.stringify({ success: false, errors: validationContext.errors }), {
+            status: 400,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
       }
 
-      // Execute onBeforeRoute hooks - allow plugins to handle requests before routing
-      const handledResponse = await this.executePluginBeforeRouteHooks(requestContext)
-
-      // If a plugin handled the request, return the response
-      if (handledResponse) {
-        return handledResponse
+      // onBeforeRoute: plugins podem responder antes do roteamento (RSC, Vite, static)
+      if (routeHooks.length > 0) {
+        const handledResponse = await this.executePluginBeforeRouteHooks(requestContext, routeHooks)
+        if (handledResponse) return handledResponse
       }
     })
 
-    // Setup onAfterHandle hook (covers onBeforeResponse, onResponseTransform, onResponse)
     this.app.onAfterHandle(async ({ request, response, set, path }) => {
-      const url = this.parseRequestURL(request)
+      const start = this.requestStarts.get(request)
+      const duration = start === undefined ? 0 : Math.round(performance.now() - start)
 
-      // Retrieve start time using the timing key
-      const requestKey = set.headers['x-request-timing-key']
-      const startTime = requestKey ? this.requestTimings.get(String(requestKey)) : undefined
-      const duration = startTime ? Date.now() - startTime : 0
+      const afterRouteHooks = this.hooksFor('onAfterRoute')
+      const beforeResponseHooks = this.hooksFor('onBeforeResponse')
+      const transformHooks = this.hooksFor('onResponseTransform')
+      const responseHooks = this.hooksFor('onResponse')
+      const logRequests = this.cfg.server.enableRequestLogging !== false
+      const hasHooks = afterRouteHooks.length + beforeResponseHooks.length + transformHooks.length + responseHooks.length > 0
 
-      // Clean up timing entry
-      if (requestKey) {
-        this.requestTimings.delete(String(requestKey))
-      }
+      // Caminho rápido: sem hooks de resposta nem log → nada a fazer.
+      if (!hasHooks && !logRequests) return response
 
+      const statusCode = Number((response instanceof Response ? response.status : undefined) || set.status || 200)
       let currentResponse = response
 
-      // Create response context
-      const responseContext = {
-        request,
-        path: url.pathname,
-        method: request.method,
-        headers: (() => {
-          const headers: Record<string, string> = {}
-          request.headers.forEach((value: string, key: string) => {
-            headers[key] = value
-          })
-          return headers
-        })(),
-        query: Object.fromEntries(url.searchParams.entries()),
-        params: {},
-        response: currentResponse,
-        statusCode: Number((currentResponse instanceof Response ? currentResponse.status : undefined) || set.status || 200),
-        duration,
-        startTime
-      }
-
-      // Execute onAfterRoute hooks (route was matched, params available)
-      const routeContext = {
-        ...responseContext,
-        route: path || url.pathname,
-        handler: undefined
-      }
-      await this.executePluginHooks('onAfterRoute', routeContext)
-
-      // Execute onBeforeResponse hooks (can modify headers, response)
-      await this.executePluginHooks('onBeforeResponse', responseContext)
-      currentResponse = responseContext.response
-
-      // Execute onResponseTransform hooks (can transform response body)
-      const transformContext = {
-        ...responseContext,
-        response: currentResponse,
-        transformed: false,
-        originalResponse: currentResponse
-      }
-      await this.executePluginHooks('onResponseTransform', transformContext)
-
-      // Use transformed response if any plugin transformed it
-      if (transformContext.transformed && transformContext.response) {
-        currentResponse = transformContext.response
+      if (hasHooks) {
+        const url = this.parseRequestURL(request)
+        // `response` aqui é o valor devolvido pela rota (Response ou objeto comum)
+        type ResponseHookContext = Omit<ReturnType<FluxStackFramework['createRequestContext']>, 'response'> & {
+          response: unknown
+          statusCode: number
+          duration: number
+        }
+        const responseContext: ResponseHookContext = Object.assign(this.createRequestContext(request, url), {
+          statusCode,
+          duration,
+        })
         responseContext.response = currentResponse
+
+        if (afterRouteHooks.length > 0) {
+          const routeContext = Object.assign(Object.create(responseContext) as typeof responseContext, {
+            route: path || url.pathname,
+            handler: undefined,
+          })
+          await this.runHooks(afterRouteHooks, 'onAfterRoute', routeContext)
+        }
+
+        if (beforeResponseHooks.length > 0) {
+          await this.runHooks(beforeResponseHooks, 'onBeforeResponse', responseContext)
+          currentResponse = responseContext.response
+        }
+
+        if (transformHooks.length > 0) {
+          const transformContext = Object.assign(Object.create(responseContext) as typeof responseContext, {
+            response: currentResponse,
+            transformed: false,
+            originalResponse: currentResponse,
+          })
+          await this.runHooks(transformHooks, 'onResponseTransform', transformContext)
+          if (transformContext.transformed && transformContext.response) {
+            currentResponse = transformContext.response
+            responseContext.response = currentResponse
+          }
+        }
+
+        if (logRequests) logger.request(request.method, path, statusCode, duration, this.getClientIP(request))
+
+        if (responseHooks.length > 0) await this.runHooks(responseHooks, 'onResponse', responseContext)
+      } else {
+        logger.request(request.method, path, statusCode, duration, this.getClientIP(request))
       }
 
-      // Log the request automatically (if not disabled in config)
-      if (this.cfg.server.enableRequestLogging !== false) {
-        // Ensure status is always a number (HTTP status code)
-        const status = typeof responseContext.statusCode === 'number'
-          ? responseContext.statusCode
-          : Number(set.status) || 200
-
-        const clientIP = this.getClientIP(request)
-        logger.request(request.method, url.pathname, status, duration, clientIP)
-      }
-
-      // Execute onResponse hooks for all plugins (final logging, metrics)
-      await this.executePluginHooks('onResponse', responseContext)
-
-      // Return the potentially transformed response
       return currentResponse
     })
   }
@@ -534,25 +597,19 @@ export class FluxStackFramework {
   }
 
   private async executePluginHooks(hookName: PluginHook, context: unknown): Promise<void> {
-    const loadOrder = this.pluginRegistry.getLoadOrder()
+    const entries = this.hooksFor(hookName)
+    if (entries.length > 0) await this.runHooks(entries, hookName, context)
+  }
 
-    for (const pluginName of loadOrder) {
-      const plugin = this.pluginRegistry.get(pluginName)
-      if (!plugin) continue
-
-      const hookFn = plugin[hookName]
-      if (typeof hookFn === 'function') {
-        try {
-          await (hookFn as (hookContext: unknown) => unknown)(context)
-        } catch (error) {
-          const err = error instanceof Error ? error : new Error(String(error))
-          logger.error(`Plugin '${pluginName}' ${hookName} hook failed`, {
-            error: err.message
-          })
-
-          // Execute onPluginError hooks on all plugins (except the one that failed)
-          await this.executePluginErrorHook(pluginName, plugin.version, err)
-        }
+  /** Executa os hooks em ordem; erro de um plugin é logado e não interrompe os demais. */
+  private async runHooks(entries: HookEntry[], hookName: PluginHook, context: unknown): Promise<void> {
+    for (const { name, plugin, fn } of entries) {
+      try {
+        await fn(context)
+      } catch (error) {
+        const err = error instanceof Error ? error : new Error(String(error))
+        logger.error(`Plugin '${name}' ${hookName} hook failed`, { error: err.message })
+        await this.executePluginErrorHook(name, plugin.version, err)
       }
     }
   }
@@ -584,44 +641,26 @@ export class FluxStackFramework {
     }
   }
 
-  private async executePluginBeforeRouteHooks(requestContext: { handled?: boolean; response?: Response; [key: string]: unknown }): Promise<Response | null> {
-    const loadOrder = this.pluginRegistry.getLoadOrder()
-
-    for (const pluginName of loadOrder) {
-      const plugin = this.pluginRegistry.get(pluginName)
-      if (!plugin) continue
-
-      const onBeforeRouteFn = plugin.onBeforeRoute
-      if (onBeforeRouteFn && typeof onBeforeRouteFn === 'function') {
-        try {
-          await onBeforeRouteFn(requestContext as unknown as import('@core/plugins/types').RequestContext)
-
-          // If this plugin handled the request, return the response
-          if (requestContext.handled && requestContext.response) {
-            return requestContext.response
-          }
-        } catch (error) {
-          logger.error(`Plugin '${pluginName}' onBeforeRoute hook failed`, {
-            error: (error as Error).message
-          })
-        }
+  private async executePluginBeforeRouteHooks(
+    requestContext: { handled?: boolean; response?: Response },
+    entries: HookEntry[] = this.hooksFor('onBeforeRoute'),
+  ): Promise<Response | null> {
+    for (const { name, fn } of entries) {
+      try {
+        await fn(requestContext)
+        if (requestContext.handled && requestContext.response) return requestContext.response
+      } catch (error) {
+        logger.error(`Plugin '${name}' onBeforeRoute hook failed`, { error: (error as Error).message })
       }
     }
-
     return null
   }
 
   private async executePluginErrorHooks(errorContext: { handled?: boolean; error: Error; request: Request; [key: string]: unknown }): Promise<Response | null> {
-    const loadOrder = this.pluginRegistry.getLoadOrder()
-
-    for (const pluginName of loadOrder) {
-      const plugin = this.pluginRegistry.get(pluginName)
-      if (!plugin) continue
-
-      const onErrorFn = plugin.onError
-      if (onErrorFn && typeof onErrorFn === 'function') {
+    for (const { name: pluginName, fn: onErrorFn } of this.hooksFor('onError')) {
+      {
         try {
-          await onErrorFn(errorContext as unknown as import('@core/plugins/types').ErrorContext)
+          await onErrorFn(errorContext)
 
           // If this plugin handled the error, check if it provides a response
           if (errorContext.handled) {
@@ -678,6 +717,7 @@ export class FluxStackFramework {
   use(plugin: Plugin) {
     try {
       this.pluginRegistry.registerSync(plugin as FluxStack.Plugin)
+      this.invalidateHookCache()
 
       logger.debug(`Plugin '${plugin.name}' registered`, {
         version: (plugin as FluxStack.Plugin).version,
@@ -771,6 +811,7 @@ export class FluxStackFramework {
       }
 
       this.isStarted = true
+      this.invalidateHookCache() // plugins carregados no start entram no cache de hooks
       logger.debug('All plugins loaded successfully', {
         pluginCount: loadOrder.length
       })
@@ -809,6 +850,8 @@ export class FluxStackFramework {
       }
 
       this.isStarted = false
+      // Logs de requisição são gravados em lote: esvazia antes de encerrar.
+      await flushRequestLog()
       logger.framework('Framework stopped successfully')
 
     } catch (error) {

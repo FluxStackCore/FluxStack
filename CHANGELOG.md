@@ -2,6 +2,18 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+### Desempenho
+- Pipeline de requisição: ~2,5k → ~8,6k req/s em rotas simples (p50 19 ms → 3 ms) no backend em produção.
+  Log de requisição com gravador em lote (mesmo formato e arquivos do winston), cache de hooks de plugin,
+  contexto e corpo sob demanda (`context.readBody()`; `context.body` só com `requestBody: true` no plugin).
+
+### Corrigido
+- Vazamento de memória: o tempo de cada requisição ficava num Map que não era limpo quando um plugin
+  respondia no `onBeforeRoute` (páginas RSC, Vite, static) ou quando havia erro.
+- Header interno `x-request-timing-key` não é mais enviado nas respostas.
+
 ## [1.23.0] - 2026-09-26
 
 Auditoria de segurança, transportes novos do Live e gerador unificado.

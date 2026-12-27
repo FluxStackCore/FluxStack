@@ -1,0 +1,136 @@
+// Caminho de cada requisição no FluxStackFramework (otimização 2026-09-26):
+// cache de hooks, contexto sob demanda, corpo sob demanda, sem vazamento de
+// timing nem header interno, e o comportamento dos hooks preservado.
+import { describe, it, expect, beforeAll } from 'vitest'
+import type { Plugin } from '@core/plugins'
+
+type Framework = import('@core/framework/server').FluxStackFramework
+let FluxStackFramework: typeof import('@core/framework/server').FluxStackFramework
+
+beforeAll(async () => {
+  ({ FluxStackFramework } = await import('@core/framework/server'))
+}, 60_000)
+
+function make(): Framework {
+  return new FluxStackFramework({
+    server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false },
+  } as ConstructorParameters<typeof FluxStackFramework>[0])
+}
+
+function plugin(name: string, hooks: Partial<Plugin>): Plugin {
+  return { name, version: '1.0.0', ...hooks } as Plugin
+}
+
+describe('FluxStackFramework — caminho da requisição', () => {
+  it('não expõe o header interno x-request-timing-key', async () => {
+    const fw = make()
+    fw.getApp().get('/p', () => ({ ok: true }))
+    const r = await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(r.headers.get('x-request-timing-key')).toBeNull()
+  })
+
+  it('plugin registrado depois da 1ª requisição passa a receber hooks (cache invalidado)', async () => {
+    const fw = make()
+    fw.getApp().get('/p', () => 'ok')
+    await fw.getApp().handle(new Request('http://localhost/p'))
+    const seen: string[] = []
+    fw.use(plugin('late', { onRequest: (ctx) => { seen.push(ctx.path) } }))
+    await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(seen).toEqual(['/p'])
+  })
+
+  it('headers e query só existem quando lidos, mas funcionam', async () => {
+    const fw = make()
+    let got: { ua?: string; q?: string } = {}
+    fw.use(plugin('reader', { onRequest: (ctx) => { got = { ua: ctx.headers['user-agent'], q: ctx.query.q } } }))
+    fw.getApp().get('/p', () => 'ok')
+    await fw.getApp().handle(new Request('http://localhost/p?q=abc', { headers: { 'user-agent': 'teste' } }))
+    expect(got).toEqual({ ua: 'teste', q: 'abc' })
+  })
+
+  it('readBody() lê o JSON sob demanda e a rota ainda recebe o corpo', async () => {
+    const fw = make()
+    let fromHook: unknown
+    fw.use(plugin('validator', { onRequestValidation: async (ctx) => { fromHook = await ctx.readBody?.() } }))
+    fw.getApp().post('/p', ({ body }) => ({ echo: body }))
+    const r = await fw.getApp().handle(new Request('http://localhost/p', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"a":1}',
+    }))
+    expect(fromHook).toEqual({ a: 1 })
+    expect(await r.json()).toEqual({ echo: { a: 1 } })
+  })
+
+  it('context.body só é preenchido quando algum plugin declara requestBody: true', async () => {
+    const post = () => new Request('http://localhost/p', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"b":2}' })
+
+    const lazy = make()
+    let lazyBody: unknown = 'não chamado'
+    lazy.use(plugin('p1', { onRequest: (ctx) => { lazyBody = ctx.body } }))
+    lazy.getApp().post('/p', () => 'ok')
+    await lazy.getApp().handle(post())
+    expect(lazyBody).toBeUndefined()
+
+    const eager = make()
+    let eagerBody: unknown
+    eager.use(plugin('p2', { requestBody: true, onRequest: (ctx) => { eagerBody = ctx.body } } as Partial<Plugin>))
+    eager.getApp().post('/p', () => 'ok')
+    await eager.getApp().handle(post())
+    expect(eagerBody).toEqual({ b: 2 })
+  })
+
+  it('onRequestValidation reprovando devolve 400 com os erros', async () => {
+    const fw = make()
+    fw.use(plugin('v', {
+      onRequestValidation: (ctx) => {
+        const v = ctx as typeof ctx & { isValid: boolean; errors: Array<{ field: string; message: string; code: string }> }
+        v.isValid = false
+        v.errors.push({ field: 'x', message: 'inválido', code: 'BAD' })
+      },
+    }))
+    fw.getApp().get('/p', () => 'ok')
+    const r = await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(r.status).toBe(400)
+    expect(await r.json()).toEqual({ success: false, errors: [{ field: 'x', message: 'inválido', code: 'BAD' }] })
+  })
+
+  it('onBeforeRoute pode responder antes da rota', async () => {
+    const fw = make()
+    fw.use(plugin('early', {
+      onBeforeRoute: (ctx) => { ctx.handled = true; ctx.response = new Response('do plugin', { status: 201 }) },
+    }))
+    fw.getApp().get('/p', () => 'da rota')
+    const r = await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(r.status).toBe(201)
+    expect(await r.text()).toBe('do plugin')
+  })
+
+  it('hook que lança não derruba a requisição nem os outros plugins', async () => {
+    const fw = make()
+    const order: string[] = []
+    fw.use(plugin('quebra', { onRequest: () => { order.push('quebra'); throw new Error('boom') } }))
+    fw.use(plugin('segue', { onRequest: () => { order.push('segue') } }))
+    fw.getApp().get('/p', () => 'ok')
+    const r = await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(r.status).toBe(200)
+    expect(order).toEqual(['quebra', 'segue'])
+  })
+
+  it('onResponse recebe statusCode e duration', async () => {
+    const fw = make()
+    let info: { status?: number; duration?: number } = {}
+    fw.use(plugin('metrics', {
+      onResponse: (ctx) => { info = { status: ctx.statusCode, duration: ctx.duration } },
+    }))
+    fw.getApp().get('/p', ({ set }) => { set.status = 202; return 'ok' })
+    await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(info.status).toBe(202)
+    expect(typeof info.duration).toBe('number')
+  })
+
+  it('sem nenhum plugin de hook, a resposta da rota passa intacta', async () => {
+    const fw = make()
+    fw.getApp().get('/p', () => ({ n: 1 }))
+    const r = await fw.getApp().handle(new Request('http://localhost/p'))
+    expect(await r.json()).toEqual({ n: 1 })
+  })
+})

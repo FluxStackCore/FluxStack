@@ -7,6 +7,7 @@ import chalk from 'chalk'
 import { getCallerInfo, formatCallerInfo, clearCallerCache } from './stack-trace'
 import { getColorForModule, clearColorCache } from './colors'
 import { getLoggerForModule, clearLoggerCache } from './winston-logger'
+import { canUseFastRequestLog, isRequestLevelEnabled, writeRequestLine } from './request-writer'
 import {
   formatMessage,
   formatSection,
@@ -22,6 +23,10 @@ export type { CallerInfo } from './stack-trace'
 export { clearColorCache } from './colors'
 export { clearCallerCache } from './stack-trace'
 export { clearLoggerCache } from './winston-logger'
+export { flushRequestLog } from './request-writer'
+
+/** Módulo fixo dos logs de requisição HTTP (não usa detecção por pilha). */
+const REQUEST_LOG_MODULE = 'http'
 
 // Export Logger type - matches the actual logger object shape
 export interface Logger {
@@ -138,8 +143,12 @@ export function SECTION(sectionName: string, callback: () => void): void {
  * HTTP request logging with colors and formatting
  */
 export function request(method: string, path: string, status?: number, duration?: number, ip?: string): void {
-  const { file: callerFile } = getCallerInfo()
-  const logger = getLoggerForModule(callerFile)
+  // Caminho quente (1 chamada por requisição): logger FIXO 'http'. Antes cada
+  // requisição capturava a pilha inteira (new Error + CallSites) só para
+  // descobrir o arquivo chamador — que é sempre o servidor.
+  const level = status && status >= 500 ? 'error' : status && status >= 400 ? 'warn' : 'info'
+  const fast = canUseFastRequestLog()
+  if (fast ? !isRequestLevelEnabled(level) : !getLoggerForModule(REQUEST_LOG_MODULE).isLevelEnabled(level)) return
 
   // Color based on HTTP status
   let statusColor = chalk.gray
@@ -179,9 +188,8 @@ export function request(method: string, path: string, status?: number, duration?
 
   const message = `${ipStr}${methodStr} ${pathStr} ${statusStr}${durationStr}`
 
-  // Use appropriate log level based on status
-  const level = status && status >= 500 ? 'error' : status && status >= 400 ? 'warn' : 'info'
-  logger.log({ level, message })
+  if (fast) writeRequestLine(level, message)
+  else getLoggerForModule(REQUEST_LOG_MODULE).log({ level, message })
 }
 
 /**
