@@ -1,6 +1,6 @@
 # Live Components Authentication
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -9,7 +9,7 @@
 - Custom `authorize()` function for any logic (DB checks, plans, feature flags)
 - Role-based (OR logic) and permission-based (AND logic) access control
 - `$auth.session` — generic session data (user, bot, device, service — dev defines)
-- Token always sent inside WebSocket (never in URL)
+- Token always sent in an `AUTH` message (never in the URL)
 - Auto re-mount when authentication changes
 - `$auth` available on frontend with session data from server
 
@@ -19,7 +19,7 @@ Two ways to handle auth — use either or both:
 
 ### 1. Provider + `authenticate()` (framework-managed)
 
-Global auth for the WebSocket connection. All components share the same `$auth`.
+Global auth for the Live connection. All components share the same `$auth`.
 
 ```typescript
 // Server: create provider
@@ -53,7 +53,7 @@ Auth inside the component itself. No provider needed.
 // Server
 export class LiveChat extends LiveComponent<
   { messages: Message[] }, // state: client reads/writes
-  { loggedIn: boolean; odId: string } // $private: invisible to client
+  { loggedIn: boolean; userId: string } // $private: invisible to client
 > {
   static publicActions = ['login', 'sendMessage'] as const
 
@@ -61,7 +61,7 @@ export class LiveChat extends LiveComponent<
     const user = await db.findByEmail(payload.email)
     if (!user) return { success: false }
     this.$private.loggedIn = true
-    this.$private.odId = user.id
+    this.$private.userId = user.id
     return { success: true, name: user.name }
   }
 
@@ -273,15 +273,15 @@ this.$private    → client NEVER sees (server-only)
 this.$auth       → set by framework, immutable, read-only
 ```
 
-Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for display data. Never trust `state` for security — the client can send `PROPERTY_UPDATE` to modify it.
+Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for display data. Never trust `state` for security — the client can send `PROPERTY_UPDATE` to modify it. Limit which fields it may write with `static updatableFields` (`[]` = none).
 
 ## Client-Side: Authentication
 
 ### Authenticate on Connection
 
 ```tsx
-;<LiveComponentsProvider
-  auth={{ token }} // Sent via AUTH message inside WebSocket (never in URL)
+<LiveComponentsProvider
+  auth={{ token }} // Sent in an AUTH message on every (re)connection, never in the URL
   autoConnect={true}
 >
   <App />
@@ -305,6 +305,8 @@ function LoginForm() {
   const handleLogout = () => reconnect() // reconnect without token = anonymous
 }
 ```
+
+`authenticate()` is valid for the current connection only. After a dropped connection the client comes back anonymous, unless the credentials are in the provider's `auth` prop, which is sent again on every connection.
 
 ### Auth in Component Proxy
 
@@ -332,7 +334,7 @@ if (panel.$errorCode === 'AUTH_DENIED') {
 
 ### DevAuthProvider (Used in FluxStack App)
 
-The FluxStack app ships with a `DevAuthProvider` for development/testing. It accepts hardcoded tokens and maps them to pre-defined users with roles and permissions. Registered in `app/server/index.ts`.
+The FluxStack app ships with a `DevAuthProvider` for development/testing. It accepts hardcoded tokens and maps them to pre-defined users with roles and permissions. Registered in `app/server/index.ts`, never with `NODE_ENV=production`; `DEV_AUTH_ENABLED=false` turns it off in development too.
 
 **File:** `app/server/auth/DevAuthProvider.ts`
 
@@ -385,8 +387,12 @@ export class DevAuthProvider implements LiveAuthProvider {
 **Registration** (`app/server/index.ts`):
 
 ```typescript
-import { DevAuthProvider } from './auth/DevAuthProvider'
-registerAuthProvider(new DevAuthProvider())
+import { registerAuthProvider } from '@core/server/live'
+import { DevAuthProvider, shouldEnableDevAuth } from './auth/DevAuthProvider'
+
+if (shouldEnableDevAuth()) {
+  registerAuthProvider(new DevAuthProvider())
+}
 ```
 
 **Client usage** (authenticate with a dev token):
@@ -398,7 +404,7 @@ await authenticate({ token: 'user-token' }) // regular user
 await authenticate({ token: 'mod-token' }) // moderator
 ```
 
-> **WARNING:** DevAuthProvider is for development only. Never use in production.
+> **WARNING:** DevAuthProvider is for development only. In production no provider is registered: add your own, or every protected component is denied.
 
 ### Creating a Custom Provider
 
@@ -431,7 +437,7 @@ export class MyAuthProvider implements LiveAuthProvider {
     )
   }
 
-  // Optional: custom action authorization
+  // Optional: custom action authorization (runs only for actions listed in `static actionAuth`)
   async authorizeAction(context: LiveAuthContext, componentName: string, action: string): Promise<boolean> {
     return true
   }
@@ -478,12 +484,18 @@ registerAuthProvider(new MyAuthProvider())
 
 ## Security Layers (Action Execution Order)
 
-1. **Blocklist** - Internal methods (destroy, setState, emit) always blocked
-2. **Private methods** - `_x` or `#x` blocked
-3. **publicActions** - Must be in whitelist (mandatory)
-4. **actionAuth** - Declarative roles/permissions + custom `authorize()`
-5. **Method exists** - Must exist on instance
-6. **Object.prototype** - toString, valueOf blocked
+1. **Ownership** - Only a connection that mounted the component can call it
+2. **actionAuth** - Declarative roles/permissions + custom `authorize()`, checked against the caller
+3. **Blocklist** - Internal methods (destroy, setState, emit) always blocked
+4. **Private methods** - `_x` or `#x` blocked
+5. **publicActions** - Must be in whitelist (mandatory)
+6. **Method exists** - Must exist on instance
+7. **Object.prototype** - toString, valueOf blocked
+8. **actionRateLimit** - Calls per window, when declared
+9. **actionSchemas** - Payload validation, when declared
+10. **onAction()** - Returning `false` cancels the action
+
+In a singleton, `this.$auth` belongs to whoever mounted it first. Read the caller from the second argument of the action: `(payload, caller) => caller.auth`.
 
 ## Auth Verification Cascade
 
@@ -568,22 +580,24 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
 
   // Uses $auth in actions to identify user and check roles
   async join(payload: { room: string }) {
-    await this.$room(payload.room).join()
+    const room = this.$room(ProtectedChatRoom, payload.room)
+    const result = await room.join()
+    if (result.rejected) throw new Error(`Could not join room: ${result.reason}`)
+    // ... listens to 'messages:changed' and 'presence:changed'
     const userId = this.$auth.session?.id || this.userId || 'anonymous'
     const isAdmin = this.$auth.hasRole('admin')
-    this.setState({ currentUser: userId, isAdmin })
+    this.setState({ currentUser: userId, isAdmin, messages: room.state.messages, userCount: room.state.userCount })
     return { success: true, userId, isAdmin }
   }
 
   async sendMessage(payload: { text: string }) {
-    const message = {
-      id: Date.now(),
+    // The room keeps the messages and tells every member
+    const message = this.currentRoom().addMessage({
       userId: this.$auth.session?.id || this.userId || 'unknown',
       text: payload.text.trim(),
-      timestamp: Date.now(),
       isAdmin: this.$auth.hasRole('admin'),
-    }
-    // ...
+    })
+    return { success: true, messageId: message.id }
   }
 }
 ```
@@ -596,6 +610,7 @@ Requires authentication AND `admin` role to mount. Uses per-action permissions a
 export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   static componentName = 'LiveAdminPanel'
   static publicActions = ['getAuthInfo', 'init', 'listUsers', 'addUser', 'deleteUser', 'clearAudit'] as const
+  static updatableFields = [] // users and audit change only through actions
 
   // Component-level: requires auth + admin role
   static auth: LiveComponentAuth = {

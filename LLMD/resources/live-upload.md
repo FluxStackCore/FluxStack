@@ -1,12 +1,12 @@
-# Live Upload (Chunked Upload via WebSocket)
+# Live Upload (Chunked Upload)
 
-**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-04-14
+**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-12-27
 
 ## Overview
 
-FluxStack supports chunked file upload over the Live Components WebSocket. The
-server tracks progress and assembles the file in `uploads/`. The client streams
-chunks without loading the entire file into memory.
+FluxStack supports chunked file upload over the Live Components connection. The
+client reads and sends one chunk at a time. The server keeps the chunks in memory
+until the upload completes, then writes the file to `uploads/`.
 
 ## Security Features
 
@@ -25,12 +25,12 @@ The app has no `LiveUpload` component or `/upload` page; create `app/server/live
 The `FileUploadManager` in `@fluxstack/live` core provides additional security features that applications can leverage. These are **available in the framework** but are handled at the framework transport layer, not in the `LiveUpload` component itself:
 
 - **MIME type allowlist** - Configurable list of safe file types (default: images, PDF, text, JSON, archives)
-- **Extension blocklist** - 31 dangerous extensions blocked (.exe, .bat, .sh, .dll, .ps1, .vbs, etc.)
+- **Extension blocklist** - 25 dangerous extensions blocked (.exe, .bat, .sh, .js, .dll, .ps1, .vbs, etc.)
 - **Double extension prevention** - Detects `malware.exe.jpg` style attacks
 - **Magic bytes validation** - Verifies actual file content matches claimed MIME type on completion
-- **Per-user upload quota** - Configurable daily limit per user (default: 500MB/day)
+- **Upload quota** - Configurable daily limit per user, or per connection when anonymous (default: 500MB/day)
 - **File size limit** - Configurable max per file (default: 50MB)
-- **Filename sanitization** - Path traversal prevention via `path.basename()`
+- **Filename sanitization** - The file is saved under a random UUID; only the extension comes from the original name
 - **Stale upload cleanup** - Abandoned uploads removed automatically (chunk timeout x2)
 - **Custom file assembly** - Pluggable `assembleFile` handler for custom storage backends
 
@@ -46,11 +46,13 @@ interface FileUploadConfig {
   maxBytesPerUser?: number // Default: 500MB/day
   quotaResetInterval?: number // Default: 24h
   allowedTypes?: string[] // Default: images, PDF, text, JSON, archives
-  blockedExtensions?: string[] // Default: 31 dangerous extensions
+  blockedExtensions?: string[] // Default: 25 dangerous extensions
   uploadsDir?: string // Default: './uploads'
   assembleFile?: (upload: ActiveUpload) => Promise<string> // Custom handler (ActiveUpload is exported by @fluxstack/live)
 }
 ```
+
+It is the `fileUpload` option of `LiveServer`. The FluxStack app does not set it (`core/server/live/websocket-plugin.ts`), so the defaults above apply.
 
 ## Server: LiveUpload Component
 
@@ -61,6 +63,7 @@ import { LiveComponent } from '@fluxstack/live'
 export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
   static componentName = 'LiveUpload'
   static publicActions = ['startUpload', 'updateProgress', 'completeUpload', 'failUpload', 'reset'] as const
+  static updatableFields = [] // state changes only through the actions
   static defaultState = {
     status: 'idle' as 'idle' | 'uploading' | 'complete' | 'error',
     progress: 0,
@@ -158,7 +161,10 @@ import { LiveUpload } from '@server/live/LiveUpload'
 
 export function UploadDemo() {
   const live = Live.use(LiveUpload)
-  const upload = useLiveChunkedUpload(live)
+  const upload = useLiveChunkedUpload(live, {
+    // The server returns /uploads/...; the app serves that folder at /api/uploads/...
+    fileUrlResolver: (fileUrl) => `/api${fileUrl}`,
+  })
 
   return (
     <input
@@ -175,11 +181,11 @@ export function UploadDemo() {
 ## Chunked Upload Flow
 
 1. Client calls `startUpload()` (Live Component action) -- validates filename.
-2. Client streams file chunks over WebSocket with `useChunkedUpload`.
+2. Client opens the upload and streams the chunks with `useChunkedUpload`. `FileUploadManager` checks size, type, extension and quota before accepting it.
 3. Server (`FileUploadManager`) receives chunks and validates size/count.
 4. On completion, `FileUploadManager` validates **magic bytes** against claimed MIME type.
 5. Server assembles file in `uploads/` with UUID filename and returns `/uploads/...`.
-6. Client maps to `/api/uploads/...` for access.
+6. Client maps to `/api/uploads/...` for access (`fileUrlResolver`).
 
 ## Magic Bytes Validation (framework level)
 
@@ -195,31 +201,30 @@ The `FileUploadManager` in `@fluxstack/live` validates actual file content again
 | `application/zip`  | `50 4B 03 04` or `50 4B 05 06`             |
 | `application/gzip` | `1F 8B`                                    |
 
-Text-based types (text/plain, text/csv, application/json, image/svg+xml) skip binary validation.
+Text-based types (text/plain, text/csv, text/markdown, application/json, image/svg+xml) skip binary validation.
 
-## Per-User Upload Quotas (framework level)
+## Upload Quotas (framework level)
 
 Each authenticated user has a daily upload quota (default: 500MB/day), managed by `FileUploadManager`:
 
 - Quota is checked before upload starts
 - Quota is reserved when upload begins (even if upload doesn't complete)
 - Quotas reset daily (configurable interval)
-- Anonymous uploads (no userId) bypass quota checks
+- Anonymous uploads are counted per connection
 
 ```typescript
 // Check user's remaining quota (framework API)
-const usage = fileUploadManager.getUserUploadUsage(userId)
+const usage = liveServer.fileUploadManager.getUserUploadUsage(userId)
 // { used: 104857600, limit: 524288000, remaining: 419430400 }
 ```
 
-> **Note:** Quota enforcement happens in `FileUploadManager.startUpload()`, which is called by the framework's WebSocket plugin before reaching the `LiveUpload` component.
+> **Note:** Quota enforcement happens in `FileUploadManager.startUpload()`, which `LiveServer` calls after the `startUpload()` action of the component. If it refuses the file, the client calls `failUpload()`.
 
 ## Error Handling
 
 - If an action throws, the error surfaces in `live.$error` (text) and `live.$errorCode` (e.g. `ACTION_FAILED`, or the code of a `LiveError`) on the client.
-- The widget shows `localError || state.error || $error`.
 - Magic bytes validation failure: `"File content does not match claimed type 'image/jpeg'"`
-- Quota exceeded: `"Upload quota exceeded for user"`
+- Quota exceeded: `"Upload quota exceeded for user."`
 - Double extension: `"Suspicious double extension detected: .exe in malware.exe.jpg"`
 - Path traversal: `"Invalid file name: contains forbidden characters"`
 - Reserved name: `"Invalid file name: reserved name"`
@@ -230,9 +235,9 @@ const usage = fileUploadManager.getUserUploadUsage(userId)
 
 - `app/server/live/LiveUpload.ts` -- the example component above (create it; not shipped)
 - `FileUploadManager` (from `@fluxstack/live`, `LiveServer.fileUploadManager`) -- chunk handling, magic bytes, quotas, extension blocking, file assembly
-- `core/server/live/websocket-plugin.ts` -- upload message routing, userId passthrough
+- `LiveServer` (from `@fluxstack/live`) -- upload message routing; the user id comes from the connection, never from the client
 
 **Client**
 
-- `useChunkedUpload` (from `@fluxstack/live-react`, re-exported by `@/core/client`) -- streaming chunks over WebSocket
+- `useChunkedUpload` (from `@fluxstack/live-react`, re-exported by `@/core/client`) -- streaming chunks
 - `useLiveChunkedUpload` (same package) -- wrapper that drives the Live Component actions (`startUpload`, `updateProgress`, `completeUpload`, `failUpload`, `reset`)

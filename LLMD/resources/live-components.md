@@ -1,18 +1,19 @@
 # Live Components
 
-**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-04-14
+**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
-- Server-side state management with WebSocket sync
+- Server-side state management with real-time sync (SSE by default; WebSocket or HTTP long-polling)
 - **Direct state access** - `this.count++` auto-syncs via reactive proxy
 - **Lifecycle hooks** - `onMount()`, `onDestroy()`, `onConnect()`, `onDisconnect()`, and more (all optional)
 - **HMR persistence** - `static persistent` + `this.$persistent` survives hot reloads
 - **Singleton components** - `static singleton = true` for shared server-side instances
 - **Mandatory `publicActions`** - Only whitelisted methods are callable from client (secure by default)
+- **`updatableFields`** - Which state fields the client may write directly (default: every key of `defaultState`)
 - **Helpful error messages** - Forgotten `publicActions` entries show exactly what to fix
 - **Custom ID generator** - `LiveServerOptions.generateId` replaces default ID generation
-- Automatic state persistence and re-hydration (with anti-replay nonces)
+- Automatic state persistence and re-hydration (state signed by the server)
 - Room-based event system for multi-user sync (typed `LiveRoom` support)
 - Type-safe client-server communication (`FluxStackWebSocket`)
 - Built-in connection management and recovery
@@ -203,9 +204,9 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 
   private _pollTimer?: NodeJS.Timeout
 
-  // 1. Called when WebSocket connection is established (before onMount)
+  // 1. Called when the component is created on a connection (before onMount)
   protected onConnect() {
-    console.log('WebSocket connected for this component')
+    console.log('Component connected')
   }
 
   // 2. Called AFTER component is fully mounted (rooms, auth, injections ready)
@@ -257,7 +258,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
     console.log(`Client ${connectionId} left, total: ${connectionCount}`)
   }
 
-  // Called when WebSocket drops (NOT on intentional unmount)
+  // Called when the connection drops (NOT on intentional unmount)
   protected onDisconnect() {
     console.log('Connection lost -- saving recovery data')
   }
@@ -281,7 +282,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 ### Lifecycle Order
 
 ```
-WebSocket connects
+Component mounts
   -> onConnect()
        -> onMount()          <- async, rooms/auth ready
             -> [component active]
@@ -306,7 +307,7 @@ Rehydration (reconnect with saved state):
 
 | Hook                           | Async?  | When                                               |
 | ------------------------------ | ------- | -------------------------------------------------- |
-| `onConnect()`                  | No      | WebSocket established, before mount                |
+| `onConnect()`                  | No      | Component created on the connection, before mount  |
 | `onMount()`                    | **Yes** | After all setup (rooms, auth, DI)                  |
 | `onRehydrate(prevState)`       | No      | After state restored from localStorage             |
 | `onStateChange(changes)`       | No      | After every state mutation                         |
@@ -319,8 +320,8 @@ Rehydration (reconnect with saved state):
 | `onDestroy()`                  | No      | Before internal cleanup                            |
 
 - All hooks are optional -- override only what you need
-- All hook errors are caught and logged -- they never break the system
-- Constructor is still needed ONLY for room setup/subscriptions (`this.$room(...).join()`, `room.on(...)`, or legacy `this.onRoomEvent()`)
+- Hook errors are caught and logged. An error in `onMount()` also reaches the client in `$error`, and an error in `onAction()` stops the action
+- Room setup (`this.$room(...).join()`, `room.on(...)`, or legacy `this.onRoomEvent()`) works in the constructor or in `onMount()`
 - All hooks are in BLOCKED_ACTIONS -- clients cannot call them remotely
 
 ## Custom ID Generator
@@ -436,7 +437,8 @@ export class LiveDashboard extends LiveComponent<typeof LiveDashboard.defaultSta
 - `emit` / `setState` / `this.state.x = y` broadcast to ALL connected WebSockets
 - When a client disconnects, it's removed from the singleton's connections
 - When the LAST client disconnects, the singleton is destroyed
-- Connection counts per singleton come from `getStats()` on the component registry (in-process; the app registers no HTTP stats route)
+- `this.$auth` belongs to whoever mounted the singleton first. To know who called an action, read its second argument: `async refresh(payload: unknown, caller: { connectionId?: string; auth: LiveAuthContext })`. `static actionAuth` already checks the caller
+- Connection counts per singleton come from `getStats()` on the component registry, also served by `GET /api/live/stats` (open in development; needs `LIVE_API_TOKEN` in production)
 - Cluster support: coordinated across server instances via `IClusterAdapter` (Redis)
 
 **Use cases:** Shared dashboards, global migration state, admin panels, live counters
@@ -509,7 +511,18 @@ static publicActions = ['increment', 'setValue'] as const  // Must include 'setV
 await component.setValue({ key: 'count', value: 42 })
 ```
 
-> **Security note:** `setValue` is powerful - it allows the client to set any state key. Only add it to `publicActions` if you trust the client to modify any state field.
+> **Security note:** `setValue` is powerful - it allows the client to set any state key, even one left out of `updatableFields`. Only add it to `publicActions` if you trust the client to modify any state field. `$field()` and `$sync()` on the client depend on it.
+
+### updatableFields (Client Writes)
+
+Besides calling actions, a client can write state fields directly with a `PROPERTY_UPDATE` message. By default every key of `defaultState` is accepted. Restrict it when the state holds data that only actions should change:
+
+```typescript
+static updatableFields = ['draft'] as const // only `draft`
+static updatableFields = []                 // nothing: state changes only through actions
+```
+
+Fields starting with `$` are always refused.
 
 ### $private -- Server-Only State
 
@@ -602,7 +615,8 @@ load (random value, date), nothing would be restored: pass `persistKey: 'my-key'
 A state saved while logged in is only restored for the same user.
 
 **Rooms are not restored.** A rehydrated component is a new instance and is not a
-member of any room: join again in `onRehydrate()` (see `LiveRoomChat`).
+member of any room. Joins made in the constructor or in `onMount()` run again; rooms
+the user picked later must be joined again in `onRehydrate()` (see `LiveRoomChat`).
 
 ## Room Events System
 
@@ -780,6 +794,7 @@ Components can require authentication and define per-action permissions:
 export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
   static componentName = 'LiveAdminPanel'
   static publicActions = ['getAuthInfo', 'init', 'listUsers', 'addUser', 'deleteUser', 'clearAudit'] as const
+  static updatableFields = [] // state changes only through actions
 
   // Component-level: requires auth + admin role
   static auth: LiveComponentAuth = {
@@ -806,7 +821,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
 **Auth levels:**
 
-- `this.state` -- client reads AND writes (bidirectional)
+- `this.state` -- client reads AND writes (bidirectional; limit writes with `static updatableFields`)
 - `this.$private` -- client NEVER sees (server-only)
 - `this.$auth` -- set by framework, immutable (read-only)
 
@@ -814,25 +829,27 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
 ### Provider Setup
 
-Wrap app with LiveComponentsProvider:
+In a page, wrap the components with `<LivePage>`: it adds the provider, and the pages share one connection:
 
-```typescript
-// app/client/src/App.tsx
-import { LiveComponentsProvider } from '@/core/client'
+```tsx
+// app/client/src/pages/counter.tsx
+import { LivePage } from '../framework/LivePage'
+import { CounterDemo } from '../live/CounterDemo'
 
-function App() {
+export const title = 'Counters'
+
+export default function CounterPage() {
   return (
-    <LiveComponentsProvider
-      url="ws://localhost:3000"
-      autoConnect={true}
-      reconnectInterval={1000}
-      debug={true}
-    >
-      <AppContent />
-    </LiveComponentsProvider>
+    <LivePage title="Counters">
+      <CounterDemo />
+    </LivePage>
   )
 }
 ```
+
+The HTML already carries the initial state; use `<LivePage ssr={false}>` for a component that cannot render on the server. In SPA mode (`RSC_ENABLED=false`) `app/client/src/App.tsx` wraps the app with `<LiveComponentsProvider transport={LIVE_TRANSPORT}>`.
+
+The transport comes from `VITE_LIVE_TRANSPORT`: `sse` (default, falls back to HTTP), `websocket` (lowest latency, falls back to SSE and HTTP), `http` or `auto` (same as `websocket`).
 
 ### Using Components
 
@@ -917,10 +934,10 @@ await form.$sync()
 Components are auto-discovered from `app/server/live/`:
 
 ```typescript
-// app/server/live/auto-generated-components.ts (auto-generated by @fluxstack/live)
-import { LiveAdminPanel } from './LiveAdminPanel'
-import { LiveCounter } from './LiveCounter'
-import { LiveForm } from './LiveForm'
+// core/server/live/auto-generated-components.ts (generated on dev start and on build; not in git)
+import { LiveAdminPanel } from '@app/server/live/LiveAdminPanel'
+import { LiveCounter } from '@app/server/live/LiveCounter'
+import { LiveForm } from '@app/server/live/LiveForm'
 // ... etc
 
 export const liveComponentClasses = [
@@ -931,17 +948,17 @@ export const liveComponentClasses = [
 ]
 ```
 
-The `LiveServer` auto-discovers components via `componentsPath` option and generates this file. For production builds, pass `components: liveComponentClasses` to avoid dynamic imports.
+The `live-components` plugin (`core/server/live/websocket-plugin.ts`) writes this file and passes it to `LiveServer`. In development it also scans the folder (`componentsPath`); in production only this list is used.
 
-## WebSocket Connection Handling
+## Connection Handling
 
 ### Automatic Reconnection
 
 Client automatically reconnects on disconnect:
 
-```typescript
+```tsx
 <LiveComponentsProvider
-  reconnectInterval={1000}  // Retry every 1 second
+  reconnectInterval={1000}  // First retry after 1 s; doubles up to 16 s, with no attempt limit
   autoConnect={true}
 >
 ```
@@ -952,11 +969,11 @@ On reconnect, components restore previous state:
 
 1. Client stores signed state in localStorage
 2. On reconnect, sends signed state to server
-3. Server validates signature (HMAC-SHA256) and **anti-replay nonce**
+3. Server validates signature (HMAC-SHA256), age and owner
 4. Component re-hydrated with previous state
-5. State expires after 24 hours (configurable)
+5. State expires after 30 minutes (`maxStateAge` in `stateSignature`); the server signs it again while it changes
 
-No manual code needed - automatic. Each signed state includes a cryptographic nonce that is consumed on validation, preventing replay attacks.
+No manual code needed - automatic. Set `LIVE_STATE_SECRET`: without it the server uses a random key, and no state survives a restart.
 
 ## Multi-User Synchronization
 
@@ -1103,9 +1120,8 @@ The app includes these live components in `app/server/live/`:
 | `LiveForm`          | Reactive form with server validation     | `setValue`, `validate`, `submit`                   |
 | `LivePingPong`      | Binary codec demo (msgpack)              | Typed `PingRoom`, round-trip timing                |
 | `LiveRoomChat`      | Multi-room chat with directory           | `ChatRoom`, `DirectoryRoom`, password rooms        |
-| `LiveProtectedChat` | Auth-required chat                       | `static auth`, `static actionAuth`, roles          |
+| `LiveProtectedChat` | Auth-required chat                       | `ProtectedChatRoom`, `static auth`, `actionAuth`   |
 | `LiveAdminPanel`    | Admin panel with RBAC                    | Component + per-action auth, audit trail           |
-| `LiveUpload`        | Chunked file upload via WebSocket        | Filename validation, progress tracking             |
 
 ## Component Organization
 
@@ -1119,22 +1135,21 @@ app/server/live/
 ├── LiveRoomChat.ts             # Multi-room chat
 ├── LiveProtectedChat.ts        # Auth-required chat
 ├── LiveAdminPanel.ts           # Admin panel with RBAC
-├── LiveUpload.ts               # Chunked file upload
 ├── rooms/                      # Typed LiveRoom definitions
 │   ├── ChatRoom.ts
 │   ├── CounterRoom.ts
 │   ├── DirectoryRoom.ts
-│   └── PingRoom.ts
-└── auto-generated-components.ts  # Auto-generated registration
+│   ├── PingRoom.ts
+│   ├── ProtectedChatRoom.ts
+│   └── index.ts                # liveRoomClasses: list every room here (used in production)
 
 app/client/src/live/
+├── AuthDemo.tsx
 ├── CounterDemo.tsx
 ├── FormDemo.tsx
-├── RoomChatDemo.tsx
-├── SharedCounterDemo.tsx
 ├── PingPongDemo.tsx
-├── UploadDemo.tsx
-└── ...
+├── RoomChatDemo.tsx
+└── SharedCounterDemo.tsx
 ```
 
 Each server file contains:
@@ -1155,6 +1170,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
     roomDeepDiff: true, // Enable deep diff for room state (default: true)
     deepDiffDepth: 3, // Max recursion depth (default: 3)
     serverOnlyRoomState: false, // When true, client ROOM_STATE_SET is rejected
+    recursiveProxy: false, // When true, nested mutations (this.state.a.b = 1) are synced too (default: false)
   }
 }
 ```
@@ -1206,116 +1222,6 @@ this.setState({ a: 1, b: 2, c: 3 })
 // this.setState({ count: this.count + 1 })
 ```
 
----
-
-## Live Upload (Chunked Upload via WebSocket)
-
-This project includes a Live Component-based upload system that streams file chunks
-over the Live Components WebSocket. The client uses a chunked upload hook; the server
-tracks progress and assembles the file in `uploads/`.
-
-### Server: LiveUpload Component
-
-```typescript
-// app/server/live/LiveUpload.ts
-import { LiveComponent } from '@core/types/types'
-
-export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
-  static componentName = 'LiveUpload'
-  static publicActions = ['startUpload', 'updateProgress', 'completeUpload', 'failUpload', 'reset'] as const
-  static defaultState = {
-    status: 'idle' as 'idle' | 'uploading' | 'complete' | 'error',
-    progress: 0,
-    fileName: '',
-    fileSize: 0,
-    fileType: '',
-    fileUrl: '',
-    bytesUploaded: 0,
-    totalBytes: 0,
-    error: null as string | null,
-  }
-
-  async startUpload(payload: { fileName: string; fileSize: number; fileType: string }) {
-    const fileName = payload.fileName
-
-    // Validate filename length
-    if (!fileName || fileName.length > 255) {
-      throw new Error('Invalid file name: must be 1-255 characters')
-    }
-
-    // Block path traversal, null bytes, and control characters
-    if (/[\x00-\x1f]/.test(fileName) || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
-      throw new Error('Invalid file name: contains forbidden characters')
-    }
-
-    // Block Windows reserved names
-    const baseName = fileName.split('.')[0].toUpperCase()
-    const reserved = ['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'LPT1', 'LPT2', 'LPT3']
-    if (reserved.includes(baseName)) {
-      throw new Error('Invalid file name: reserved name')
-    }
-
-    this.setState({
-      status: 'uploading',
-      progress: 0,
-      fileName: payload.fileName,
-      fileSize: payload.fileSize,
-      fileType: payload.fileType,
-      fileUrl: '',
-      bytesUploaded: 0,
-      totalBytes: payload.fileSize,
-      error: null,
-    })
-
-    return { success: true }
-  }
-
-  // ... updateProgress, completeUpload, failUpload, reset
-}
-```
-
-### Client: useLiveUpload + Widget
-
-```typescript
-// app/client/src/live/UploadDemo.tsx
-import { useLiveUpload } from './useLiveUpload'
-import { LiveUploadWidget } from '../components/LiveUploadWidget'
-
-export function UploadDemo() {
-  const { live } = useLiveUpload()
-
-  return (
-    <LiveUploadWidget live={live} />
-  )
-}
-```
-
-### Chunked Upload Flow
-
-1. Client calls `startUpload()` (Live Component action).
-2. Client streams file chunks over WebSocket with `useChunkedUpload`.
-3. Server assembles file in `uploads/` and returns `/uploads/...`.
-4. Client maps to `/api/uploads/...` for access.
-
-### Error Handling
-
-- If an action throws, the error surfaces in `live.$error` (text) and `live.$errorCode` on the client.
-- The widget shows `localError || state.error || $error`.
-
-### Files Involved
-
-**Server**
-
-- `app/server/live/LiveUpload.ts`
-- `core/server/live/FileUploadManager.ts` (chunk handling + file assembly)
-- `core/server/live/websocket-plugin.ts` (upload message routing)
-
-**Client**
-
-- `core/client/hooks/useChunkedUpload.ts` (streaming chunks)
-- `core/client/hooks/useLiveUpload.ts` (Live Component wrapper)
-- `app/client/src/components/LiveUploadWidget.tsx` (UI)
-
 ## Related
 
 - [Live Auth](./live-auth.md) - Authentication for Live Components
@@ -1325,4 +1231,4 @@ export function UploadDemo() {
 - [Live Binary Delta](./live-binary-delta.md) - High-frequency binary state sync
 - [Project Structure](../patterns/project-structure.md)
 - [Type Safety Patterns](../patterns/type-safety.md)
-- [WebSocket Plugin](../core/plugin-system.md)
+- [Plugin System](../core/plugin-system.md)

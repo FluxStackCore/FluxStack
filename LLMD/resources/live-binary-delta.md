@@ -1,12 +1,14 @@
 # Binary Delta (High-Frequency State Sync)
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 > **Nota:** Este recurso (`sendBinaryDelta`) está disponível no `@fluxstack/live`, mas não é usado nos componentes de exemplo do FluxStack app.
 
 ## Overview
 
-Binary Delta allows Live Components to send state updates as raw binary frames instead of JSON. This bypasses the JSON batcher and sends directly over the WebSocket, making it ideal for high-frequency updates like game state (positions, rotations, physics) or real-time sensor data.
+Binary Delta allows Live Components to send state updates as raw binary frames instead of JSON. This bypasses the JSON batcher and sends immediately, making it ideal for high-frequency updates like game state (positions, rotations, physics) or real-time sensor data.
+
+Use it with `VITE_LIVE_TRANSPORT=websocket`. The default transport (SSE) also delivers binary frames, but as base64 text, which is about 33% larger.
 
 ## When to Use Binary vs JSON
 
@@ -59,7 +61,10 @@ public sendBinaryDelta(
 3. Calls your `encoder` with only the changed fields
 4. Wraps the result in the wire format and sends it
 5. If nothing changed, no frame is sent
-6. If WebSocket is closed (readyState !== 1), state updates but no frame is sent
+6. If the connection is closed (readyState !== 1), state updates but no frame is sent
+7. The comparison is by reference, not deep, and `onStateChange()` is not called
+
+**Singletons:** the frame goes only to the connection that mounted the component first. In a `static singleton = true` component use `setState`, which reaches every client.
 
 ### Example: Simple Component
 
@@ -341,7 +346,7 @@ function readString(dv: DataView, offset: number): [string, number] {
 
 ## Real-World Example: Game State Codec
 
-This codec is used by Battle Tanks to encode tanks, bullets, explosions, and laser beams into a single binary frame. It uses bitmask flags, DataView for typed fields, and string helpers for IDs.
+This codec, from the `@fluxstack/live` tests, encodes tanks, bullets, explosions, and laser beams into a single binary frame. It uses bitmask flags, DataView for typed fields, and string helpers for IDs.
 
 ```typescript
 // app/shared/codec/gameCodec.ts
@@ -470,7 +475,6 @@ import { encodeGameState, type TankDynamic } from '@app/shared/codec/gameCodec'
 
 export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaultState> {
   static componentName = 'LiveBattleTanks'
-  static singleton = true
   static publicActions = ['join', 'move', 'shoot'] as const
   static defaultState = {
     tanks: [] as TankDynamic[],
@@ -484,16 +488,9 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
   protected onMount() {
     // Game loop at 30fps
     this._loop = setInterval(() => {
-      this.tick()
-      this.sendBinaryDelta(
-        {
-          tanks: this.state.tanks,
-          bullets: this.state.bullets,
-          explosions: this.state.explosions,
-          matchTime: this.state.matchTime,
-        },
-        encodeGameState,
-      )
+      // tick() returns NEW values. Changing this.state here would already send
+      // them as JSON, and sendBinaryDelta would find nothing left to send.
+      this.sendBinaryDelta(this.tick(), encodeGameState)
     }, 33)
   }
 
@@ -503,7 +500,10 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
 
   private tick() {
     // Update physics, process collisions, etc.
-    this.state.matchTime += 33
+    return {
+      tanks: this.state.tanks.map((tank) => ({ ...tank, x: tank.x + 0.1 })),
+      matchTime: this.state.matchTime + 33,
+    }
   }
 }
 ```
@@ -546,21 +546,24 @@ Binary encoding is especially effective when state contains many numeric fields 
 | **Encoder**        | Built-in (JSON.stringify)    | You provide it               |
 | **Client decoder** | Built-in (JSON.parse)        | You provide it               |
 | **Best for**       | Low-frequency, readable data | High-frequency, compact data |
-| **State update**   | Yes                          | Yes (same internal behavior) |
-
-Both methods update internal state identically. The difference is only in how the data is serialized and sent over the wire.
+| **State update**   | Yes                          | Yes                          |
+| **Diff**           | Deep (plain objects)         | By reference, per field      |
+| **Singletons**     | Every client                 | Only the first connection    |
+| **onStateChange**  | Called                       | Not called                   |
 
 ## Important Notes
 
 - Encoder and decoder must be **symmetric** - what you encode, you must decode in the same order and format
 - Put codec files in `app/shared/` so server and client share the same code
-- `sendBinaryDelta` only sends fields that actually changed (same diffing as `setState`)
+- `sendBinaryDelta` only sends fields whose reference changed: pass new arrays/objects, never the ones already in `this.state`
 - Binary frames bypass the JSON batcher and message deduplication
 - Use `setBinaryDecoder()` only AFTER `mount()` (vanilla JS client)
 - With React, just pass `binaryDecoder` in options - lifecycle is handled automatically
 - If both `setState` and `sendBinaryDelta` are used on the same component, the client handles both (JSON messages go through the normal path, binary frames go through the decoder)
 
 ## Files
+
+Paths inside the `fluxstack-live` repository.
 
 **Core (Server)**
 
