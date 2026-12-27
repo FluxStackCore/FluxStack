@@ -3,6 +3,7 @@ import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { RscDocument } from './RscRoot'
 import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
 import { matchRoute, routes } from './routes'
+import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
@@ -49,6 +50,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   const rscStream = renderToReadableStream(
     <RscDocument pathname={pathname} pluginHooksHash={pluginHooksHash} />,
+    { onError: reportRenderError },
   )
 
   if (isRscNav) {

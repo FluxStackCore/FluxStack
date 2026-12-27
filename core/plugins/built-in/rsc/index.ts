@@ -28,9 +28,11 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
+import { newScope, runInScope } from './scope'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
 export { revalidateTag, revalidatePath } from './revalidate'
+export { cached, type CachedOptions } from './data'
 export {
   normalizeCacheKey, computeEtag, makeCachedPage, parseCacheDirective,
   isRequestCacheable, hasSessionCookie, MemoryPageStore, PAGE_CACHE_PREFIX,
@@ -82,6 +84,9 @@ export function setRscCacheDriver(driver: RscCacheStore | null): void {
 function pageStore(): RscCacheStore {
   return customDriver ?? fallbackStore
 }
+
+// `cached()` e revalidateTag usam o mesmo driver, em dev e também sem páginas (backend-only).
+pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, dev: isDevelopment() })
 
 const SESSION_COOKIE = (sessionConfig as { cookieName?: string }).cookieName ?? 'fluxstack_session'
 
@@ -200,7 +205,7 @@ export const rscPlugin: Plugin = {
       // PROD: liga revalidateTag/revalidatePath e prepara as páginas fixas em
       // segundo plano, para nem a primeira visita esperar o render.
       if (!CACHE_ENABLED) return
-      pageCacheRegistry.configure({ store: pageStore, rebuild: rebuildPage })
+      pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, rebuild: rebuildPage })
       void getHandler()
         .then(() => pageCacheRegistry.schedule(prodStaticPaths.map((path) => normalizeCacheKey(path).key)))
         .catch((err) => context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }))
@@ -232,10 +237,8 @@ export const rscPlugin: Plugin = {
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 
-      const response = await servePage(new Request(absoluteUrl(ctx), {
-        method: ctx.method,
-        headers: ctx.request.headers,
-      }), handler, pageOptions())
+      const request = new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers })
+      const response = await runInScope(newScope(), () => servePage(request, handler, pageOptions()))
       ctx.handled = true
       ctx.response = response
     } catch (err) {

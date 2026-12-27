@@ -68,6 +68,20 @@ e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token �
 server, cacheadas por page-load e executadas via `new Function()` — ver ponto de
 falha 🔴 FP-1.
 
+### 1.8 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
+
+`cached(fn, { key, tags, revalidate })` (de `@server/cache`) e `cachedComponent` (de
+`@server/cache/component`) guardam no mesmo driver das páginas. Uso: `LLMD/resources/page-cache.md`.
+
+- **Fronteira dos grafos:** o entry RSC tem a própria cópia dos módulos, em dev e no build, mas
+  roda no mesmo processo. O `pageCacheRegistry` e o `AsyncLocalStorage` ficam em `globalThis`
+  (`processSingleton`), então servidor e render usam a mesma instância.
+- **Dependência automática:** cada render roda num `CacheScope`; `cached` registra nele tags e prazo.
+  A página guardada fica com a união das tags e o menor prazo. Erro no stream RSC (`onError` →
+  `reportRenderError`) impede a página de ser guardada.
+- **Validade:** a entrada guarda o início do cálculo; vale se nenhuma marca de tag (`rsc:tag:*`) ou
+  de endereço (`rsc:path:*`) for posterior.
+
 ---
 
 ## 2. Pontos de falha (confirmados)

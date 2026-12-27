@@ -1,0 +1,56 @@
+/**
+ * O que um render em andamento usou: tags e prazo dos dados guardados, e erros.
+ *
+ * O entry RSC roda num grafo de módulos separado do processo Elysia (runner do
+ * Vite em dev, bundle próprio em produção), mas no mesmo processo. Por isso o
+ * estado do cache fica em `globalThis`: os dois lados enxergam o mesmo objeto.
+ */
+import { AsyncLocalStorage } from 'node:async_hooks'
+
+/** Uma instância por processo, mesmo que o módulo seja carregado mais de uma vez. */
+export function processSingleton<T>(name: string, create: () => T): T {
+  const slots = globalThis as unknown as Record<symbol, T | undefined>
+  return (slots[Symbol.for(`fluxstack.${name}`)] ??= create())
+}
+
+export interface CacheScope {
+  /** Tags de todos os dados guardados que o render leu. */
+  tags: Set<string>
+  /** Menor prazo restante (s) entre esses dados; undefined = nenhum vence. */
+  ttl: number | undefined
+  /** false quando algo falhou: o resultado serve a quem pediu, mas não é guardado. */
+  storable: boolean
+  /** Erros de server components (o React os esconde dentro do stream). */
+  errors: unknown[]
+}
+
+const storage = processSingleton('cache-scope', () => new AsyncLocalStorage<CacheScope>())
+
+export const newScope = (): CacheScope => ({ tags: new Set(), ttl: undefined, storable: true, errors: [] })
+
+export function runInScope<T>(scope: CacheScope, run: () => T): T {
+  return storage.run(scope, run)
+}
+
+export function currentScope(): CacheScope | undefined {
+  return storage.getStore()
+}
+
+/** O menor prazo; undefined e 0 significam "não vence". */
+export function shorterTtl(a: number | undefined, b: number | undefined): number | undefined {
+  if (!a) return b || undefined
+  return b ? Math.min(a, b) : a
+}
+
+/**
+ * `onError` do render RSC: sem isto, a página que falhou dentro de um Suspense
+ * (ou qualquer `.rsc`) sairia com status 200 e o erro ficaria guardado.
+ */
+export function reportRenderError(error: unknown): void {
+  const scope = currentScope()
+  if (scope) {
+    scope.storable = false
+    scope.errors.push(error)
+  }
+  console.error(error)
+}

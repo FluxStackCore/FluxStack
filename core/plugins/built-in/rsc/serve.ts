@@ -175,5 +175,5 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
   const page = (await registry.read(opts.store, key)) ?? (await producePage(request, handler, { ...opts, registry }))
   if (page instanceof Response) return page
-  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: page.ttl ?? opts.ttl })
+  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity) })
 }

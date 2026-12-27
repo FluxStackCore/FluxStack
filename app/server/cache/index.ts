@@ -23,6 +23,10 @@ export { CacheManager, cacheManager } from './CacheManager'
 // Use depois de alterar um dado: `await revalidateTag('posts')`.
 export { revalidateTag, revalidatePath } from '@core/plugins/built-in/rsc/revalidate'
 
+// Dado guardado, ligado às mesmas tags: `cached(fn, { key, tags, revalidate })`.
+// Para guardar um server component inteiro: '@server/cache/component'.
+export { cached, type CachedOptions } from '@core/plugins/built-in/rsc/data'
+
 // Drivers de EXEMPLO — o dev escolhe (ou implementa o seu via `implements CacheDriver`).
 export { MemoryCacheDriver } from './MemoryDriver'   // RAM (rápido, efêmero)
 export { FileCacheDriver } from './FileDriver'       // disco (persiste)
