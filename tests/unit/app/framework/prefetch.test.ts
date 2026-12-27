@@ -47,7 +47,7 @@ describe('RscLink', () => {
   beforeEach(() => {
     prefetch.mockClear()
     window.history.replaceState(null, '', '/')
-    window.__rscRouter = { navigate: vi.fn(), refresh: vi.fn(), prefetch }
+    window.__rscRouter = { navigate: vi.fn(), refresh: vi.fn(), prefetch, act: vi.fn() }
   })
   afterEach(() => { cleanup(); connection(undefined); delete window.__rscRouter })
 

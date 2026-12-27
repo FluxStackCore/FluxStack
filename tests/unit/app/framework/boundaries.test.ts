@@ -31,7 +31,7 @@ it('erro já tratado no servidor aparece direto e some quando chega página nova
 
 it('redirect() tardio navega substituindo a entrada atual', () => {
   const navigate = vi.fn()
-  window.__rscRouter = { navigate, refresh: vi.fn(), prefetch: vi.fn() }
+  window.__rscRouter = { navigate, refresh: vi.fn(), prefetch: vi.fn(), act: vi.fn() }
   const view = render(tree(h(Throw, { error: () => { try { redirect('/novo') } catch (e) { return e } } })))
   expect(view.container.textContent).toBe('indo')
   expect(navigate).toHaveBeenCalledWith(new URL('http://localhost:3000/novo'), { replace: true, redirect: true })

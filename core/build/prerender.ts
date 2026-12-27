@@ -12,6 +12,7 @@ import { existsSync } from 'fs'
 import { mkdir, rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
+import { actionKeyId } from '../plugins/built-in/rsc/action-key'
 import { MemoryPageStore, normalizeCacheKey, type CachedPage, type RscCacheStore } from '../plugins/built-in/rsc/cache'
 import { pageCacheRegistry } from '../plugins/built-in/rsc/revalidate'
 import { newScope, runInScope } from '../plugins/built-in/rsc/scope'
@@ -141,7 +142,7 @@ export async function prerenderPages(options: PrerenderOptions): Promise<{ manif
     throw new Error(`${failures.length} página(s) não puderam ser geradas:\n${failures.join('\n')}`)
   }
 
-  const manifest: PrerenderManifest = { buildId, pages }
+  const manifest: PrerenderManifest = { buildId, actionKeyId: actionKeyId(), pages }
   await writeFile(join(dir, 'manifest.json'), JSON.stringify(manifest))
   return { manifest, skipped }
 }

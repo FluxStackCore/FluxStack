@@ -24,6 +24,7 @@
  * para todas, pela marca de tempo gravada por tag. Com o driver em memória, vale
  * só para o processo que chamou.
  */
+import { outsideAction } from './action-context'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
 import {
   currentScope, newScope, processSingleton, reportRenderError, runInScope, shorterTtl, type CacheScope,
@@ -241,11 +242,11 @@ export class PageCacheRegistry {
     return flight
   }
 
-  /** Roda com um escopo próprio; quem chamou só fica sabendo dos erros. */
+  /** Roda com um escopo próprio e sem ver a requisição de quem chamou, que só fica sabendo dos erros. */
   private async isolated<T>(run: () => Promise<T>): Promise<{ result: T; scope: CacheScope }> {
     const parent = currentScope()
     const scope = newScope()
-    const result = await runInScope(scope, run).finally(() => parent?.errors.push(...scope.errors))
+    const result = await outsideAction(() => runInScope(scope, run)).finally(() => parent?.errors.push(...scope.errors))
     return { result, scope }
   }
 

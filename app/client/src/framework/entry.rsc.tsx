@@ -1,7 +1,7 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
 import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
 import { REDIRECT_HEADER, RSC_CONTENT_TYPE } from './navigation'
-import { renderRoute } from './render-route'
+import { renderRoute, resolveLocation } from './render-route'
 import { resolvePage, routes, type ResolvedPage } from './routes'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
@@ -9,6 +9,9 @@ export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false)
 
 /** Usado pelo build para gerar as páginas. */
 export { prerenderPaths } from './prerender'
+
+/** Server Actions: o rscPlugin chama depois de conferir origem e tamanho. */
+export { handleAction } from './run-action'
 
 /** Regras de cache da página → headers lidos (e removidos) pelo rscPlugin.
  *  x-rsc-cache: 'off' = não cacheia; 'ttl:<n>' = TTL próprio; ausente = padrão.
@@ -21,12 +24,6 @@ function cacheHeaders({ route, params }: ResolvedPage): Record<string, string> {
     ...(cache?.revalidate !== undefined ? { 'x-rsc-cache': `ttl:${cache.revalidate}` } : {}),
     ...(tags?.length ? { 'x-rsc-cache-tags': tags.map(encodeURIComponent).join(',') } : {}),
   }
-}
-
-/** Location do redirect; no mesmo site fica só o caminho (o servidor não sabe o host público). */
-function resolveLocation(target: string, from: string): string {
-  const url = new URL(target, from)
-  return url.origin === new URL(from).origin ? url.pathname + url.search + url.hash : url.href
 }
 
 export default async function handler(request: Request): Promise<Response> {
@@ -43,8 +40,6 @@ export default async function handler(request: Request): Promise<Response> {
 
   if ('redirect' in result) {
     const location = resolveLocation(result.redirect, new URL(page.pathname, url).href)
-    // O fetch da navegação seguiria um 307 sozinho e receberia HTML; por isso o
-    // destino vai num header e o client navega.
     return isRscNav
       ? new Response(null, { status: 204, headers: { [REDIRECT_HEADER]: location } })
       : new Response(null, { status: result.status, headers: { Location: location } })

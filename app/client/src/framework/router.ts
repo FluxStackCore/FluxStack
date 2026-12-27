@@ -8,13 +8,27 @@ import { createScrollMemory } from './scroll'
 /** O que o servidor respondeu a uma navegação. */
 export type Loaded = { payload: RscPayload } | { redirect: string }
 
+/** O que o servidor respondeu a uma Server Action. */
+export type ActionReply = Loaded & {
+  /** A ação fez redirect() e a página recebida é a de destino. */
+  location?: string | undefined
+  /** O que a ação devolveu; ausente se ela terminou em redirect() ou notFound(). */
+  value?: Promise<unknown> | undefined
+}
+
+/** `null` quando a ação não devolveu nada: redirect() ou notFound(). */
+export type ActionResult = { value: unknown } | null
+
 export interface RouterDeps {
   /** Busca uma página. Rejeita se a resposta não servir; o roteador recarrega. */
   load(rscUrl: string, signal?: AbortSignal): Promise<Loaded>
   /** O mesmo antes do clique; rejeita também se o servidor falhou, para não guardar o erro. */
   loadAhead(rscUrl: string): Promise<Loaded>
-  /** Desenha a página e chama `onCommit` quando ela estiver na tela. */
-  show(payload: RscPayload, onCommit: () => void): void
+  /**
+   * Desenha a página e chama `onCommit` quando ela estiver na tela. `now`: sem esperar
+   * uma Server Action em andamento, a que o React prenderia a troca.
+   */
+  show(payload: RscPayload, onCommit: () => void, now?: boolean): void
   /** Página que veio no HTML. */
   initial: RscPayload
 }
@@ -46,6 +60,11 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
   let current: Navigation | null = null
   let shown = { payload: initial, path: pathOf(window.location) }
   let redirects = 0
+  /** Quantas vezes o usuário (ou um redirect) mudou de página. */
+  let visits = 0
+  /** Server Actions rodam uma de cada vez, na ordem em que foram chamadas. */
+  let queue: Promise<unknown> = Promise.resolve()
+  let acting = 0
 
   /** Identifica a entrada atual do histórico, para lembrar a rolagem dela. */
   function claimEntry(): string {
@@ -83,10 +102,27 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
     }
   }
 
-  async function go(url: URL, mode: Mode): Promise<void> {
+  /** Desenha uma página recebida; só vale se nada mais novo tomar o lugar dela. */
+  function present(navigation: Navigation, payload: RscPayload, now: boolean): void {
+    const { url, mode } = navigation
+    navigation.loaded = true
+    show(payload, () => {
+      if (current !== navigation) return
+      current = null
+      shown = { payload, path: pathOf(url) }
+      commit(url, mode)
+    }, now)
+  }
+
+  /** Assume o lugar de qualquer navegação em andamento. */
+  function begin(url: URL, mode: Mode): Navigation {
     cancelCurrent()
-    const navigation: Navigation = { url, mode, abort: new AbortController(), loaded: false }
-    current = navigation
+    return (current = { url, mode, abort: new AbortController(), loaded: false })
+  }
+
+  async function go(url: URL, mode: Mode): Promise<void> {
+    if (mode !== 'refresh') visits++
+    const navigation = begin(url, mode)
 
     const rscUrl = toRscUrl(url)
     let result: Loaded
@@ -110,13 +146,42 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
       return go(target, next)
     }
 
-    const { payload } = result
-    show(payload, () => {
-      if (current !== navigation) return
-      current = null
-      shown = { payload, path: pathOf(url) }
-      commit(url, mode)
-    })
+    present(navigation, result.payload, acting > 0)
+  }
+
+  function refresh(): void {
+    ahead.clear() // buscadas antes do que motivou a atualização
+    // Uma navegação em andamento já trará dados novos: recomeça ela.
+    if (current) void go(current.url, current.mode)
+    else void go(new URL(window.location.href), 'refresh')
+  }
+
+  /** Executa uma Server Action e mostra a página que veio junto com o resultado. */
+  async function act(send: (rscUrl: string) => Promise<ActionReply>): Promise<ActionResult> {
+    // A página que está (ou vai entrar) na tela é a que o servidor devolve atualizada.
+    const page = current?.url ?? new URL(window.location.href)
+    const visit = visits
+    let reply: ActionReply
+    try {
+      reply = await send(toRscUrl(page))
+    } finally {
+      ahead.clear() // mesmo se falhou: a ação pode ter mudado algo antes
+    }
+    if (visits !== visit) {
+      // O usuário já foi para outra página, talvez lida antes de a ação terminar.
+      refresh()
+    } else if ('redirect' in reply) {
+      const target = new URL(reply.redirect, page)
+      redirects = 0
+      if (pageUrl(target.href)) void go(target, 'push')
+      else hardLoad(target, 'push')
+    } else if (reply.location !== undefined) {
+      const target = new URL(reply.location, page)
+      present(begin(target, target.href === window.location.href ? 'replace' : 'push'), reply.payload, false)
+    } else {
+      present(begin(page, current?.mode ?? 'refresh'), reply.payload, false)
+    }
+    return reply.value ? { value: await reply.value } : null
   }
 
   window.addEventListener('popstate', () => {
@@ -146,11 +211,12 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
     prefetch(url) {
       ahead.add(toRscUrl(url))
     },
-    refresh() {
-      ahead.clear() // buscadas antes do que motivou a atualização
-      // Uma navegação em andamento já trará dados novos: recomeça ela.
-      if (current) void go(current.url, current.mode)
-      else void go(new URL(window.location.href), 'refresh')
+    refresh,
+    act(send) {
+      acting++
+      const result = queue.then(() => act(send)).finally(() => { acting-- })
+      queue = result.catch(() => {})
+      return result
     },
   }
 }

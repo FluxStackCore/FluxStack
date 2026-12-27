@@ -433,6 +433,8 @@ export class FluxStackFramework {
       startTime: number
       handled: boolean
       response: Response | undefined
+      /** Marcado pelo rscPlugin: o envio veio comprovadamente deste site. */
+      originVerified?: boolean
     }
     defineLazy(context, 'headers', () => headersToRecord(request.headers))
     defineLazy(context, 'query', () => Object.fromEntries(url.searchParams.entries()))
@@ -462,8 +464,13 @@ export class FluxStackFramework {
           isValid: true,
         })
         await this.runHooks(validationHooks, 'onRequestValidation', validationContext)
-        if (!validationContext.isValid && validationContext.errors.length > 0) {
-          return new Response(JSON.stringify({ success: false, errors: validationContext.errors }), {
+        // Formulário de Server Action sem JavaScript: não tem como mandar o token, e o
+        // rscPlugin já conferiu a origem. As outras validações continuam valendo.
+        const errors = requestContext.originVerified
+          ? validationContext.errors.filter(({ field }) => field !== 'csrf')
+          : validationContext.errors
+        if (!validationContext.isValid && errors.length > 0) {
+          return new Response(JSON.stringify({ success: false, errors }), {
             status: 400,
             headers: { 'Content-Type': 'application/json' },
           })

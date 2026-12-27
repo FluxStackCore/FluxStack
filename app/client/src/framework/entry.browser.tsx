@@ -5,10 +5,11 @@
 //     conteúdo, mantendo o processo client vivo.
 //  3. Manter um keep-alive da conexão WebSocket fora da árvore RSC, num root
 //     próprio que nunca é tocado pela navegação → 1 conexão para a sessão toda.
-import { createFromFetch, createFromReadableStream } from '@vitejs/plugin-rsc/browser'
+import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot, createRoot } from 'react-dom/client'
 import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
+import { callAction, pageCacheMode } from './call-action'
 import { LIVE_TRANSPORT } from './liveTransport'
 import { REDIRECT_HEADER } from './navigation'
 import { readEmbeddedPayload, type RscPayload } from './payload'
@@ -24,10 +25,11 @@ let setView: ((view: View) => void) | undefined
 let waiting: View | undefined
 let navigated = false
 
-function showView(view: View): void {
+function showView(view: View, now = false): void {
   navigated = true
-  if (setView) startTransition(() => setView?.(view))
-  else waiting = view
+  if (!setView) waiting = view
+  else if (now) setView(view)
+  else startTransition(() => setView?.(view))
 }
 
 /** Raiz do documento: mostra o payload atual e avisa quando ele chega à tela. */
@@ -43,11 +45,11 @@ function Screen({ initial }: { initial: RscPayload }) {
 
 /** Busca uma página no servidor. Rejeita se a resposta não for uma. */
 async function load(rscUrl: string, signal?: AbortSignal): Promise<Loaded> {
-  return readPage(rscUrl, await fetch(rscUrl, { signal }))
+  return readPage(rscUrl, await fetch(rscUrl, { signal, cache: pageCacheMode() }))
 }
 
 async function loadAhead(rscUrl: string): Promise<Loaded> {
-  const response = await fetch(rscUrl, { priority: 'low' })
+  const response = await fetch(rscUrl, { priority: 'low', cache: pageCacheMode() })
   if (response.status >= 500) throw new Error(`${rscUrl}: ${response.status}`)
   return readPage(rscUrl, response)
 }
@@ -70,10 +72,13 @@ async function main() {
     load,
     loadAhead,
     initial,
-    show: (payload, onCommit) => showView({ payload, onCommit }),
+    show: (payload, onCommit, now) => showView({ payload, onCommit }, now),
   })
 
+  setServerCallback(callAction)
+
   hydrateRoot(document, <Screen initial={initial} />, {
+    formState: initial.formState ?? null,
     // Sem barreira que o trate, o React apaga o documento: melhor recarregar do que
     // tela vazia. Só depois de navegar, para não entrar em laço no carregamento.
     onUncaughtError(error) {

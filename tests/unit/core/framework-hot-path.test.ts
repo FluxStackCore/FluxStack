@@ -133,4 +133,19 @@ describe('FluxStackFramework — caminho da requisição', () => {
     const r = await fw.getApp().handle(new Request('http://localhost/p'))
     expect(await r.json()).toEqual({ n: 1 })
   })
+
+  it('originVerified dispensa só o erro de CSRF; as outras validações continuam', async () => {
+    const status = async (field: string, verified: boolean) => {
+      const fw = make()
+      fw.use(plugin('v', {
+        onRequest: (ctx) => { if (verified) Object.assign(ctx, { originVerified: true }) },
+        onRequestValidation: (ctx) => { ctx.isValid = false; ctx.errors.push({ field, message: 'não', code: 'X' }) },
+      }))
+      fw.getApp().post('/p', () => 'ok')
+      return (await fw.getApp().handle(new Request('http://localhost/p', { method: 'POST' }))).status
+    }
+    expect(await status('csrf', false)).toBe(400)
+    expect(await status('csrf', true)).toBe(200)
+    expect(await status('assinatura', true)).toBe(400)
+  })
 })

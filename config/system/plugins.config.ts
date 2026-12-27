@@ -117,7 +117,12 @@ export const pluginsConfig = defineConfig({
   rscCacheTtl: config.number('RSC_CACHE_TTL', 60),            // segundos (server + s-maxage CDN)
   rscCacheSwr: config.number('RSC_CACHE_SWR', 60),            // stale-while-revalidate (CDN)
   rscCacheMaxEntryBytes: config.number('RSC_CACHE_MAX_ENTRY_BYTES', 1000000),
-  rscCacheBrowserMaxAge: config.number('RSC_CACHE_BROWSER_MAX_AGE', 0) // 0 = browser revalida via ETag
+  rscCacheBrowserMaxAge: config.number('RSC_CACHE_BROWSER_MAX_AGE', 0), // 0 = browser revalida via ETag
+
+  // Server Actions ('use server'). Ver LLMD/resources/server-actions.md.
+  rscActionsMaxBodyBytes: config.number('RSC_ACTIONS_MAX_BODY_BYTES', 1_048_576),
+  // Endereço público do site, se o proxy troca o Host e TRUST_PROXY não está ligado.
+  rscActionsAllowedOrigins: config.array('RSC_ACTIONS_ALLOWED_ORIGINS', []),
 })
 
 export type PluginsConfig = typeof pluginsConfig

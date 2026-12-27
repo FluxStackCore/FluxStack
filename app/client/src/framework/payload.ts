@@ -1,10 +1,20 @@
 // O payload RSC viaja DENTRO do HTML: o navegador hidrata com exatamente o que
 // foi renderizado, sem pedir a página de novo ao servidor.
 import type { ReactNode } from 'react'
+import type { ReactFormState } from 'react-dom/client'
 
 /** Raiz do que o servidor manda ao navegador (HTML inicial e navegações `.rsc`). */
 export interface RscPayload {
   root: ReactNode
+  /** Resposta de uma Server Action chamada pelo JavaScript: o que ela devolveu. */
+  action?: Promise<unknown>
+  /** Resposta de um formulário enviado sem JavaScript: o estado do `useActionState`. */
+  formState?: ReactFormState | null
+}
+
+/** Uma Server Action que falhou: não traz página. */
+export interface ActionFailure {
+  error: { message: string; digest: string }
 }
 
 type Row = string | { b64: string }

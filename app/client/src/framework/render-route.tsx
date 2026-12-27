@@ -11,6 +11,12 @@ export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
   variant: 'html' | 'rsc'
   pluginHooksHash?: string
+  /** Vem de uma Server Action: vai junto com a página. */
+  extra?: Omit<RscPayload, 'root'>
+  /** Já começa pela tela deste erro (ou notFound()), em vez da página. */
+  failure?: unknown
+  /** Argumentos que o navegador guardou para si e que podem voltar no resultado. */
+  temporaryReferences?: unknown
 }
 
 export type RenderResult =
@@ -29,9 +35,9 @@ function outcomeFor(page: ResolvedPage, error: unknown, from: number): Outcome {
 }
 
 /** O que o navegador pode saber de um erro do servidor. */
-function publicError(error: unknown) {
+export function publicError(error: unknown, generic = 'Não foi possível montar esta página.') {
   const detail = import.meta.env.DEV && error instanceof Error ? error.message : ''
-  return { message: detail || 'Não foi possível montar esta página.', digest: errorDigest(error) }
+  return { message: detail || generic, digest: errorDigest(error) }
 }
 
 /** Texto para o log. No build, o `stack` pode vir sem a mensagem (ou vazio). */
@@ -41,36 +47,39 @@ function describe(error: unknown): string {
   return stack.includes(error.message) ? stack : `${String(error)}\n${stack}`
 }
 
+/** O erro vai inteiro para o log; o código devolvido é o que o navegador recebe. */
+export function logError(error: unknown, where: string): string {
+  const code = crypto.randomUUID().slice(0, 8)
+  console.error(`[RSC] erro ${code} em ${where}: ${describe(error)}`)
+  return code
+}
+
 /** Uma tentativa. Rejeita se a parte da página fora de <Suspense> falhar. */
 async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOptions): Promise<ReadableStream<Uint8Array>> {
   const abort = new AbortController()
 
-  // Erro real: vai inteiro para o log e só o código segue para o navegador.
-  const logError = (error: unknown): string => {
-    const known = errorDigest(error)
-    if (known) return known
-    const code = crypto.randomUUID().slice(0, 8)
-    console.error(`[RSC] erro ${code} em ${page.pathname}: ${describe(error)}`)
-    return code
-  }
+  const report = (error: unknown): string => errorDigest(error) ?? logError(error, page.pathname)
   // Mesmo depois do início do envio: a página não serve para o cache.
   const onError = (error: unknown): string => {
     if (abort.signal.aborted) return ''
     reportRenderError(error)
-    return logError(error)
+    return report(error)
   }
   // O que falha só aqui é um client component dentro de <Suspense>: sai o fallback e o
   // navegador tenta de novo. A página continua boa para guardar.
   const onSsrError = (error: unknown): string => {
     if (abort.signal.aborted) return ''
     if (isControlFlow(error)) reportRenderError(error)
-    return logError(error)
+    return report(error)
   }
 
   const payload: RscPayload = {
     root: <RscDocument page={page} outcome={outcome} pluginHooksHash={options.pluginHooksHash} />,
+    ...options.extra,
   }
-  const [forSsr, flight] = renderToReadableStream(payload, { onError, signal: abort.signal }).tee()
+  const [forSsr, flight] = renderToReadableStream(payload, {
+    onError, signal: abort.signal, temporaryReferences: options.temporaryReferences,
+  }).tee()
   const ssr = await import.meta.viteRsc.loadModule<typeof import('./entry.ssr')>('ssr', 'index')
 
   if (options.variant === 'html') {
@@ -96,9 +105,16 @@ async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOpti
   return flight
 }
 
+/** Location do redirect; no mesmo site fica só o caminho (o servidor não sabe o host público). */
+export function resolveLocation(target: string, from: string): string {
+  const url = new URL(target, from)
+  return url.origin === new URL(from).origin ? url.pathname + url.search + url.hash : url.href
+}
+
 export async function renderRoute(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {
   const deepest = segmentChain(page).length - 1
-  let outcome = page.route ? { status: 200 } as Outcome : outcomeFor(page, notFoundError(), deepest)
+  const failure = page.route ? options.failure : notFoundError()
+  let outcome: Outcome = failure === undefined ? { status: 200 } : outcomeFor(page, failure, deepest)
 
   for (;;) {
     try {

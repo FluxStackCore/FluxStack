@@ -17,16 +17,21 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute } from '@core/utils/page-route'
+import { isTrustProxyEnabled, resolveClientIP } from '@core/utils/client-ip'
+import { getElysiaApp } from '@core/plugins/host-app'
 import { clientConfig, pluginsConfig, sessionConfig } from '@config'
 import { isRunnableDevEnvironment, type ViteDevServer } from 'vite'
 import { dirname, join } from 'path'
 import { existsSync } from 'fs'
 import { createHash } from 'crypto'
+import type { Elysia } from 'elysia'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 // Contrato + helpers do cache de página e o gerador do cookie CSRF moram no CORE
 // (antes vinham de @server/cache e @client/src/framework/csrf — dependência
 // invertida core→app). O app injeta o storage via setRscCacheDriver().
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
+import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
+import { actionKeyId, assertActionKey } from './action-key'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
@@ -88,7 +93,14 @@ let buildStore: RscCacheStore | null = null
 let manifest: PrerenderManifest | null = null
 
 function buildManifest(): PrerenderManifest {
-  return (manifest ??= readPrerenderManifest(dirname(PROD_RSC_HANDLER)))
+  if (manifest) return manifest
+  const found = readPrerenderManifest(dirname(PROD_RSC_HANDLER))
+  if (found.pages.length > 0 && found.actionKeyId !== actionKeyId()) {
+    // Os valores cifrados nas páginas prontas não abririam: elas são montadas ao ligar ou na visita.
+    console.warn('[RSC] RSC_ACTIONS_KEY não é a mesma do build: as páginas geradas nele não serão usadas.')
+    return (manifest = { ...found, pages: [] })
+  }
+  return (manifest = found)
 }
 
 /** Resolve o driver: o programado pelo app/dev, senão o store em memória do core. */
@@ -102,6 +114,13 @@ function pageStore(): RscCacheStore {
 
 // `cached()` e revalidateTag usam o mesmo driver, em dev e também sem páginas (backend-only).
 pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, dev: isDevelopment() })
+
+/** Limites das Server Actions (ver ./action-gate.ts). */
+const actionGate = (): ActionGateOptions => ({
+  maxBodyBytes: pluginsConfig.rscActionsMaxBodyBytes,
+  trustProxy: isTrustProxyEnabled(),
+  allowedOrigins: pluginsConfig.rscActionsAllowedOrigins,
+})
 
 const SESSION_COOKIE = (sessionConfig as { cookieName?: string }).cookieName ?? 'fluxstack_session'
 
@@ -117,12 +136,24 @@ const RSC_ENTRY_ID = '/src/framework/entry.rsc.tsx'
 const PROD_RSC_HANDLER = join(process.cwd(), 'app', 'client', 'dist', 'rsc', 'index.js')
 const PROD_CLIENT_DIR = join(process.cwd(), 'app', 'client', 'dist', 'client')
 
+/** O que o entry RSC exporta. */
+interface RscEntry {
+  default: RscHandler
+  staticPaths?: string[]
+  handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
+}
+
+/** App Elysia: IP do socket e rotas POST declaradas pelo app. */
+let host: Elysia | null = null
+
+function hasPostRoute(path: string): boolean {
+  return Boolean(host?.router.http.find('POST', path))
+}
+
 /** Vite dev server (dev) — capturado do vitePlugin. */
 let viteServer: Pick<ViteDevServer, 'environments'> | null = null
-/** Handler RSC buildado (prod) — importado uma vez e cacheado. */
-let prodHandler: RscHandler | null = null
-/** Páginas fixas do build (prod), para preparar ao ligar. */
-let prodStaticPaths: string[] = []
+/** Entry RSC buildado (prod) — importado uma vez e cacheado. */
+let prodEntry: RscEntry | null = null
 
 /** Normaliza a URL da request para absoluta (handler RSC precisa de URL completa). */
 function absoluteUrl(ctx: RequestContext): string {
@@ -137,23 +168,34 @@ function absoluteUrl(ctx: RequestContext): string {
   }
 }
 
-/** Resolve o handler RSC (dev via runner, prod via import do build). */
-async function getHandler(): Promise<RscHandler | null> {
+/** Carrega o entry RSC (dev via runner, prod via import do build). */
+async function getEntry(): Promise<RscEntry | null> {
   if (IS_DEV) {
     if (!viteServer) return null
     const rscEnv = viteServer.environments.rsc
     if (!rscEnv || !isRunnableDevEnvironment(rscEnv)) return null
-    const mod = await rscEnv.runner.import<{ default: RscHandler }>(RSC_ENTRY_ID)
-    return mod.default
+    return rscEnv.runner.import<RscEntry>(RSC_ENTRY_ID)
   }
-  // prod: importa o handler buildado uma vez
-  if (!prodHandler) {
+  if (!prodEntry) {
     if (!existsSync(PROD_RSC_HANDLER)) return null
-    const mod = await import(/* @vite-ignore */ PROD_RSC_HANDLER) as { default: RscHandler; staticPaths?: string[] }
-    prodHandler = mod.default
-    prodStaticPaths = mod.staticPaths ?? []
+    prodEntry = await import(/* @vite-ignore */ PROD_RSC_HANDLER) as RscEntry
   }
-  return prodHandler
+  return prodEntry
+}
+
+const getHandler = async (): Promise<RscHandler | null> => (await getEntry())?.default ?? null
+
+/** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
+async function respondToAction(ctx: RequestContext): Promise<Response> {
+  const ip = resolveClientIP(ctx.request, {
+    trustProxy: isTrustProxyEnabled(), socketAddress: host?.server?.requestIP(ctx.request)?.address,
+  })
+  // O corpo ainda não foi lido: quem lê, com limite, é o serveAction.
+  const request = new Request(absoluteUrl(ctx), ctx.request)
+  return serveAction(request, async (action) => {
+    const handle = (await getEntry())?.handleAction
+    return handle ? handle(action, { ip, pluginHooksHash: pluginHooksHash() }) : refuse(503, 'Servidor iniciando. Tente de novo.')
+  }, actionGate())
 }
 
 /** Regras de cache/Set-Cookie/Vary/status: ver ./serve.ts */
@@ -209,6 +251,8 @@ export const rscPlugin: Plugin = {
       context.logger.warn(`RSC: handler buildado não encontrado (${PROD_RSC_HANDLER}). Rode o build com RSC_ENABLED=true.`)
       return
     }
+    if (!IS_DEV) assertActionKey()
+    host = getElysiaApp(context)
     context.logger.debug(`RSC plugin active (priority ${PLUGIN_PRIORITY}, ${IS_DEV ? 'dev' : 'prod'})`)
   },
 
@@ -220,9 +264,9 @@ export const rscPlugin: Plugin = {
       // segundo plano, para nem a primeira visita esperar o render.
       if (!CACHE_ENABLED) return
       pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, rebuild: rebuildPage })
-      void getHandler()
-        .then(() => pageCacheRegistry.schedule([
-          ...prodStaticPaths.map((path) => normalizeCacheKey(path).key),
+      void getEntry()
+        .then((entry) => pageCacheRegistry.schedule([
+          ...(entry?.staticPaths ?? []).map((path) => normalizeCacheKey(path).key),
           // As do build além do limite são remontadas na primeira visita.
           ...buildManifest().pages.slice(0, MAX_BOOT_REFRESH).map((page) => page.key),
         ]))
@@ -236,8 +280,21 @@ export const rscPlugin: Plugin = {
     }
   },
 
+  // Antes da validação: o formulário sem JavaScript não tem como mandar o token CSRF, e a
+  // origem do envio faz esse papel. O que é liberado aqui só pode virar uma ação.
+  onRequest: async (ctx: RequestContext & { originVerified?: boolean }) => {
+    if (ctx.method !== 'POST' || !pluginsConfig.rscEnabled) return
+    if (claimsAction(ctx.request, ctx.path, hasPostRoute) !== 'form') return
+    ctx.originVerified = isSameOrigin(ctx.request, actionGate())
+  },
+
   onBeforeRoute: async (ctx: RequestContext) => {
     if (!(pluginsConfig as Record<string, unknown>).rscEnabled) return
+    if (claimsAction(ctx.request, ctx.path, hasPostRoute)) {
+      ctx.handled = true
+      ctx.response = await respondToAction(ctx)
+      return
+    }
     if (ctx.method !== 'GET') return
 
     // PROD: servir assets buildados (/assets/*, /favicon.svg) do dist/client.

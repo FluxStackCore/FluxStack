@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Roteador do navegador: ordem das respostas, URL, histórico, rolagem e recarga.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRouter, type Loaded } from '@client/src/framework/router'
+import { createRouter, type ActionReply, type Loaded } from '@client/src/framework/router'
 import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
 const requests = new Map<string, { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }>()
@@ -161,5 +161,98 @@ describe('pré-carregamento', () => {
     prefetch('/a'); settleAhead.answer(page('velha')); refresh(); await reply('/inicio.rsc')
     navigate('/a'); await flush(); await reply('/a.rsc')
     expect(screen).toBe('/a.rsc')
+  })
+})
+
+describe('Server Actions', () => {
+  /** Chama uma ação e devolve como respondê-la. */
+  function call() {
+    let settle!: { answer: (reply: ActionReply) => void; fail: (error: Error) => void }
+    const sent = vi.fn((_url: string) => new Promise<ActionReply>((answer, fail) => { settle = { answer, fail } }))
+    const result = window.__rscRouter!.act(sent)
+    result.catch(() => {})
+    return {
+      result, sent,
+      answer: async (reply: ActionReply) => { settle.answer(reply); await flush() },
+      fail: async () => { settle.fail(new Error('rede')); await flush() },
+    }
+  }
+  const updated = (name: string, value?: unknown): ActionReply =>
+    ({ payload: { root: name }, ...(value === undefined ? {} : { value: Promise.resolve(value) }) })
+
+  it('mostra a página que veio com o resultado, sem outra busca nem histórico', async () => {
+    const { length } = window.history
+    const action = call(); await flush()
+    expect(action.sent).toHaveBeenCalledWith('/inicio.rsc')
+    await action.answer(updated('depois', 42))
+    expect(await action.result).toEqual({ value: 42 })
+    expect([screen, here(), requests.size, window.history.length]).toEqual(['depois', '/inicio', 0, length])
+  })
+
+  it('uma de cada vez, na ordem; a que falha não trava as outras', async () => {
+    const [a, b, c] = [call(), call(), call()]; await flush()
+    expect(b.sent).not.toHaveBeenCalled()
+    await a.answer(updated('a')); await b.fail()
+    await expect(b.result).rejects.toThrow('rede')
+    await c.answer(updated('c'))
+    expect(screen).toBe('c')
+  })
+
+  it('navegação feita durante a ação vence, e é refeita quando a ação termina', async () => {
+    const action = call(); await flush()
+    navigate('/outra'); await reply('/outra.rsc', page('outra velha'))
+    expect(screen).toBe('outra velha')
+    requests.clear()
+    await action.answer(updated('página antiga'))
+    expect(screen).toBe('outra velha')
+    await reply('/outra.rsc', page('outra nova'))
+    expect([screen, here()]).toEqual(['outra nova', '/outra'])
+  })
+
+  it('redirect de uma ação não tira o usuário da página para onde ele já foi', async () => {
+    const action = call(); await flush()
+    navigate('/outra')
+    await action.answer({ ...updated('destino'), location: '/destino' })
+    await reply('/outra.rsc')
+    expect([screen, here()]).toEqual(['/outra.rsc', '/outra'])
+  })
+
+  it('refresh() pedido antes não sobrescreve o resultado', async () => {
+    refresh()
+    const action = call(); await flush()
+    await action.answer(updated('depois'))
+    await reply('/inicio.rsc', page('antes'))
+    expect(screen).toBe('depois')
+  })
+
+  it('durante uma navegação, a ação já devolve a página de destino', async () => {
+    navigate('/a')
+    const action = call(); await flush()
+    expect(action.sent).toHaveBeenCalledWith('/a.rsc')
+    await action.answer(updated('a atualizada'))
+    await reply('/a.rsc', page('a velha'))
+    expect([screen, here()]).toEqual(['a atualizada', '/a'])
+  })
+
+  it('redirect() com a página de destino: entrada nova no histórico, sem outra ida', async () => {
+    const { length } = window.history
+    const action = call(); await flush()
+    await action.answer({ ...updated('destino'), location: '/destino?x=1' })
+    expect(await action.result).toBeNull()
+    expect([screen, here(), requests.size, window.history.length]).toEqual(['destino', '/destino?x=1', 0, length + 1])
+  })
+
+  it('redirect() para fora: carregamento normal', async () => {
+    const action = call(); await flush()
+    await action.answer({ redirect: 'https://exemplo.com/x' })
+    expect(browserLoad.assign).toHaveBeenCalledWith('https://exemplo.com/x')
+  })
+
+  it.each(['answer', 'fail'] as const)('descarta as páginas pré-carregadas (%s)', async (how) => {
+    prefetch('/a')
+    const action = call(); await flush()
+    await action[how](updated('depois'))
+    navigate('/a'); await flush()
+    expect(requests.has('/a.rsc')).toBe(true)
   })
 })

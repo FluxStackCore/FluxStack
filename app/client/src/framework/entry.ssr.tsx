@@ -11,11 +11,12 @@ export async function renderHtml(
   flight: ReadableStream<Uint8Array>,
   onError: (error: unknown) => string,
 ): Promise<ReadableStream<Uint8Array>> {
-  const { root } = await createFromReadableStream<RscPayload>(flight)
+  const { root, formState } = await createFromReadableStream<RscPayload>(flight)
   const bootstrapScriptContent = await import.meta.viteRsc.loadBootstrapScriptContent('index')
   return renderToReadableStream(root, {
     bootstrapScriptContent,
     onError,
+    formState: formState ?? null,
     // Trecho já pronto sai no lugar, qualquer que seja o tamanho. No padrão, acima de
     // ~12 KB o React o manda escondido no fim e depende de JS para mostrá-lo.
     progressiveChunkSize: Number.POSITIVE_INFINITY,

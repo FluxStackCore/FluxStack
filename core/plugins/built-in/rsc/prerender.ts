@@ -36,6 +36,8 @@ export interface PrerenderedPage extends Pick<CachedPage, 'contentType' | 'tags'
 
 export interface PrerenderManifest {
   buildId: string
+  /** Chave que cifrou os valores das Server Actions nas páginas (ver action-key.ts). */
+  actionKeyId?: string
   pages: PrerenderedPage[]
 }
 

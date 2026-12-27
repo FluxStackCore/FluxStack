@@ -5,6 +5,7 @@ import { resolve } from 'path'
 import { existsSync } from 'fs'
 import { clientConfig } from './config/system/client.config'
 import { fluxstackVitePlugins } from './core/build/vite-plugins'
+import { actionKeyExpression } from './core/plugins/built-in/rsc/action-key'
 
 // Root directory (vite.config.ts is in project root)
 const rootDir = import.meta.dirname
@@ -43,6 +44,8 @@ export default defineConfig({
       ? [
           (await import('@vitejs/plugin-rsc')).default({
             serverHandler: false,
+            // Cifra o que uma Server Action captura de um server component.
+            defineEncryptionKey: actionKeyExpression(),
             entries: {
               rsc: resolve(rootDir, 'app/client/src/framework/entry.rsc.tsx'),
               ssr: resolve(rootDir, 'app/client/src/framework/entry.ssr.tsx'),
