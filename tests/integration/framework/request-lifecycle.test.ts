@@ -56,6 +56,32 @@ describe('Request Lifecycle - Integration', () => {
     expect(hookOrder).toEqual(['onRequest', 'onBeforeRoute', 'onAfterRoute', 'onBeforeResponse', 'onResponse'])
   })
 
+  it('onError com handled não transforma o erro em 200', async () => {
+    const later: string[] = []
+    framework.use({
+      name: 'error-handler',
+      priority: 900,
+      onError: (ctx: ErrorContext) => {
+        ctx.handled = true
+      },
+    })
+    framework.use({ name: 'later', priority: 100, onError: () => void later.push('later') })
+    const { Elysia } = await import('elysia')
+    framework.routes(
+      new Elysia().get('/api/boom', () => {
+        throw new Error('boom')
+      }),
+    )
+    await framework.start()
+
+    const app = framework.getApp()
+    const failed = await app.handle(new Request('http://localhost/api/boom'))
+    expect(failed.status).toBe(500)
+    expect(await failed.json()).toMatchObject({ error: 'INTERNAL_SERVER_ERROR' })
+    expect((await app.handle(new Request('http://localhost/api/nao-existe'))).status).toBe(404)
+    expect(later).toEqual([])
+  })
+
   it('plugin can modify response via hooks', async () => {
     const plugin: Plugin = {
       name: 'header-injector',

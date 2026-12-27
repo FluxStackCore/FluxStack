@@ -49,8 +49,8 @@ export function login(credentials: Parameters<typeof attemptLogin>[0]): Promise<
 }
 
 /** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
-export function register(data: Parameters<typeof registerUser>[0]): Promise<Authenticatable | null> {
-  return registerUser(data, actionContext(), ACTION_GUARD)
+export async function register(data: Parameters<typeof registerUser>[0]): Promise<Authenticatable | null> {
+  return (await registerUser(data, actionContext(), ACTION_GUARD))?.user ?? null
 }
 
 /** Quem está logado, ou null. Confira em TODA ação que exige login: ela é um endpoint público. */

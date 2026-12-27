@@ -35,12 +35,12 @@ export async function attemptLogin(
   return { ok: true, user, guard }
 }
 
-/** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
+/** Cria a conta e já entra nela; `null` se o e-mail está em uso. `guard` é o que fez o login. */
 export async function registerUser(
   data: { name: string; email: string; password: string },
   context: RequestContext,
   guardName?: string,
-): Promise<Authenticatable | null> {
+): Promise<{ user: Authenticatable; guard: Guard } | null> {
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()
   const provider = authManager.getProvider(guards[defaults.guard]?.provider ?? defaults.provider)
@@ -54,6 +54,7 @@ export async function registerUser(
     throw error
   })
   if (!user) return null
-  await authManager.freshGuard(guardName, context).login(user)
-  return user
+  const guard = authManager.freshGuard(guardName, context)
+  await guard.login(user)
+  return { user, guard }
 }

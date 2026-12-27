@@ -161,8 +161,8 @@ export function createEdenClient<TApp extends AnyElysiaApp>(options: EdenClientO
 export function getErrorMessage(error: unknown): string {
   // Eden Treaty error format
   if (error && typeof error === 'object' && 'value' in error) {
-    const edenError = error as { value?: { message?: string; userMessage?: string } }
-    return edenError.value?.userMessage || edenError.value?.message || 'An error occurred'
+    const { value } = error as { value?: { message?: string; userMessage?: string; error?: string } }
+    return value?.userMessage || value?.message || value?.error || 'An error occurred'
   }
 
   // Standard Error

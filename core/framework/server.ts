@@ -710,15 +710,14 @@ export class FluxStackFramework {
       try {
         await onErrorFn(errorContext)
 
-        // If this plugin handled the error, check if it provides a response
         if (errorContext.handled) {
           // For Vite plugin, we'll handle the proxy here
           if (pluginName === 'vite' && errorContext.error.constructor.name === 'NotFoundError') {
             return await this.handleViteProxy(errorContext)
           }
 
-          // For other plugins, return a basic success response
-          return new Response('OK', { status: 200 })
+          // Os demais plugins não são chamados; a resposta continua a do erro, com o status dele.
+          return null
         }
       } catch (error) {
         logger.error(`Plugin '${pluginName}' onError hook failed`, {

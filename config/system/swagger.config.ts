@@ -4,7 +4,7 @@ export const swaggerIntro = `
 **Pedidos que gravam** (POST, PUT, DELETE) precisam do token CSRF: \`GET /api/__csrf\` devolve o token e
 grava o cookie; repita o valor no header \`X-CSRF-Token\`. Sem ele a resposta é 400, com
 \`{ "success": false, "errors": [{ "field": "csrf", ... }] }\`. No app isso é automático, e nesta página
-também. Pedidos com \`Authorization: Bearer\` não precisam do token.
+também. Pedidos com \`Authorization: Bearer\` e sem cookies não precisam do token.
 
 **Quem está logado** é dito pelo cookie de sessão ou por \`Authorization: Bearer <token>\`, conforme
 \`AUTH_DEFAULT_GUARD\`.

@@ -43,7 +43,7 @@ vi.mock('@config/system/auth.config', () => ({
 const { Elysia } = await import('elysia')
 const { authRoutes } = await import('@app/server/routes/auth.routes')
 
-function setupTestAuth() {
+function setupTestAuth(guard: 'session' | 'token' = 'session') {
   cache = new MemoryCacheDriver()
   provider = new InMemoryUserProvider()
   sessions = new SessionManager(cache, {
@@ -54,9 +54,10 @@ function setupTestAuth() {
 
   authManager = new AuthManager(
     {
-      defaults: { guard: 'session', provider: 'memory' },
+      defaults: { guard, provider: 'memory' },
       guards: {
         session: { driver: 'session', provider: 'memory' },
+        token: { driver: 'token', provider: 'memory' },
       },
       providers: {
         memory: { driver: 'memory' },
@@ -110,6 +111,23 @@ describe('Auth Routes - Integration', () => {
       // Password must not leak
       expect(data.user).not.toHaveProperty('password')
       expect(data.user).not.toHaveProperty('passwordHash')
+    })
+
+    it('com o guard token, devolve um token que já vale', async () => {
+      setupTestAuth('token')
+      const account = { name: 'John', email: 'john@example.com', password: 'secret123' }
+      const res = await req(app, 'POST', '/auth/register', account)
+      expect(res.status).toBe(201)
+      const { token } = (await res.json()) as { token?: string }
+      expect(token).toEqual(expect.any(String))
+
+      const me = await req(app, 'GET', '/auth/me', undefined, { Authorization: `Bearer ${token}` })
+      expect(me.status).toBe(200)
+    })
+
+    it('com o guard session, não há token na resposta', async () => {
+      const account = { name: 'John', email: 'john@example.com', password: 'secret123' }
+      expect(await (await req(app, 'POST', '/auth/register', account)).json()).not.toHaveProperty('token')
     })
 
     it('should reject duplicate email', async () => {

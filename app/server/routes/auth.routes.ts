@@ -56,6 +56,13 @@ const LoginResponseSchema = t.Object({
   token: t.Optional(t.String({ description: 'Só com o guard `token`: envie em `Authorization: Bearer`' })),
 })
 
+/** O token recém-criado, se o login foi pelo guard `token`. Só pode ser lido uma vez. */
+function issuedToken(guard: Guard): { token?: string } {
+  if (!('getLastGeneratedToken' in guard)) return {}
+  const token = (guard as Guard & { getLastGeneratedToken(): string | null }).getLastGeneratedToken()
+  return token ? { token } : {}
+}
+
 // ===== Routes =====
 
 export const authRoutes = new Elysia({
@@ -71,11 +78,11 @@ export const authRoutes = new Elysia({
 
       try {
         // Já entra na conta criada
-        const user = await registerUser(
+        const account = await registerUser(
           { name: body.name, email: body.email, password: body.password },
           buildRequestContext(ctx),
         )
-        if (!user) {
+        if (!account) {
           set.status = 422
           return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
         }
@@ -83,7 +90,8 @@ export const authRoutes = new Elysia({
         set.status = 201
         return {
           success: true as const,
-          user: user.toJSON(),
+          user: account.user.toJSON(),
+          ...issuedToken(account.guard),
         }
       } catch (error: unknown) {
         const classified = classifyAuthError(error)
@@ -98,13 +106,14 @@ export const authRoutes = new Elysia({
     {
       body: RegisterBodySchema,
       response: {
-        201: AuthUserResponseSchema,
+        201: LoginResponseSchema,
         422: AuthErrorResponseSchema,
         500: AuthErrorResponseSchema,
       },
       detail: {
         summary: 'Criar conta',
-        description: 'Cria a conta e já entra nela. Responde 422 se o e-mail está em uso ou se os dados são inválidos.',
+        description:
+          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos.',
       },
     },
   )
@@ -137,26 +146,7 @@ export const authRoutes = new Elysia({
         }
         const { user, guard } = login
 
-        // Montar response
-        const response: {
-          success: true
-          user: ReturnType<typeof user.toJSON>
-          token?: string
-        } = {
-          success: true as const,
-          user: user.toJSON(),
-        }
-
-        // Se for token guard, incluir token na response
-        if ('getLastGeneratedToken' in guard) {
-          const tokenGuard = guard as Guard & { getLastGeneratedToken(): string | null }
-          const token = tokenGuard.getLastGeneratedToken()
-          if (token) {
-            response.token = token
-          }
-        }
-
-        return response
+        return { success: true as const, user: user.toJSON(), ...issuedToken(guard) }
       } catch (error: unknown) {
         const classified = classifyAuthError(error)
         set.status = classified.status as 500
