@@ -42,12 +42,28 @@ recebe `{ params }`. `RscNav` é gerada das rotas descobertas.
 faz `fetch('<href>.rsc')`, deserializa o payload e renderiza na **raiz existente**
 via `startTransition`. URL atualizada por `pushState`. Função global em `window.__rscNavigate`.
 
-### 1.4 Live Components no RSC — `LivePage.tsx`, `ClientOnly.tsx`
+### 1.4 Live Components no HTML inicial — `LivePage.tsx`, `LiveShell.tsx`
 
-Live Components são `'use client'` e chamam `Live.use(...)`. São **deferidos no SSR**
-via `<ClientOnly>` (renderizá-los no server daria erro — segunda cópia de React quebra
-hooks; ver memória `project-ssr-dual-react`). `LivePage` envolve com `ClientOnly` +
-`ParamsProvider` + `LiveComponentsProvider`.
+`Live.use()` renderiza no SSR com `defaultState` + `initialState`, hidrata igual e só depois
+conecta. Uso e regras: `LLMD/reference/routing.md`; o que cada membro do proxy faz antes de
+montar: `fluxstack-live/specs/04-client-react.md` 1.8.
+
+**A "segunda cópia de React" não existe neste pipeline.** Ela era do SSR antigo, em que o Bun
+renderizava direto e cada pacote resolvia o seu `react`. No RSC quem resolve é o Vite
+(`dedupe` + `noExternal` do plugin-rsc para pacotes que dependem de React), tanto com o
+monorepo ao lado quanto com os pacotes do npm. O que ainda obrigava o `ClientOnly` eram os
+demos: nomes sorteados no render, diferentes no servidor e no navegador.
+
+- `LivePage` é server component; `LiveShell` é a parte client (Provider, params,
+  `LiveErrorBoundary` e `Suspense`). Erro de um demo no servidor fica no `Suspense`.
+- `preload`: um componente client ainda não carregado suspende e o React mandaria o
+  placeholder na frente. `LivePage` passa os componentes dos children como prop, e o Flight
+  só entrega a `LiveShell` com o código deles pronto.
+- `progressiveChunkSize: Infinity` (`entry.ssr.tsx`): sem isso, trecho pronto acima de ~12 KB
+  sai escondido no fim do HTML e depende de JS.
+- `KeepTyped`: texto digitado antes da hidratação vira um evento `input`, senão o React o apaga.
+- Só o stub do componente (`componentName`, `defaultState`, `publicActions`) entra no SSR e no
+  navegador; o `defaultState` é, portanto, público.
 
 ### 1.5 Keep-alive WebSocket — `entry.browser.tsx:37-47`
 
@@ -118,7 +134,7 @@ name="csrf-token">` para adicionar `X-CSRF-Token` nas requests. Há um gap entre
 o token e assiná-lo. (O plugin csrf patcha `window.fetch`, mas convém o Eden também
 fazer explicitamente.) **Fix:** interceptor no `createEdenClient()`.
 
-### 🟡 FP-4 — `Live.use()` nos demos sem error boundary
+### 🟡 FP-4 — `Live.use()` nos demos sem error boundary  ✅ CORRIGIDO (2026-12-27, `LiveShell`)
 Falha de mount do componente derruba a página silenciosamente. **Fix:** envolver em
 error boundary / fallback gracioso.
 
@@ -136,7 +152,7 @@ fallback a full reload + estado de loading enquanto o `.rsc` é buscado.
 | 🟠 | Consolidar roteamento (remover/realçar React Router como legado) | FP-2 |
 | 🟠 | Injeção automática de header CSRF no Eden | FP-3 |
 | 🟠 | **Atualizar `LLMD/reference/routing.md`** — afirma "React Router v7" como sistema de rotas; o real é **file-based RSC** | doc |
-| 🟡 | Error boundaries em torno de `Live.use()` | FP-4 |
+| ✅ | ~~Error boundaries em torno de `Live.use()`~~ | FP-4 |
 | 🟡 | Coordenação robusta da SPA nav | FP-5 |
 
 ---
@@ -156,6 +172,6 @@ fallback a full reload + estado de loading enquanto o `.rsc` é buscado.
 
 ## 5. Arquivos-chave
 
-`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,ClientOnly}.tsx` ·
+`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
 `framework/{routes.ts,navigation.ts,params.tsx,csrf.ts}` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (legado).

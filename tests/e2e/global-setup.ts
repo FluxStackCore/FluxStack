@@ -19,10 +19,10 @@ export default async function globalSetup(config: FullConfig) {
         const page = await context.newPage()
         for (const path of PAGES) {
           await page.goto(path)
-          // O placeholder do LivePage some quando o cliente hidratou e montou o Live.
+          // O entry.browser cria este nó logo depois de mandar hidratar a página.
           await page
-            .getByText('Conectando ao Live')
-            .waitFor({ state: 'detached', timeout: 120_000 })
+            .locator('[data-ws-keepalive]')
+            .waitFor({ state: 'attached', timeout: 120_000 })
             .catch(() => { /* aquecimento é best-effort; o teste acusa se falhar */ })
         }
         await context.close()

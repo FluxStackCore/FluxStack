@@ -657,7 +657,7 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
   After changing the data on the server, call `await revalidateTag('posts')` or `await revalidatePath('/blog')` (from `@server/cache`): the stored copy is dropped and rebuilt right away, so the next visitor gets the new page. Tagged pages never expire on their own, so invalidate them in every place that changes the data. A CDN in front may keep its own copy for up to `RSC_CACHE_TTL` seconds, and the memory driver only covers the current process.
 
   Requests with `Authorization` or a session cookie always bypass the shared cache (`private, no-store`); responses are sent with `Vary: Cookie, Authorization`. Storage is pluggable: `setRscCacheDriver(driver)` in `app/server/index.ts`.
-- **Interactive / Live pages** — server components ship 0 JS. For client interactivity mark the component `'use client'`; wrap pages that use Live Components in `<LivePage>` (Provider + `ClientOnly`, placeholder during SSR). Use `<ClientOnly>` directly for any browser-only widget.
+- **Interactive / Live pages** — server components ship 0 JS. For client interactivity mark the component `'use client'`; wrap pages that use Live Components in `<LivePage>`: the HTML ships with the component's initial state, then it connects. `<LivePage ssr={false}>` or `<ClientOnly>` for browser-only widgets.
 
 ---
 

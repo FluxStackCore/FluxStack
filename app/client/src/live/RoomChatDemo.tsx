@@ -1,9 +1,10 @@
 'use client'
-import { useEffect, useMemo, useReducer, useRef } from 'react'
+import { useEffect, useReducer, useRef } from 'react'
 import { Live } from '@/core/client'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
 import { FaArrowLeft, FaLock, FaPlus, FaRightFromBracket } from 'react-icons/fa6'
 import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
+import { useTabName } from '../hooks/useTabName'
 
 interface ChatUIState {
   text: string
@@ -61,19 +62,23 @@ const initialUIState: ChatUIState = {
   passwordPrompt: null,
 }
 
+function randomName(): string {
+  const prefix = ['Edge', 'Core', 'Live', 'Flux', 'Node'][Math.floor(Math.random() * 5)]
+  return `${prefix}-${Math.floor(Math.random() * 100)}`
+}
+
 export function RoomChatDemo() {
   const [ui, dispatch] = useReducer(chatUIReducer, initialUIState)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
-  const defaultUsername = useMemo(() => {
-    const prefix = ['Edge', 'Core', 'Live', 'Flux', 'Node'][Math.floor(Math.random() * 5)]
-    return `${prefix}-${Math.floor(Math.random() * 100)}`
-  }, [])
+  const defaultUsername = useTabName('room-chat:name', randomName)
 
   const chat = Live.use(LiveRoomChat, {
     initialState: { ...LiveRoomChat.defaultState, username: defaultUsername },
   })
 
+  // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
+  const mounted = chat.$componentId !== null
   const activeRoom = chat.$state.activeRoom
   const activeMessages = activeRoom ? (chat.$state.messages[activeRoom] || []) : []
   const joinedRoomIds = chat.$state.rooms.map(r => r.id)
@@ -146,7 +151,7 @@ export function RoomChatDemo() {
   }
 
   const handleSendMessage = async () => {
-    if (!ui.text.trim() || !activeRoom) return
+    if (!mounted || !ui.text.trim() || !activeRoom) return
     await chat.sendMessage({ text: ui.text })
     dispatch({ type: 'SET_TEXT', text: '' })
   }
@@ -172,7 +177,7 @@ export function RoomChatDemo() {
 
           <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2">
             <p className="text-xs text-gray-500">Current client</p>
-            <p className="mt-1 font-mono text-sm text-gray-200">{chat.$state.username}</p>
+            <p className="mt-1 font-mono text-sm text-gray-200">{chat.$state.username || '...'}</p>
           </div>
         </div>
 
@@ -193,6 +198,7 @@ export function RoomChatDemo() {
               return (
                 <button
                   key={room.id}
+                  disabled={!mounted}
                   onClick={() => handleJoinRoom(room.id, room.name, room.isPrivate && !isJoined ? true : undefined)}
                   className={`group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition ${
                     isActive
@@ -299,7 +305,7 @@ export function RoomChatDemo() {
                 />
                 <button
                   onClick={handleSendMessage}
-                  disabled={!ui.text.trim()}
+                  disabled={!mounted || !ui.text.trim()}
                   className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
                 >
                   Send
@@ -354,7 +360,7 @@ export function RoomChatDemo() {
                 <button onClick={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })} className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300">
                   Cancel
                 </button>
-                <button onClick={handleCreateRoom} disabled={!ui.createModal.name.trim()} className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50">
+                <button onClick={handleCreateRoom} disabled={!mounted || !ui.createModal.name.trim()} className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50">
                   Create
                 </button>
               </div>
@@ -381,7 +387,7 @@ export function RoomChatDemo() {
               <button onClick={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })} className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300">
                 Cancel
               </button>
-              <button onClick={handlePasswordSubmit} disabled={!ui.passwordPrompt.input} className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50">
+              <button onClick={handlePasswordSubmit} disabled={!mounted || !ui.passwordPrompt.input} className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50">
                 Join
               </button>
             </div>

@@ -5,10 +5,11 @@
 // Usa o sistema de LiveRoom tipado com CounterRoom.
 // Demo de client-side room events via $room().on()
 
-import { useMemo, useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { Live } from '@/core/client'
 import { LiveSharedCounter } from '@server/live/LiveSharedCounter'
 import type { CounterRoom } from '@server/live/rooms/CounterRoom'
+import { useTabName } from '../hooks/useTabName'
 
 interface FloatingEvent {
   id: number
@@ -16,12 +17,14 @@ interface FloatingEvent {
   color: string
 }
 
+function randomName(): string {
+  const adj = ['Happy', 'Cool', 'Fast', 'Smart', 'Brave'][Math.floor(Math.random() * 5)]
+  const noun = ['Panda', 'Tiger', 'Eagle', 'Wolf', 'Bear'][Math.floor(Math.random() * 5)]
+  return `${adj}${noun}${Math.floor(Math.random() * 100)}`
+}
+
 export function SharedCounterDemo() {
-  const username = useMemo(() => {
-    const adj = ['Happy', 'Cool', 'Fast', 'Smart', 'Brave'][Math.floor(Math.random() * 5)]
-    const noun = ['Panda', 'Tiger', 'Eagle', 'Wolf', 'Bear'][Math.floor(Math.random() * 5)]
-    return `${adj}${noun}${Math.floor(Math.random() * 100)}`
-  }, [])
+  const username = useTabName('shared-counter:name', randomName)
 
   const counter = Live.use(LiveSharedCounter, {
     initialState: { ...LiveSharedCounter.defaultState, username }
@@ -54,6 +57,8 @@ export function SharedCounterDemo() {
   }, [])
 
   const count = counter.$state.count
+  // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
+  const mounted = counter.$componentId !== null
   const onlineCount = counter.$state.onlineCount
   const lastUpdatedBy = counter.$state.lastUpdatedBy
 
@@ -75,7 +80,7 @@ export function SharedCounterDemo() {
           <span className="text-sm text-gray-400">{onlineCount} online</span>
         </div>
         <div className="px-3 py-1 rounded-full bg-theme-accent border border-theme">
-          <span className="text-xs text-theme">{username}</span>
+          <span className="text-xs text-theme">{username || '...'}</span>
         </div>
       </div>
 
@@ -110,21 +115,21 @@ export function SharedCounterDemo() {
       <div className="flex items-center gap-3">
         <button
           onClick={() => counter.decrement()}
-          disabled={counter.$loading}
+          disabled={!mounted}
           className="w-14 h-14 rounded-2xl bg-red-500/20 border border-red-500/30 text-red-300 text-2xl font-bold hover:bg-red-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
           -
         </button>
         <button
           onClick={() => counter.reset()}
-          disabled={counter.$loading}
+          disabled={!mounted}
           className="px-6 h-14 rounded-2xl bg-white/10 border border-white/20 text-gray-300 text-sm font-medium hover:bg-white/20 active:scale-95 disabled:opacity-50 transition-all"
         >
           Reset
         </button>
         <button
           onClick={() => counter.increment()}
-          disabled={counter.$loading}
+          disabled={!mounted}
           className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-2xl font-bold hover:bg-emerald-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
           +

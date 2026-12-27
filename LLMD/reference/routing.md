@@ -30,10 +30,44 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 
 ## Páginas com Live Components
 
-Envolva com `LivePage` (faz `ClientOnly` + `ParamsProvider` + `LiveComponentsProvider`):
-Live Components são `'use client'` e **deferidos no SSR** (renderizá-los no server
-quebra hooks — segunda cópia de React). A conexão WebSocket é mantida viva por um
-keep-alive root separado da navegação.
+Envolva com `LivePage` (conexão Live + `ParamsProvider` + isolamento de erro). O HTML já
+sai com o estado inicial; no navegador o componente conecta e assume o estado do servidor.
+
+```tsx
+// app/client/src/pages/placar.tsx (server component)
+import { LivePage } from '../framework/LivePage'
+import { Placar } from '../live/Placar'
+
+export default function PlacarPage() {
+  return <LivePage title="Placar"><Placar inicial={10} /></LivePage>
+}
+
+// app/client/src/live/Placar.tsx
+'use client'
+export function Placar({ inicial }: { inicial: number }) {
+  const placar = Live.use(LivePlacar, { initialState: { pontos: inicial } })
+  const mounted = placar.$componentId !== null
+  return <button disabled={!mounted} onClick={() => placar.somar()}>{placar.$state.pontos}</button>
+}
+```
+
+- **O HTML fica em cache e é igual para todos.** `defaultState` e `initialState` são
+  públicos: nada de usuário, token ou dado protegido (carregue no `onMount()` do componente).
+- **Dado do servidor no HTML:** a página passa props (acima) e o demo usa em `initialState`.
+  O valor volta do navegador no mount, então o componente não deve confiar nele.
+- **Antes de montar** as actions rejeitam (`NOT_CONNECTED`/`NOT_MOUNTED`): desabilite os
+  botões com `$componentId === null`. Campos `$field` já aceitam texto e o enviam ao montar.
+- **Valor só do navegador** (sorteio, `localStorage`, relógio) não pode sair no primeiro
+  render: use `useSyncExternalStore` com valor vazio no servidor. Exemplo pronto:
+  `hooks/useTabName.ts`.
+- **Componente que não suporta SSR** (`window` no render): `<LivePage ssr={false}>`, ou
+  `<ClientOnly fallback={...}>` só em volta dele. Se um demo quebrar no servidor sem isso,
+  ele vira placeholder, o erro vai para o log e o navegador tenta de novo.
+- Se o componente client estiver dentro de um server component seu (e não escrito direto em
+  `<LivePage>`), a primeira visita após ligar o servidor pode mandar o placeholder antes do
+  conteúdo; com JavaScript a tela se completa sozinha.
+
+A conexão é mantida viva por um keep-alive root separado da navegação.
 
 ## Modo SPA (sem RSC)
 

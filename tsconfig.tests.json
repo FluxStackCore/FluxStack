@@ -4,6 +4,6 @@
     // Num teste, se `lista[0]` faltar o próprio teste falha
     "noUncheckedIndexedAccess": false
   },
-  "include": ["tests/unit/**/*.ts"],
+  "include": ["tests/unit/**/*.ts", "app/client/src/vite-env.d.ts"],
   "exclude": []
 }

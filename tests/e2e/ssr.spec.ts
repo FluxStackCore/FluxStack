@@ -13,13 +13,48 @@ test.describe('SSR (RSC)', () => {
     expect(html).toContain('Server Rendered (RSC)')
   })
 
-  test('página Live: cabeçalho vem do servidor, Live monta no cliente', async ({ request }) => {
-    const res = await request.get('/counter')
-    expect(res.status()).toBe(200)
-    const html = await res.text()
-    expect(html).toContain('Counters')
-    // ClientOnly: no SSR o Live ainda é placeholder.
-    expect(html).toContain('Conectando ao Live')
+  for (const [path, text] of [
+    ['/counter', 'Isolated room'],
+    ['/form', 'Contact workflow'],
+    ['/auth', 'Authenticate the Live connection'],
+    ['/ping-pong', 'Latency probe'],
+    ['/room-chat', 'Engineering'],
+    ['/shared-counter', 'Contador Compartilhado'],
+  ] as const) {
+    test(`${path}: Live no HTML inicial, visível sem JS e hidratado sem diferença`, async ({ request, browser, page }) => {
+      const html = await (await request.get(path)).text()
+      expect(html).toContain(text)
+      expect(html).not.toContain('Conectando ao Live')
+
+      const ctx = await browser.newContext({ javaScriptEnabled: false })
+      try {
+        const noJs = await ctx.newPage()
+        await noJs.goto(path)
+        await expect(noJs.getByText(text).first()).toBeVisible()
+      } finally {
+        await ctx.close()
+      }
+
+      const problems: string[] = []
+      page.on('console', (m) => { if (m.type() === 'error' && /hydrat|did not match/i.test(m.text())) problems.push(m.text()) })
+      page.on('pageerror', (e) => problems.push(e.message))
+      const mounted = page.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('COMPONENT_MOUNT'))
+      await page.goto(path)
+      await mounted
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('texto digitado antes de o JS chegar vai para o servidor', async ({ page }) => {
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    await page.route(/entry\.browser/, async (route) => { await gate; await route.continue() })
+    await page.goto('/form', { waitUntil: 'commit' })
+    const email = page.getByPlaceholder('ada@company.dev')
+    await email.fill('cedo@x.dev')
+    release()
+    await expect(page.locator('pre code')).toContainText('cedo@x.dev', { timeout: 25_000 })
+    await expect(email).toHaveValue('cedo@x.dev')
   })
 
   test('rota inexistente responde 404', async ({ request, page }) => {
