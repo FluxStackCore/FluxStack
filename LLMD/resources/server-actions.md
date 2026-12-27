@@ -86,6 +86,7 @@ Para mostrar na tela quem entrou, use `useSessionUser()`: a página é igual par
 - `redirect('/x')`: a página de destino vem na mesma resposta. `notFound()`: mostra a tela 404.
 - As ações rodam uma por vez, na ordem em que foram chamadas. Se a pessoa mudar de página durante uma ação, ela
   fica na página nova, que é buscada de novo quando a ação termina.
+- No fim da ação o React limpa os campos não controlados do formulário, inclusive o que foi digitado enquanto ela rodava. Se a pessoa pode enviar várias seguidas, guarde o texto em `useState` e limpe-o no envio, ou desabilite os campos com `pending`.
 - Erro lançado num `<form action>` abre o `_error.tsx` da pasta. Para erro esperado, devolva um estado.
 
 ## Sem JavaScript

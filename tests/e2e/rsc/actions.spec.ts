@@ -61,7 +61,8 @@ test.describe('com JavaScript', () => {
   test('várias seguidas: nenhuma se perde', async ({ page }) => {
     await open(page)
     const items = [unique('a'), unique('b'), unique('c')]
-    await fill(page, 'otimista', items[0]!, 600)
+    // As outras saem antes de esta terminar: no fim de uma ação o React limpa o formulário, com o que já foi digitado.
+    await fill(page, 'otimista', items[0]!, 4000)
     await fill(page, 'otimista', items[1]!, 100)
     await fill(page, 'simples', items[2]!, 0)
     for (const item of items) await expect(fromServer(page)).toContainText(item)
@@ -82,7 +83,8 @@ test.describe('com JavaScript', () => {
     await page.getByRole('button', { name: 'redirecionar' }).click()
     await expect(page.getByRole('heading', { name: 'Destino' })).toBeVisible()
     await expect(page).toHaveURL('/acoes/destino?de=acao')
-    expect(seen).toEqual(['POST /acoes.rsc'])
+    // O mouse pode parar num link do menu, que busca a página dele antes do clique.
+    expect(seen.filter((request) => request.includes('/acoes'))).toEqual(['POST /acoes.rsc'])
     const cookie = (await context.cookies()).find(({ name }) => name === 'foi')
     expect(cookie).toMatchObject({ value: 'sim', httpOnly: true, sameSite: 'Lax' })
     await stayed(page)
