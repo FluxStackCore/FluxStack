@@ -2,6 +2,10 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+- Chat do modelo: entrar e sair rápido de uma sala a deixava marcada como aberta sem o componente estar nela, e clicar de novo não fazia nada.
+
 ## [1.23.1]
 
 - Imagem Docker de um projeto novo com cerca de 160 MB (SSR) ou 135 MB (SPA), e a deste repositório de 560 MB para 207 MB: `bun run build` escreve em `dist/package.json` só as bibliotecas que o servidor pronto importa, nas versões exatas do build.

@@ -192,10 +192,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   async leaveRoom(payload: { roomId: string }) {
     const { roomId } = payload
 
-    // Cleanup listeners
+    // A limpeza vem depois do await: uma entrada pedida antes (clique duplo) ainda pode estar
+    // terminando, e recolocaria a sala na lista sem o componente estar nela.
+    await this.$room(ChatRoom, roomId).leave()
     this.roomListeners.get(roomId)?.forEach((fn) => fn())
     this.roomListeners.delete(roomId)
-    await this.$room(ChatRoom, roomId).leave()
 
     // Update state
     const rooms = this.state.rooms.filter((r) => r.id !== roomId)

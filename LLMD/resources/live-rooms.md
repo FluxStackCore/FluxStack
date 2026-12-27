@@ -601,6 +601,19 @@ const handlePasswordSubmit = async () => {
 
 ---
 
+## Keeping your own list of rooms
+
+`join()` and `leave()` are queued per room, so quick clicks always end in the last thing asked. If the component
+keeps its own record (`state.rooms`, a `Map` of listeners), update it **after** the `await`, in both directions:
+
+```typescript
+async leaveRoom({ roomId }: { roomId: string }) {
+  await this.$room(ChatRoom, roomId).leave()
+  // Before the await, a join still in progress would put the room back on the list
+  this.setState({ rooms: this.state.rooms.filter((id) => id !== roomId) })
+}
+```
+
 ## Untyped Rooms (Legacy)
 
 The string-based API still works for simple pub/sub without a room class:

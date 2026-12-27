@@ -30,6 +30,21 @@ describe('LiveRoomChat — criar sala', () => {
     expect(texts(chat, 'time')).toEqual(['velha', 'nova'])
   })
 
+  it('entrar e sair rápido, sem esperar: a sala não fica marcada como aberta, e dá para entrar de novo', async () => {
+    const chat = newChat()
+    const other = newChat()
+    await other.joinRoom({ roomId: 'rapida' })
+    const entering = chat.joinRoom({ roomId: 'rapida' })
+    const leaving = chat.leaveRoom({ roomId: 'rapida' })
+    await Promise.all([entering, leaving])
+    expect(chat.state.rooms).toEqual([])
+
+    await chat.joinRoom({ roomId: 'rapida' })
+    await other.sendMessage({ text: 'chegou?' })
+    expect(chat.state.rooms.map(({ id }) => id)).toEqual(['rapida'])
+    expect(chat.state.messages['rapida']?.map(({ text }) => text)).toEqual(['chegou?'])
+  })
+
   it('não toma uma sala pública de outra pessoa', async () => {
     const owner = newChat()
     await owner.createRoom({ roomId: 'aberta', roomName: 'Aberta' })
