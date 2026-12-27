@@ -54,6 +54,8 @@ COPY --from=deps --chown=fluxstack:fluxstack /app/node_modules ./node_modules
 # Copy built application from builder stage
 COPY --from=builder --chown=fluxstack:fluxstack /app/dist ./dist
 COPY --from=builder --chown=fluxstack:fluxstack /app/package.json ./
+# Assets, render RSC e páginas geradas no build
+COPY --from=builder --chown=fluxstack:fluxstack /app/app/client/dist ./app/client/dist
 
 # Copy config directory (required for runtime configuration)
 COPY --from=builder --chown=fluxstack:fluxstack /app/config ./config

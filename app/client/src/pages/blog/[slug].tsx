@@ -1,17 +1,18 @@
 // Rota DINÂMICA /blog/:slug (file-based: pages/blog/[slug].tsx).
 // Server component (0 JS) — recebe os params como PROP. Funciona no server.
-// notFound() responde 404 com a tela de ./_not-found.tsx.
+// Os posts conhecidos saem prontos do build; notFound() responde 404 com a tela de ./_not-found.tsx.
 import { notFound } from '../../framework/control-flow'
 import type { PageProps, RouteParams } from '../../framework/routes'
 import { RscLink } from '../../framework/RscLink'
-import { POSTS } from './posts'
+import { getPosts } from './posts'
 
-const findPost = ({ slug }: RouteParams) => POSTS.find((post) => post.slug === slug)
+const findPost = async ({ slug }: RouteParams) => (await getPosts()).find((post) => post.slug === slug)
 
-export const title = (params: RouteParams) => findPost(params)?.title ?? 'Blog'
+export const title = async (params: RouteParams) => (await findPost(params))?.title ?? 'Blog'
+export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
 
-export default function BlogPost({ params }: PageProps) {
-  const post = findPost(params)
+export default async function BlogPost({ params }: PageProps) {
+  const post = await findPost(params)
   if (!post) notFound()
   return (
     <div className="relative min-h-[calc(100vh-57px)] px-4 py-10">

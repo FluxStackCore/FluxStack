@@ -19,7 +19,7 @@ import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute } from '@core/utils/page-route'
 import { clientConfig, pluginsConfig, sessionConfig } from '@config'
 import { isRunnableDevEnvironment, type ViteDevServer } from 'vite'
-import { join } from 'path'
+import { dirname, join } from 'path'
 import { existsSync } from 'fs'
 import { createHash } from 'crypto'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
@@ -29,9 +29,12 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
+import { newScope, runInScope } from './scope'
+import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
 export { revalidateTag, revalidatePath } from './revalidate'
+export { cached, type CachedOptions } from './data'
 export {
   normalizeCacheKey, computeEtag, makeCachedPage, parseCacheDirective,
   isRequestCacheable, hasSessionCookie, MemoryPageStore, PAGE_CACHE_PREFIX,
@@ -77,14 +80,33 @@ const fallbackStore = new MemoryPageStore()
 /** Programa o driver de cache de página. Aceita qualquer `CacheDriver` (ou `null` p/ resetar). */
 export function setRscCacheDriver(driver: RscCacheStore | null): void {
   customDriver = driver
+  buildStore = null
+}
+
+/** Em produção, o driver com as chaves e as páginas geradas deste build (ver ./prerender.ts). */
+let buildStore: RscCacheStore | null = null
+let manifest: PrerenderManifest | null = null
+
+function buildManifest(): PrerenderManifest {
+  return (manifest ??= readPrerenderManifest(dirname(PROD_RSC_HANDLER)))
 }
 
 /** Resolve o driver: o programado pelo app/dev, senão o store em memória do core. */
 function pageStore(): RscCacheStore {
-  return customDriver ?? fallbackStore
+  const driver = customDriver ?? fallbackStore
+  if (isDevelopment()) return driver
+  return (buildStore ??= createBuildStore(driver, {
+    rscDir: dirname(PROD_RSC_HANDLER), manifest: buildManifest(), hooksHash: pluginHooksHash,
+  }))
 }
 
+// `cached()` e revalidateTag usam o mesmo driver, em dev e também sem páginas (backend-only).
+pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, dev: isDevelopment() })
+
 const SESSION_COOKIE = (sessionConfig as { cookieName?: string }).cookieName ?? 'fluxstack_session'
+
+/** Páginas do build remontadas ao ligar, em segundo plano. */
+const MAX_BOOT_REFRESH = 200
 
 const PLUGIN_PRIORITY = 860 // > vite (800)
 const IS_DEV = isDevelopment()
@@ -155,13 +177,17 @@ function pageOptions(): ServePageOptions {
 }
 
 /** Remonta uma página guardada, como um visitante anônimo. */
-async function rebuildPage(key: string): Promise<void> {
+async function rebuildPage(key: string): Promise<unknown> {
   const handler = await getHandler()
   if (!handler) return
   const [variant = 'html', ...rest] = key.slice(PAGE_CACHE_PREFIX.length).split(':')
   const path = rest.join(':')
   const url = `http://localhost${path}${variant === 'rsc' ? '.rsc' : ''}`
-  await producePage(new Request(url), handler, pageOptions())
+  const scope = newScope()
+  const result = await runInScope(scope, () => producePage(new Request(url), handler, pageOptions()))
+  // Falhou agora: a cópia do build, se houver, continua valendo.
+  if (scope.errors.length > 0) throw scope.errors[0]
+  return result
 }
 
 export const rscPlugin: Plugin = {
@@ -193,9 +219,13 @@ export const rscPlugin: Plugin = {
       // PROD: liga revalidateTag/revalidatePath e prepara as páginas fixas em
       // segundo plano, para nem a primeira visita esperar o render.
       if (!CACHE_ENABLED) return
-      pageCacheRegistry.configure({ store: pageStore, rebuild: rebuildPage })
+      pageCacheRegistry.configure({ store: pageStore, ttl: CACHE_TTL, rebuild: rebuildPage })
       void getHandler()
-        .then(() => pageCacheRegistry.schedule(prodStaticPaths.map((path) => normalizeCacheKey(path).key)))
+        .then(() => pageCacheRegistry.schedule([
+          ...prodStaticPaths.map((path) => normalizeCacheKey(path).key),
+          // As do build além do limite são remontadas na primeira visita.
+          ...buildManifest().pages.slice(0, MAX_BOOT_REFRESH).map((page) => page.key),
+        ]))
         .catch((err) => context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }))
       return
     }
@@ -225,10 +255,8 @@ export const rscPlugin: Plugin = {
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 
-      const response = await servePage(new Request(absoluteUrl(ctx), {
-        method: ctx.method,
-        headers: ctx.request.headers,
-      }), handler, pageOptions())
+      const request = new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers })
+      const response = await runInScope(newScope(), () => servePage(request, handler, pageOptions()))
       ctx.handled = true
       ctx.response = response
     } catch (err) {

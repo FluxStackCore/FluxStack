@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX } from '@core/plugins/built-in/rsc/cache'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
+import { currentScope, reportRenderError, runInScope } from '@core/plugins/built-in/rsc/scope'
 import { servePage, type RscHandler, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { CSRF_COOKIE } from '@core/utils/csrf'
 
@@ -12,14 +13,15 @@ let registry: PageCacheRegistry
 let renders: { finish: (end?: string) => void; fail: () => void; breakInside: () => void }[]
 let value: string
 
-const handler: RscHandler = async (_request, hooks) => {
+const handler: RscHandler = async () => {
+  const scope = currentScope()!
   let controller!: ReadableStreamDefaultController<Uint8Array>
   const body = new ReadableStream<Uint8Array>({ start(c) { controller = c } })
   controller.enqueue(encoder.encode(`<p>${value}</p>`))
   renders.push({
     finish: (end = '<p>fim</p>') => { controller.enqueue(encoder.encode(end)); controller.close() },
     fail: () => controller.error(new Error('caiu')),
-    breakInside: () => hooks?.onError?.(),
+    breakInside: () => runInScope(scope, () => reportRenderError(new Error('quebrou'))),
   })
   return new Response(body, { headers: { 'Content-Type': 'text/html', 'x-rsc-cache-tags': 'posts' } })
 }

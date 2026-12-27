@@ -37,14 +37,10 @@ import {
 } from './cache'
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
+import { currentScope, newScope } from './scope'
 import { buildCsrfCookie, generateCsrfToken, hasCsrfCookie } from '@core/utils/csrf'
 
-export interface RscHandlerHooks {
-  /** Algo falhou no render, mesmo que a página mostre uma tela de erro com status 200. */
-  onError?: () => void
-}
-
-export type RscHandler = (request: Request, hooks?: RscHandlerHooks) => Promise<Response>
+export type RscHandler = (request: Request) => Promise<Response>
 
 export interface ServePageOptions {
   store: RscCacheStore
@@ -152,14 +148,14 @@ export function serveCachedPage(
 }
 
 /** Chama o handler, com novas tentativas (dev: cold-start). Lança se todas falharem. */
-async function callHandler(request: Request, handler: RscHandler, opts: ServePageOptions, hooks?: RscHandlerHooks): Promise<Response> {
+async function callHandler(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
   const attempts = Math.max(1, opts.attempts ?? 1)
   let response: Response | null = null
   for (let i = 0; i < attempts; i++) {
     try {
       const headers = new Headers(request.headers)
       for (const [k, v] of Object.entries(opts.handlerHeaders ?? {})) headers.set(k, v)
-      response = await handler(new Request(request.url, { method: request.method, headers }), hooks)
+      response = await handler(new Request(request.url, { method: request.method, headers }))
       break
     } catch (e) {
       if (i === attempts - 1) throw e
@@ -194,8 +190,9 @@ export function producePage(
   const render = async (): Promise<Produced> => {
     if (!started && alreadyServed()) return { response: new Response(null) }
     started = true
-    let failed = false
-    const response = await callHandler(request, handler, opts, { onError: () => { failed = true } })
+    // Preenchido até o fim do envio com o que o render usou: tags, prazo e erros.
+    const scope = currentScope() ?? newScope()
+    const response = await callHandler(request, handler, opts)
     const { off, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
     // Página optou por 'off' ou status ≠ 200 (404, 500, redirect...) → resposta
     // dinâmica, status preservado, nada gravado.
@@ -205,11 +202,11 @@ export function producePage(
     const tags = parseCacheTags(response.headers.get('x-rsc-cache-tags'))
     const contentType = response.headers.get('content-type') ||
       (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
-    const broadcast = new PageBroadcast(response.body, contentType, tags)
+    const broadcast = new PageBroadcast(response.body, contentType, () => [...tags, ...scope.tags])
     boardOf(registry).publish(key, broadcast)
 
     const bytes = await broadcast.done
-    const text = failed ? null : decodeText(bytes)
+    const text = scope.storable ? decodeText(bytes) : null
     // Só quem pediu recebe a página com erro; quem esperava junto tenta um render próprio.
     if (text === null) return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
     const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl }
@@ -231,7 +228,7 @@ async function openPage(
   let served = false
   const whole = producePage(request, handler, opts, () => served)
   whole.catch(() => {}) // pode falhar depois que o visitante já está recebendo o envio
-  const accepts = ({ tags }: PageBroadcast) => !opts.registry.isInvalidated(key, tags)
+  const accepts = (broadcast: PageBroadcast) => !opts.registry.isInvalidated(key, broadcast.tags())
   const first = await boardOf(opts.registry).next(key, accepts, whole)
   if (!(first instanceof PageBroadcast)) return first
 
@@ -255,5 +252,5 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   const page = (await registry.read(opts.store, key)) ?? (await openPage(request, key, handler, { ...opts, registry }))
   if (page instanceof Response) return page
   if (page instanceof PageBroadcast) return serveBroadcast(request, page, isRscNav)
-  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: page.ttl ?? opts.ttl })
+  return serveCachedPage(request, page, isRscNav, { ...opts, ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity) })
 }

@@ -28,6 +28,10 @@ export interface CachedPage {
   createdAt?: number | undefined
   /** Prazo próprio da página (s), usado também no s-maxage do CDN. */
   ttl?: number | undefined
+  /** Menor prazo (s) entre os dados de `cached()` usados: o CDN não pode passar dele. */
+  dataTtl?: number | undefined
+  /** Página gerada no build: serve na hora, mas é remontada em segundo plano. */
+  fromBuild?: boolean | undefined
 }
 
 /** Namespace das chaves, para não colidir com outros usuários do cache. */

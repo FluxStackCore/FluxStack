@@ -48,7 +48,13 @@ export interface PageModule {
   nav?: boolean | string
   /** Override de cache por página (ver PageCacheDirective). */
   cache?: PageCacheDirective
+  /** Página dinâmica: endereços que o build já deixa prontos. Os demais são montados na visita. */
+  staticParams?: StaticParams
+  /** `false`: o build não gera esta página (ex.: precisa do banco, que só existe em produção). */
+  prerender?: false
 }
+
+export type StaticParams = RouteParams[] | (() => RouteParams[] | Promise<RouteParams[]>)
 
 export interface RouteEntry {
   /** path estilo express (ex: /blog/:slug, /docs/*) — só p/ exibição/debug */
@@ -65,6 +71,8 @@ export interface RouteEntry {
   dynamic: boolean
   /** Override de cache declarado pela página (undefined = comportamento padrão). */
   cache?: PageCacheDirective
+  staticParams?: StaticParams | undefined
+  prerender?: false | undefined
   /** Pastas com telas especiais no caminho da página, da raiz até ela. */
   segments: Segment[]
 }
@@ -197,6 +205,8 @@ export function buildRouteTable(files: PageFiles) {
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
         navLabel: typeof module.nav === 'string' ? module.nav : label,
         cache: module.cache,
+        staticParams: module.staticParams,
+        prerender: module.prerender,
         segments: segmentsOf(parts),
       }
     })

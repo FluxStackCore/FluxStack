@@ -12,7 +12,12 @@ export class PageBroadcast {
   /** A página completa; rejeita se o stream cair no meio. */
   readonly done: Promise<Uint8Array<ArrayBuffer>>
 
-  constructor(body: ReadableStream<Uint8Array>, readonly contentType: string, readonly tags: string[]) {
+  constructor(
+    body: ReadableStream<Uint8Array>,
+    readonly contentType: string,
+    /** As declaradas pela página mais as dos dados que ela leu até agora. */
+    readonly tags: () => string[],
+  ) {
     this.done = this.drain(body)
     // Quem precisa do resultado usa `done`; sem ninguém, a falha não derruba o processo.
     this.done.catch(() => {})

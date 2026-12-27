@@ -62,12 +62,10 @@ export const buildCommand: CLICommand = {
 
     const builder = new FluxStackBuilder(config, pluginManager.getRegistry())
 
-    if (options['frontend-only']) {
-      await builder.buildClient()
-    } else if (options['backend-only']) {
-      await builder.buildServer()
-    } else {
-      await builder.build()
-    }
+    const result = options['frontend-only'] ? await builder.buildClient()
+      : options['backend-only'] ? await builder.buildServer()
+        : await builder.build()
+    // Sem isto, um build quebrado sai com código 0 e o Docker/CI segue em frente.
+    if (!result.success) process.exitCode = 1
   }
 }

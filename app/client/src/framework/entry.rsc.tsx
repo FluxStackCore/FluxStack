@@ -7,6 +7,9 @@ import { resolvePage, routes, type ResolvedPage } from './routes'
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
 
+/** Usado pelo build para gerar as páginas. */
+export { prerenderPaths } from './prerender'
+
 /** Regras de cache da página → headers lidos (e removidos) pelo rscPlugin.
  *  x-rsc-cache: 'off' = não cacheia; 'ttl:<n>' = TTL próprio; ausente = padrão.
  *  x-rsc-cache-tags: ver revalidateTag. */
@@ -26,12 +29,7 @@ function resolveLocation(target: string, from: string): string {
   return url.origin === new URL(from).origin ? url.pathname + url.search + url.hash : url.href
 }
 
-/** O que o host pode informar/ouvir além da Request (ver core/plugins/built-in/rsc/serve.ts). */
-interface HandlerHooks {
-  onError?: () => void
-}
-
-export default async function handler(request: Request, hooks: HandlerHooks = {}): Promise<Response> {
+export default async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const isRscNav = url.pathname.endsWith('.rsc')
   const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
@@ -41,7 +39,6 @@ export default async function handler(request: Request, hooks: HandlerHooks = {}
     // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
     // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
     pluginHooksHash: request.headers.get('x-plugin-hooks-hash') ?? undefined,
-    onError: hooks.onError,
   })
 
   if ('redirect' in result) {

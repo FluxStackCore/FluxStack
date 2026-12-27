@@ -47,6 +47,7 @@
 - [Live Binary Delta](resources/live-binary-delta.md) - High-frequency binary state sync
 - [External Plugins](resources/plugins-external.md) - Plugin development
 - [Routing (file-based RSC)](reference/routing.md) - Frontend routing setup
+- [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
 
 ## Patterns & Rules
 

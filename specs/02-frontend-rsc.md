@@ -84,8 +84,9 @@ e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token �
 - Se o render termina em até 10 ms, a página sai inteira, com ETag e `public`. Em envio sai `private, no-store`,
   porque ainda não se sabe se vai dar certo.
 - **Desconexão:** o render continua até o fim; só aquele visitante sai da lista.
-- **Falha:** o handler avisa pelo segundo argumento (`hooks.onError`), inclusive erros que viraram tela de erro com
-  status 200. A página não é guardada. Se o próprio stream cair, quem já recebia tem a conexão cortada (não dá para
+- **Tags e prazo dos dados** (`cached`) só ficam completos no fim do envio; é ali que o `compute` do registro os lê.
+- **Falha:** `reportRenderError` marca o escopo, inclusive para erros que viraram tela de erro com status 200.
+  A página não é guardada. Se o próprio stream cair, quem já recebia tem a conexão cortada (não dá para
   desfazer o que foi enviado) e o próximo visitante ganha um render novo.
 - **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`
   espera o render novo, que é o que fica guardado.
@@ -96,6 +97,34 @@ e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token �
 `/api/__plugins/client-hooks` devolve **strings de JS** registradas por plugins do
 server, cacheadas por page-load e executadas via `new Function()` — ver ponto de
 falha 🔴 FP-1.
+
+### 1.9 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
+
+`cached(fn, { key, tags, revalidate })` (de `@server/cache`) e `cachedComponent` (de
+`@server/cache/component`) guardam no mesmo driver das páginas. Uso: `LLMD/resources/page-cache.md`.
+
+- **Fronteira dos grafos:** o entry RSC tem a própria cópia dos módulos, em dev e no build, mas
+  roda no mesmo processo. O `pageCacheRegistry` e o `AsyncLocalStorage` ficam em `globalThis`
+  (`processSingleton`), então servidor e render usam a mesma instância.
+- **Dependência automática:** cada render roda num `CacheScope`; `cached` registra nele tags e prazo.
+  A página guardada fica com a união das tags e o menor prazo. Erro no stream RSC (`onError` →
+  `reportRenderError`) impede a página de ser guardada.
+- **Validade:** a entrada guarda o início do cálculo; vale se nenhuma marca de tag (`rsc:tag:*`) ou
+  de endereço (`rsc:path:*`) for posterior.
+
+### 1.10 Páginas geradas no build — `core/build/prerender.ts`, `core/plugins/built-in/rsc/prerender.ts`
+
+Depois do `vite build`, o `FluxStackBuilder` roda `core/build/prerender.ts` num processo próprio, que
+importa o bundle RSC, pede os endereços (`prerenderPaths` do entry, a partir de `staticParams`) e grava
+`app/client/dist/rsc/prerender/{manifest.json,<buildId>/N.html,N.rsc}`. Uso: `LLMD/resources/page-cache.md`.
+
+- **Em produção** são uma camada atrás do driver (`createBuildStore`): só respondem se não houver cópia
+  guardada nem marca de invalidação posterior ao build. Não ocupam memória nem Redis.
+- **`buildId`** entra nas chaves de página e de dado, não nas marcas de invalidação: na troca de versão,
+  uma invalidação vale para as duas. O que "não vence" sai do driver em 30 dias, para builds antigos não
+  acumularem.
+- **Hash dos plugin client-hooks:** no build os plugins não estão registrados; grava-se um marcador do
+  mesmo tamanho, trocado pelo hash real ao servir.
 
 ---
 

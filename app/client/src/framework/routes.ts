@@ -27,7 +27,7 @@ import { buildRouteTable, type PageFiles } from './route-table'
 
 export type {
   ErrorPageProps, LayoutProps, MatchResult, PageCacheDirective, PageModule, PageProps, PageText,
-  ResolvedPage, RouteEntry, RouteParams, Segment,
+  ResolvedPage, RouteEntry, RouteParams, Segment, StaticParams,
 } from './route-table'
 
 const files = import.meta.glob<PageFiles[string]>('../pages/**/*.tsx', { eager: true })

@@ -50,19 +50,20 @@ const framework = new FluxStackFramework()
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
 
+// Storage do cache (páginas e `cached()`) é PROGRAMÁVEL: implemente `CacheDriver` (qualquer
+// storage) e injete-o aqui. O core não conhece os drivers do app: por padrão
+// injetamos o driver default do cacheManager (memory). Troque à vontade —
+// exemplos prontos: MemoryCacheDriver, FileCacheDriver, HybridCacheDriver.
+//
+//   import { HybridCacheDriver } from '@server/cache'
+//   setRscCacheDriver(new HybridCacheDriver({ dir: '.cache/pages' }))
+//
+setRscCacheDriver(cacheManager.driver())
+
 // Vite + RSC apenas em full-stack. O rscPlugin (priority 860) intercepta rotas
 // de página antes do vite (800); só age se RSC_ENABLED=true. RSC é o modo SSR
 // oficial (o "Caminho A"/AppShell foi descontinuado — ver .ai-notes).
 if (appConfig.mode !== 'backend-only') {
-  // Storage do cache de página é PROGRAMÁVEL: implemente `CacheDriver` (qualquer
-  // storage) e injete-o aqui. O core não conhece os drivers do app: por padrão
-  // injetamos o driver default do cacheManager (memory). Troque à vontade —
-  // exemplos prontos: MemoryCacheDriver, FileCacheDriver, HybridCacheDriver.
-  //
-  //   import { HybridCacheDriver } from '@server/cache'
-  //   setRscCacheDriver(new HybridCacheDriver({ dir: '.cache/pages' }))
-  //
-  setRscCacheDriver(cacheManager.driver())
   framework.use(rscPlugin)
   framework.use(vitePlugin)
 }

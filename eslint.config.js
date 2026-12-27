@@ -44,7 +44,7 @@ export default tseslint.config([
     rules: {
       'react-refresh/only-export-components': ['error', {
         allowConstantExport: true,
-        allowExportNames: ['title', 'description', 'nav', 'cache', 'staticParams'],
+        allowExportNames: ['title', 'description', 'nav', 'cache', 'staticParams', 'prerender'],
       }],
     },
   },

@@ -1,7 +1,8 @@
 // Renderiza uma página e descobre o resultado (200, 404, 500, redirect) ANTES de
 // começar a enviar, para o status HTTP sair certo.
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
-import { errorDigest, isNotFound, notFoundError, parseRedirect } from './control-flow'
+import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
+import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
 import { embedPayload, type RscPayload } from './payload'
 import { RscDocument, segmentChain, type Outcome } from './RscRoot'
 import type { ResolvedPage } from './routes'
@@ -10,8 +11,6 @@ export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
   variant: 'html' | 'rsc'
   pluginHooksHash?: string
-  /** Chamado se algo falhar, mesmo depois do início do envio: a página não serve para o cache. */
-  onError?: () => void
 }
 
 export type RenderResult =
@@ -47,14 +46,25 @@ async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOpti
   const abort = new AbortController()
 
   // Erro real: vai inteiro para o log e só o código segue para o navegador.
-  const onError = (error: unknown): string => {
-    if (abort.signal.aborted) return ''
-    options.onError?.()
+  const logError = (error: unknown): string => {
     const known = errorDigest(error)
     if (known) return known
     const code = crypto.randomUUID().slice(0, 8)
     console.error(`[RSC] erro ${code} em ${page.pathname}: ${describe(error)}`)
     return code
+  }
+  // Mesmo depois do início do envio: a página não serve para o cache.
+  const onError = (error: unknown): string => {
+    if (abort.signal.aborted) return ''
+    reportRenderError(error)
+    return logError(error)
+  }
+  // O que falha só aqui é um client component dentro de <Suspense>: sai o fallback e o
+  // navegador tenta de novo. A página continua boa para guardar.
+  const onSsrError = (error: unknown): string => {
+    if (abort.signal.aborted) return ''
+    if (isControlFlow(error)) reportRenderError(error)
+    return logError(error)
   }
 
   const payload: RscPayload = {
@@ -65,7 +75,7 @@ async function attempt(page: ResolvedPage, outcome: Outcome, options: RenderOpti
 
   if (options.variant === 'html') {
     try {
-      return embedPayload(await ssr.renderHtml(forSsr, onError), flight, () => abort.abort())
+      return embedPayload(await ssr.renderHtml(forSsr, onSsrError), flight, () => abort.abort())
     } catch (error) {
       abort.abort()
       throw error

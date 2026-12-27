@@ -1,12 +1,13 @@
 // Rota /blog (file-based: pages/blog/index.tsx) — índice dos posts de exemplo.
-// Server component (0 JS). Cada item abre a rota dinâmica pages/blog/[slug].tsx.
+// Server component (0 JS). Os posts vêm de ./posts, guardados com `cached()`; cada item abre a rota dinâmica pages/blog/[slug].tsx.
 import { RscLink } from '../../framework/RscLink'
-import { POSTS } from './posts'
+import { getPosts } from './posts'
 
 export const title = 'Blog'
 export const description = 'Posts de exemplo do FluxStack.'
 
-export default function BlogIndex() {
+export default async function BlogIndex() {
+  const posts = await getPosts()
   return (
     <div className="relative min-h-[calc(100vh-57px)] px-4 py-10">
       <div className="absolute inset-0 app-grid-bg opacity-70" />
@@ -16,7 +17,7 @@ export default function BlogIndex() {
           Posts de exemplo — cada link abre a rota dinâmica <code className="text-theme">/blog/:slug</code>.
         </p>
         <ul className="mt-6 space-y-3">
-          {POSTS.map((post) => (
+          {posts.map((post) => (
             <li key={post.slug}>
               <RscLink
                 href={`/blog/${post.slug}`}
