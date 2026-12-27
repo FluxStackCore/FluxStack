@@ -4,17 +4,17 @@
 
 ## Quick Facts
 
-- Plugin types/runtime: `@fluxstack/plugin-kit` (v0.4.0) — canonical source
+- Plugin types/runtime: `@fluxstack/plugin-kit` (v0.5.0) — canonical source
 - Local shim: `core/plugins/types.ts` re-exports with `FluxStackConfig` specialization
 - Registry: `PluginRegistry` manages all plugins
-- Manager: `PluginManager` handles lifecycle and execution
+- Hooks of plugins registered with `.use()` are run by `FluxStackFramework` (`core/framework/server.ts`)
 - Registration: **Manual only** via `.use(plugin)` — no auto-discovery
 - Dependencies: Automatic resolution with topological sort
 
-## plugin-kit@0.4.0
+## plugin-kit
 
 All plugin types and runtime classes now live in the `@fluxstack/plugin-kit`
-package (extracted from the old `core/plugins/` monolith). The local file
+package . The local file
 `core/plugins/types.ts` is a thin re-export shim that specializes the generic
 `Plugin<TConfig>` against `FluxStackConfig`, so existing imports from
 `@core/plugins/types` keep working.
@@ -44,7 +44,12 @@ interface Plugin<TConfig = unknown> {
   category?: string
   tags?: string[]
 
-  // Lifecycle hooks (20+ available)
+  // Elysia sub-app with the plugin routes, mounted during startup
+  plugin?: unknown
+  // true = fill context.body in request hooks
+  requestBody?: boolean
+
+  // Lifecycle hooks
   setup?: (context: PluginContext) => void | Promise<void>
   onConfigLoad?: (context: ConfigLoadContext) => void | Promise<void>
   onBeforeServerStart?: (context: PluginContext) => void | Promise<void>
@@ -84,10 +89,8 @@ interface Plugin<TConfig = unknown> {
 
 ## Plugin Registration
 
-Since `@fluxstack/plugin-kit@0.4.0`, **all plugins are registered manually**
-via `.use()`. Auto-discovery from `plugins/` and `node_modules/` was removed
-because it broke silently in production bundles (`dist/node_modules/` does not
-exist after bundling). Every plugin the app uses must be explicitly imported
+**All plugins are registered manually** via `.use()`: nothing is discovered in
+`plugins/` or `node_modules/`. Every plugin the app uses must be explicitly imported
 and `.use()`-d in the server entry point.
 
 ### How It Works
@@ -99,15 +102,18 @@ import { FluxStackFramework } from '@core/server'
 // Built-in plugins (shipped with FluxStack core)
 import { vitePlugin } from '@core/plugins/built-in/vite'
 import { swaggerPlugin } from '@core/plugins/built-in/swagger'
+import { rscPlugin } from '@core/plugins/built-in/rsc'
 import { liveComponentsPlugin } from '@core/server/live'
+import { staticFilesPlugin } from '@core/server'
 
 // External / NPM plugins — import + .use() explicitly
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin).use(staticFilesPlugin)
 
 // Conditional registration
 if (appConfig.mode !== 'backend-only') {
+  framework.use(rscPlugin)
   framework.use(vitePlugin)
 }
 
@@ -121,19 +127,21 @@ await framework.listen()
 graph TD
     A[Server Entry Point] --> B[import plugin]
     B --> C[framework.use plugin]
-    C --> D[PluginRegistry.register]
-    D --> E[Resolve dependencies]
+    C --> D[PluginRegistry.registerSync]
+    D --> E[Check npm whitelist]
     E --> F[Calculate load order]
-    F --> G[Execute setup hooks]
+    F --> G[listen: validate dependencies and run setup]
 ```
 
 ### Plugin Categories
 
-**Built-in Plugins** (`core/plugins/built-in/`):
+**Built-in Plugins**:
 
-- Part of framework core: vite, swagger, static, live-components, monitoring
-- Imported from `@core/plugins/built-in/*`
+- `swaggerPlugin`, `rscPlugin`, `vitePlugin`: from `@core/plugins/built-in/*`
+- `liveComponentsPlugin`: from `@core/server/live`
+- `staticFilesPlugin`: from `@core/server`
 - Registered via `.use()`
+- `core/plugins/built-in/monitoring` exists but is not registered in the app and does not count requests
 
 **Project Plugins** (`plugins/`):
 
@@ -146,11 +154,10 @@ graph TD
 - Third-party plugins installed via `bun add`
 - Imported by package name (e.g., `@fluxstack/plugin-csrf-protection`)
 - Registered via `.use()`
-- The bundler includes them statically — no runtime filesystem scanning
+- Must be in `PLUGINS_ALLOWED` when the plugin `name` starts with `@scope/` (except `@fluxstack/live*`) or `fluxstack-plugin-`
 
 ### Why No Auto-Discovery
 
-Auto-discovery was removed in plugin-kit@0.4.0 for these reasons:
 
 1. **Production bundles break**: `dist/node_modules/` does not exist after
    bundling, so runtime scanning finds nothing in production.
@@ -193,13 +200,13 @@ A plain number can be used instead of a name.
 **Example Load Order**:
 
 ```
-database (priority: 100, no deps)
+database (priority: 1000, no deps)
   ↓
-auth (priority: 50, deps: [database])
+auth (priority: 750, deps: [database])
   ↓
-api (priority: 0, deps: [auth])
+api (priority: 500, deps: [auth])
   ↓
-monitoring (priority: -50, deps: [api])
+audit (priority: 250, deps: [api])
 ```
 
 ## Plugin Registry
@@ -217,6 +224,7 @@ monitoring (priority: -50, deps: [api])
 
 ```typescript
 register(plugin: Plugin, manifest?: PluginManifest): Promise<void>
+registerSync(plugin: Plugin): void   // used by .use()
 unregister(name: string): Promise<void>
 get(name: string): Plugin | undefined
 getAll(): Plugin[]
@@ -226,32 +234,13 @@ getDependents(pluginName: string): string[]
 has(name: string): boolean
 ```
 
-### Plugin Manifest
-
-Optional `plugin.json` or `package.json` with `fluxstack` field:
-
-```json
-{
-  "name": "fluxstack-plugin-auth",
-  "version": "1.0.0",
-  "description": "Authentication plugin",
-  "author": "Your Name",
-  "license": "MIT",
-  "dependencies": {
-    "jsonwebtoken": "^9.0.0"
-  },
-  "fluxstack": {
-    "version": "1.23.0",
-    "hooks": ["setup", "onRequest", "onBeforeRoute"],
-    "category": "security",
-    "tags": ["auth", "jwt"]
-  }
-}
-```
-
 ## Plugin Manager
 
 ### PluginManager Class
+
+A standalone runner from the kit, for code that manages plugins outside the app server. The app server does **not** use it
+to run the hooks of `.use()` plugins, so the options below (timeout, parallel, retries, metrics) do not apply to them:
+there, hooks run one at a time, in load order, with no timeout.
 
 **Responsibilities**:
 
@@ -391,10 +380,8 @@ Available in `context.utils`:
 
 ### Hook Failures
 
-- Caught and logged automatically
-- Other plugins notified via `onPluginError` hook
-- Framework continues execution (non-blocking)
-- Metrics updated with error count
+- Request, response and error hooks: caught and logged, the other plugins get `onPluginError`, and the request continues
+- `setup` and the server start hooks: the error stops the boot
 
 ### Plugin Errors
 
@@ -435,7 +422,7 @@ Optional but validated:
 
 - `version` (string)
 - `dependencies` (array of strings)
-- `priority` (number)
+- `priority` (number or name)
 
 ### Configuration Validation
 
@@ -513,6 +500,9 @@ bun add my-fluxstack-plugin
 import { myPlugin } from 'my-fluxstack-plugin'
 framework.use(myPlugin)
 ```
+
+If the plugin `name` looks like an npm package (`@scope/...` or `fluxstack-plugin-*`), consumers also add it to
+`PLUGINS_ALLOWED`; otherwise `.use()` throws `PLUGIN_NOT_WHITELISTED`.
 
 ## Best Practices
 

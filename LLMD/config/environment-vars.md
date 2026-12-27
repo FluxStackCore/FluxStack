@@ -4,9 +4,10 @@
 
 ## Quick Facts
 
-- All env vars are optional (have defaults)
+- All env vars have defaults, but in production the boot fails if `JWT_SECRET` or `APP_SESSION_SECRET` is missing or still the default
+- An empty variable (`PORT=`) counts as not set
 - Type casting automatic (strings → numbers/booleans)
-- Validation on startup
+- Validation on startup: an invalid number, boolean, JSON or enum value stops the boot
 - Defined in `config/system/*.config.ts`
 
 ## Application
@@ -18,17 +19,16 @@
 | `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                     | app.config.ts |
 | `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`            | app.config.ts |
 | `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only` | app.config.ts |
-| `APP_TRUST_PROXY`    | boolean | `false`                     | Trust proxy headers                                         | app.config.ts |
-| `APP_SESSION_SECRET` | string  | `''`                        | Session secret key                                          | app.config.ts |
+| `TRUST_PROXY`        | boolean | `false`                     | Read the client IP from proxy headers (`APP_TRUST_PROXY` is the old name and still works) | env only |
+| `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                  | app.config.ts |
 
 ## Server
 
 | Variable                 | Type    | Default       | Description                            | Config File      |
 | ------------------------ | ------- | ------------- | -------------------------------------- | ---------------- |
 | `PORT`                   | number  | `3000`        | Server port (1-65535)                  | server.config.ts |
-| `HOST`                   | string  | `'localhost'` | Server host                            | server.config.ts |
+| `HOST`                   | string  | `'localhost'` | Server host in development. Production listens on all interfaces | server.config.ts |
 | `API_PREFIX`             | string  | `'/api'`      | API route prefix (must start with `/`) | server.config.ts |
-| `BACKEND_PORT`           | number  | `3001`        | Backend-only mode port                 | server.config.ts |
 | `ENABLE_REQUEST_LOGGING` | boolean | `true`        | Enable request logging                 | server.config.ts |
 | `SHOW_SERVER_BANNER`     | boolean | `true`        | Show startup banner                    | server.config.ts |
 
@@ -52,8 +52,12 @@
 | `VITE_OPEN`              | boolean | `false`       | Auto-open browser                            | client.config.ts |
 | `ENABLE_VITE_PROXY_LOGS` | boolean | `false`       | Enable proxy logging                         | client.config.ts |
 | `VITE_LOG_LEVEL`         | enum    | `undefined`   | Log level: `error`, `warn`, `info`, `silent` | client.config.ts |
+| `VITE_ALLOWED_HOSTS`     | array   | `['localhost']` | Host names the dev server accepts          | client.config.ts |
+| `VITE_CACHE_DIR`         | string  | -             | Vite cache folder (parallel dev servers)     | vite.config.ts   |
 
 ## Client Build
+
+With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applies to SPA mode (`RSC_ENABLED=false`).
 
 | Variable                    | Type    | Default                       | Description                   | Config File      |
 | --------------------------- | ------- | ----------------------------- | ----------------------------- | ---------------- |
@@ -73,22 +77,46 @@
 | `BUILD_TARGET`      | enum    | `'bun'`                          | Build target: `bun`, `node`, `docker`   | build.config.ts |
 | `BUILD_OUT_DIR`     | string  | `'dist'`                         | Build output directory                  | build.config.ts |
 | `BUILD_SOURCE_MAPS` | boolean | `true` (dev) / `false` (prod)    | Generate source maps                    | build.config.ts |
-| `BUILD_CLEAN`       | boolean | `true`                           | Clean output dir before build           | build.config.ts |
-| `BUILD_MODE`        | enum    | `'development'` / `'production'` | Build mode                              | build.config.ts |
+| `BUILD_MODE`        | enum    | `'development'` / `'production'` | Mode passed to the build hooks          | build.config.ts |
 | `BUILD_EXTERNAL`    | array   | `[]`                             | External dependencies (comma-separated) | build.config.ts |
-| `BUILD_OPTIMIZE`    | boolean | `true`                           | Enable optimizations                    | build.config.ts |
+| `BUILD_OPTIMIZE`    | boolean | `true`                           | Run the optimizer after the bundle      | build.config.ts |
 
 ## Build Optimization
 
 | Variable                  | Type    | Default                       | Description            | Config File     |
 | ------------------------- | ------- | ----------------------------- | ---------------------- | --------------- |
-| `BUILD_MINIFY`            | boolean | `false` (dev) / `true` (prod) | Minify code            | build.config.ts |
-| `BUILD_TREESHAKE`         | boolean | `true`                        | Remove unused code     | build.config.ts |
-| `BUILD_COMPRESS`          | boolean | `false` (dev) / `true` (prod) | Compress output        | build.config.ts |
-| `BUILD_SPLIT_CHUNKS`      | boolean | `true`                        | Split code into chunks | build.config.ts |
-| `BUILD_BUNDLE_ANALYZER`   | boolean | `false`                       | Enable bundle analyzer | build.config.ts |
-| `BUILD_REMOVE_UNUSED_CSS` | boolean | `false`                       | Remove unused CSS      | build.config.ts |
-| `BUILD_OPTIMIZE_IMAGES`   | boolean | `false`                       | Optimize images        | build.config.ts |
+| `BUILD_COMPRESS`          | boolean | `false` (dev) / `true` (prod) | Write a `.gz` next to each text file | build.config.ts |
+| `BUILD_BUNDLE_ANALYZER`   | boolean | `false`                       | Print the total JS size | build.config.ts |
+
+The server bundle is not minified. `BUILD_MINIFY`, `BUILD_TREESHAKE`, `BUILD_SPLIT_CHUNKS`, `BUILD_REMOVE_UNUSED_CSS`,
+`BUILD_OPTIMIZE_IMAGES` and `BUILD_CLEAN` are accepted but change nothing.
+
+## Rendering (RSC)
+
+| Variable                      | Type    | Default   | Description                                                             | Config File       |
+| ----------------------------- | ------- | --------- | ----------------------------------------------------------------------- | ----------------- |
+| `RSC_ENABLED`                 | boolean | `true`    | Server-rendered pages. `false` = SPA                                    | plugins.config.ts |
+| `RSC_PRERENDER`               | boolean | `true`    | Generate pages during `bun run build`                                   | plugins.config.ts |
+| `RSC_CACHE_ENABLED`           | boolean | `true`    | Page cache (production only)                                            | plugins.config.ts |
+| `RSC_CACHE_TTL`               | number  | `60`      | Default cache time (seconds)                                            | plugins.config.ts |
+| `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)                      | plugins.config.ts |
+| `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                             | plugins.config.ts |
+| `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag                   | plugins.config.ts |
+| `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                                  | plugins.config.ts |
+| `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`             | plugins.config.ts |
+| `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64)          | env only          |
+| `FLUXSTACK_PAGES_DIR`         | string  | -         | Alternative pages folder (used by tests)                                | env only          |
+
+See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../resources/server-actions.md).
+
+## Live Components
+
+| Variable              | Type    | Default | Description                                                                                                         | Config File       |
+| --------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
+| `VITE_LIVE_TRANSPORT` | string  | `sse`   | Browser transport: `sse` (SSE → HTTP), `websocket` (WS → SSE → HTTP), `http` or `auto`                              | env only          |
+| `LIVE_SSE_ENABLED`    | boolean | `true`  | SSE routes on the server                                                                                            | plugins.config.ts |
+| `LIVE_HTTP_ENABLED`   | boolean | `true`  | HTTP long-polling routes on the server                                                                              | plugins.config.ts |
+| `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production               | plugins.config.ts |
 
 ## Live Component Logging
 
@@ -97,6 +125,13 @@
 | `LIVE_LOGGING` | string | `undefined` | Global live component logs: `true`, `false`, or comma-separated categories (`lifecycle,rooms,messages`) | env only    |
 
 > Per-component logging is controlled via `static logging` on the class. See [Live Logging](../resources/live-logging.md).
+
+## Production Secrets
+
+| Variable             | Description                                               |
+| -------------------- | --------------------------------------------------------- |
+| `APP_SESSION_SECRET` | Required in production. Generate: `openssl rand -hex 32` |
+| `JWT_SECRET`         | Required in production. The default is `change-me`        |
 
 ## Authentication
 
@@ -110,6 +145,8 @@
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only) | auth.config.ts |
 
+`DEV_AUTH_ENABLED` (`true`) registers the demo tokens for Live Components. It never applies in production.
+
 ## Session
 
 | Variable            | Type    | Default               | Description                              | Config File       |
@@ -117,8 +154,11 @@
 | `SESSION_COOKIE`    | string  | `'fluxstack_session'` | Session cookie name                      | session.config.ts |
 | `SESSION_LIFETIME`  | number  | `7200`                | Session duration (seconds)               | session.config.ts |
 | `SESSION_HTTP_ONLY` | boolean | `true`                | HttpOnly cookie flag                     | session.config.ts |
-| `SESSION_SECURE`    | boolean | `false`               | Secure cookie flag (HTTPS only)          | session.config.ts |
+| `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)  | session.config.ts |
 | `SESSION_SAME_SITE` | enum    | `'lax'`               | SameSite policy: `lax`, `strict`, `none` | session.config.ts |
+| `SESSION_PATH`      | string  | `'/'`                 | Cookie path                              | session.config.ts |
+| `SESSION_DOMAIN`    | string  | `''`                  | Cookie domain (empty = current host)     | session.config.ts |
+| `SESSION_DRIVER`    | enum    | `'memory'`            | Session driver (only `memory`)           | session.config.ts |
 
 ## Logging
 
@@ -135,15 +175,32 @@
 | `LOG_COLORS`       | boolean | `true`                  | Enable colored output                       | logger.config.ts |
 | `LOG_STACK_TRACE`  | boolean | `true`                  | Show stack traces                           | logger.config.ts |
 
+`ENABLE_NOT_FOUND_LOGS` and `ENABLE_RATE_LIMIT_LOGS` control the log of 404 and 429 errors in the error handler.
+
 ## Plugins
 
-> **v1.19.0**: Auto-discovery de plugins foi removida. Plugins agora devem ser registrados explicitamente via `.use()` no bootstrap da aplicação. As variáveis `PLUGINS_AUTO_DISCOVER`, `PLUGINS_DISCOVER_NPM`, `PLUGINS_DISCOVER_PROJECT`, `PLUGINS_ALLOWED` e `FLUXSTACK_PLUGINS_ENABLED` foram removidas.
+Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-discovery.
 
-| Variable                     | Type    | Default     | Description          | Config File       |
-| ---------------------------- | ------- | ----------- | -------------------- | ----------------- |
-| `FLUXSTACK_PLUGINS_DISABLED` | array   | `[]`        | Disabled plugins     | plugins.config.ts |
-| `PLUGINS_DIR`                | string  | `'plugins'` | Plugins directory    | plugins.config.ts |
-| `LOGGER_PLUGIN_ENABLED`      | boolean | `true`      | Enable logger plugin | plugins.config.ts |
+| Variable                        | Type    | Default | Description                                                                          | Config File       |
+| ------------------------------- | ------- | ------- | ------------------------------------------------------------------------------------ | ----------------- |
+| `PLUGINS_ALLOWED`               | array   | `[]`    | Names of the npm plugins (`@scope/...`, `fluxstack-plugin-*`) that may be registered | plugins.config.ts |
+| `PLUGINS_ENFORCE_NPM_WHITELIST` | boolean | `true`  | `false` accepts every plugin passed to `.use()`                                      | plugins.config.ts |
+
+### CSRF plugin
+
+| Variable             | Type    | Default                                     | Description                |
+| -------------------- | ------- | ------------------------------------------- | -------------------------- |
+| `CSRF_ENABLED`       | boolean | `true`                                      | Enable the protection      |
+| `CSRF_COOKIE_NAME`   | string  | `'XSRF-TOKEN'`                              | Token cookie               |
+| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                            | Header checked on writes   |
+| `CSRF_TOKEN_LENGTH`  | number  | `32`                                        | Token length (bytes)       |
+| `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                | Methods that need no token |
+| `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token |
+| `CSRF_SAME_SITE`     | enum    | `'strict'`                                  | Cookie SameSite            |
+| `CSRF_SECURE`        | boolean | `false` (dev) / `true` (prod)               | Cookie only over HTTPS     |
+| `CSRF_PATH`          | string  | `'/'`                                       | Cookie path                |
+| `CSRF_SIGNED`        | boolean | `false`                                     | Sign the token             |
+| `CSRF_SECRET`        | string  | `''`                                        | Signing secret             |
 
 ## Swagger
 
@@ -151,11 +208,11 @@
 | -------------------------- | ------- | ----------------------------------------------- | ----------------------------- | ----------------- |
 | `SWAGGER_ENABLED`          | boolean | `true`                                          | Enable Swagger UI             | plugins.config.ts |
 | `SWAGGER_TITLE`            | string  | `'FluxStack API'`                               | API documentation title       | plugins.config.ts |
-| `SWAGGER_VERSION`          | string  | `'1.11.0'`                                      | API version                   | plugins.config.ts |
-| `SWAGGER_DESCRIPTION`      | string  | `'API documentation for FluxStack application'` | API description               | plugins.config.ts |
+| `SWAGGER_VERSION`          | string  | FluxStack version                               | API version                   | plugins.config.ts |
+| `SWAGGER_DESCRIPTION`      | string  | `''`                                            | API description               | plugins.config.ts |
 | `SWAGGER_PATH`             | string  | `'/swagger'`                                    | Swagger UI path               | plugins.config.ts |
 | `SWAGGER_EXCLUDE_PATHS`    | array   | `[]`                                            | Paths to exclude from docs    | plugins.config.ts |
-| `SWAGGER_SERVERS`          | string  | `''`                                            | API servers (JSON string)     | plugins.config.ts |
+| `SWAGGER_SERVERS`          | string  | `''`                                            | `url\|name,url\|name`         | plugins.config.ts |
 | `SWAGGER_PERSIST_AUTH`     | boolean | `true`                                          | Persist authorization         | plugins.config.ts |
 | `SWAGGER_DISPLAY_DURATION` | boolean | `true`                                          | Display request duration      | plugins.config.ts |
 | `SWAGGER_ENABLE_FILTER`    | boolean | `true`                                          | Enable endpoint filter        | plugins.config.ts |
@@ -181,106 +238,24 @@
 | Variable              | Type    | Default                | Description                      | Config File       |
 | --------------------- | ------- | ---------------------- | -------------------------------- | ----------------- |
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
-| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy | plugins.config.ts |
+| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger', '/ssr-demo', '/ssr']` | Paths to exclude from Vite proxy | plugins.config.ts |
 
-## Monitoring
+## Declared, Not Used by the Framework
 
-| Variable                | Type    | Default     | Description                | Config File          |
-| ----------------------- | ------- | ----------- | -------------------------- | -------------------- |
-| `ENABLE_MONITORING`     | boolean | `false`     | Enable monitoring          | monitoring.config.ts |
-| `MONITORING_EXPORTERS`  | array   | `[]`        | Monitoring exporters       | monitoring.config.ts |
-| `ENABLE_HEALTH_CHECKS`  | boolean | `true`      | Enable health checks       | monitoring.config.ts |
-| `HEALTH_CHECK_INTERVAL` | number  | `30000`     | Health check interval (ms) | monitoring.config.ts |
-| `ENABLE_ALERTS`         | boolean | `false`     | Enable alerting            | monitoring.config.ts |
-| `ALERT_WEBHOOK`         | string  | `undefined` | Alert webhook URL          | monitoring.config.ts |
+These fields exist in the config objects, so your code can read them, but nothing in `core/` or `app/` acts on them.
+Setting them does not turn anything on.
 
-## Metrics
+| Group             | Variables                                                                                                                                                                    | Config object                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Runtime           | `ENABLE_SWAGGER` (the real switch is `SWAGGER_ENABLED`), `DEBUG_LIVE`, `RATE_LIMIT_*`, `REQUEST_TIMEOUT`, `MAX_UPLOAD_SIZE`, `MAINTENANCE_MODE`, `MAINTENANCE_MESSAGE` | `appRuntimeConfig` ([reloadable](./runtime-reload.md))         |
+| Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS`                                | `monitoringConfig` (its plugin is not registered in the app)   |
+| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                                                           | `databaseConfig`                                               |
+| Email             | `MAIL_*`                                                                                                                                                                     | `servicesConfig.email`                                         |
+| JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                                                               | `servicesConfig.jwt`                                           |
+| Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`               |
+| Plugins           | `FLUXSTACK_PLUGINS_ENABLED`, `FLUXSTACK_PLUGINS_DISABLED`, `PLUGINS_AUTO_DISCOVER`, `PLUGINS_DISCOVER_*`, `PLUGINS_DIR`, `LOGGER_PLUGIN_ENABLED`                             | `pluginsConfig`                                                |
 
-| Variable                   | Type    | Default                       | Description                        | Config File          |
-| -------------------------- | ------- | ----------------------------- | ---------------------------------- | -------------------- |
-| `ENABLE_METRICS`           | boolean | `false`                       | Enable metrics collection          | monitoring.config.ts |
-| `METRICS_INTERVAL`         | number  | `5000`                        | Collection interval (ms, min 1000) | monitoring.config.ts |
-| `HTTP_METRICS`             | boolean | `true`                        | Collect HTTP metrics               | monitoring.config.ts |
-| `SYSTEM_METRICS`           | boolean | `true`                        | Collect system metrics             | monitoring.config.ts |
-| `CUSTOM_METRICS`           | boolean | `false`                       | Enable custom metrics              | monitoring.config.ts |
-| `METRICS_EXPORT_CONSOLE`   | boolean | `true` (dev) / `false` (prod) | Export to console                  | monitoring.config.ts |
-| `METRICS_EXPORT_FILE`      | boolean | `false`                       | Export to file                     | monitoring.config.ts |
-| `METRICS_EXPORT_HTTP`      | boolean | `false`                       | Export via HTTP                    | monitoring.config.ts |
-| `METRICS_EXPORT_URL`       | string  | `undefined`                   | HTTP export URL                    | monitoring.config.ts |
-| `METRICS_RETENTION_PERIOD` | number  | `3600000`                     | Retention period (ms)              | monitoring.config.ts |
-| `METRICS_MAX_DATA_POINTS`  | number  | `1000`                        | Max data points to store           | monitoring.config.ts |
-
-## Profiling
-
-| Variable                 | Type    | Default                     | Description                | Config File          |
-| ------------------------ | ------- | --------------------------- | -------------------------- | -------------------- |
-| `PROFILING_ENABLED`      | boolean | `false`                     | Enable profiling           | monitoring.config.ts |
-| `PROFILING_SAMPLE_RATE`  | number  | `0.1` (dev) / `0.01` (prod) | Sample rate (0-1)          | monitoring.config.ts |
-| `MEMORY_PROFILING`       | boolean | `false`                     | Enable memory profiling    | monitoring.config.ts |
-| `CPU_PROFILING`          | boolean | `false`                     | Enable CPU profiling       | monitoring.config.ts |
-| `HEAP_SNAPSHOT`          | boolean | `false`                     | Enable heap snapshots      | monitoring.config.ts |
-| `PROFILING_OUTPUT_DIR`   | string  | `'profiling'`               | Profiling output directory | monitoring.config.ts |
-| `PROFILING_MAX_PROFILES` | number  | `10`                        | Max profiles to keep       | monitoring.config.ts |
-
-## Runtime (Reloadable)
-
-| Variable              | Type    | Default                            | Description                           | Config File       |
-| --------------------- | ------- | ---------------------------------- | ------------------------------------- | ----------------- |
-| `ENABLE_SWAGGER`      | boolean | `true`                             | Enable Swagger (runtime)              | runtime.config.ts |
-| `DEBUG`               | boolean | `false`                            | Enable debug mode                     | runtime.config.ts |
-| `RATE_LIMIT_ENABLED`  | boolean | `true`                             | Enable rate limiting                  | runtime.config.ts |
-| `RATE_LIMIT_MAX`      | number  | `100`                              | Max requests per window               | runtime.config.ts |
-| `RATE_LIMIT_WINDOW`   | number  | `60000`                            | Rate limit window (ms)                | runtime.config.ts |
-| `REQUEST_TIMEOUT`     | number  | `30000`                            | Request timeout (ms)                  | runtime.config.ts |
-| `MAX_UPLOAD_SIZE`     | number  | `10485760`                         | Max upload size (bytes, default 10MB) | runtime.config.ts |
-| `MAINTENANCE_MODE`    | boolean | `false`                            | Enable maintenance mode               | runtime.config.ts |
-| `MAINTENANCE_MESSAGE` | string  | `'System is under maintenance...'` | Maintenance message                   | runtime.config.ts |
-
-## Database
-
-| Variable                      | Type    | Default      | Description                                                 | Config File        |
-| ----------------------------- | ------- | ------------ | ----------------------------------------------------------- | ------------------ |
-| `DATABASE_URL`                | string  | `''`         | Database connection URL                                     | database.config.ts |
-| `DATABASE_PROVIDER`           | enum    | `'postgres'` | Provider: `postgres`, `mysql`, `sqlite`, `mssql`, `mongodb` | database.config.ts |
-| `DATABASE_CONNECTION_TIMEOUT` | number  | `5000`       | Connection timeout (ms)                                     | database.config.ts |
-| `DATABASE_SSL`                | boolean | `false`      | Enable SSL connection                                       | database.config.ts |
-
-## Services - Email
-
-| Variable            | Type    | Default                  | Description        | Config File        |
-| ------------------- | ------- | ------------------------ | ------------------ | ------------------ |
-| `MAIL_HOST`         | string  | `'smtp.example.com'`     | SMTP host          | services.config.ts |
-| `MAIL_PORT`         | number  | `587`                    | SMTP port          | services.config.ts |
-| `MAIL_USERNAME`     | string  | `''`                     | SMTP username      | services.config.ts |
-| `MAIL_PASSWORD`     | string  | `''`                     | SMTP password      | services.config.ts |
-| `MAIL_FROM_ADDRESS` | string  | `'no-reply@example.com'` | From email address | services.config.ts |
-| `MAIL_SECURE`       | boolean | `false`                  | Use TLS/SSL        | services.config.ts |
-
-## Services - JWT
-
-| Variable         | Type   | Default       | Description      | Config File        |
-| ---------------- | ------ | ------------- | ---------------- | ------------------ |
-| `JWT_SECRET`     | string | `'change-me'` | JWT secret key   | services.config.ts |
-| `JWT_EXPIRES_IN` | string | `'1h'`        | Token expiration | services.config.ts |
-| `JWT_AUDIENCE`   | string | `'fluxstack'` | JWT audience     | services.config.ts |
-| `JWT_ISSUER`     | string | `'fluxstack'` | JWT issuer       | services.config.ts |
-
-## Services - Storage
-
-| Variable              | Type   | Default     | Description                   | Config File        |
-| --------------------- | ------ | ----------- | ----------------------------- | ------------------ |
-| `STORAGE_DRIVER`      | enum   | `'local'`   | Storage driver: `local`, `s3` | services.config.ts |
-| `STORAGE_LOCAL_DIR`   | string | `'uploads'` | Local storage directory       | services.config.ts |
-| `STORAGE_S3_BUCKET`   | string | `''`        | S3 bucket name                | services.config.ts |
-| `STORAGE_S3_REGION`   | string | `''`        | S3 region                     | services.config.ts |
-| `STORAGE_S3_ENDPOINT` | string | `''`        | S3 endpoint URL               | services.config.ts |
-
-## Services - Redis
-
-| Variable        | Type    | Default                    | Description          | Config File        |
-| --------------- | ------- | -------------------------- | -------------------- | ------------------ |
-| `REDIS_ENABLED` | boolean | `false`                    | Enable Redis         | services.config.ts |
-| `REDIS_URL`     | string  | `'redis://localhost:6379'` | Redis connection URL | services.config.ts |
+`JWT_SECRET` is only checked: production does not start with the default value.
 
 ## System
 
@@ -308,15 +283,6 @@
 ### Rate Limiting
 
 - `RATE_LIMIT_MAX` must be positive
-- `RATE_LIMIT_WINDOW` must be positive
-
-### Metrics
-
-- `METRICS_INTERVAL` must be at least 1000ms
-
-### Profiling
-
-- `PROFILING_SAMPLE_RATE` must be between 0 and 1
 
 ### API Prefix
 
@@ -325,7 +291,7 @@
 ### Timeouts
 
 - `REQUEST_TIMEOUT` must be positive
-- `DATABASE_CONNECTION_TIMEOUT` must be positive
+- `MAX_UPLOAD_SIZE` must be positive
 
 ## Type Casting
 
@@ -342,7 +308,8 @@ ENABLE_FEATURE=true   # → true
 ENABLE_FEATURE=1      # → true
 ENABLE_FEATURE=yes    # → true
 ENABLE_FEATURE=on     # → true
-ENABLE_FEATURE=false  # → false
+ENABLE_FEATURE=false  # → false (also 0, no, off)
+ENABLE_FEATURE=maybe  # → error on boot
 ```
 
 ### String to Array

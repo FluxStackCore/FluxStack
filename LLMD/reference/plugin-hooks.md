@@ -6,7 +6,6 @@
 
 - Canonical type definitions live in **`@fluxstack/plugin-kit`** (external package)
 - `core/plugins/types.ts` is a **thin shim** that re-exports from `@fluxstack/plugin-kit` with `FluxStackConfig` specialized into the generics — existing `import ... from '@core/plugins/types'` call sites keep working unchanged
-- Future PRs will migrate individual call sites to import directly from `@fluxstack/plugin-kit`; the shim will eventually be removed
 - Execution order follows plugin priority (highest → lowest)
 - All hooks receive typed contexts
 - Hooks can be async (return Promise)
@@ -32,10 +31,13 @@ onConfigLoad → setup → onBeforeServerStart → onServerStart → onAfterServ
 onRequest → onRequestValidation → onBeforeRoute → [handler] → onAfterRoute → onBeforeResponse → onResponseTransform → onResponse
 ```
 
+The hooks after `[handler]` only run for Elysia routes. RSC pages, Vite assets and refused requests are answered in
+`onBeforeRoute` or before and skip them.
+
 ### Error Handling
 
 ```
-[error occurs] → onError → onBeforeResponse → onResponse
+[error occurs] → onError → error response
 ```
 
 ### Server Shutdown Sequence
@@ -51,16 +53,19 @@ onBeforeBuild → onBuild → onBuildAsset (per asset) → onBuildComplete
 [on error] → onBuildError
 ```
 
+`bun run build` does not load the plugins of `app/server/index.ts`, so their build hooks do not run. See
+[Build Hooks](../core/build-system.md#build-hooks).
+
 ## Lifecycle Hooks
 
 | Hook                  | Context             | When Called                      | Use Case                                   |
 | --------------------- | ------------------- | -------------------------------- | ------------------------------------------ |
-| `setup`               | `PluginContext`     | After plugin load, before server | Initialize plugin, register Elysia plugins |
-| `onConfigLoad`        | `ConfigLoadContext` | Config loaded                    | Validate/modify configuration              |
+| `setup`               | `PluginContext`     | During `listen()`, before the port opens | Initialize plugin, register Elysia plugins |
+| `onConfigLoad`        | `ConfigLoadContext` | Start of `listen()`, before `setup` | Validate configuration                  |
 | `onBeforeServerStart` | `PluginContext`     | Before server.listen()           | Pre-flight checks, connections             |
-| `onServerStart`       | `PluginContext`     | Server starting                  | Register routes, middleware                |
-| `onAfterServerStart`  | `PluginContext`     | Server fully started             | Log ready status, health checks            |
-| `onBeforeServerStop`  | `PluginContext`     | Before shutdown                  | Start graceful shutdown                    |
+| `onServerStart`       | `PluginContext`     | Routes mounted, port not open yet | Start background tasks                    |
+| `onAfterServerStart`  | `PluginContext`     | After every `onServerStart`, port not open yet | Last startup tasks           |
+| `onBeforeServerStop`  | `PluginContext`     | Before shutdown (reverse order)  | Start graceful shutdown                    |
 | `onServerStop`        | `PluginContext`     | Server stopped                   | Cleanup connections, resources             |
 
 ### Context Types
@@ -100,7 +105,7 @@ const myPlugin: FluxStack.Plugin = {
   },
 
   onAfterServerStart: ({ config, logger }) => {
-    logger.info(`Server running on port ${config.server.port}`)
+    logger.info(`Server will listen on port ${config.server.port}`)
   },
 }
 ```
@@ -110,12 +115,12 @@ const myPlugin: FluxStack.Plugin = {
 | Hook                  | Context             | When Called        | Use Case                            |
 | --------------------- | ------------------- | ------------------ | ----------------------------------- |
 | `onRequest`           | `RequestContext`    | Request received   | Logging, rate limiting, auth check  |
-| `onRequestValidation` | `ValidationContext` | After validation   | Custom validation, error formatting |
-| `onBeforeRoute`       | `RequestContext`    | Before handler     | Modify request, inject data         |
+| `onRequestValidation` | `ValidationContext` | After `onRequest`  | Refuse with 400: set `isValid = false` and push to `errors` |
+| `onBeforeRoute`       | `RequestContext`    | Before routing     | Answer early: set `handled` and `response` |
 | `onAfterRoute`        | `RouteContext`      | After handler      | Logging, metrics                    |
 | `onBeforeResponse`    | `ResponseContext`   | Before sending     | Modify response, add headers        |
-| `onResponseTransform` | `TransformContext`  | Transform response | Compression, encryption             |
-| `onResponse`          | `ResponseContext`   | Response sent      | Access logs, analytics              |
+| `onResponseTransform` | `TransformContext`  | Transform response | Replace it: set `transformed` and `response` |
+| `onResponse`          | `ResponseContext`   | Response ready     | Access logs, analytics              |
 | `onError`             | `ErrorContext`      | On any error       | Error logging, custom responses     |
 
 ### Context Types
@@ -246,9 +251,9 @@ const optimizerPlugin: FluxStack.Plugin = {
 
 | Hook                 | Context                          | When Called       | Use Case       |
 | -------------------- | -------------------------------- | ----------------- | -------------- |
-| `onPluginRegister`   | `PluginEventContext`             | Plugin registered | Log, notify    |
-| `onPluginUnregister` | `PluginEventContext`             | Plugin removed    | Cleanup        |
-| `onPluginError`      | `PluginEventContext & { error }` | Plugin error      | Error handling |
+| `onPluginRegister`   | `PluginEventContext`             | `PluginRegistry.register()`; not called by `.use()` | Log, notify |
+| `onPluginUnregister` | `PluginEventContext`             | `PluginRegistry.unregister()` | Cleanup |
+| `onPluginError`      | `PluginEventContext & { error }` | A request hook of another plugin failed | Error handling |
 
 ### Context Types
 
@@ -327,6 +332,8 @@ const plugin: FluxStack.Plugin = {
 | `lowest`  | 0       | Last    |
 
 ## Hook Execution Options
+
+Only for `PluginManager.executeHook`. Hooks of plugins registered with `.use()` run in sequence, without these options.
 
 ```typescript
 interface HookExecutionOptions {

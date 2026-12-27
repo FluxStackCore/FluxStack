@@ -10,7 +10,8 @@
 - Runtime reload support via `ReactiveConfig`
 - Located in `config/system/*.config.ts`
 - Core implementation: `core/config/define.ts` (typed wrapper over the `@fluxstack/config` package)
-- A field with a default value is never `undefined` in the inferred type, and an invalid number in the environment variable (`PORT=abc`) stops the boot with the variable name
+- A field with a default value is never `undefined` in the inferred type, and an invalid value in the environment variable (`PORT=abc`, `DEBUG=maybe`, broken JSON) stops the boot with the variable name
+- An empty variable (`PORT=`) counts as not set
 
 ## defineConfig Function
 
@@ -77,7 +78,7 @@ Casts string env vars to numbers automatically.
 config.boolean('ENABLE_FEATURE', false)
 ```
 
-Accepts: `true`, `1`, `yes`, `on` (case-insensitive) as true.
+Accepts `true`, `1`, `yes`, `on` and `false`, `0`, `no`, `off` (case-insensitive). Anything else is an error.
 
 ### array
 
@@ -104,7 +105,7 @@ Parses comma-separated strings: `"host1,host2,host3"` → `['host1', 'host2', 'h
 }
 ```
 
-Parses JSON strings from env vars.
+Parses JSON strings from env vars. There is no `config.object` shorthand.
 
 ### enum
 
@@ -154,7 +155,7 @@ Return `true` for valid, `false` or error string for invalid.
 ```typescript
 // Throws on startup if validation fails:
 // ❌ Configuration validation failed:
-//   - Field 'port' is required but not provided
+//   - Field 'port' is required: set PORT
 //   - Field 'env' must be one of: development, production (got: "staging")
 ```
 
@@ -224,7 +225,7 @@ config.enum('VAR', ['a', 'b'] as const, 'a')
 
 ## Custom Transformers
 
-Apply custom logic before validation:
+Apply custom logic to the raw value, before casting and validation:
 
 ```typescript
 {
@@ -249,6 +250,8 @@ All system configs in `config/system/`:
 - `monitoring.config.ts` - Metrics and monitoring
 - `logger.config.ts` - Logging
 - `runtime.config.ts` - Runtime-reloadable settings (`appRuntimeConfig`)
+- `swagger.config.ts` - Texts of the API docs: introduction, groups and security schemes
+- `fluxstack.config.ts` - Joins all of them into `fluxStackConfig`
 - `auth.config.ts` / `session.config.ts` - Auth and sessions
 - `system.config.ts` - System information
 

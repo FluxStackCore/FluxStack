@@ -6,7 +6,7 @@
 
 - Framework class: `FluxStackFramework` in `core/framework/server.ts`
 - Initialization: Constructor → Manual Plugin Registration (.use()) → Setup Hooks → Server Start
-- Request flow: 13 hook points from request to response
+- Request flow: 7 hooks from request to response, plus `onError`
 - Shutdown: Graceful with reverse-order plugin cleanup
 - Plugin loading: Explicit registration via `.use()` with dependency-based topological sort
 
@@ -23,6 +23,7 @@ sequenceDiagram
     FW->>FW: Create Elysia app
     FW->>PR: new PluginRegistry()
     FW->>FW: setupCors()
+    FW->>FW: setupSecurityHeaders()
     FW->>FW: setupHeadHandler()
     FW->>FW: setupHooks()
     FW->>FW: setupErrorHandling()
@@ -30,16 +31,17 @@ sequenceDiagram
     App->>FW: .use(swaggerPlugin)
     App->>FW: .use(liveComponentsPlugin)
     App->>FW: .use(csrfProtectionPlugin)
-    App->>FW: .use(vitePlugin) (if full-stack mode)
-    loop For each registered plugin
-        FW->>PR: register(plugin)
-        PR->>PR: updateLoadOrder()
-    end
-    loop For each plugin
-        FW->>Plugins: onConfigLoad(context)
+    App->>FW: .use(rscPlugin), .use(vitePlugin) (unless backend-only)
+    loop For each .use()
+        FW->>PR: registerSync(plugin)
+        PR->>PR: Check whitelist, recalculate load order
     end
     
     App->>FW: listen()
+    FW->>FW: Check production secrets
+    loop For each plugin
+        FW->>Plugins: onConfigLoad(context)
+    end
     FW->>PR: validateDependencies()
     loop For each plugin (load order)
         FW->>Plugins: setup(context)
@@ -57,6 +59,7 @@ sequenceDiagram
         FW->>Plugins: onAfterServerStart(context)
     end
     
+    FW->>FW: Open the port
     FW->>FW: Display startup banner
 ```
 
@@ -73,10 +76,16 @@ import { swaggerPlugin } from '@core/plugins/built-in/swagger'
 import { rscPlugin } from '@core/plugins/built-in/rsc'
 import { liveComponentsPlugin } from '@core/server/live'
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
+import { setRscCacheDriver } from '@core/plugins/built-in/rsc/cache'
+import { staticFilesPlugin } from '@core/server'
+import { cacheManager } from '@server/cache'
 import { appInstance } from '@server/app'
 import { appConfig } from '@config'
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
+const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin).use(staticFilesPlugin)
+
+// The page cache uses the same driver as the app cache
+setRscCacheDriver(cacheManager.driver())
 
 // RSC (SSR) and Vite only in full-stack mode
 if (appConfig.mode !== 'backend-only') {
@@ -91,16 +100,15 @@ await framework.listen()
 **Plugin loading phases:**
 
 1. **Registration Phase** (during `.use()` calls):
-   - Validate plugin structure
+   - Validate plugin structure and the npm whitelist (`PLUGINS_ALLOWED`); a refused plugin throws
    - Store in registry
-   - Build dependency graph
    - Calculate load order (topological sort)
 
-2. **Configuration Phase** (after registration):
+2. **Configuration Phase** (start of `listen()`):
+   - Refuse to start in production without `JWT_SECRET` and `APP_SESSION_SECRET`
    - Execute `onConfigLoad` hooks in load order
-   - Plugins can modify configuration
 
-3. **Setup Phase** (during `listen()`):
+3. **Setup Phase** (still in `listen()`, before the port opens):
    - Validate all dependencies exist
    - Execute `setup` hooks in load order
    - Execute `onBeforeServerStart` hooks
@@ -116,11 +124,13 @@ await framework.listen()
 onConfigLoad → setup → onBeforeServerStart → onServerStart → onAfterServerStart
 ```
 
-- **onConfigLoad**: Modify configuration before framework starts
+- **onConfigLoad**: Read the configuration before `setup`
 - **setup**: Initialize plugin resources (databases, connections)
 - **onBeforeServerStart**: Register routes, middleware
 - **onServerStart**: Start background tasks
-- **onAfterServerStart**: Post-startup tasks (logging, metrics)
+- **onAfterServerStart**: Last startup tasks
+
+All five run before the port opens. An error in `setup` or in the server start hooks stops the boot.
 
 ### Request/Response Pipeline
 
@@ -150,9 +160,12 @@ graph TD
 4. **[Route Handler Executes]**
 5. **onAfterRoute**: Access route params, log matched route
 6. **onBeforeResponse**: Modify headers, status code
-7. **onResponseTransform**: Transform response body
+7. **onResponseTransform**: Replace the response (set `transformed = true` and `response`)
 8. **[Automatic Request Logging]**
 9. **onResponse**: Final logging, metrics collection
+
+Steps 5 to 9 only run for answers of Elysia routes. Answers given before routing (RSC pages, Vite, refusals such as
+CSRF) and errors skip these hooks. Pages and statuses 400+ are still logged.
 
 ### Error Handling Flow
 
@@ -160,10 +173,10 @@ graph TD
 Error Occurs → onError (each plugin) → Plugin Handled? → Return Response or Default Error
 ```
 
-- Plugins can handle errors by setting `context.handled = true`
-- Vite plugin uses this for SPA fallback
-- FluxStackError instances use custom status codes
-- Unhandled errors return 500 with message (dev) or generic (prod)
+- Elysia validation, parse and not-found errors keep Elysia's own response
+- `FluxStackError` instances use their status code and return `{ error: code, message }`
+- Other errors return 500 `{ error: 'INTERNAL_SERVER_ERROR', message }`, with the message generic in production
+- `context.handled = true` in `onError` replaces the error with an `OK` 200 response: only use it when that is what you want
 
 ## Request Lifecycle Details
 
@@ -171,10 +184,18 @@ Error Occurs → onError (each plugin) → Plugin Handled? → Return Response o
 
 Applied via `onRequest` hook:
 
-- Sets `Access-Control-Allow-Origin`
+- Sets `Access-Control-Allow-Origin` to the request origin when it is in `CORS_ORIGINS`, plus `Vary: Origin`
 - Sets `Access-Control-Allow-Methods`
 - Sets `Access-Control-Allow-Headers`
-- Handles OPTIONS preflight requests
+- Answers OPTIONS preflight requests with 204
+
+### CSRF
+
+The CSRF plugin rejects writes without a token (400). The framework waives the token for:
+
+- `Authorization: Bearer` requests **without cookies**
+- Live Components sends over SSE/HTTP, which carry the connection secret in a header
+- Server Action forms, whose origin was already checked
 
 ### HEAD Request Handling
 
@@ -186,10 +207,8 @@ Global HEAD handler prevents Elysia bug:
 
 ### Request Timing
 
-- Start time stored in `onRequest`
+- Start time stored in `onRequest`, in a `WeakMap` keyed by the request
 - Duration calculated in `onAfterHandle`
-- Timing key stored in response headers
-- Cleanup after response sent
 
 ## Shutdown Sequence
 
@@ -235,10 +254,9 @@ Every plugin receives a `PluginContext` object:
 
 ## Error Recovery
 
-- Plugin hook failures are caught and logged
-- `onPluginError` hook notified on all other plugins
-- Framework continues execution (non-blocking)
-- Build hooks can stop build on error
+- Failures in request and response hooks are caught and logged, and the request continues
+- `onPluginError` is called on the other plugins
+- Failures in `setup`, `onBeforeServerStart`, `onServerStart` and `onAfterServerStart` stop the boot
 
 ## Performance Considerations
 

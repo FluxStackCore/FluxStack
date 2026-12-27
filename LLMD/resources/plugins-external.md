@@ -9,15 +9,16 @@
 - Use lifecycle hooks for integration
 - Support declarative configuration system
 - Can add CLI commands, routes, and middleware
-- **Registration is via `.use()` (no auto-discovery for built-in plugins)**
-- Plugin types come from **`@fluxstack/plugin-kit` 0.4.0** (external package); `core/plugins/types.ts` re-exports with specialized generics
+- **Registration is always via `.use()` in `app/server/index.ts`**: there is no auto-discovery
+- Plugin types come from **`@fluxstack/plugin-kit`**; `core/plugins/types.ts` re-exports them with specialized generics
+- `bun run cli make:plugin <name>` creates the basic files
 
 ## Plugin Structure
 
 ```
 plugins/my-plugin/
 ├── index.ts              # Main plugin file (required)
-├── package.json          # Plugin metadata
+├── package.json          # Only to publish on npm
 ├── config/
 │   └── index.ts         # Plugin configuration
 ├── server/
@@ -41,7 +42,7 @@ export const myPlugin: FluxStack.Plugin = {
   version: '1.0.0',
   description: 'My custom plugin',
   author: 'Your Name',
-  priority: 100,
+  priority: 'normal',
   category: 'utility',
   tags: ['custom', 'utility'],
   dependencies: [],
@@ -84,6 +85,9 @@ interface Plugin {
   category?: string
   tags?: string[]
 
+  plugin?: unknown // Elysia sub-app with routes
+  requestBody?: boolean // true = fill context.body in request hooks
+
   // Lifecycle hooks
   setup?: (context: PluginContext) => void | Promise<void>
   onConfigLoad?: (context: ConfigLoadContext) => void | Promise<void>
@@ -108,6 +112,7 @@ interface Plugin {
   // Build hooks
   onBeforeBuild?: (context: BuildContext) => void | Promise<void>
   onBuild?: (context: BuildContext) => void | Promise<void>
+  onBuildAsset?: (context: BuildAssetContext) => void | Promise<void>
   onBuildComplete?: (context: BuildContext) => void | Promise<void>
   onBuildError?: (context: BuildErrorContext) => void | Promise<void>
 
@@ -130,14 +135,13 @@ setup: async (context: PluginContext) => {
   // Keep it in module scope for access in other hooks
   myService = service
 
-  // Register with plugin registry
   context.logger.info('Plugin initialized')
 }
 ```
 
 ### onServerStart
 
-Called when server starts:
+Called during startup, after `setup` and just before the port opens:
 
 ```typescript
 onServerStart: async (context: PluginContext) => {
@@ -158,9 +162,6 @@ onRequest: async (requestContext) => {
   // Log request
   console.log(`${requestContext.method} ${requestContext.path}`)
 
-  // Add custom headers
-  requestContext.headers['x-custom'] = 'value'
-
   // Authenticate user
   const user = await authenticateRequest(requestContext)
   requestContext.user = user
@@ -169,7 +170,7 @@ onRequest: async (requestContext) => {
 
 ### onResponse
 
-Process outgoing responses:
+Called after an Elysia route answers. Pages and refused requests do not pass here:
 
 ```typescript
 onResponse: async (responseContext) => {
@@ -194,11 +195,10 @@ onError: async (errorContext) => {
 
   // Send to error tracking service
   await sendToSentry(errorContext.error)
-
-  // Mark as handled to prevent default error handler
-  errorContext.handled = true
 }
 ```
+
+Leave `errorContext.handled` alone in a logging hook: setting it to `true` replaces the error response with `OK` and status 200.
 
 ## Plugin Configuration
 
@@ -253,7 +253,6 @@ import { Elysia, t } from 'elysia'
 export const myPlugin: FluxStack.Plugin = {
   name: 'my-plugin',
 
-  // @ts-ignore - plugin property supported but not in official types
   plugin: new Elysia({ prefix: '/api/my-plugin', tags: ['MyPlugin'] })
     .get(
       '/status',
@@ -384,7 +383,7 @@ export const myPlugin: FluxStack.Plugin = {
 }
 ```
 
-## Package.json Metadata
+## Package.json (npm)
 
 ```json
 {
@@ -410,13 +409,8 @@ export const myPlugin: FluxStack.Plugin = {
   "keywords": ["fluxstack", "plugin"],
   "author": "Your Name",
   "license": "MIT",
-  "dependencies": {},
-  "fluxstack": {
-    "plugin": true,
-    "version": "^1.0.0",
-    "hooks": ["setup", "onServerStart", "onRequest"],
-    "category": "utility",
-    "tags": ["custom"]
+  "dependencies": {
+    "@fluxstack/plugin-kit": "^0.5.0"
   }
 }
 ```
@@ -446,7 +440,7 @@ Control load order with priority:
 ```typescript
 export const myPlugin: FluxStack.Plugin = {
   name: 'my-plugin',
-  priority: 100, // Higher = loads first
+  priority: 750, // Higher = loads first
   // or use named priorities:
   // priority: 'highest' | 'high' | 'normal' | 'low' | 'lowest'
 }
@@ -454,22 +448,22 @@ export const myPlugin: FluxStack.Plugin = {
 
 Load order:
 
-1. Highest priority (or 1000+)
-2. High priority (or 500-999)
-3. Normal priority (or 100-499) - default
-4. Low priority (or 50-99)
-5. Lowest priority (or 0-49)
+`highest` = 1000, `high` = 750, `normal` = 500 (default), `low` = 250, `lowest` = 0. Dependencies always load before the
+plugins that need them.
 
 ## Security Considerations
 
 ### Plugin Whitelist
 
-NPM plugins (scoped `@scope/...` or `fluxstack-plugin-*`) must be listed in `PLUGINS_ALLOWED`:
+Plugins whose `name` looks like an npm package (`@scope/...` or `fluxstack-plugin-*`) must be listed in `PLUGINS_ALLOWED`:
 
 ```bash
 # .env
-PLUGINS_ALLOWED=crypto-auth,my-plugin
+PLUGINS_ALLOWED=@acme/billing,fluxstack-plugin-audit
 ```
+
+Without it, `.use()` throws `PLUGIN_NOT_WHITELISTED`. Project plugins with a simple name (`my-plugin`) do not need it.
+The check uses the `name` in the plugin object, not the package name.
 
 ### Validate Input
 
@@ -510,7 +504,8 @@ Never expose sensitive config in responses:
 
 ```typescript
 // plugins/my-plugin/__tests__/plugin.test.ts
-import { describe, it, expect, beforeAll } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import type { PluginContext } from '@core/plugins/types'
 import { myPlugin } from '../index'
 
 describe('MyPlugin', () => {
@@ -527,65 +522,29 @@ describe('MyPlugin', () => {
       utils: {},
     }
 
-    await myPlugin.setup?.(mockContext)
+    await myPlugin.setup?.(mockContext as unknown as PluginContext)
 
     expect(mockContext.logger.info).toHaveBeenCalled()
   })
 })
 ```
 
-## Example: Crypto Auth Plugin
+## Real Examples
 
-Reference implementation in `plugins/crypto-auth/`:
-
-```typescript
-export const cryptoAuthPlugin: FluxStack.Plugin = {
-  name: 'crypto-auth',
-  version: '1.0.0',
-  description: 'Ed25519 cryptographic authentication',
-  priority: 100,
-  category: 'auth',
-  tags: ['authentication', 'ed25519', 'security'],
-  dependencies: [],
-
-  setup: async (context) => {
-    if (!cryptoAuthConfig.enabled) return
-
-    const authService = new CryptoAuthService({
-      maxTimeDrift: cryptoAuthConfig.maxTimeDrift,
-      adminKeys: cryptoAuthConfig.adminKeys,
-      logger: context.logger,
-    })
-
-    setCryptoAuthService(authService)
-  },
-
-  plugin: new Elysia({ prefix: '/api/auth' }).get('/info', () => ({
-    name: 'FluxStack Crypto Auth',
-    version: '1.0.0',
-  })),
-
-  onResponse: async (context) => {
-    if (!cryptoAuthConfig.enableMetrics) return
-
-    // Log authentication metrics
-    if (context.user) {
-      console.debug('Authenticated request', {
-        publicKey: context.user.publicKey,
-        path: context.path,
-      })
-    }
-  },
-}
-```
+- [`core/plugins/built-in/swagger`](../../core/plugins/built-in/swagger): mounts routes from `setup`
+- `@fluxstack/plugin-csrf-protection`: request validation, cookie and client hook
+- `@fluxstack/plugin-crypto-auth`: Ed25519 signatures. Installed but not registered; to enable it, import and `.use()` it
 
 ## Plugin Registration
 
-As of v1.19.0, **built-in plugins are registered explicitly via `.use()`** — there is no auto-discovery for them. Project and NPM plugins follow a layered model:
+```typescript
+// app/server/index.ts
+import { myPlugin } from '../../plugins/my-plugin'
 
-1. **Built-in plugins** (`core/plugins/built-in`) — manual registration via `.use()`
-2. **Project plugins** (`plugins/`) — auto-discovery enabled by default (`PLUGINS_DISCOVER_PROJECT=true`)
-3. **NPM plugins** (`node_modules/`) — auto-discovery disabled by default; requires whitelist in `PLUGINS_ALLOWED`
+framework.use(myPlugin)
+```
+
+Built-in, project and npm plugins are all registered this way.
 
 ## Critical Rules
 

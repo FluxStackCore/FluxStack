@@ -9,8 +9,8 @@
 - Build command: `bun run build` (production optimized)
 - Modes: Full-stack, Frontend-only, Backend-only
 - Bundler: Bun native bundler
-- Frontend: Vite for React development
-- Docker: Multi-stage production images
+- Frontend: Vite, in development and in the build
+- Docker: image files generated in `dist/`; the project root also has a multi-stage `Dockerfile`
 
 ## Development Mode
 
@@ -25,26 +25,23 @@ bun run core/cli/index.ts dev
 **What Happens**:
 
 1. Spawns `bun --watch app/server/index.ts`
-2. Bun watches for file changes (hot reload)
-3. Server starts on `BACKEND_PORT` (default: 3000)
-4. Vite plugin starts frontend on `VITE_PORT` (default: 5173)
-5. Backend proxies frontend requests to Vite
+2. Bun restarts the server when an imported file changes
+3. Server starts on `PORT` (default: 3000)
+4. Vite plugin starts Vite on `VITE_PORT` (default: 5173)
+5. Pages, API and Vite assets are all served at `http://localhost:3000`
 
 **Environment Variables**:
 
 ```bash
-FLUXSTACK_MODE=full-stack
-BACKEND_PORT=3000
-FRONTEND_PORT=5173
+PORT=3000
+VITE_PORT=5173
 NODE_ENV=development
 ```
 
 **File Watching**:
 
-- Bun's `--watch` flag monitors all imported files
-- Changes trigger automatic restart
-- Fast reload (< 1 second typically)
-- Preserves process state where possible
+- Bun's `--watch` flag monitors all files the server imports; a change restarts the process, so in-memory state is lost
+- Browser code is updated by Vite without restarting
 
 ### Frontend-Only Mode
 
@@ -96,10 +93,12 @@ FLUXSTACK_MODE=backend-only
 - Working with external frontend
 - Faster startup when frontend not needed
 
+`FLUXSTACK_MODE` is set by the CLI. Setting it in `.env` has no effect on `bun run dev`.
+
 ### Custom Ports
 
 ```bash
-bun run dev --port 4000 --frontend-port 8080
+PORT=4000 VITE_PORT=8080 bun run dev
 ```
 
 ## Production Build
@@ -114,48 +113,36 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 **Build Process**:
 
-```mermaid
-graph TD
-    A[Start Build] --> B[Load Plugins]
-    B --> C[Execute onBeforeBuild hooks]
-    C --> D[Run Pre-build Checks]
-    D --> E[Validate Configuration]
-    E --> F{Clean Output?}
-    F -->|Yes| G[Clean dist/]
-    F -->|No| H[Execute onBuild hooks]
-    G --> H
-    H --> I[Build Client - Vite]
-    I --> J[Build Server - Bun]
-    J --> K{Build Success?}
-    K -->|No| L[Execute onBuildError hooks]
-    K -->|Yes| M[Process Assets]
-    M --> N[Execute onBuildAsset hooks]
-    N --> O{Optimize?}
-    O -->|Yes| P[Run Optimizer]
-    O -->|No| Q[Create Docker Files]
-    P --> Q
-    Q --> R[Generate Build Manifest]
-    R --> S[Execute onBuildComplete hooks]
-    S --> T[Print Build Summary]
-    L --> U[Return Build Error]
-    T --> V[Return Build Success]
-```
+1. Sync the version and validate the configuration
+2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
+3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
+4. Bundle the server with Bun
+5. Write `.gz` files (`BUILD_COMPRESS`)
+6. Write the Docker files, `package.json` and `.env` to `dist/`
+
+A failure in the client, in a generated page or in the server ends the command with exit code 1.
 
 **Output Structure**:
 
 ```
+app/client/dist/         # Pages (RSC mode)
+├── client/              # Files for the browser: JS, CSS, images
+├── rsc/                 # Server render, and prerender/ with the generated pages
+└── ssr/                 # HTML render
+
 dist/
-├── client/              # Vite build output
-│   ├── assets/         # JS, CSS, images
-│   ├── index.html      # Entry HTML
-│   └── ...
-├── index.js            # Bundled server
-├── package.json        # Dependencies for Docker
-├── .env                # Production environment
-├── Dockerfile          # Production Docker image
-├── docker-compose.yml  # Docker Compose config
-└── .dockerignore       # Docker ignore rules
+├── index.js             # Bundled server
+├── app/client/dist/     # Copy of the pages above
+├── package.json         # Dependencies for Docker
+├── .env                 # Copy of your .env with NODE_ENV=production
+├── Dockerfile
+├── docker-compose.yml
+└── .dockerignore
 ```
+
+`dist/.env` carries the secrets of your `.env`: keep the folder private. It does not go into the Docker image.
+
+With `RSC_ENABLED=false` (SPA), the client goes to `dist/client/` (`CLIENT_OUTDIR`) with an `index.html`.
 
 ### Frontend-Only Build
 
@@ -167,16 +154,11 @@ bun run build:frontend
 
 **What Happens**:
 
-1. Runs Vite build only
-2. Outputs to `dist/client/`
-3. Optimized for production (minified, tree-shaken)
-4. No server bundle created
+1. Runs the Vite build, and generates the pages in RSC mode
+2. Outputs to `app/client/dist/` (RSC) or `dist/client/` (SPA)
+3. No server bundle and no Docker files
 
-**Use Cases**:
-
-- Static site deployment
-- CDN hosting
-- Separate frontend deployment
+Only the SPA output can be hosted as static files: RSC pages need the server.
 
 ### Backend-Only Build
 
@@ -190,8 +172,7 @@ bun run build:backend
 
 1. Runs Bun bundler only
 2. Bundles `app/server/index.ts` to `dist/index.js`
-3. No frontend build
-4. Includes all server dependencies
+3. No frontend build and no Docker files
 
 **Use Cases**:
 
@@ -207,11 +188,10 @@ From `config/system/build.config.ts`:
 
 ```typescript
 {
-  target: 'bun',              // Build target (bun, node, docker)
+  target: 'bun',              // Target of the server bundle
   outDir: 'dist',             // Output directory
-  mode: 'production',         // Build mode
+  mode: 'production',         // Passed to build hooks
   sourceMaps: false,          // Generate source maps
-  clean: true,                // Clean output before build
   optimize: true,             // Run optimizer
   external: []                // External dependencies
 }
@@ -223,7 +203,7 @@ From `config/system/client.config.ts`:
 
 ```typescript
 {
-  outDir: 'dist/client',      // Client output directory
+  outDir: 'dist/client',      // Client output directory (SPA mode)
   sourceMaps: false,          // Generate source maps
   minify: true,               // Minify output
   target: 'esnext',           // Client build target
@@ -240,13 +220,8 @@ From the `optimization` section of `config/system/build.config.ts` (`buildConfig
 
 ```typescript
 {
-  minify: true,               // Minify JS/CSS
-  treeshake: true,            // Remove dead code
-  compress: true,             // Compress output
-  splitChunks: true,          // Split code into chunks
-  removeUnusedCSS: false,     // Remove unused CSS
-  optimizeImages: false,      // Optimize images
-  bundleAnalyzer: false       // Generate bundle analysis
+  compress: true,             // Write a .gz next to each js, css, html, json and svg in dist/
+  bundleAnalyzer: false       // Print the total JS size
 }
 ```
 
@@ -258,9 +233,8 @@ From the `optimization` section of `config/system/build.config.ts` (`buildConfig
 
 - Native Bun bundler (fast)
 - Supports TypeScript natively
-- Tree-shaking enabled
-- Minification built-in
-- Source maps optional
+- Source maps optional (`BUILD_SOURCE_MAPS`)
+- The server bundle is not minified, so stack traces stay readable
 
 **Server Bundling**:
 
@@ -272,7 +246,7 @@ await bundler.bundleServer('app/server/index.ts')
 
 - Single `dist/index.js` file
 - All dependencies bundled
-- External packages excluded (if configured)
+- `BUILD_EXTERNAL` leaves packages out of the bundle; build tools such as Vite and Tailwind are always left out
 
 ### Vite Bundler
 
@@ -295,24 +269,14 @@ await bundler.bundleClient({
 })
 ```
 
-**Output**:
-
-- `dist/client/index.html`
-- `dist/client/assets/*.js` (code-split chunks)
-- `dist/client/assets/*.css`
-- Optimized images and fonts
+The output folders are listed in [Full Build](#full-build).
 
 ## Optimizer
 
 ### Optimization Process
 
-When `optimize: true`:
-
-1. **Minification**: Compress JS/CSS
-2. **Tree-shaking**: Remove unused code
-3. **Compression**: Gzip/Brotli compression
-4. **CSS Optimization**: Remove unused CSS (if enabled)
-5. **Image Optimization**: Compress images (if enabled)
+When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes the `.gz` files (`BUILD_COMPRESS`) and, with
+`BUILD_BUNDLE_ANALYZER`, prints the total JS size. Minification and code splitting of the client are done by Vite.
 
 **Metrics Tracked**:
 
@@ -332,7 +296,7 @@ When `optimize: true`:
 Generated in `dist/Dockerfile`:
 
 ```dockerfile
-FROM oven/bun:1.3-alpine AS production
+FROM oven/bun:<your Bun version>-alpine AS production
 
 WORKDIR /app
 
@@ -370,7 +334,7 @@ CMD ["bun", "run", "index.js"]
 
 **Features**:
 
-- Multi-stage build (production only)
+- Same Bun version that ran the build
 - Alpine Linux (small image size)
 - Non-root user (security)
 - Health check (container orchestration)
@@ -388,6 +352,7 @@ services:
     build: .
     ports:
       - "3000:3000"
+    env_file: .env
     environment:
       - NODE_ENV=production
       - PORT=3000
@@ -428,19 +393,36 @@ node_modules
 .git
 .gitignore
 README.md
-.env.local
-.env.*.local
+# Secrets come in at run time (env_file), never in the image
+.env
+.env.*
 *.log
 coverage
 .vscode
 .idea
 ```
 
-**Purpose**: Reduce Docker context size and build time
+**Purpose**: Keep secrets out of the image and reduce the Docker context
 
 ## Build Hooks
 
-Plugins can hook into build process:
+`FluxStackBuilder` calls these hooks on the plugins of the registry it receives. `bun run build` passes an **empty**
+registry: the plugins registered with `.use()` in `app/server/index.ts` do not take part. To use the hooks, run the
+builder in your own script:
+
+```typescript
+import { FluxStackBuilder } from '@core/build'
+import { fluxStackConfig } from '@config'
+import { PluginRegistry } from '@fluxstack/plugin-kit'
+import { myPlugin } from '../plugins/my-plugin'
+
+const registry = new PluginRegistry({ settings: fluxStackConfig.plugins })
+registry.registerSync(myPlugin)
+const result = await new FluxStackBuilder(fluxStackConfig, registry).build()
+if (!result.success) process.exitCode = 1
+```
+
+An error thrown by a build hook is logged and does not stop the build.
 
 ### onBeforeBuild
 
@@ -500,52 +482,9 @@ Execute on build failure:
 ```typescript
 onBuildError: async (context: BuildErrorContext) => {
   // context.error - the error
-  // context.file - file that caused error (if known)
-  // context.line - line number (if known)
   // Log error
   // Send alert
   // Cleanup
-}
-```
-
-## Build Manifest
-
-Generated in `dist/manifest.json`:
-
-```json
-{
-  "version": "1.11.0",
-  "timestamp": "2025-02-08T12:00:00.000Z",
-  "target": "bun",
-  "mode": "production",
-  "client": {
-    "entryPoints": [],
-    "chunks": [],
-    "assets": ["index.html", "assets/index-abc123.js"],
-    "publicPath": "/"
-  },
-  "server": {
-    "entryPoint": "index.js",
-    "dependencies": [],
-    "externals": []
-  },
-  "optimization": {
-    "minified": true,
-    "treeshaken": true,
-    "compressed": true,
-    "originalSize": 1048576,
-    "optimizedSize": 524288,
-    "compressionRatio": 50.0
-  },
-  "metrics": {
-    "buildTime": 5000,
-    "bundleTime": 3000,
-    "optimizationTime": 1000,
-    "totalSize": 524288,
-    "gzippedSize": 262144,
-    "chunkCount": 5,
-    "assetCount": 10
-  }
 }
 ```
 
@@ -553,9 +492,8 @@ Generated in `dist/manifest.json`:
 
 Automatic checks before build:
 
-1. **Version Sync**: Sync version across package.json files
+1. **Version Sync**: Keep `package.json` and `core/utils/version.ts` equal
 2. **Configuration Validation**: Ensure valid build config
-3. **Dependency Check**: Verify all dependencies installed
 
 ## Build Summary
 
@@ -579,22 +517,20 @@ After successful build, displays:
 ```bash
 cd dist
 docker build -t fluxstack-app .
-docker run -p 3000:3000 fluxstack-app
+docker run -p 3000:3000 --env-file .env fluxstack-app
 ```
 
 Or with Docker Compose:
 
 ```bash
 cd dist
-docker-compose up -d
+docker compose up -d
 ```
 
 ### Direct Deployment
 
 ```bash
-cd dist
-bun install --production
-bun run index.js
+bun run start   # NODE_ENV=production bun dist/index.js, from the project root
 ```
 
 ## Performance Tips
@@ -602,31 +538,25 @@ bun run index.js
 1. **Use --frontend-only**: Faster builds when backend unchanged
 2. **Use --backend-only**: Faster builds when frontend unchanged
 3. **Disable Source Maps**: Faster production builds
-4. **Enable Optimization**: Smaller bundle sizes
-5. **Use Docker**: Consistent deployment environment
 
 ## Troubleshooting
 
 ### Build Fails
 
-- Check `onBuildError` hook logs
+- A page failed to generate: the message says which one and why. Use `RSC_PRERENDER=false` if the build has no database access
 - Verify all dependencies installed
 - Check TypeScript errors
 - Validate configuration
 
 ### Large Bundle Size
 
-- Enable tree-shaking
 - Check for duplicate dependencies
-- Use bundle analyzer
-- Externalize large dependencies
+- Externalize large dependencies (`BUILD_EXTERNAL`)
 
 ### Slow Builds
 
 - Disable source maps
-- Use incremental builds
-- Check plugin hooks (may be slow)
-- Reduce optimization level
+- Generate fewer pages (`staticParams`, `RSC_PRERENDER=false`)
 
 ## Related
 

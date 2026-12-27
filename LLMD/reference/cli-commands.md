@@ -6,7 +6,8 @@
 
 - CLI entry: `bun run cli <command>` or directly via npm scripts
 - Commands are modular, each in `core/cli/commands/`
-- Plugins can register custom commands
+- Commands exported by plugins in `plugins/` (`commands: [...]`) appear in the CLI as `<plugin>:<command>`
+- An unknown command or a failure exits with code 1
 - Aliases supported (e.g., `g` for `generate`)
 
 ## Development Commands
@@ -16,19 +17,19 @@
 Start full-stack development server with hot reload.
 
 ```bash
-bun run dev                    # Full-stack (default)
-bun run dev --port 4000        # Custom backend port
+bun run dev                    # Full-stack: everything at http://localhost:3000
+PORT=4000 bun run dev          # Custom port
 bun run dev --frontend-only    # Vite only (port 5173)
 bun run dev --backend-only     # Elysia only (port 3000)
-bun run dev --frontend-port 8080  # Custom Vite port
+VITE_PORT=8080 bun run dev     # Custom Vite port
 ```
 
 | Option            | Short | Type    | Default | Description              |
 | ----------------- | ----- | ------- | ------- | ------------------------ |
-| `--port`          | `-p`  | number  | 3000    | Backend server port      |
-| `--frontend-port` |       | number  | 5173    | Frontend server port     |
 | `--frontend-only` | `-f`  | boolean | false   | Run only Vite dev server |
 | `--backend-only`  | `-b`  | boolean | false   | Run only Elysia server   |
+
+Use the `PORT` and `VITE_PORT` variables for the ports: `--port` and `--frontend-port` are accepted but change nothing.
 
 ## Build Commands
 
@@ -46,13 +47,13 @@ bun run build --backend-only   # Server bundle only
 | ----------------- | ------- | ------- | ------------------- |
 | `--frontend-only` | boolean | false   | Build only frontend |
 | `--backend-only`  | boolean | false   | Build only backend  |
-| `--production`    | boolean | true    | Enable minification |
 
 **Output:**
 
-- Frontend: `dist/client/`
+- Pages (RSC): `app/client/dist/`, copied to `dist/app/client/dist/` in the full build
+- Frontend in SPA mode: `dist/client/`
 - Backend: `dist/index.js`
-- Config: `dist/config/`
+- Docker files, `package.json` and `.env` in `dist/` (full build only)
 
 ## Generator Commands
 
@@ -67,7 +68,7 @@ bun run cli generate <type> <name> [options]
 bun run cli g controller user
 bun run cli g component UserCard
 bun run cli g service auth
-bun run cli g route api/users
+bun run cli g route post
 bun run cli g plugin my-plugin
 ```
 
@@ -81,17 +82,26 @@ bun run cli g plugin my-plugin
 
 | Option       | Short | Type    | Description              |
 | ------------ | ----- | ------- | ------------------------ |
-| `--path`     | `-p`  | string  | Custom output path       |
 | `--template` | `-t`  | string  | Template variant         |
 | `--force`    | `-f`  | boolean | Overwrite existing       |
 | `--dry-run`  |       | boolean | Preview without creating |
 
-### interactive (wizard)
+Templates: `controller` (`crud`, `minimal`), `route` (`crud`, `minimal`, `auth`), `component` (`basic`, `functional`, `page`,
+`form`, `full`), `service` (`crud`, `minimal`, `repository`), `plugin` (`basic`, `full`, `server`, `client`).
+
+- `controller crud` expects the service: generate both with the same name.
+- `route` creates `post.routes.ts` with the prefix `/api/posts`. When registering it inside `apiRoutes`, which already has the
+  prefix `/api`, change it to `/posts`.
+- `route --force` also **overwrites** `app/server/routes/index.ts`. Without `--force` an existing file is kept, and you
+  register the route yourself.
+
+### generate:interactive (wizard)
 
 Interactive generator with prompts.
 
 ```bash
-bun run cli interactive
+bun run cli generate:interactive
+# Aliases: gi, gen:i
 # Walks through generation options step by step
 ```
 
@@ -118,8 +128,10 @@ bun run cli plugin:add @acme/fplugin-payments --skip-audit
 1. Validates plugin name
 2. Runs npm audit (unless skipped)
 3. Installs plugin
-4. Enables `PLUGINS_DISCOVER_NPM=true`
-5. Adds to `PLUGINS_ALLOWED` whitelist
+4. Adds to `PLUGINS_ALLOWED` in `.env`
+
+The plugin only starts working after you import it and call `.use()` in `app/server/index.ts`.
+Accepted names: `fluxstack-plugin-*`, `fplugin-*`, `@fluxstack/plugin-*`, `@fplugin/*`, `@org/fluxstack-plugin-*` and `@org/fplugin-*`.
 
 ### plugin:remove
 
@@ -140,7 +152,7 @@ bun run cli plugin:remove my-plugin --keep-installed
 
 ### plugin:list
 
-List all plugins (installed, whitelisted, discovered).
+List plugins: installed npm packages, whitelisted ones and folders in `plugins/`.
 
 ```bash
 bun run cli plugin:list [options]
@@ -160,7 +172,7 @@ bun run cli plugin:list --json
 
 ### plugin:deps
 
-Manage plugin dependencies.
+Manage the npm dependencies of plugins in `plugins/` that have their own `package.json`.
 
 ```bash
 bun run cli plugin:deps <subcommand> [options]
@@ -190,6 +202,7 @@ Create new FluxStack project (used by create-fluxstack).
 bunx create-fluxstack my-app
 bunx create-fluxstack my-app --no-git
 bunx create-fluxstack my-app --no-install
+bunx create-fluxstack my-app --mode spa   # React SPA; the default is ssr (RSC pages)
 ```
 
 ### make:plugin
@@ -200,7 +213,14 @@ Create a new plugin scaffold.
 bun run cli make:plugin <name>
 
 bun run cli make:plugin my-custom-plugin
+# Alias: create:plugin
 ```
+
+| Option          | Short | Description                            |
+| --------------- | ----- | -------------------------------------- |
+| `--template`    | `-t`  | `basic`, `full`, `server` or `client`  |
+| `--description` | `-d`  | Plugin description                     |
+| `--force`       | `-f`  | Overwrite existing files               |
 
 **Creates:**
 
@@ -210,6 +230,24 @@ plugins/my-custom-plugin/
 ├── config/         # Plugin config
 └── README.md       # Documentation
 ```
+
+Register it with `.use()` in `app/server/index.ts`.
+
+### make:live
+
+Create a Live Component: the server class in `app/server/live/` and a React component in `app/client/src/live/`.
+
+```bash
+bun run cli make:live Counter --type=counter
+# Aliases: make:component, create:live
+```
+
+| Option        | Short | Description                                            |
+| ------------- | ----- | ------------------------------------------------------ |
+| `--type`      | `-t`  | `basic` (default), `counter`, `form` or `chat`          |
+| `--room`      | `-r`  | Default room                                           |
+| `--no-client` |       | Server only                                            |
+| `--force`     | `-f`  | Overwrite                                              |
 
 ## Help Command
 
@@ -239,7 +277,6 @@ bun run dev:backend      # Backend only (Elysia)
 bun run build            # Full production build (frontend + backend)
 bun run build:frontend   # Frontend build only
 bun run build:backend    # Backend build only
-bun run build:exe        # Build + compile to executable
 
 # Production
 bun run start            # NODE_ENV=production bun dist/index.js
@@ -251,12 +288,19 @@ bun run test:coverage    # vitest run with coverage report
 bun run test:e2e         # Playwright end-to-end tests
 bun run test:e2e:ui      # Playwright with interactive UI
 bun run test:e2e:headed  # Playwright in headed browser mode
+bun run test:e2e:transport  # Only the Live transports
+bun run test:e2e:install    # Install the Playwright browser
 
 # Code Quality
+bunx tsc --noEmit        # Types
 bun run typecheck:api    # Type-check API routes (tsconfig.api-strict.json)
+bun run lint             # Biome
+bun run format           # Biome, writes the formatting
+bun run check:any        # Fails if a new `any` appears (framework repository)
+bun run check:strict     # Stricter types in core/ and tests/unit (framework repository)
 
 # Generators & Utilities
-bun run make:component   # Scaffold a new component via CLI
+bun run make:component   # Create a Live Component (same as make:live)
 bun run sync-version     # Sync version across package.json and version.ts
 bun run cli              # Direct access to FluxStack CLI
 bun run create           # Create new FluxStack project
@@ -268,7 +312,8 @@ bun run create           # Create new FluxStack project
 | ---------------- | -------------------------------------------- |
 | `LOG_LEVEL`      | Set log verbosity (debug, info, warn, error) |
 | `NODE_ENV`       | development/production mode                  |
-| `FLUXSTACK_MODE` | full-stack/backend-only/frontend-only        |
+| `PORT`           | Port of `dev` and `start`                    |
+| `VITE_PORT`      | Vite port in development                     |
 
 ## Related
 

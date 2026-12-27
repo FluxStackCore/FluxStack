@@ -8,17 +8,35 @@
 - Configuração via `AUTH_DEFAULT_GUARD` no `.env`
 - Rate limiting automático no login (5 tentativas / 60s)
 - Password hashing com bcrypt ou argon2id
-- Provider in-memory por padrão (extensível para database)
+- Provider in-memory por padrão: as contas somem quando o servidor reinicia. Outro provider: `getAuthManager().registerProvider('memory', meuProvider)` depois de `initAuth()`
 - REST test files disponíveis em `rest-tests/`
 
 ## Endpoints
 
 | Método | Rota                 | Auth     | Descrição                       |
 | ------ | -------------------- | -------- | ------------------------------- |
-| `POST` | `/api/auth/register` | Guest    | Criar conta e auto-login        |
-| `POST` | `/api/auth/login`    | Guest    | Autenticar com email + password |
+| `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login        |
+| `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password |
+| `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
 | `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado     |
 | `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token   |
+
+Erros: `{ "success": false, "error": "InvalidCredentials", "message": "..." }`. Dados fora do schema respondem 422
+no formato de validação do Elysia.
+
+### Token CSRF
+
+`POST /login`, `/register` e `/logout` precisam do token CSRF, como todo pedido que grava. O cliente Eden
+(`api`) já o envia. Fora dele, busque-o antes e mande cookie e header:
+
+```bash
+TOKEN=$(curl -s -c jar http://localhost:3000/api/__csrf | grep -o '[0-9a-f]\{64\}')
+curl -b jar -c jar -H "X-CSRF-Token: $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"email":"john@example.com","password":"secret123"}' http://localhost:3000/api/auth/login
+```
+
+Pedido com `Authorization: Bearer ...` e **sem cookie** dispensa o token. Sem ele nem o token, a resposta é
+400 com `code: "CSRF_TOKEN_MISSING"`.
 
 ## Guards
 
@@ -37,7 +55,7 @@ AUTH_DEFAULT_GUARD=session
 SESSION_COOKIE=fluxstack_session
 SESSION_LIFETIME=7200        # 2 horas
 SESSION_HTTP_ONLY=true
-SESSION_SECURE=false          # true em produção
+# SESSION_SECURE: true em produção e false em desenvolvimento, se não for definida
 SESSION_SAME_SITE=lax
 ```
 
@@ -116,7 +134,8 @@ Content-Type: application/json
 
 # 201 Created
 # Session guard: set-cookie header
-# Token guard: token no body (via login automático)
+# Token guard: o token não vem aqui; faça login para recebê-lo
+# 422    → email em uso ou dados inválidos
 ```
 
 ### Login
@@ -163,7 +182,10 @@ Login é protegido automaticamente contra brute force:
 | Max tentativas    | 5       | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  |
 | Janela (segundos) | 60      | `AUTH_RATE_LIMIT_DECAY_SECONDS` |
 
-Chave de throttle: `email|ip`. Após exceder, retorna `429 Too Many Attempts` com header `Retry-After`.
+Chave de throttle: `email|ip`, com o email sem diferenciar maiúsculas. Cada tentativa conta antes de a senha ser conferida,
+então tentativas simultâneas também são limitadas; um login certo zera a contagem. Após exceder, retorna `429` com
+`error: "TooManyAttempts"` e header `Retry-After`. As Server Actions de login usam o mesmo limite. Atrás de um proxy,
+defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy.
 
 ## Password Hashing
 
@@ -245,6 +267,9 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 3. Abra `rest-tests/auth-token.http` no VSCode
 4. Execute **Register** → **Login** (captura token) → **Me** / **Logout**
 
+As rotas que gravam sem `Authorization` (register e login) são recusadas pelo CSRF: para usar os arquivos, ligue o
+servidor de desenvolvimento com `CSRF_ENABLED=false`.
+
 > O token é capturado automaticamente via `@name login` e injetado com `{{login.response.body.token}}`.
 
 ## Configuração Completa
@@ -252,7 +277,7 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 | Variável                        | Tipo    | Default             | Descrição                          |
 | ------------------------------- | ------- | ------------------- | ---------------------------------- |
 | `AUTH_DEFAULT_GUARD`            | enum    | `session`           | Guard padrão: `session` ou `token` |
-| `AUTH_DEFAULT_PROVIDER`         | enum    | `memory`            | Provider: `memory` ou `database`   |
+| `AUTH_DEFAULT_PROVIDER`         | enum    | `memory`            | Só `memory` vem pronto             |
 | `AUTH_HASH_ALGORITHM`           | enum    | `bcrypt`            | Hash: `bcrypt` ou `argon2id`       |
 | `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
@@ -261,14 +286,18 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 | `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
 | `SESSION_LIFETIME`              | number  | `7200`              | Duração da sessão (segundos)       |
 | `SESSION_HTTP_ONLY`             | boolean | `true`              | Cookie httpOnly                    |
-| `SESSION_SECURE`                | boolean | `false`             | Cookie secure (HTTPS)              |
+| `SESSION_SECURE`                | boolean | `true` em produção  | Cookie secure (HTTPS)              |
 | `SESSION_SAME_SITE`             | enum    | `lax`               | SameSite policy                    |
+| `SESSION_PATH`                  | string  | `/`                 | Path do cookie                     |
+| `SESSION_DOMAIN`                | string  | vazio               | Domínio do cookie (vazio = atual)  |
 
 ## Arquivos de Referência
 
 | Arquivo                                         | Conteúdo                                         |
 | ----------------------------------------------- | ------------------------------------------------ |
 | `app/server/routes/auth.routes.ts`              | Endpoints de autenticação                        |
+| `app/server/auth/accounts.ts`                   | Entrar e criar conta (rotas e Server Actions)    |
+| `app/server/auth/action.ts`                     | Login dentro de Server Actions                   |
 | `app/server/auth/middleware.ts`                 | Middleware `auth()`, `guest()`, `authOptional()` |
 | `app/server/auth/guards/SessionGuard.ts`        | Lógica do session guard                          |
 | `app/server/auth/guards/TokenGuard.ts`          | Lógica do token guard                            |
@@ -283,7 +312,7 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 **ALWAYS:**
 
 - Usar `AUTH_DEFAULT_GUARD=token` para APIs stateless
-- Enviar `Authorization: Bearer <token>` em todos os requests autenticados
+- Com o token guard, enviar `Authorization: Bearer <token>` em todos os requests autenticados
 - Tratar `401` e `429` no frontend
 - Armazenar token com segurança no cliente (httpOnly cookie ou secure storage)
 

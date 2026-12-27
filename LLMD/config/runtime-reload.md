@@ -5,9 +5,9 @@
 ## Quick Facts
 
 - `ReactiveConfig` enables runtime config updates without server restart
-- Watches environment variable changes
+- Reads the process environment again when you call `reload()`; it does not watch variables nor read the `.env` file again
 - Notifies listeners on reload
-- Used for feature flags, rate limits, maintenance mode
+- For feature flags, rate limits, maintenance mode that **your code** checks
 - Implementation: `config/system/runtime.config.ts`
 
 ## ReactiveConfig Class
@@ -43,7 +43,7 @@ if (reactiveConfig.has('featureEnabled')) {
 ### Reloading Configuration
 
 ```typescript
-// Reload from environment (clears env cache)
+// Reload from the process environment
 const newConfig = reactiveConfig.reload()
 
 // All watchers are notified automatically
@@ -65,7 +65,8 @@ unwatch()
 
 ## Runtime Config Example
 
-FluxStack includes `appRuntimeConfig` for runtime-reloadable settings:
+`appRuntimeConfig` declares the settings below. The framework does not act on them: turning on `MAINTENANCE_MODE`
+or changing `RATE_LIMIT_MAX` only has an effect if your code reads the value, as in the use cases.
 
 ```typescript
 // config/system/runtime.config.ts
@@ -105,14 +106,12 @@ Toggle features without restart:
 
 ```typescript
 // Check feature flag
-if (appRuntimeConfig.values.enableSwagger) {
-  // Enable Swagger UI
+if (appRuntimeConfig.values.enableDebugMode) {
+  // Show extra information
 }
 
-// Update .env: ENABLE_SWAGGER=false
-// Reload config
+process.env.DEBUG = 'true'
 appRuntimeConfig.reload()
-// Swagger now disabled
 ```
 
 ### Rate Limiting
@@ -127,8 +126,7 @@ if (requestCount > rateLimitMax) {
   throw new Error('Rate limit exceeded')
 }
 
-// Update .env: RATE_LIMIT_MAX=200
-// Reload config
+process.env.RATE_LIMIT_MAX = '200'
 appRuntimeConfig.reload()
 // New limit applied
 ```
@@ -150,36 +148,32 @@ export const maintenanceGuard = new Elysia().onRequest(() => {
   }
 })
 
-// Update .env: MAINTENANCE_MODE=true
-// Reload config
+process.env.MAINTENANCE_MODE = 'true'
 appRuntimeConfig.reload()
 // Maintenance mode active
 ```
 
 ### Debug Mode
 
-Toggle debug logging:
+React to the change with a watcher:
 
 ```typescript
+let verbose = appRuntimeConfig.values.enableDebugMode
+
 appRuntimeConfig.watch((config) => {
-  if (config.enableDebugMode) {
-    logger.setLevel('debug')
-  } else {
-    logger.setLevel('info')
-  }
+  verbose = config.enableDebugMode
 })
 
-// Update .env: DEBUG=true
-// Reload triggers watcher
-appRuntimeConfig.reload()
+process.env.DEBUG = 'true'
+appRuntimeConfig.reload() // Triggers the watcher
 ```
 
 ## Reload Mechanism
 
 ### How It Works
 
-1. **Clear env cache**: `env.clearCache()` forces fresh read
-2. **Reload config**: Re-reads all env vars and validates
+1. **Read the environment**: Values come from the process environment at that moment
+2. **Validate**: If a value is invalid, `reload()` throws and the previous config stays
 3. **Notify watchers**: Calls all registered watch callbacks
 4. **Return new config**: Returns updated values
 
@@ -193,16 +187,17 @@ import { appRuntimeConfig } from '@config/system/runtime.config'
 appRuntimeConfig.reload()
 ```
 
-### Automatic Reload
+### Reload Endpoint
 
-Create a reload endpoint:
+Protect it: anyone who can call it changes how the app behaves.
 
 ```typescript
-// app/server/routes/admin.ts
+// app/server/routes/admin.routes.ts
 import { Elysia, t } from 'elysia'
 import { appRuntimeConfig } from '@config/system/runtime.config'
+import { auth } from '@server/auth/middleware'
 
-export const adminRoutes = new Elysia({ prefix: '/admin' }).post(
+export const adminRoutes = new Elysia({ prefix: '/admin' }).use(auth()).post(
   '/reload-config',
   async () => {
     const newConfig = appRuntimeConfig.reload()
@@ -238,9 +233,9 @@ export const adminRoutes = new Elysia({ prefix: '/admin' }).post(
 ### Multiple Watchers
 
 ```typescript
-// Watcher 1: Update logger
+// Watcher 1: Update a flag
 appRuntimeConfig.watch((config) => {
-  logger.setLevel(config.enableDebugMode ? 'debug' : 'info')
+  verbose = config.enableDebugMode
 })
 
 // Watcher 2: Update metrics
@@ -324,15 +319,12 @@ Use for:
 
 ### Reload Cost
 
-- Clears env cache
-- Re-validates all fields
+- Re-reads and re-validates all fields
 - Notifies all watchers
-- Minimal overhead (~1-5ms)
 
 ### When to Reload
 
 - On admin request (manual trigger)
-- On file watch (advanced)
 - On schedule (cron job)
 - NOT on every request (too expensive)
 
@@ -357,12 +349,12 @@ if (requestCount > cachedRateLimit) {
 Validation runs on every reload:
 
 ```typescript
-const config = defineReactiveConfig({
+const limits = defineReactiveConfig({
   maxRequests: {
-    type: 'number',
+    type: 'number' as const,
     env: 'MAX_REQUESTS',
     default: 100,
-    validate: (value) => {
+    validate: (value: number) => {
       if (value < 1) {
         return 'Max requests must be positive'
       }
@@ -371,9 +363,8 @@ const config = defineReactiveConfig({
   },
 })
 
-// Update .env: MAX_REQUESTS=-10
-// Reload throws validation error
-config.reload()
+process.env.MAX_REQUESTS = '-10'
+limits.reload() // Throws and keeps the previous values
 // ❌ Configuration validation failed:
 //   - Max requests must be positive (got: -10)
 ```
