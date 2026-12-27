@@ -26,7 +26,6 @@ export type {
   MonitoringFullConfig,
   SystemConfig,
   SystemRuntimeInfo,
-  AppRuntimeConfig,
 } from '@config'
 
 // Legacy type aliases (for backward compatibility)

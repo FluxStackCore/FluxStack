@@ -24,16 +24,9 @@ export const pluginsConfig = defineConfig({
 
   disabled: config.array('FLUXSTACK_PLUGINS_DISABLED', []),
 
-  autoDiscover: config.boolean('PLUGINS_AUTO_DISCOVER', true),
-
-  pluginsDir: config.string('PLUGINS_DIR', 'plugins'),
-
-  discoverNpmPlugins: config.boolean('PLUGINS_DISCOVER_NPM', false),
-  discoverProjectPlugins: config.boolean('PLUGINS_DISCOVER_PROJECT', true),
-
   allowedPlugins: config.array('PLUGINS_ALLOWED', []),
 
-  // Enforça a whitelist de plugins npm no registro (.use()), não só na descoberta.
+  // Enforça a whitelist de plugins npm no registro (.use()).
   // Secure-by-default: um plugin npm (escopo @.../ ou fluxstack-plugin-*) precisa
   // estar em PLUGINS_ALLOWED. false = confia em todo plugin .use()-d (monorepo interno).
   enforceNpmWhitelist: config.boolean('PLUGINS_ENFORCE_NPM_WHITELIST', true),
@@ -72,7 +65,7 @@ export const pluginsConfig = defineConfig({
   staticEnablePublic: config.boolean('STATIC_ENABLE_PUBLIC', true),
 
   viteEnabled: config.boolean('VITE_PLUGIN_ENABLED', true),
-  viteExcludePaths: config.array('VITE_EXCLUDE_PATHS', ['/api', '/swagger', '/ssr-demo', '/ssr']),
+  viteExcludePaths: config.array('VITE_EXCLUDE_PATHS', ['/api', '/swagger']),
 
   // SSR (server-side rendering das rotas de página). Off por padrão: ligar
   // troca o SPA vazio do `/` por HTML pré-renderizado + hydration.

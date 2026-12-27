@@ -18,15 +18,6 @@ describe('Plugins Configuration', () => {
     it('should have disabled plugins array', () => {
       expect(Array.isArray(pluginsConfig.disabled)).toBe(true)
     })
-
-    it('should have autoDiscover flag', () => {
-      expect(typeof pluginsConfig.autoDiscover).toBe('boolean')
-    })
-
-    it('should have valid pluginsDir', () => {
-      expect(pluginsConfig.pluginsDir).toBeDefined()
-      expect(typeof pluginsConfig.pluginsDir).toBe('string')
-    })
   })
 
   describe('Core Plugins', () => {

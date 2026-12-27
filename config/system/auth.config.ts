@@ -14,7 +14,6 @@ import { defineNestedConfig, config } from '../../core/config/define'
 
 const defaultsSchema = {
   guard: config.enum('AUTH_DEFAULT_GUARD', ['session', 'token'] as const, 'session'),
-  provider: config.enum('AUTH_DEFAULT_PROVIDER', ['memory', 'database'] as const, 'memory'),
 } as const
 
 // ===== Password Hashing =====

@@ -112,7 +112,7 @@ export function initAuth(): AuthInstances {
     {
       defaults: {
         guard: authConfig.defaults.guard,
-        provider: authConfig.defaults.provider,
+        provider: 'memory',
       },
       guards: {
         session: {

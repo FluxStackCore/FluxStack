@@ -39,12 +39,6 @@ describe('Server Configuration', () => {
       expect(serverConfig.server.apiPrefix).toMatch(/^\//)
     })
 
-    it('should have backendPort as number', () => {
-      expect(serverConfig.server.backendPort).toBeDefined()
-      expect(typeof serverConfig.server.backendPort).toBe('number')
-      expect(serverConfig.server.backendPort).toBeGreaterThan(0)
-    })
-
     it('should have boolean feature flags', () => {
       expect(typeof serverConfig.server.enableRequestLogging).toBe('boolean')
       expect(typeof serverConfig.server.showBanner).toBe('boolean')

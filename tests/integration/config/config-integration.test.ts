@@ -17,7 +17,6 @@ describe('Config Integration', () => {
       expect(config.logger).toBeDefined()
       expect(config.plugins).toBeDefined()
       expect(config.monitoring).toBeDefined()
-      expect(config.runtime).toBeDefined()
       expect(config.system).toBeDefined()
     })
 
@@ -45,13 +44,7 @@ describe('Config Integration', () => {
       expect(['development', 'production', 'test']).toContain(env)
     })
 
-    it('should have consistent feature flags', () => {
-      // Feature flags in runtime.config should be coordinated with other modules
-      expect(config.runtime.values.enableSwagger).toBeDefined()
-      expect(config.runtime.values.enableMetrics).toBeDefined()
-      expect(config.runtime.values.enableMonitoring).toBeDefined()
-
-      // Monitoring config should be available
+    it('should have the monitoring flag', () => {
       expect(monitoringConfig.monitoring.enabled).toBeDefined()
     })
   })

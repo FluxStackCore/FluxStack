@@ -36,7 +36,6 @@ export { buildConfig } from './system/build.config'
 export { loggerConfig } from './system/logger.config'
 export { pluginsConfig } from './system/plugins.config'
 export { monitoringConfig } from './system/monitoring.config'
-export { appRuntimeConfig } from './system/runtime.config'
 export { systemConfig, systemRuntimeInfo } from './system/system.config'
 export { databaseConfig } from './system/database.config'
 export { servicesConfig } from './system/services.config'
@@ -79,7 +78,6 @@ export type {
   MonitoringFullConfig,
 } from './system/monitoring.config'
 export type { SystemConfig, SystemRuntimeInfo } from './system/system.config'
-export type { AppRuntimeConfig } from './system/runtime.config'
 export type { DatabaseConfig } from './system/database.config'
 export type { ServicesConfig } from './system/services.config'
 export type { AuthConfig } from './system/auth.config'
@@ -99,7 +97,6 @@ import { buildConfig } from './system/build.config'
 import { loggerConfig } from './system/logger.config'
 import { pluginsConfig } from './system/plugins.config'
 import { monitoringConfig } from './system/monitoring.config'
-import { appRuntimeConfig } from './system/runtime.config'
 import { systemConfig, systemRuntimeInfo } from './system/system.config'
 import { databaseConfig } from './system/database.config'
 import { servicesConfig } from './system/services.config'
@@ -123,7 +120,6 @@ export const config = {
   logger: loggerConfig,
   plugins: pluginsConfig,
   monitoring: monitoringConfig,
-  runtime: appRuntimeConfig,
   system: systemConfig,
   systemRuntime: systemRuntimeInfo,
   database: databaseConfig,

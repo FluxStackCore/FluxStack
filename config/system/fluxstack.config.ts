@@ -14,7 +14,6 @@ import { buildConfig } from './build.config'
 import { loggerConfig } from './logger.config'
 import { pluginsConfig } from './plugins.config'
 import { monitoringConfig } from './monitoring.config'
-import { appRuntimeConfig } from './runtime.config'
 import { systemConfig } from './system.config'
 import { databaseConfig } from './database.config'
 import { servicesConfig } from './services.config'
@@ -92,8 +91,7 @@ export const fluxStackConfig = {
   plugins: pluginsConfig,
   monitoring,
 
-  // Runtime & system
-  runtime: appRuntimeConfig.values,
+  // System
   system: systemConfig,
   database: databaseConfig,
   services: servicesConfig,

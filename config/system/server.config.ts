@@ -43,9 +43,6 @@ const serverSchema = {
     validate: (value: string) => value.startsWith('/') || 'API prefix must start with /',
   },
 
-  // Backend-only mode
-  backendPort: config.number('BACKEND_PORT', 3001),
-
   // Features
   enableRequestLogging: config.boolean('ENABLE_REQUEST_LOGGING', true),
   showBanner: config.boolean('SHOW_SERVER_BANNER', true),

@@ -182,9 +182,6 @@ bun test ./tests/unit/config/*.test.ts ./tests/integration/config/*.test.ts
 ```typescript
 // Portas não devem conflitar
 expect(clientConfig.vite.port).not.toBe(serverConfig.server.port)
-
-// Backend port deve ser diferente
-expect(serverConfig.server.backendPort).not.toBe(serverConfig.server.port)
 ```
 
 ### ✅ CORS Setup

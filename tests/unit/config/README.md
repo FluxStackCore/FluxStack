@@ -52,7 +52,7 @@ Garantir que cada módulo de configuração:
 
 ### `plugins.config.test.ts` (15 testes)
 
-- ✅ Gerenciamento de plugins (enabled, disabled, autoDiscover)
+- ✅ Gerenciamento de plugins (enabled, disabled)
 - ✅ Configurações Swagger (title, version, path)
 - ✅ Configurações Static Files (directories, cache)
 - ✅ Flags de plugins individuais

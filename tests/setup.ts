@@ -40,5 +40,4 @@ afterAll(() => {
 // Mock environment variables for tests
 process.env.NODE_ENV = 'test'
 process.env.PORT = '3001'
-process.env.FRONTEND_PORT = '5174'
-process.env.BACKEND_PORT = '3002'
+process.env.VITE_PORT = '5174'

@@ -43,14 +43,11 @@ function webServer(name: ServerName) {
       PORT: String(s.port),
       VITE_PORT: String(s.vitePort),
       VITE_CACHE_DIR: `node_modules/.vite-e2e/${name}`,
-      FRONTEND_PORT: String(s.vitePort),
       VITE_LIVE_TRANSPORT: 'sse',
       LIVE_SSE_ENABLED: 'true',
       LIVE_HTTP_ENABLED: 'true',
       // Como num .env antigo: o Live por SSE/HTTP não pode depender desta lista.
       CSRF_EXCLUDE_PATHS: '/api/health,/api/auth/info,/swagger',
-      // Logs de debug do Live (DEBUG_LIVE=true no .env) poluem e pesam no teste.
-      DEBUG_LIVE: 'false',
       ...s.env,
     },
   }
