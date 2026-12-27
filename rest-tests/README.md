@@ -32,6 +32,8 @@ Os arquivos sem sufixo usam o guard de sessão (padrão).
 2. Clique em **"Send Request"** acima de cada bloco `###`
 3. O response aparece numa aba lateral
 
+Envie primeiro o bloco **Token CSRF**: sem ele, os POST, PUT e DELETE respondem 400 (`CSRF_TOKEN_MISSING`).
+
 ## Fluxo de teste (Token)
 
 ```

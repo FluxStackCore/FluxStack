@@ -37,16 +37,16 @@ Content...
 
 ### Code Changes That Require Doc Updates
 
-| Change Type           | Update Required                                              |
-| --------------------- | ------------------------------------------------------------ |
-| New CLI command       | `reference/cli-commands.md`                                  |
-| New plugin hook       | `reference/plugin-hooks.md`, `core/plugin-system.md`         |
-| New config option     | `config/environment-vars.md`, `config/declarative-system.md` |
-| New environment variable | `config/environment-vars.md`                              |
-| Changed API pattern   | `resources/routes-eden.md`, `patterns/type-safety.md`        |
-| New framework feature | Relevant `core/*.md` file                                    |
-| Build system change   | `core/build-system.md`                                       |
-| Breaking change       | `patterns/anti-patterns.md`, `reference/troubleshooting.md`  |
+| Change Type              | Update Required                                              |
+| ------------------------ | ------------------------------------------------------------ |
+| New CLI command          | `reference/cli-commands.md`                                  |
+| New plugin hook          | `reference/plugin-hooks.md`, `core/plugin-system.md`         |
+| New config option        | `config/environment-vars.md`, `config/declarative-system.md` |
+| New environment variable | `config/environment-vars.md`                                 |
+| Changed API pattern      | `resources/routes-eden.md`, `patterns/type-safety.md`        |
+| New framework feature    | Relevant `core/*.md` file                                    |
+| Build system change      | `core/build-system.md`                                       |
+| Breaking change          | `patterns/anti-patterns.md`, `reference/troubleshooting.md`  |
 
 ### Version Bump Checklist
 

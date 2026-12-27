@@ -1,6 +1,6 @@
 # Runtime Configuration Reload
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -8,7 +8,7 @@
 - Reads the process environment again when you call `reload()`; it does not watch variables nor read the `.env` file again
 - Notifies listeners on reload
 - For feature flags, rate limits, maintenance mode that **your code** checks
-- Implementation: `config/system/runtime.config.ts`
+- Implementation: `core/config/define.ts`; the app does not use it by default
 
 ## ReactiveConfig Class
 
@@ -65,14 +65,14 @@ unwatch()
 
 ## Runtime Config Example
 
-`appRuntimeConfig` declares the settings below. The framework does not act on them: turning on `MAINTENANCE_MODE`
-or changing `RATE_LIMIT_MAX` only has an effect if your code reads the value, as in the use cases.
+Declare the settings in a file of your own. They only have an effect where your code reads them, as in the use cases.
 
 ```typescript
-// config/system/runtime.config.ts
-export const appRuntimeConfig = defineReactiveConfig({
+// config/runtime.config.ts
+import { config, defineReactiveConfig } from '@core/config/define'
+
+export const runtimeConfig = defineReactiveConfig({
   // Feature toggles
-  enableSwagger: config.boolean('ENABLE_SWAGGER', true),
   enableMetrics: config.boolean('ENABLE_METRICS', false),
   enableDebugMode: config.boolean('DEBUG', false),
 
@@ -91,7 +91,7 @@ export const appRuntimeConfig = defineReactiveConfig({
 })
 
 // Setup watcher
-appRuntimeConfig.watch((newConfig) => {
+runtimeConfig.watch((newConfig) => {
   console.log('🔄 Runtime config reloaded')
   console.log('   Debug:', newConfig.enableDebugMode)
   console.log('   Maintenance:', newConfig.maintenanceMode)
@@ -106,12 +106,12 @@ Toggle features without restart:
 
 ```typescript
 // Check feature flag
-if (appRuntimeConfig.values.enableDebugMode) {
+if (runtimeConfig.values.enableDebugMode) {
   // Show extra information
 }
 
 process.env.DEBUG = 'true'
-appRuntimeConfig.reload()
+runtimeConfig.reload()
 ```
 
 ### Rate Limiting
@@ -119,7 +119,7 @@ appRuntimeConfig.reload()
 Adjust rate limits dynamically:
 
 ```typescript
-const { rateLimitMax, rateLimitWindow } = appRuntimeConfig.values
+const { rateLimitMax, rateLimitWindow } = runtimeConfig.values
 
 // Apply rate limit
 if (requestCount > rateLimitMax) {
@@ -127,7 +127,7 @@ if (requestCount > rateLimitMax) {
 }
 
 process.env.RATE_LIMIT_MAX = '200'
-appRuntimeConfig.reload()
+runtimeConfig.reload()
 // New limit applied
 ```
 
@@ -137,19 +137,19 @@ Enable maintenance without downtime:
 
 ```typescript
 import { Elysia } from 'elysia'
-import { appRuntimeConfig } from '@config/system/runtime.config'
+import { runtimeConfig } from '@config/runtime.config'
 
 // Middleware check
 export const maintenanceGuard = new Elysia().onRequest(() => {
-  if (appRuntimeConfig.values.maintenanceMode) {
-    return new Response(appRuntimeConfig.values.maintenanceMessage, {
+  if (runtimeConfig.values.maintenanceMode) {
+    return new Response(runtimeConfig.values.maintenanceMessage, {
       status: 503,
     })
   }
 })
 
 process.env.MAINTENANCE_MODE = 'true'
-appRuntimeConfig.reload()
+runtimeConfig.reload()
 // Maintenance mode active
 ```
 
@@ -158,14 +158,14 @@ appRuntimeConfig.reload()
 React to the change with a watcher:
 
 ```typescript
-let verbose = appRuntimeConfig.values.enableDebugMode
+let verbose = runtimeConfig.values.enableDebugMode
 
-appRuntimeConfig.watch((config) => {
+runtimeConfig.watch((config) => {
   verbose = config.enableDebugMode
 })
 
 process.env.DEBUG = 'true'
-appRuntimeConfig.reload() // Triggers the watcher
+runtimeConfig.reload() // Triggers the watcher
 ```
 
 ## Reload Mechanism
@@ -181,10 +181,10 @@ appRuntimeConfig.reload() // Triggers the watcher
 
 ```typescript
 // In your code
-import { appRuntimeConfig } from '@config/system/runtime.config'
+import { runtimeConfig } from '@config/runtime.config'
 
 // Reload when needed
-appRuntimeConfig.reload()
+runtimeConfig.reload()
 ```
 
 ### Reload Endpoint
@@ -194,13 +194,13 @@ Protect it: anyone who can call it changes how the app behaves.
 ```typescript
 // app/server/routes/admin.routes.ts
 import { Elysia, t } from 'elysia'
-import { appRuntimeConfig } from '@config/system/runtime.config'
+import { runtimeConfig } from '@config/runtime.config'
 import { auth } from '@server/auth/middleware'
 
 export const adminRoutes = new Elysia({ prefix: '/admin' }).use(auth()).post(
   '/reload-config',
   async () => {
-    const newConfig = appRuntimeConfig.reload()
+    const newConfig = runtimeConfig.reload()
 
     return {
       success: true,
@@ -234,12 +234,12 @@ export const adminRoutes = new Elysia({ prefix: '/admin' }).use(auth()).post(
 
 ```typescript
 // Watcher 1: Update a flag
-appRuntimeConfig.watch((config) => {
+runtimeConfig.watch((config) => {
   verbose = config.enableDebugMode
 })
 
 // Watcher 2: Update metrics
-appRuntimeConfig.watch((config) => {
+runtimeConfig.watch((config) => {
   if (config.enableMetrics) {
     metricsCollector.start()
   } else {
@@ -253,8 +253,8 @@ appRuntimeConfig.watch((config) => {
 ### Cleanup
 
 ```typescript
-const unwatch1 = appRuntimeConfig.watch(callback1)
-const unwatch2 = appRuntimeConfig.watch(callback2)
+const unwatch1 = runtimeConfig.watch(callback1)
+const unwatch2 = runtimeConfig.watch(callback2)
 
 // Later: cleanup
 unwatch1()
@@ -264,7 +264,7 @@ unwatch2()
 ### Error Handling
 
 ```typescript
-appRuntimeConfig.watch((config) => {
+runtimeConfig.watch((config) => {
   try {
     // Apply config changes
     applyRateLimits(config.rateLimitMax)
@@ -332,9 +332,9 @@ Use for:
 
 ```typescript
 // Cache config values if accessed frequently
-let cachedRateLimit = appRuntimeConfig.values.rateLimitMax
+let cachedRateLimit = runtimeConfig.values.rateLimitMax
 
-appRuntimeConfig.watch((config) => {
+runtimeConfig.watch((config) => {
   cachedRateLimit = config.rateLimitMax
 })
 
@@ -376,7 +376,7 @@ Plugins can use reactive config:
 ```typescript
 // plugins/my-plugin/index.ts
 import type { Plugin } from '@core/plugins/types'
-import { appRuntimeConfig } from '@config/system/runtime.config'
+import { runtimeConfig } from '@config/runtime.config'
 
 const myPlugin: Plugin = {
   name: 'my-plugin',
@@ -384,8 +384,8 @@ const myPlugin: Plugin = {
 
   setup: async ({ logger }) => {
     // Watch for config changes
-    appRuntimeConfig.watch((runtimeConfig) => {
-      if (runtimeConfig.maintenanceMode) {
+    runtimeConfig.watch((current) => {
+      if (current.maintenanceMode) {
         logger.info('Maintenance mode on: disabling plugin features')
       }
     })

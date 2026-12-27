@@ -113,7 +113,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 **Build Process**:
 
-1. Sync the version and validate the configuration
+1. Sync the version, validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
 4. Bundle the server with Bun
@@ -406,8 +406,8 @@ coverage
 
 ## Build Hooks
 
-`FluxStackBuilder` calls these hooks on the plugins of the registry it receives. `bun run build` passes an **empty**
-registry: the plugins registered with `.use()` in `app/server/index.ts` do not take part. To use the hooks, run the
+**`bun run build` does not run build hooks**: the plugins registered with `.use()` in `app/server/index.ts` do not take part, because importing that file
+starts the server. `FluxStackBuilder` calls the hooks on the plugins of the registry it receives, so to use them run the
 builder in your own script:
 
 ```typescript

@@ -7,10 +7,16 @@
 # Execute o login antes para obter o token
 # =============================================
 
+### ===== Token CSRF (envie antes dos POST, PUT e DELETE) =====
+# @name csrf
+
+GET {{base}}/__csrf
+
 ### ===== Login (obter token) =====
 # @name login
 
 POST {{base}}/auth/login
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 
 {
@@ -27,6 +33,7 @@ Authorization: Bearer {{login.response.body.token}}
 # @name createUser
 
 POST {{base}}/users
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
@@ -43,6 +50,7 @@ Authorization: Bearer {{login.response.body.token}}
 ### ===== Atualizar usuário =====
 
 PUT {{base}}/users/1
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
@@ -54,6 +62,7 @@ Authorization: Bearer {{login.response.body.token}}
 ### ===== Deletar usuário =====
 
 DELETE {{base}}/users/1
+X-CSRF-Token: {{csrf.response.body.token}}
 Authorization: Bearer {{login.response.body.token}}
 
 ### ===== Listar após delete =====

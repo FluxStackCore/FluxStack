@@ -280,7 +280,7 @@ Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for dis
 ### Authenticate on Connection
 
 ```tsx
-<LiveComponentsProvider
+;<LiveComponentsProvider
   auth={{ token }} // Sent in an AUTH message on every (re)connection, never in the URL
   autoConnect={true}
 >

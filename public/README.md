@@ -9,7 +9,7 @@ This directory serves static files via the static-files plugin.
 
 ## Example:
 
-- Put `logo.png` here to access it at `/api/static/images/logo.png`
+- Put `logo.png` here to access it at `/api/static/logo.png`
 
 ## Features:
 

@@ -249,7 +249,6 @@ All system configs in `config/system/`:
 - `services.config.ts` - External services
 - `monitoring.config.ts` - Metrics and monitoring
 - `logger.config.ts` - Logging
-- `runtime.config.ts` - Runtime-reloadable settings (`appRuntimeConfig`)
 - `swagger.config.ts` - Texts of the API docs: introduction, groups and security schemes
 - `fluxstack.config.ts` - Joins all of them into `fluxStackConfig`
 - `auth.config.ts` / `session.config.ts` - Auth and sessions

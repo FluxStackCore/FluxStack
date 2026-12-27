@@ -82,7 +82,11 @@ import { cacheManager } from '@server/cache'
 import { appInstance } from '@server/app'
 import { appConfig } from '@config'
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin).use(staticFilesPlugin)
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(liveComponentsPlugin)
+  .use(csrfProtectionPlugin)
+  .use(staticFilesPlugin)
 
 // The page cache uses the same driver as the app cache
 setRscCacheDriver(cacheManager.driver())
@@ -176,7 +180,7 @@ Error Occurs → onError (each plugin) → Plugin Handled? → Return Response o
 - Elysia validation, parse and not-found errors keep Elysia's own response
 - `FluxStackError` instances use their status code and return `{ error: code, message }`
 - Other errors return 500 `{ error: 'INTERNAL_SERVER_ERROR', message }`, with the message generic in production
-- `context.handled = true` in `onError` replaces the error with an `OK` 200 response: only use it when that is what you want
+- `context.handled = true` in `onError` skips the remaining plugins; the client still gets the error response above
 
 ## Request Lifecycle Details
 

@@ -12,25 +12,25 @@
 
 ## Application
 
-| Variable             | Type    | Default                     | Description                                                 | Config File   |
-| -------------------- | ------- | --------------------------- | ----------------------------------------------------------- | ------------- |
-| `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                            | app.config.ts |
-| `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                         | app.config.ts |
-| `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                     | app.config.ts |
-| `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`            | app.config.ts |
-| `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only` | app.config.ts |
-| `TRUST_PROXY`        | boolean | `false`                     | Read the client IP from proxy headers (`APP_TRUST_PROXY` is the old name and still works) | env only |
-| `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                  | app.config.ts |
+| Variable             | Type    | Default                     | Description                                                                               | Config File   |
+| -------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
+| `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
+| `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                                                       | app.config.ts |
+| `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                                                   | app.config.ts |
+| `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`                                          | app.config.ts |
+| `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only`                               | app.config.ts |
+| `TRUST_PROXY`        | boolean | `false`                     | Read the client IP from proxy headers (`APP_TRUST_PROXY` is the old name and still works) | env only      |
+| `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                                                | app.config.ts |
 
 ## Server
 
-| Variable                 | Type    | Default       | Description                            | Config File      |
-| ------------------------ | ------- | ------------- | -------------------------------------- | ---------------- |
-| `PORT`                   | number  | `3000`        | Server port (1-65535)                  | server.config.ts |
+| Variable                 | Type    | Default       | Description                                                      | Config File      |
+| ------------------------ | ------- | ------------- | ---------------------------------------------------------------- | ---------------- |
+| `PORT`                   | number  | `3000`        | Server port (1-65535)                                            | server.config.ts |
 | `HOST`                   | string  | `'localhost'` | Server host in development. Production listens on all interfaces | server.config.ts |
-| `API_PREFIX`             | string  | `'/api'`      | API route prefix (must start with `/`) | server.config.ts |
-| `ENABLE_REQUEST_LOGGING` | boolean | `true`        | Enable request logging                 | server.config.ts |
-| `SHOW_SERVER_BANNER`     | boolean | `true`        | Show startup banner                    | server.config.ts |
+| `API_PREFIX`             | string  | `'/api'`      | API route prefix (must start with `/`)                           | server.config.ts |
+| `ENABLE_REQUEST_LOGGING` | boolean | `true`        | Enable request logging                                           | server.config.ts |
+| `SHOW_SERVER_BANNER`     | boolean | `true`        | Show startup banner                                              | server.config.ts |
 
 ## CORS
 
@@ -44,16 +44,16 @@
 
 ## Client (Vite)
 
-| Variable                 | Type    | Default       | Description                                  | Config File      |
-| ------------------------ | ------- | ------------- | -------------------------------------------- | ---------------- |
-| `VITE_PORT`              | number  | `5173`        | Vite dev server port                         | client.config.ts |
-| `VITE_HOST`              | string  | `'localhost'` | Vite dev server host                         | client.config.ts |
-| `VITE_STRICT_PORT`       | boolean | `true`        | Fail if port unavailable                     | client.config.ts |
-| `VITE_OPEN`              | boolean | `false`       | Auto-open browser                            | client.config.ts |
-| `ENABLE_VITE_PROXY_LOGS` | boolean | `false`       | Enable proxy logging                         | client.config.ts |
-| `VITE_LOG_LEVEL`         | enum    | `undefined`   | Log level: `error`, `warn`, `info`, `silent` | client.config.ts |
-| `VITE_ALLOWED_HOSTS`     | array   | `['localhost']` | Host names the dev server accepts          | client.config.ts |
-| `VITE_CACHE_DIR`         | string  | -             | Vite cache folder (parallel dev servers)     | vite.config.ts   |
+| Variable                 | Type    | Default         | Description                                  | Config File      |
+| ------------------------ | ------- | --------------- | -------------------------------------------- | ---------------- |
+| `VITE_PORT`              | number  | `5173`          | Vite dev server port                         | client.config.ts |
+| `VITE_HOST`              | string  | `'localhost'`   | Vite dev server host                         | client.config.ts |
+| `VITE_STRICT_PORT`       | boolean | `true`          | Fail if port unavailable                     | client.config.ts |
+| `VITE_OPEN`              | boolean | `false`         | Auto-open browser                            | client.config.ts |
+| `ENABLE_VITE_PROXY_LOGS` | boolean | `false`         | Enable proxy logging                         | client.config.ts |
+| `VITE_LOG_LEVEL`         | enum    | `undefined`     | Log level: `error`, `warn`, `info`, `silent` | client.config.ts |
+| `VITE_ALLOWED_HOSTS`     | array   | `['localhost']` | Host names the dev server accepts            | client.config.ts |
+| `VITE_CACHE_DIR`         | string  | -               | Vite cache folder (parallel dev servers)     | vite.config.ts   |
 
 ## Client Build
 
@@ -83,40 +83,41 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 
 ## Build Optimization
 
-| Variable                  | Type    | Default                       | Description            | Config File     |
-| ------------------------- | ------- | ----------------------------- | ---------------------- | --------------- |
-| `BUILD_COMPRESS`          | boolean | `false` (dev) / `true` (prod) | Write a `.gz` next to each text file | build.config.ts |
-| `BUILD_BUNDLE_ANALYZER`   | boolean | `false`                       | Print the total JS size | build.config.ts |
+| Variable                | Type    | Default                       | Description                                     | Config File     |
+| ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
+| `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write a `.gz` next to each text file            | build.config.ts |
+| `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
+| `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
 
-The server bundle is not minified. `BUILD_MINIFY`, `BUILD_TREESHAKE`, `BUILD_SPLIT_CHUNKS`, `BUILD_REMOVE_UNUSED_CSS`,
-`BUILD_OPTIMIZE_IMAGES` and `BUILD_CLEAN` are accepted but change nothing.
+The server bundle is not minified. `BUILD_MINIFY`, `BUILD_TREESHAKE`, `BUILD_SPLIT_CHUNKS`, `BUILD_REMOVE_UNUSED_CSS`
+and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 
 ## Rendering (RSC)
 
-| Variable                      | Type    | Default   | Description                                                             | Config File       |
-| ----------------------------- | ------- | --------- | ----------------------------------------------------------------------- | ----------------- |
-| `RSC_ENABLED`                 | boolean | `true`    | Server-rendered pages. `false` = SPA                                    | plugins.config.ts |
-| `RSC_PRERENDER`               | boolean | `true`    | Generate pages during `bun run build`                                   | plugins.config.ts |
-| `RSC_CACHE_ENABLED`           | boolean | `true`    | Page cache (production only)                                            | plugins.config.ts |
-| `RSC_CACHE_TTL`               | number  | `60`      | Default cache time (seconds)                                            | plugins.config.ts |
-| `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)                      | plugins.config.ts |
-| `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                             | plugins.config.ts |
-| `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag                   | plugins.config.ts |
-| `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                                  | plugins.config.ts |
-| `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`             | plugins.config.ts |
-| `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64)          | env only          |
-| `FLUXSTACK_PAGES_DIR`         | string  | -         | Alternative pages folder (used by tests)                                | env only          |
+| Variable                      | Type    | Default   | Description                                                    | Config File       |
+| ----------------------------- | ------- | --------- | -------------------------------------------------------------- | ----------------- |
+| `RSC_ENABLED`                 | boolean | `true`    | Server-rendered pages. `false` = SPA                           | plugins.config.ts |
+| `RSC_PRERENDER`               | boolean | `true`    | Generate pages during `bun run build`                          | plugins.config.ts |
+| `RSC_CACHE_ENABLED`           | boolean | `true`    | Page cache (production only)                                   | plugins.config.ts |
+| `RSC_CACHE_TTL`               | number  | `60`      | Default cache time (seconds)                                   | plugins.config.ts |
+| `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)             | plugins.config.ts |
+| `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
+| `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
+| `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
+| `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |
+| `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64) | env only          |
+| `FLUXSTACK_PAGES_DIR`         | string  | -         | Alternative pages folder (used by tests)                       | env only          |
 
 See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../resources/server-actions.md).
 
 ## Live Components
 
-| Variable              | Type    | Default | Description                                                                                                         | Config File       |
-| --------------------- | ------- | ------- | ------------------------------------------------------------------------------------------------------------------- | ----------------- |
-| `VITE_LIVE_TRANSPORT` | string  | `sse`   | Browser transport: `sse` (SSE → HTTP), `websocket` (WS → SSE → HTTP), `http` or `auto`                              | env only          |
-| `LIVE_SSE_ENABLED`    | boolean | `true`  | SSE routes on the server                                                                                            | plugins.config.ts |
-| `LIVE_HTTP_ENABLED`   | boolean | `true`  | HTTP long-polling routes on the server                                                                              | plugins.config.ts |
-| `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production               | plugins.config.ts |
+| Variable              | Type    | Default | Description                                                                                           | Config File       |
+| --------------------- | ------- | ------- | ----------------------------------------------------------------------------------------------------- | ----------------- |
+| `VITE_LIVE_TRANSPORT` | string  | `sse`   | Browser transport: `sse` (SSE → HTTP), `websocket` (WS → SSE → HTTP), `http` or `auto`                | env only          |
+| `LIVE_SSE_ENABLED`    | boolean | `true`  | SSE routes on the server                                                                              | plugins.config.ts |
+| `LIVE_HTTP_ENABLED`   | boolean | `true`  | HTTP long-polling routes on the server                                                                | plugins.config.ts |
+| `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production | plugins.config.ts |
 
 ## Live Component Logging
 
@@ -128,17 +129,16 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 
 ## Production Secrets
 
-| Variable             | Description                                               |
-| -------------------- | --------------------------------------------------------- |
+| Variable             | Description                                              |
+| -------------------- | -------------------------------------------------------- |
 | `APP_SESSION_SECRET` | Required in production. Generate: `openssl rand -hex 32` |
-| `JWT_SECRET`         | Required in production. The default is `change-me`        |
+| `JWT_SECRET`         | Required in production. The default is `change-me`       |
 
 ## Authentication
 
 | Variable                        | Type   | Default     | Description                                  | Config File    |
 | ------------------------------- | ------ | ----------- | -------------------------------------------- | -------------- |
 | `AUTH_DEFAULT_GUARD`            | enum   | `'session'` | Auth guard: `session`, `token`               | auth.config.ts |
-| `AUTH_DEFAULT_PROVIDER`         | enum   | `'memory'`  | User provider: `memory`, `database`          | auth.config.ts |
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds                           | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
@@ -149,16 +149,16 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 
 ## Session
 
-| Variable            | Type    | Default               | Description                              | Config File       |
-| ------------------- | ------- | --------------------- | ---------------------------------------- | ----------------- |
-| `SESSION_COOKIE`    | string  | `'fluxstack_session'` | Session cookie name                      | session.config.ts |
-| `SESSION_LIFETIME`  | number  | `7200`                | Session duration (seconds)               | session.config.ts |
-| `SESSION_HTTP_ONLY` | boolean | `true`                | HttpOnly cookie flag                     | session.config.ts |
-| `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)  | session.config.ts |
-| `SESSION_SAME_SITE` | enum    | `'lax'`               | SameSite policy: `lax`, `strict`, `none` | session.config.ts |
-| `SESSION_PATH`      | string  | `'/'`                 | Cookie path                              | session.config.ts |
-| `SESSION_DOMAIN`    | string  | `''`                  | Cookie domain (empty = current host)     | session.config.ts |
-| `SESSION_DRIVER`    | enum    | `'memory'`            | Session driver (only `memory`)           | session.config.ts |
+| Variable            | Type    | Default                       | Description                              | Config File       |
+| ------------------- | ------- | ----------------------------- | ---------------------------------------- | ----------------- |
+| `SESSION_COOKIE`    | string  | `'fluxstack_session'`         | Session cookie name                      | session.config.ts |
+| `SESSION_LIFETIME`  | number  | `7200`                        | Session duration (seconds)               | session.config.ts |
+| `SESSION_HTTP_ONLY` | boolean | `true`                        | HttpOnly cookie flag                     | session.config.ts |
+| `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)          | session.config.ts |
+| `SESSION_SAME_SITE` | enum    | `'lax'`                       | SameSite policy: `lax`, `strict`, `none` | session.config.ts |
+| `SESSION_PATH`      | string  | `'/'`                         | Cookie path                              | session.config.ts |
+| `SESSION_DOMAIN`    | string  | `''`                          | Cookie domain (empty = current host)     | session.config.ts |
+| `SESSION_DRIVER`    | enum    | `'memory'`                    | Session driver (only `memory`)           | session.config.ts |
 
 ## Logging
 
@@ -188,39 +188,39 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 
 ### CSRF plugin
 
-| Variable             | Type    | Default                                     | Description                |
-| -------------------- | ------- | ------------------------------------------- | -------------------------- |
-| `CSRF_ENABLED`       | boolean | `true`                                      | Enable the protection      |
-| `CSRF_COOKIE_NAME`   | string  | `'XSRF-TOKEN'`                              | Token cookie               |
-| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                            | Header checked on writes   |
-| `CSRF_TOKEN_LENGTH`  | number  | `32`                                        | Token length (bytes)       |
-| `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                | Methods that need no token |
-| `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token |
-| `CSRF_SAME_SITE`     | enum    | `'strict'`                                  | Cookie SameSite            |
-| `CSRF_SECURE`        | boolean | `false` (dev) / `true` (prod)               | Cookie only over HTTPS     |
-| `CSRF_PATH`          | string  | `'/'`                                       | Cookie path                |
-| `CSRF_SIGNED`        | boolean | `false`                                     | Sign the token             |
-| `CSRF_SECRET`        | string  | `''`                                        | Signing secret             |
+| Variable             | Type    | Default                                                                    | Description                |
+| -------------------- | ------- | -------------------------------------------------------------------------- | -------------------------- |
+| `CSRF_ENABLED`       | boolean | `true`                                                                     | Enable the protection      |
+| `CSRF_COOKIE_NAME`   | string  | `'XSRF-TOKEN'`                                                             | Token cookie               |
+| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                                                           | Header checked on writes   |
+| `CSRF_TOKEN_LENGTH`  | number  | `32`                                                                       | Token length (bytes)       |
+| `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                                               | Methods that need no token |
+| `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token   |
+| `CSRF_SAME_SITE`     | enum    | `'strict'`                                                                 | Cookie SameSite            |
+| `CSRF_SECURE`        | boolean | `false` (dev) / `true` (prod)                                              | Cookie only over HTTPS     |
+| `CSRF_PATH`          | string  | `'/'`                                                                      | Cookie path                |
+| `CSRF_SIGNED`        | boolean | `false`                                                                    | Sign the token             |
+| `CSRF_SECRET`        | string  | `''`                                                                       | Signing secret             |
 
 ## Swagger
 
-| Variable                   | Type    | Default                                         | Description                   | Config File       |
-| -------------------------- | ------- | ----------------------------------------------- | ----------------------------- | ----------------- |
-| `SWAGGER_ENABLED`          | boolean | `true`                                          | Enable Swagger UI             | plugins.config.ts |
-| `SWAGGER_TITLE`            | string  | `'FluxStack API'`                               | API documentation title       | plugins.config.ts |
-| `SWAGGER_VERSION`          | string  | FluxStack version                               | API version                   | plugins.config.ts |
-| `SWAGGER_DESCRIPTION`      | string  | `''`                                            | API description               | plugins.config.ts |
-| `SWAGGER_PATH`             | string  | `'/swagger'`                                    | Swagger UI path               | plugins.config.ts |
-| `SWAGGER_EXCLUDE_PATHS`    | array   | `[]`                                            | Paths to exclude from docs    | plugins.config.ts |
-| `SWAGGER_SERVERS`          | string  | `''`                                            | `url\|name,url\|name`         | plugins.config.ts |
-| `SWAGGER_PERSIST_AUTH`     | boolean | `true`                                          | Persist authorization         | plugins.config.ts |
-| `SWAGGER_DISPLAY_DURATION` | boolean | `true`                                          | Display request duration      | plugins.config.ts |
-| `SWAGGER_ENABLE_FILTER`    | boolean | `true`                                          | Enable endpoint filter        | plugins.config.ts |
-| `SWAGGER_SHOW_EXTENSIONS`  | boolean | `true`                                          | Show extensions               | plugins.config.ts |
-| `SWAGGER_TRY_IT_OUT`       | boolean | `true`                                          | Enable "Try it out"           | plugins.config.ts |
-| `SWAGGER_AUTH_ENABLED`     | boolean | `false`                                         | Enable basic auth for Swagger | plugins.config.ts |
-| `SWAGGER_AUTH_USERNAME`    | string  | `'admin'`                                       | Swagger auth username         | plugins.config.ts |
-| `SWAGGER_AUTH_PASSWORD`    | string  | `''`                                            | Swagger auth password         | plugins.config.ts |
+| Variable                   | Type    | Default           | Description                   | Config File       |
+| -------------------------- | ------- | ----------------- | ----------------------------- | ----------------- |
+| `SWAGGER_ENABLED`          | boolean | `true`            | Enable Swagger UI             | plugins.config.ts |
+| `SWAGGER_TITLE`            | string  | `'FluxStack API'` | API documentation title       | plugins.config.ts |
+| `SWAGGER_VERSION`          | string  | FluxStack version | API version                   | plugins.config.ts |
+| `SWAGGER_DESCRIPTION`      | string  | `''`              | API description               | plugins.config.ts |
+| `SWAGGER_PATH`             | string  | `'/swagger'`      | Swagger UI path               | plugins.config.ts |
+| `SWAGGER_EXCLUDE_PATHS`    | array   | `[]`              | Paths to exclude from docs    | plugins.config.ts |
+| `SWAGGER_SERVERS`          | string  | `''`              | `url\|name,url\|name`         | plugins.config.ts |
+| `SWAGGER_PERSIST_AUTH`     | boolean | `true`            | Persist authorization         | plugins.config.ts |
+| `SWAGGER_DISPLAY_DURATION` | boolean | `true`            | Display request duration      | plugins.config.ts |
+| `SWAGGER_ENABLE_FILTER`    | boolean | `true`            | Enable endpoint filter        | plugins.config.ts |
+| `SWAGGER_SHOW_EXTENSIONS`  | boolean | `true`            | Show extensions               | plugins.config.ts |
+| `SWAGGER_TRY_IT_OUT`       | boolean | `true`            | Enable "Try it out"           | plugins.config.ts |
+| `SWAGGER_AUTH_ENABLED`     | boolean | `false`           | Enable basic auth for Swagger | plugins.config.ts |
+| `SWAGGER_AUTH_USERNAME`    | string  | `'admin'`         | Swagger auth username         | plugins.config.ts |
+| `SWAGGER_AUTH_PASSWORD`    | string  | `''`              | Swagger auth password         | plugins.config.ts |
 
 ## Static Files
 
@@ -238,22 +238,21 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | Variable              | Type    | Default                | Description                      | Config File       |
 | --------------------- | ------- | ---------------------- | -------------------------------- | ----------------- |
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
-| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger', '/ssr-demo', '/ssr']` | Paths to exclude from Vite proxy | plugins.config.ts |
+| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy | plugins.config.ts |
 
 ## Declared, Not Used by the Framework
 
 These fields exist in the config objects, so your code can read them, but nothing in `core/` or `app/` acts on them.
 Setting them does not turn anything on.
 
-| Group             | Variables                                                                                                                                                                    | Config object                                                  |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Runtime           | `ENABLE_SWAGGER` (the real switch is `SWAGGER_ENABLED`), `DEBUG_LIVE`, `RATE_LIMIT_*`, `REQUEST_TIMEOUT`, `MAX_UPLOAD_SIZE`, `MAINTENANCE_MODE`, `MAINTENANCE_MESSAGE` | `appRuntimeConfig` ([reloadable](./runtime-reload.md))         |
-| Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS`                                | `monitoringConfig` (its plugin is not registered in the app)   |
-| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                                                           | `databaseConfig`                                               |
-| Email             | `MAIL_*`                                                                                                                                                                     | `servicesConfig.email`                                         |
-| JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                                                               | `servicesConfig.jwt`                                           |
-| Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`               |
-| Plugins           | `FLUXSTACK_PLUGINS_ENABLED`, `FLUXSTACK_PLUGINS_DISABLED`, `PLUGINS_AUTO_DISCOVER`, `PLUGINS_DISCOVER_*`, `PLUGINS_DIR`, `LOGGER_PLUGIN_ENABLED`                             | `pluginsConfig`                                                |
+| Group             | Variables                                                                                                                                    | Config object                                                |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS` | `monitoringConfig` (its plugin is not registered in the app) |
+| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
+| Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
+| JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |
+| Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`             |
+| Plugins           | `FLUXSTACK_PLUGINS_ENABLED`, `FLUXSTACK_PLUGINS_DISABLED`, `LOGGER_PLUGIN_ENABLED`                                                           | `pluginsConfig`                                              |
 
 `JWT_SECRET` is only checked: production does not start with the default value.
 

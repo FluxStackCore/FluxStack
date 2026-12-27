@@ -18,18 +18,18 @@ Start full-stack development server with hot reload.
 
 ```bash
 bun run dev                    # Full-stack: everything at http://localhost:3000
-PORT=4000 bun run dev          # Custom port
+bun run dev --port 4000        # Custom port (or PORT=4000)
 bun run dev --frontend-only    # Vite only (port 5173)
 bun run dev --backend-only     # Elysia only (port 3000)
-VITE_PORT=8080 bun run dev     # Custom Vite port
+bun run dev --frontend-port 8080  # Custom Vite port (or VITE_PORT=8080)
 ```
 
-| Option            | Short | Type    | Default | Description              |
-| ----------------- | ----- | ------- | ------- | ------------------------ |
-| `--frontend-only` | `-f`  | boolean | false   | Run only Vite dev server |
-| `--backend-only`  | `-b`  | boolean | false   | Run only Elysia server   |
-
-Use the `PORT` and `VITE_PORT` variables for the ports: `--port` and `--frontend-port` are accepted but change nothing.
+| Option            | Short | Type    | Default     | Description              |
+| ----------------- | ----- | ------- | ----------- | ------------------------ |
+| `--frontend-only` | `-f`  | boolean | false       | Run only Vite dev server |
+| `--backend-only`  | `-b`  | boolean | false       | Run only Elysia server   |
+| `--port`          | `-p`  | number  | `PORT`      | Backend port             |
+| `--frontend-port` |       | number  | `VITE_PORT` | Vite port                |
 
 ## Build Commands
 
@@ -86,14 +86,13 @@ bun run cli g plugin my-plugin
 | `--force`    | `-f`  | boolean | Overwrite existing       |
 | `--dry-run`  |       | boolean | Preview without creating |
 
-Templates: `controller` (`crud`, `minimal`), `route` (`crud`, `minimal`, `auth`), `component` (`basic`, `functional`, `page`,
+Templates: `controller` (`crud`, `minimal`), `route` (`crud`, `minimal`), `component` (`basic`, `functional`, `page`,
 `form`, `full`), `service` (`crud`, `minimal`, `repository`), `plugin` (`basic`, `full`, `server`, `client`).
 
 - `controller crud` expects the service: generate both with the same name.
-- `route` creates `post.routes.ts` with the prefix `/api/posts`. When registering it inside `apiRoutes`, which already has the
-  prefix `/api`, change it to `/posts`.
-- `route --force` also **overwrites** `app/server/routes/index.ts`. Without `--force` an existing file is kept, and you
-  register the route yourself.
+- `route` creates only `post.routes.ts`, with in-memory data to replace. Register it with `.use(postRoutes)` in
+  `app/server/routes/index.ts` (it answers at `/api/posts`) and describe the group in `config/system/swagger.config.ts`.
+- `component AboutUs --template page` creates `app/client/src/pages/about-us.tsx`, which is already the page `/about-us`.
 
 ### generate:interactive (wizard)
 
@@ -216,11 +215,11 @@ bun run cli make:plugin my-custom-plugin
 # Alias: create:plugin
 ```
 
-| Option          | Short | Description                            |
-| --------------- | ----- | -------------------------------------- |
-| `--template`    | `-t`  | `basic`, `full`, `server` or `client`  |
-| `--description` | `-d`  | Plugin description                     |
-| `--force`       | `-f`  | Overwrite existing files               |
+| Option          | Short | Description                           |
+| --------------- | ----- | ------------------------------------- |
+| `--template`    | `-t`  | `basic`, `full`, `server` or `client` |
+| `--description` | `-d`  | Plugin description                    |
+| `--force`       | `-f`  | Overwrite existing files              |
 
 **Creates:**
 
@@ -242,12 +241,12 @@ bun run cli make:live Counter --type=counter
 # Aliases: make:component, create:live
 ```
 
-| Option        | Short | Description                                            |
-| ------------- | ----- | ------------------------------------------------------ |
-| `--type`      | `-t`  | `basic` (default), `counter`, `form` or `chat`          |
-| `--room`      | `-r`  | Default room                                           |
-| `--no-client` |       | Server only                                            |
-| `--force`     | `-f`  | Overwrite                                              |
+| Option        | Short | Description                                    |
+| ------------- | ----- | ---------------------------------------------- |
+| `--type`      | `-t`  | `basic` (default), `counter`, `form` or `chat` |
+| `--room`      | `-r`  | Default room                                   |
+| `--no-client` |       | Server only                                    |
+| `--force`     | `-f`  | Overwrite                                      |
 
 ## Help Command
 
@@ -308,12 +307,12 @@ bun run create           # Create new FluxStack project
 
 ## Environment Variables for CLI
 
-| Variable         | Effect                                       |
-| ---------------- | -------------------------------------------- |
-| `LOG_LEVEL`      | Set log verbosity (debug, info, warn, error) |
-| `NODE_ENV`       | development/production mode                  |
-| `PORT`           | Port of `dev` and `start`                    |
-| `VITE_PORT`      | Vite port in development                     |
+| Variable    | Effect                                       |
+| ----------- | -------------------------------------------- |
+| `LOG_LEVEL` | Set log verbosity (debug, info, warn, error) |
+| `NODE_ENV`  | development/production mode                  |
+| `PORT`      | Port of `dev` and `start`                    |
+| `VITE_PORT` | Vite port in development                     |
 
 ## Related
 

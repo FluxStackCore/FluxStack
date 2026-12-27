@@ -7,10 +7,16 @@
 # Execute o login antes para obter o token
 # =============================================
 
+### ===== Token CSRF (envie antes dos POST, PUT e DELETE) =====
+# @name csrf
+
+GET {{base}}/__csrf
+
 ### ===== Login (obter token) =====
 # @name login
 
 POST {{base}}/auth/login
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 
 {
@@ -21,6 +27,7 @@ Content-Type: application/json
 ### ===== Enviar mensagem para sala =====
 
 POST {{base}}/rooms/geral/messages
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
@@ -32,6 +39,7 @@ Authorization: Bearer {{login.response.body.token}}
 ### ===== Enviar mensagem para outra sala =====
 
 POST {{base}}/rooms/tech/messages
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
@@ -43,6 +51,7 @@ Authorization: Bearer {{login.response.body.token}}
 ### ===== Emitir evento customizado =====
 
 POST {{base}}/rooms/geral/emit
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 
@@ -57,6 +66,7 @@ Authorization: Bearer {{login.response.body.token}}
 ### ===== Emitir evento de typing =====
 
 POST {{base}}/rooms/geral/emit
+X-CSRF-Token: {{csrf.response.body.token}}
 Content-Type: application/json
 Authorization: Bearer {{login.response.body.token}}
 

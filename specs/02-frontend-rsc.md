@@ -14,11 +14,11 @@ O `vite.config.ts` liga o RSC sempre que `RSC_ENABLED !== 'false'`, e `app/serve
 
 `@vitejs/plugin-rsc` adiciona 3 ambientes ao Vite, com 3 entries:
 
-| Entry       | Papel                                            | Arquivo                             |
-| ----------- | ------------------------------------------------ | ----------------------------------- |
-| **rsc**     | gera o RSC payload + SSR HTML; roda as actions   | `framework/entry.rsc.tsx`           |
-| **ssr**     | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx`           |
-| **browser** | hidrata, navega, mantém a conexão Live           | `framework/entry.browser.tsx`       |
+| Entry       | Papel                                            | Arquivo                       |
+| ----------- | ------------------------------------------------ | ----------------------------- |
+| **rsc**     | gera o RSC payload + SSR HTML; roda as actions   | `framework/entry.rsc.tsx`     |
+| **ssr**     | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx`     |
+| **browser** | hidrata, navega, mantém a conexão Live           | `framework/entry.browser.tsx` |
 
 O payload RSC viaja **dentro do HTML** (`framework/payload.ts`): o navegador hidrata com o que
 foi renderizado, sem um segundo pedido `.rsc`. Os scripts do payload só entram entre etapas do

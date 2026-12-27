@@ -14,6 +14,9 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 - `context.body` só é preenchido para plugins com `requestBody: true`; use `await context.readBody()`.
 - ESLint deu lugar ao Biome: `bun run lint` e `bun run format`.
 - Vite 8, Vitest 5 e TypeScript 6.
+- `bun run build` apaga a saída anterior antes de começar (`BUILD_CLEAN=false` mantém).
+- `context.handled = true` no `onError` de um plugin não troca mais o erro por `OK` com status 200: a resposta continua sendo a do erro.
+- Saíram opções que não tinham efeito: `appRuntimeConfig`, `AUTH_DEFAULT_PROVIDER`, `PLUGINS_AUTO_DISCOVER`, `PLUGINS_DISCOVER_*`, `PLUGINS_DIR`, `BACKEND_PORT`, `flux build --production` e `flux generate --path`.
 
 ### Páginas
 
@@ -28,6 +31,7 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 
 - `/swagger` documenta todas as rotas: descrição, parâmetros, cada resposta, CSRF e autenticação. O botão de teste já envia o token CSRF. Textos em `config/system/swagger.config.ts`.
 - `PUT /api/users/:id` e `GET /api/auth/session`.
+- Com `AUTH_DEFAULT_GUARD=token`, o registro devolve o `token`, como o login.
 - Pedido com `Authorization: Bearer` e sem cookie dispensa o token CSRF (webhooks, apps).
 
 ### Live Components
@@ -54,6 +58,10 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 - Links de arquivos enviados (`/api/uploads/*`) davam 404.
 - Log de requisições inclui páginas, recusas e erros.
 - `flux plugin:add`, `plugin:remove`, `plugin:list` e `plugin:deps` recebiam nome e opções errados; comando que falha agora sai com código diferente de 0.
+- `flux dev --port` e `--frontend-port` passam a valer.
+- `flux generate route` cria um arquivo que compila e responde, sem sobrescrever `routes/index.ts`; o template `auth`, que não compilava, saiu. O template `page` cria a página em `app/client/src/pages/`.
+- `flux plugin:add` e `plugin:list` não prometem mais carregar o plugin sozinhos: indicam o `.use()`.
+- `getErrorMessage()` do Eden lê o campo `error` das respostas da API.
 - Em desenvolvimento, várias páginas abertas juntas logo após iniciar podiam responder 500.
 - Vazamento de memória por requisição respondida por plugin; `x-request-timing-key` não vai mais nas respostas.
 

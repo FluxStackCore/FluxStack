@@ -150,17 +150,13 @@ export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
     },
   )
 
-  .post(
-    '/',
-    async ({ body, status }) => status(201, await ItemsController.create(body)),
-    {
-      detail: { summary: 'Create Item', description: 'Creates an item.' },
-      body: CreateItemSchema,
-      response: {
-        201: t.Object({ success: t.Literal(true), item: ItemSchema }),
-      },
+  .post('/', async ({ body, status }) => status(201, await ItemsController.create(body)), {
+    detail: { summary: 'Create Item', description: 'Creates an item.' },
+    body: CreateItemSchema,
+    response: {
+      201: t.Object({ success: t.Literal(true), item: ItemSchema }),
     },
-  )
+  })
 ```
 
 O texto do grupo (`Items`) no Swagger vai em `config/system/swagger.config.ts`.

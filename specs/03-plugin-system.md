@@ -41,16 +41,15 @@ falhava em silêncio. **Todo plugin é importado e passado a `.use()`.**
 
 ### 1.3 Plugins built-in — `core/plugins/built-in/`
 
-| Plugin            | Papel                                                | Notas                                                    |
-| ----------------- | ---------------------------------------------------- | -------------------------------------------------------- |
-| `rsc`             | páginas, cache, Server Actions                       | priority 860 (antes do vite)                             |
-| `vite`            | dev (proxy) + prod (arquivos do modo SPA)            | priority 800                                             |
-| `swagger`         | documentação em `/swagger` (`config/system/swagger.config.ts`) | priority 500                                   |
-| `live-components` | comando `make:live` da CLI                           | o plugin do servidor está em `core/server/live` (ver 1.5) |
-| `monitoring`      | métricas de sistema                                  | **não registrado** na app e não conta requisições        |
+| Plugin            | Papel                                                          | Notas                                                     |
+| ----------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
+| `rsc`             | páginas, cache, Server Actions                                 | priority 860 (antes do vite)                              |
+| `vite`            | dev (proxy) + prod (arquivos do modo SPA)                      | priority 800                                              |
+| `swagger`         | documentação em `/swagger` (`config/system/swagger.config.ts`) | priority 500                                              |
+| `live-components` | comando `make:live` da CLI                                     | o plugin do servidor está em `core/server/live` (ver 1.5) |
+| `monitoring`      | métricas de sistema                                            | **não registrado** na app e não conta requisições         |
 
 `staticFilesPlugin` (`core/server/plugins/`) serve `public/` em `/api/static/*` e `uploads/` em `/api/uploads/*`.
-A pasta `built-in/ssr` só tem o carregador de assets usado pelo Bun, não um plugin.
 
 ### 1.4 Hooks de lifecycle (`core/framework/server.ts`)
 
@@ -58,7 +57,7 @@ A pasta `built-in/ssr` só tem o carregador de assets usado pelo Bun, não um pl
 `onAfterServerStart`, todos **antes** de abrir a porta.
 **Request:** `onRequest` → `onRequestValidation` → `onBeforeRoute` → [handler] →
 `onResponseTransform` → `onResponse`.
-**Erro:** `onError` (`handled = true` encerra o tratamento).
+**Erro:** `onError` (`handled = true` impede os plugins seguintes de rodar; a resposta segue sendo a do erro).
 **Shutdown:** `onBeforeServerStop` → `onServerStop`.
 
 - Erro em hook de início aborta o boot, com o nome do plugin no log (em `onConfigLoad` só é registrado). Erro em hook de requisição, inclusive no
@@ -86,8 +85,6 @@ de `@core/config/define`. Composição em `config/system/fluxstack.config.ts`
 preservados.
 
 Em `config/system/plugins.config.ts`, `allowedPlugins` (`PLUGINS_ALLOWED`) e a conferência da whitelist valem.
-`autoDiscover`, `discoverProjectPlugins`, `discoverNpmPlugins` e `pluginsDir` são restos da descoberta automática, sem
-efeito.
 
 ### 1.7 CLI — `core/cli/`
 
@@ -99,13 +96,10 @@ sozinhos na CLI, mas isso não os registra no servidor.
 
 ## 2. Pontos em aberto
 
-| Prio | Item                                                                                                                   |
-| ---- | ---------------------------------------------------------------------------------------------------------------------- |
-| 🟠   | `plugin:add` ainda grava `PLUGINS_DISCOVER_NPM=true` e diz que o plugin será carregado sozinho: falta o `.use()`        |
-| 🟡   | Hooks de build nunca rodam: o comando `build` usa um registro de plugins vazio                                         |
-| 🟡   | `core/build/flux-plugins-generator.ts` gera um `auto-registry.ts` que ninguém importa                                  |
-| 🟡   | A whitelist olha o `name` do plugin, não o pacote: um pacote npm pode escolher um nome que não é conferido             |
-| ⚪   | Opções sem efeito em `plugins.config.ts` (1.6)                                                                         |
+| Prio | Item                                                                                                           |
+| ---- | -------------------------------------------------------------------------------------------------------------- |
+| ⚪   | `bun run build` não roda hooks de build: importar `app/server/index.ts` para ler os plugins subiria o servidor |
+| 🟡   | A whitelist olha o `name` do plugin, não o pacote: um pacote npm pode escolher um nome que não é conferido     |
 
 ---
 
@@ -140,6 +134,6 @@ framework.use(meuPlugin)
 
 `core/framework/server.ts` · `core/plugins/{index,types}.ts` ·
 `core/plugins/built-in/{rsc,vite,swagger,monitoring,live-components}/` · `core/server/plugins/static-files-plugin.ts` ·
-`core/server/live/websocket-plugin.ts` · `core/build/{bundler,vite-plugins,flux-plugins-generator,optimizer}.ts` ·
+`core/server/live/websocket-plugin.ts` · `core/build/{bundler,vite-plugins,clean,optimizer}.ts` ·
 `core/cli/{index,command-registry,plugin-discovery}.ts` · `core/cli/commands/plugin-*.ts` ·
 `config/system/{plugins,fluxstack}.config.ts`.

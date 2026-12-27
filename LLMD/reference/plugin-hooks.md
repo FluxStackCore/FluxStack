@@ -58,15 +58,15 @@ onBeforeBuild → onBuild → onBuildAsset (per asset) → onBuildComplete
 
 ## Lifecycle Hooks
 
-| Hook                  | Context             | When Called                      | Use Case                                   |
-| --------------------- | ------------------- | -------------------------------- | ------------------------------------------ |
-| `setup`               | `PluginContext`     | During `listen()`, before the port opens | Initialize plugin, register Elysia plugins |
-| `onConfigLoad`        | `ConfigLoadContext` | Start of `listen()`, before `setup` | Validate configuration                  |
-| `onBeforeServerStart` | `PluginContext`     | Before server.listen()           | Pre-flight checks, connections             |
-| `onServerStart`       | `PluginContext`     | Routes mounted, port not open yet | Start background tasks                    |
-| `onAfterServerStart`  | `PluginContext`     | After every `onServerStart`, port not open yet | Last startup tasks           |
-| `onBeforeServerStop`  | `PluginContext`     | Before shutdown (reverse order)  | Start graceful shutdown                    |
-| `onServerStop`        | `PluginContext`     | Server stopped                   | Cleanup connections, resources             |
+| Hook                  | Context             | When Called                                    | Use Case                                   |
+| --------------------- | ------------------- | ---------------------------------------------- | ------------------------------------------ |
+| `setup`               | `PluginContext`     | During `listen()`, before the port opens       | Initialize plugin, register Elysia plugins |
+| `onConfigLoad`        | `ConfigLoadContext` | Start of `listen()`, before `setup`            | Validate configuration                     |
+| `onBeforeServerStart` | `PluginContext`     | Before server.listen()                         | Pre-flight checks, connections             |
+| `onServerStart`       | `PluginContext`     | Routes mounted, port not open yet              | Start background tasks                     |
+| `onAfterServerStart`  | `PluginContext`     | After every `onServerStart`, port not open yet | Last startup tasks                         |
+| `onBeforeServerStop`  | `PluginContext`     | Before shutdown (reverse order)                | Start graceful shutdown                    |
+| `onServerStop`        | `PluginContext`     | Server stopped                                 | Cleanup connections, resources             |
 
 ### Context Types
 
@@ -112,16 +112,16 @@ const myPlugin: FluxStack.Plugin = {
 
 ## Request Pipeline Hooks
 
-| Hook                  | Context             | When Called        | Use Case                            |
-| --------------------- | ------------------- | ------------------ | ----------------------------------- |
-| `onRequest`           | `RequestContext`    | Request received   | Logging, rate limiting, auth check  |
+| Hook                  | Context             | When Called        | Use Case                                                    |
+| --------------------- | ------------------- | ------------------ | ----------------------------------------------------------- |
+| `onRequest`           | `RequestContext`    | Request received   | Logging, rate limiting, auth check                          |
 | `onRequestValidation` | `ValidationContext` | After `onRequest`  | Refuse with 400: set `isValid = false` and push to `errors` |
-| `onBeforeRoute`       | `RequestContext`    | Before routing     | Answer early: set `handled` and `response` |
-| `onAfterRoute`        | `RouteContext`      | After handler      | Logging, metrics                    |
-| `onBeforeResponse`    | `ResponseContext`   | Before sending     | Modify response, add headers        |
-| `onResponseTransform` | `TransformContext`  | Transform response | Replace it: set `transformed` and `response` |
-| `onResponse`          | `ResponseContext`   | Response ready     | Access logs, analytics              |
-| `onError`             | `ErrorContext`      | On any error       | Error logging, custom responses     |
+| `onBeforeRoute`       | `RequestContext`    | Before routing     | Answer early: set `handled` and `response`                  |
+| `onAfterRoute`        | `RouteContext`      | After handler      | Logging, metrics                                            |
+| `onBeforeResponse`    | `ResponseContext`   | Before sending     | Modify response, add headers                                |
+| `onResponseTransform` | `TransformContext`  | Transform response | Replace it: set `transformed` and `response`                |
+| `onResponse`          | `ResponseContext`   | Response ready     | Access logs, analytics                                      |
+| `onError`             | `ErrorContext`      | On any error       | Error logging, custom responses                             |
 
 ### Context Types
 
@@ -249,11 +249,11 @@ const optimizerPlugin: FluxStack.Plugin = {
 
 ## Plugin System Hooks
 
-| Hook                 | Context                          | When Called       | Use Case       |
-| -------------------- | -------------------------------- | ----------------- | -------------- |
-| `onPluginRegister`   | `PluginEventContext`             | `PluginRegistry.register()`; not called by `.use()` | Log, notify |
-| `onPluginUnregister` | `PluginEventContext`             | `PluginRegistry.unregister()` | Cleanup |
-| `onPluginError`      | `PluginEventContext & { error }` | A request hook of another plugin failed | Error handling |
+| Hook                 | Context                          | When Called                                         | Use Case       |
+| -------------------- | -------------------------------- | --------------------------------------------------- | -------------- |
+| `onPluginRegister`   | `PluginEventContext`             | `PluginRegistry.register()`; not called by `.use()` | Log, notify    |
+| `onPluginUnregister` | `PluginEventContext`             | `PluginRegistry.unregister()`                       | Cleanup        |
+| `onPluginError`      | `PluginEventContext & { error }` | A request hook of another plugin failed             | Error handling |
 
 ### Context Types
 

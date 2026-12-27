@@ -670,17 +670,17 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
 
 Default routes included in the demo app (file-based, from `app/client/src/pages/`):
 
-| Route             | Page                       |
-| ----------------- | -------------------------- |
-| `/`               | Home                       |
-| `/counter`        | Live Counter               |
-| `/form`           | Live Form                  |
-| `/shared-counter` | Shared Counter (Live Room) |
-| `/room-chat`      | Room Chat                  |
-| `/ping-pong`      | Ping Pong                  |
-| `/auth`           | Auth Demo                  |
+| Route             | Page                                            |
+| ----------------- | ----------------------------------------------- |
+| `/`               | Home                                            |
+| `/counter`        | Live Counter                                    |
+| `/form`           | Live Form                                       |
+| `/shared-counter` | Shared Counter (Live Room)                      |
+| `/room-chat`      | Room Chat                                       |
+| `/ping-pong`      | Ping Pong                                       |
+| `/auth`           | Auth Demo                                       |
 | `/blog`           | Blog (page cache, comments with Server Actions) |
-| `/entrar`         | Login and sign-up with Server Actions |
+| `/entrar`         | Login and sign-up with Server Actions           |
 
 ---
 
@@ -699,7 +699,7 @@ cp .env.example .env
 | ----------------------------------- | ------------------------------- | ------------------------------------------------------ |
 | `PORT`                              | `3000`                          | Backend server port                                    |
 | `HOST`                              | `localhost`                     | Server host                                            |
-| `FRONTEND_PORT`                     | `5173`                          | Vite dev server port                                   |
+| `VITE_PORT`                         | `5173`                          | Vite dev server port                                   |
 | `NODE_ENV`                          | `development`                   | Environment                                            |
 | `LOG_LEVEL`                         | `info`                          | Logging level                                          |
 | `CORS_ORIGINS`                      | `localhost:3000,localhost:5173` | Allowed CORS origins                                   |

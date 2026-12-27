@@ -12,13 +12,13 @@ Severidades: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
 
 ## Índice
 
-| Spec                                           | Cobre                                                                                   |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------- |
-| [00-overview.md](00-overview.md)               | Stack, versões, modos, bootstrap, estrutura `app/`+`core/`                              |
-| [01-backend.md](01-backend.md)                 | Rotas REST, auth (guards/providers), cache, Live Components da app, typed rooms         |
-| [02-frontend-rsc.md](02-frontend-rsc.md)       | RSC, rotas por arquivo, navegação, cache de página, Server Actions, páginas do build    |
-| [03-plugin-system.md](03-plugin-system.md)     | Plugins: registro, hooks, whitelist, built-ins, CLI                                     |
-| [04-stale-knowledge.md](04-stale-knowledge.md) | Textos fora destas pastas que ainda contradizem o código                                |
+| Spec                                           | Cobre                                                                                |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
+| [00-overview.md](00-overview.md)               | Stack, versões, modos, bootstrap, estrutura `app/`+`core/`                           |
+| [01-backend.md](01-backend.md)                 | Rotas REST, auth (guards/providers), cache, Live Components da app, typed rooms      |
+| [02-frontend-rsc.md](02-frontend-rsc.md)       | RSC, rotas por arquivo, navegação, cache de página, Server Actions, páginas do build |
+| [03-plugin-system.md](03-plugin-system.md)     | Plugins: registro, hooks, whitelist, built-ins, CLI                                  |
+| [04-stale-knowledge.md](04-stale-knowledge.md) | Textos fora destas pastas que ainda contradizem o código                             |
 
 > O monorepo `fluxstack-live` (Live Components) tem suas próprias specs em
 > `../../fluxstack-live/specs/`. Esta pasta cobre a **app** e o **framework interno** (`core/`).

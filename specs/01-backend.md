@@ -10,18 +10,18 @@
 
 ### 1.1 Rotas REST — `app/server/routes/`
 
-| Método              | Rota                                        | Notas                                                              |
-| ------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
-| GET                 | `/api` · `/api/health`                      | início e saúde                                                     |
-| GET · POST          | `/api/users`                                | listar; criar (201; 409 e-mail em uso)                             |
-| GET · PUT · DELETE  | `/api/users/:id`                            | buscar, alterar, remover (400 id inválido, 404)                    |
-| POST                | `/api/auth/register`                        | registrar + login (201; 422 e-mail em uso)                         |
-| POST                | `/api/auth/login`                           | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)        |
-| POST                | `/api/auth/logout`                          | requer login                                                       |
-| GET                 | `/api/auth/me` · `/api/auth/session`        | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
-| POST                | `/api/rooms/:roomId/messages` · `.../emit`  | falar com salas de fora (webhook, bot)                             |
-| GET                 | `/api/rooms/stats` · `/api/live/stats`      | salas e componentes ativos                                         |
-| GET                 | `/api/__csrf` · `/api/__plugins/client-hooks` | token CSRF; código dos plugins para o navegador                  |
+| Método             | Rota                                          | Notas                                                             |
+| ------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
+| GET                | `/api` · `/api/health`                        | início e saúde                                                    |
+| GET · POST         | `/api/users`                                  | listar; criar (201; 409 e-mail em uso)                            |
+| GET · PUT · DELETE | `/api/users/:id`                              | buscar, alterar, remover (400 id inválido, 404)                   |
+| POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso)                        |
+| POST               | `/api/auth/login`                             | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)       |
+| POST               | `/api/auth/logout`                            | requer login                                                      |
+| GET                | `/api/auth/me` · `/api/auth/session`          | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
+| POST               | `/api/rooms/:roomId/messages` · `.../emit`    | falar com salas de fora (webhook, bot)                            |
+| GET                | `/api/rooms/stats` · `/api/live/stats`        | salas e componentes ativos                                        |
+| GET                | `/api/__csrf` · `/api/__plugins/client-hooks` | token CSRF; código dos plugins para o navegador                   |
 
 - `/api/rooms/*` e `/api/live/stats` são abertas em desenvolvimento. Em produção exigem
   `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403.
@@ -100,11 +100,9 @@ data.user
 
 ## 2. Pontos em aberto
 
-| Prio | Item                                                                                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------- |
-| 🟡   | `register` com o guard `token` cria o token e não o devolve (`auth.routes.ts`): é preciso fazer login depois  |
-| 🟡   | `AUTH_DEFAULT_PROVIDER` não tem efeito: os guards de `initAuth()` fixam o provider `memory`                   |
-| ⚪   | O cache de guards do `AuthManager` descarta o primeiro inserido, não o menos usado                            |
+| Prio | Item                                                                               |
+| ---- | ---------------------------------------------------------------------------------- |
+| ⚪   | O cache de guards do `AuthManager` descarta o primeiro inserido, não o menos usado |
 
 Escolhas conhecidas: cookie de sessão com `sameSite=lax` (mude com `SESSION_SAME_SITE`; o token CSRF cobre os
 pedidos que gravam) e sessões em memória, perdidas ao reiniciar e não compartilhadas entre instâncias.

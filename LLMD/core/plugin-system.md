@@ -109,7 +109,11 @@ import { staticFilesPlugin } from '@core/server'
 // External / NPM plugins — import + .use() explicitly
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
 
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin).use(staticFilesPlugin)
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(liveComponentsPlugin)
+  .use(csrfProtectionPlugin)
+  .use(staticFilesPlugin)
 
 // Conditional registration
 if (appConfig.mode !== 'backend-only') {
@@ -157,7 +161,6 @@ graph TD
 - Must be in `PLUGINS_ALLOWED` when the plugin `name` starts with `@scope/` (except `@fluxstack/live*`) or `fluxstack-plugin-`
 
 ### Why No Auto-Discovery
-
 
 1. **Production bundles break**: `dist/node_modules/` does not exist after
    bundling, so runtime scanning finds nothing in production.
@@ -355,7 +358,7 @@ Every hook receives appropriate context:
   ...RequestContext,
   error: Error,
   duration: number,
-  handled: boolean               // Set to true to handle error
+  handled: boolean               // true: later plugins are not called; the error response stays
 }
 ```
 

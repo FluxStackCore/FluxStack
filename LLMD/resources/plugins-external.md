@@ -198,7 +198,8 @@ onError: async (errorContext) => {
 }
 ```
 
-Leave `errorContext.handled` alone in a logging hook: setting it to `true` replaces the error response with `OK` and status 200.
+Leave `errorContext.handled` alone in a logging hook: setting it to `true` keeps the
+remaining plugins from seeing the error.
 
 ## Plugin Configuration
 

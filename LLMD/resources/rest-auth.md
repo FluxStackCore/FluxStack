@@ -13,13 +13,13 @@
 
 ## Endpoints
 
-| Método | Rota                 | Auth     | Descrição                       |
-| ------ | -------------------- | -------- | ------------------------------- |
-| `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login        |
-| `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password |
+| Método | Rota                 | Auth     | Descrição                                                                                |
+| ------ | -------------------- | -------- | ---------------------------------------------------------------------------------------- |
+| `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login                                                                 |
+| `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password                                                          |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
-| `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado     |
-| `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token   |
+| `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado                                                              |
+| `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token                                                            |
 
 Erros: `{ "success": false, "error": "InvalidCredentials", "message": "..." }`. Dados fora do schema respondem 422
 no formato de validação do Elysia.
@@ -134,7 +134,7 @@ Content-Type: application/json
 
 # 201 Created
 # Session guard: set-cookie header
-# Token guard: o token não vem aqui; faça login para recebê-lo
+# Token guard: o token vem em `token`, como no login
 # 422    → email em uso ou dados inválidos
 ```
 
@@ -277,7 +277,6 @@ servidor de desenvolvimento com `CSRF_ENABLED=false`.
 | Variável                        | Tipo    | Default             | Descrição                          |
 | ------------------------------- | ------- | ------------------- | ---------------------------------- |
 | `AUTH_DEFAULT_GUARD`            | enum    | `session`           | Guard padrão: `session` ou `token` |
-| `AUTH_DEFAULT_PROVIDER`         | enum    | `memory`            | Só `memory` vem pronto             |
 | `AUTH_HASH_ALGORITHM`           | enum    | `bcrypt`            | Hash: `bcrypt` ou `argon2id`       |
 | `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |

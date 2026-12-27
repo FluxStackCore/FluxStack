@@ -107,9 +107,9 @@ const port = process.env.PORT || 3000
 const debug = process.env.DEBUG === 'true'
 
 // ✅ CORRECT - Use config system
-import { serverConfig, appRuntimeConfig } from '@config'
+import { serverConfig, loggerConfig } from '@config'
 const port = serverConfig.server.port // number, validated
-const debug = appRuntimeConfig.values.enableDebugMode // boolean, validated
+const debug = loggerConfig.level === 'debug' // validated
 ```
 
 ### Never Hardcode Configuration

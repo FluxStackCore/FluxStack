@@ -4,17 +4,17 @@
 
 ## Stack
 
-| Camada      | Tecnologia                                 | Nota                                           |
-| ----------- | ------------------------------------------ | ---------------------------------------------- |
-| Runtime     | **Bun**                                    | —                                              |
-| Backend     | **Elysia 1.4**                             | HTTP + WebSocket                               |
-| Frontend    | **React 19** + **Vite 8** + **Tailwind 4** | RSC por padrão; SPA com `RSC_ENABLED=false`    |
-| SSR         | **RSC** (`@vitejs/plugin-rsc`)             | 3 ambientes rsc/ssr/client                     |
-| Type-safety | **Eden Treaty**                            | server → client                                |
-| Realtime    | `@fluxstack/live` **0.11.0**               | via `liveComponentsPlugin` + `ElysiaTransport` |
-| Auth (REST) | Guards + Providers (Laravel-inspired)      | SessionGuard + TokenGuard                      |
-| Plugins     | `@fluxstack/plugin-kit` **0.5.0**          | registro manual `.use()`                       |
-| Qualidade   | **Biome** 2, **TypeScript 6.0**, **Vitest 5**, Playwright | `bun run lint` / `format`       |
+| Camada      | Tecnologia                                                | Nota                                           |
+| ----------- | --------------------------------------------------------- | ---------------------------------------------- |
+| Runtime     | **Bun**                                                   | —                                              |
+| Backend     | **Elysia 1.4**                                            | HTTP + WebSocket                               |
+| Frontend    | **React 19** + **Vite 8** + **Tailwind 4**                | RSC por padrão; SPA com `RSC_ENABLED=false`    |
+| SSR         | **RSC** (`@vitejs/plugin-rsc`)                            | 3 ambientes rsc/ssr/client                     |
+| Type-safety | **Eden Treaty**                                           | server → client                                |
+| Realtime    | `@fluxstack/live` **0.11.0**                              | via `liveComponentsPlugin` + `ElysiaTransport` |
+| Auth (REST) | Guards + Providers (Laravel-inspired)                     | SessionGuard + TokenGuard                      |
+| Plugins     | `@fluxstack/plugin-kit` **0.5.0**                         | registro manual `.use()`                       |
+| Qualidade   | **Biome** 2, **TypeScript 6.0**, **Vitest 5**, Playwright | `bun run lint` / `format`                      |
 
 ## Modos de execução — `app/server/index.ts`
 
