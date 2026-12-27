@@ -204,6 +204,34 @@ describe('FluxStackFramework — caminho da requisição', () => {
     expect(await r.json()).toEqual({ n: 1 })
   })
 
+  it('envio dos Live Components por HTTP não depende do token CSRF; sem sessão ou em outra rota, sim', async () => {
+    const fw = make()
+    fw.use(
+      plugin('csrf-protection', {
+        onRequestValidation: (ctx) => {
+          const v = ctx as typeof ctx & {
+            isValid: boolean
+            errors: Array<Record<'field' | 'message' | 'code', string>>
+          }
+          v.isValid = false
+          v.errors.push({ field: 'csrf', message: 'faltou', code: 'CSRF_TOKEN_MISSING' })
+        },
+      }),
+    )
+    const live = ['/api/live/sse/send', '/api/live/http/send', '/api/live/http/close']
+    for (const path of [...live, '/api/live/rooms', '/api/users']) fw.getApp().post(path, () => 'ok')
+    const post = async (path: string, headers: Record<string, string> = {}) =>
+      (await fw.getApp().handle(new Request(`http://localhost${path}`, { method: 'POST', headers }))).status
+
+    const session = { 'x-live-session': 'token' }
+    for (const path of live) {
+      expect([path, await post(path, session)]).toEqual([path, 200])
+      expect([path, await post(path)]).toEqual([path, 400])
+    }
+    expect(await post('/api/live/rooms', session)).toBe(400)
+    expect(await post('/api/users', session)).toBe(400)
+  })
+
   it('originVerified dispensa só o erro de CSRF; as outras validações continuam', async () => {
     const status = async (field: string, verified: boolean) => {
       const fw = make()

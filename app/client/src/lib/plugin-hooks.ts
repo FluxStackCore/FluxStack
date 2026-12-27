@@ -129,6 +129,8 @@ export async function executeHook(hookName: string, context?: Record<string, unk
     console.warn(`[plugin-hooks] Refusing to execute unknown hook "${hookName}"`)
     return
   }
+  // São do navegador; no servidor (SSR e páginas do build) nem há de onde buscá-los.
+  if (typeof window === 'undefined') return
 
   const hooks = await loadPluginHooks()
   const codes = hooks[hookName] || []

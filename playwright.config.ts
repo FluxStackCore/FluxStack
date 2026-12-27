@@ -1,11 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Os POSTs de SSE/HTTP (/api/live/{sse,http}/send, /close) são autenticados pelo
-// token secreto em header, não por CSRF. Sem esta exclusão o plugin CSRF (cópia
-// npm) devolve 403 e o Live não funciona fora do WebSocket. Ver .env.example.
-const CSRF_EXCLUDE_PATHS =
-  '/api/health,/api/auth/info,/swagger,/api/live/sse/send,/api/live/http/send,/api/live/http/close'
-
 /**
  * Servidores de E2E. Cada um é o app completo (Elysia + Vite RSC) com um
  * ambiente diferente. Portas próprias (backend + Vite + HMR) para rodarem lado a
@@ -53,7 +47,8 @@ function webServer(name: ServerName) {
       VITE_LIVE_TRANSPORT: 'sse',
       LIVE_SSE_ENABLED: 'true',
       LIVE_HTTP_ENABLED: 'true',
-      CSRF_EXCLUDE_PATHS,
+      // Como num .env antigo: o Live por SSE/HTTP não pode depender desta lista.
+      CSRF_EXCLUDE_PATHS: '/api/health,/api/auth/info,/swagger',
       // Logs de debug do Live (DEBUG_LIVE=true no .env) poluem e pesam no teste.
       DEBUG_LIVE: 'false',
       ...s.env,

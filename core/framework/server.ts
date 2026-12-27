@@ -59,6 +59,14 @@ async function readJsonBody(request: Request): Promise<unknown> {
   }
 }
 
+/**
+ * Envio dos Live Components por SSE ou HTTP. Nenhum outro site consegue forjar um: o
+ * header leva o token secreto da conexão, conferido pela própria rota (401/404 sem ele).
+ */
+function isLiveSend(path: string, request: Request): boolean {
+  return /^\/api\/live\/(sse\/send|http\/(send|close))$/.test(path) && request.headers.has('x-live-session')
+}
+
 export class FluxStackFramework {
   private app: Elysia
   private context: FluxStackContext
@@ -466,11 +474,13 @@ export class FluxStackFramework {
           isValid: true,
         })
         await this.runHooks(validationHooks, 'onRequestValidation', validationContext)
-        // Formulário de Server Action sem JavaScript: não tem como mandar o token, e o
-        // rscPlugin já conferiu a origem. As outras validações continuam valendo.
-        const errors = requestContext.originVerified
-          ? validationContext.errors.filter(({ field }) => field !== 'csrf')
-          : validationContext.errors
+        // Dispensam o token CSRF (as outras validações continuam valendo):
+        // - formulário de Server Action sem JavaScript, cuja origem o rscPlugin já conferiu;
+        // - envio dos Live Components por SSE/HTTP, que traz o token secreto da conexão num header.
+        const errors =
+          requestContext.originVerified || isLiveSend(requestContext.path, request)
+            ? validationContext.errors.filter(({ field }) => field !== 'csrf')
+            : validationContext.errors
         if (!validationContext.isValid && errors.length > 0) {
           return new Response(JSON.stringify({ success: false, errors }), {
             status: 400,
