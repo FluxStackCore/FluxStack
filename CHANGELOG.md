@@ -2,6 +2,11 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+- O registro de requisições e os hooks de resposta recebem o status certo de `status(422, …)` e de `set.status` por nome; antes vinha 200.
+- Projeto criado vem com `vitest.config.ts` e um teste de exemplo; antes `bunx vitest run` não encontrava teste nenhum.
+
 ## [1.23.0]
 
 Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, auditoria de segurança e transportes novos do Live.

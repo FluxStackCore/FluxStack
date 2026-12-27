@@ -30,7 +30,7 @@ export function SharedCounterDemo() {
     initialState: { ...LiveSharedCounter.defaultState, username },
   })
 
-  // Client-side room events â€” floating animation
+  // Client-side room events — floating animation
   const [floats, setFloats] = useState<FloatingEvent[]>([])
   const floatIdRef = useRef(0)
 

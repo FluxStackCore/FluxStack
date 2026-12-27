@@ -1,4 +1,4 @@
-import { Elysia, type AnyElysia } from 'elysia'
+import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'elysia'
 import type { FluxStackConfig, FluxStackContext } from '@core/types'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
@@ -68,6 +68,13 @@ async function readJsonBody(request: Request): Promise<unknown> {
 function isUnforgeable(path: string, request: Request): boolean {
   if (/^bearer /i.test(request.headers.get('authorization') ?? '')) return !request.headers.has('cookie')
   return /^\/api\/live\/(sse\/send|http\/(send|close))$/.test(path) && request.headers.has('x-live-session')
+}
+
+/** Status que a rota devolveu: numa `Response`, em `status(422, …)` ou em `set.status` (número ou nome). */
+function responseStatus(response: unknown, status: number | string | undefined): number {
+  if (response instanceof Response) return response.status
+  const own = response instanceof ElysiaCustomStatusResponse ? response.code : status
+  return typeof own === 'string' ? (StatusMap[own as keyof typeof StatusMap] ?? 200) : own || 200
 }
 
 export class FluxStackFramework {
@@ -522,7 +529,7 @@ export class FluxStackFramework {
       // Caminho rápido: sem hooks de resposta nem log → nada a fazer.
       if (!hasHooks && !logRequests) return response
 
-      const statusCode = Number((response instanceof Response ? response.status : undefined) || set.status || 200)
+      const statusCode = responseStatus(response, set.status)
       let currentResponse = response
 
       if (hasHooks) {

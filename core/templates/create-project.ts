@@ -236,6 +236,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     writeFileSync(join(pluginsDir, 'README.md'), renderPluginsReadme(repoUrl))
     writeFileSync(join(projectPath, '.gitignore'), GITIGNORE)
 
+    mkdirSync(join(projectPath, 'tests'), { recursive: true })
+    writeFileSync(join(projectPath, 'vitest.config.ts'), VITEST_CONFIG)
+    writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
+
     customizePackageJson(join(projectPath, 'package.json'), packageName)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
     writeEnvFiles(projectPath, packageName, mode)
@@ -658,6 +662,41 @@ export default myPlugin
 | Run code at server startup | \`onServerStart\` |
 ${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
 }
+
+// Sem ele, o Vitest usa o vite.config.ts, cuja raiz é app/client, e não acha os testes.
+const VITEST_CONFIG = `import { resolve } from 'path'
+import { defineConfig } from 'vitest/config'
+import tsconfigPaths from 'vite-tsconfig-paths'
+
+const folder = (path: string) => resolve(import.meta.dirname, path) + '/'
+
+export default defineConfig({
+  plugins: [tsconfigPaths()],
+  // Os testes ficam fora do tsconfig.json: os atalhos precisam ser repetidos para eles.
+  resolve: {
+    alias: {
+      '@server/': folder('app/server'),
+      '@client/': folder('app/client'),
+      '@shared/': folder('app/shared'),
+      '@config/': folder('config'),
+      '@core/': folder('core'),
+      '@app/': folder('app'),
+      '@/': folder('.'),
+    },
+  },
+  test: { include: ['tests/**/*.test.{ts,tsx}'] },
+})
+`
+
+const EXAMPLE_TEST = `import { expect, it } from 'vitest'
+import { appInstance } from '@server/app'
+
+it('a API responde', async () => {
+  const response = await appInstance.handle(new Request('http://localhost/api/health'))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toMatchObject({ status: 'ok' })
+})
+`
 
 export const GITIGNORE = `# Dependencies
 node_modules/

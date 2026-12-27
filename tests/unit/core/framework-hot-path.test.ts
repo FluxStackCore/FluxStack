@@ -30,6 +30,22 @@ describe('FluxStackFramework — caminho da requisição', () => {
     expect(r.headers.get('x-request-timing-key')).toBeNull()
   })
 
+  it('hooks de resposta recebem o status que a rota devolveu', async () => {
+    const fw = make()
+    const seen: number[] = []
+    fw.use(plugin('status', { onResponse: ({ statusCode }) => void seen.push(statusCode) }))
+    fw.getApp()
+      .get('/recusada', ({ status }) => status(422, { success: false }))
+      .get('/pelo-nome', ({ set }) => {
+        set.status = 'Not Found'
+        return 'x'
+      })
+      .get('/ok', () => 'ok')
+    for (const path of ['recusada', 'pelo-nome', 'ok'])
+      await fw.getApp().handle(new Request(`http://localhost/${path}`))
+    expect(seen).toEqual([422, 404, 200])
+  })
+
   it('plugin registrado depois da 1ª requisição passa a receber hooks (cache invalidado)', async () => {
     const fw = make()
     fw.getApp().get('/p', () => 'ok')

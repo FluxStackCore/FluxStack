@@ -105,6 +105,8 @@ describe('createProject', () => {
       'CLAUDE.md',
       'README.md',
       'plugins/README.md',
+      'vitest.config.ts',
+      'tests/api.test.ts',
     ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
