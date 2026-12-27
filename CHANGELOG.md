@@ -4,6 +4,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [Unreleased]
 
+- O servidor de produção não importa mais o `vite` ao ligar: ele não precisa estar instalado, e a imagem Docker pode levar só as bibliotecas usadas.
 - O registro de requisições e os hooks de resposta recebem o status certo de `status(422, …)` e de `set.status` por nome; antes vinha 200.
 - Projeto criado vem com `vitest.config.ts` e um teste de exemplo; antes `bunx vitest run` não encontrava teste nenhum.
 

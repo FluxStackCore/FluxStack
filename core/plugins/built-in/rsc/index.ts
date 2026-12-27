@@ -20,7 +20,7 @@ import { isPageRoute } from '@core/utils/page-route'
 import { isTrustProxyEnabled, resolveClientIP } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { clientConfig, pluginsConfig, sessionConfig } from '@config'
-import { isRunnableDevEnvironment, type ViteDevServer } from 'vite'
+import type { ViteDevServer } from 'vite'
 import { dirname, join } from 'path'
 import { existsSync } from 'fs'
 import { createHash } from 'crypto'
@@ -180,6 +180,8 @@ function absoluteUrl(ctx: RequestContext): string {
 async function getEntry(): Promise<RscEntry | null> {
   if (IS_DEV) {
     if (!viteServer) return null
+    // Import só aqui: em produção o Vite não está instalado.
+    const { isRunnableDevEnvironment } = await import('vite')
     const rscEnv = viteServer.environments.rsc
     if (!rscEnv || !isRunnableDevEnvironment(rscEnv)) return null
     return rscEnv.runner.import<RscEntry>(RSC_ENTRY_ID)
