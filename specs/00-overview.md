@@ -1,35 +1,40 @@
 # 00 — Overview da app FluxStack
 
-**Versão real:** **v1.22.1** · varredura **2026-06-09**
+**Versão:** **v1.23.0** · conferido em **2026-12-27**
 
-## Stack real (corrigida)
+## Stack
 
 | Camada      | Tecnologia                                 | Nota                                           |
 | ----------- | ------------------------------------------ | ---------------------------------------------- |
 | Runtime     | **Bun**                                    | —                                              |
-| Backend     | **Elysia 1.4.6**                           | HTTP + WebSocket                               |
-| Frontend    | **React 19** + **Vite** + **Tailwind 4.1** | RSC por padrão                                 |
-| SSR         | **RSC** (`@vitejs/plugin-rsc`)             | 3 ambientes rsc/ssr/client; modo oficial       |
+| Backend     | **Elysia 1.4**                             | HTTP + WebSocket                               |
+| Frontend    | **React 19** + **Vite 8** + **Tailwind 4** | RSC por padrão; SPA com `RSC_ENABLED=false`    |
+| SSR         | **RSC** (`@vitejs/plugin-rsc`)             | 3 ambientes rsc/ssr/client                     |
 | Type-safety | **Eden Treaty**                            | server → client                                |
-| Realtime    | `@fluxstack/live` **0.10.0**               | via `liveComponentsPlugin` + `ElysiaTransport` |
+| Realtime    | `@fluxstack/live` **0.11.0**               | via `liveComponentsPlugin` + `ElysiaTransport` |
 | Auth (REST) | Guards + Providers (Laravel-inspired)      | SessionGuard + TokenGuard                      |
-| Plugins     | `@fluxstack/plugin-kit` **0.4.0**          | registro manual `.use()`                       |
-
-> ❗ `CLAUDE.md` ainda diz **v1.19.0 / "Novembro 2024"** e trata RSC como experimento.
-> Está **defasado** — ver `04-stale-knowledge.md`.
+| Plugins     | `@fluxstack/plugin-kit` **0.5.0**          | registro manual `.use()`                       |
+| Qualidade   | **Biome** 2, **TypeScript 6.0**, **Vitest 5**, Playwright | `bun run lint` / `format`       |
 
 ## Modos de execução — `app/server/index.ts`
 
 Via `FLUXSTACK_MODE` / `appConfig.mode`:
 
-- **full-stack** (padrão) — Backend + Vite + RSC + LiveComponents.
+- **full-stack** (padrão) — Backend + Vite + RSC + LiveComponents, tudo pela porta 3000.
 - **backend-only** — Backend + LiveComponents (sem Vite/RSC).
 - **frontend-only** — roda do core (`core/client/standalone-entry.ts`).
 
-Bootstrap real (`app/server/index.ts:41-55`):
+Bootstrap (`app/server/index.ts`):
 
 ```ts
-const framework = new FluxStackFramework().use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
+const framework = new FluxStackFramework()
+  .use(swaggerPlugin)
+  .use(liveComponentsPlugin)
+  .use(csrfProtectionPlugin)
+  .use(staticFilesPlugin) // /api/static/* e /api/uploads/*
+
+setRscCacheDriver(cacheManager.driver()) // onde ficam as páginas e os dados em cache
+
 if (appConfig.mode !== 'backend-only') {
   framework.use(rscPlugin) // priority 860 — intercepta páginas antes do vite
   framework.use(vitePlugin) // priority 800
@@ -38,7 +43,10 @@ framework.routes(appInstance)
 await framework.listen()
 ```
 
-## Estrutura real
+`listen()` roda os hooks de início (`setup`, `onBeforeServerStart`, `onServerStart`, `onAfterServerStart`) **antes** de
+abrir a porta; erro em qualquer um deles aborta o boot.
+
+## Estrutura
 
 ```
 FluxStack/
@@ -47,25 +55,27 @@ FluxStack/
 │   │   ├── index.ts         # bootstrap + .use(plugins)
 │   │   ├── app.ts           # instância Elysia + export do tipo (Eden)
 │   │   ├── auth/            # AuthManager, guards/, providers/, sessions/, middleware
-│   │   ├── cache/           # CacheManager + MemoryDriver
+│   │   ├── action.ts        # o que usar dentro de Server Actions
+│   │   ├── cache/           # CacheManager, drivers (memória, disco, híbrido), cached/cachedComponent
 │   │   ├── controllers/     # users.controller
-│   │   ├── live/            # 8 Live Components + rooms/ (4 typed rooms)
+│   │   ├── live/            # 8 Live Components + rooms/ (5 typed rooms)
 │   │   └── routes/          # auth / users / room
 │   ├── client/src/          # Frontend → spec 02
-│   │   ├── framework/       # entry.{rsc,ssr,browser}, RscRoot, routes (file-based), CSRF
+│   │   ├── framework/       # entry.{rsc,ssr,browser}, RscRoot, rotas por arquivo, navegação, actions
 │   │   ├── live/            # demos dos Live Components
 │   │   ├── pages/           # páginas file-based
 │   │   ├── lib/eden-api.ts  # Eden Treaty client
-│   │   └── App.tsx          # ⚠️ React Router LEGADO (dead code em modo RSC)
-│   └── shared/types/
+│   │   └── App.tsx, main.tsx # modo SPA (só com RSC_ENABLED=false)
+│   └── shared/              # tipos e nomes de salas usados dos dois lados
 ├── core/                    # Framework interno → spec 03
 │   ├── framework/server.ts  # FluxStackFramework (plugins, hooks, middleware)
-│   ├── plugins/             # plugin-kit shim + built-in/{rsc,ssr,vite,swagger,monitoring,live-components,static}
+│   ├── plugins/             # plugin-kit shim + built-in/{rsc,vite,swagger,monitoring,live-components}
 │   ├── server/live/         # liveComponentsPlugin (integra @fluxstack/live)
-│   ├── build/               # bundler, vite-plugins, flux-plugins-generator
-│   └── cli/                 # comandos + generators + plugin discovery
+│   ├── server/plugins/      # staticFilesPlugin
+│   ├── build/               # bundler, prerender, vite-plugins
+│   └── cli/                 # comandos + generators + comandos de plugins/
 ├── config/                  # configs declarativas (+ config/system/)
-└── LLMD/                    # ⚠️ docs p/ LLM DESATUALIZADAS (abril) → ver spec 04
+└── LLMD/                    # guias de uso (não vão para os projetos criados)
 ```
 
 ## Onde olhar para cada coisa
@@ -73,5 +83,5 @@ FluxStack/
 - **"Como crio uma rota REST / uso o Eden?"** → `01-backend.md`.
 - **"Como escrevo uma página? SSR ou SPA? como Live convive com server components?"** → `02-frontend-rsc.md`.
 - **"Como funciona o sistema de plugins? como adiciono um plugin?"** → `03-plugin-system.md`.
-- **"Por que o CLAUDE.md diz X mas o código faz Y?"** → `04-stale-knowledge.md`.
+- **"Por que um texto antigo diz X mas o código faz Y?"** → `04-stale-knowledge.md`.
 - **Live Components (o framework realtime em si)** → `../../fluxstack-live/specs/`.

@@ -1,6 +1,7 @@
 # 01 — Backend (Elysia, Auth, Cache, Live, Rooms, Routes)
 
 **Local:** `app/server/`
+**Conferido em:** 2026-12-27 (v1.23.0)
 **Cobre:** rotas REST, sistema de auth (Laravel-inspired), cache, Live Components da app, typed rooms.
 
 ---
@@ -9,49 +10,57 @@
 
 ### 1.1 Rotas REST — `app/server/routes/`
 
-| Método | Rota                                                                       | Notas                               |
-| ------ | -------------------------------------------------------------------------- | ----------------------------------- |
-| GET    | `/api/health`                                                              | health check                        |
-| GET    | `/users` · `/users/:id`                                                    | listar/buscar                       |
-| POST   | `/users`                                                                   | criar (name min 2, email válido)    |
-| DELETE | `/users/:id`                                                               | deletar                             |
-| POST   | `/auth/register`                                                           | registrar + auto-login              |
-| POST   | `/auth/login`                                                              | **rate limited 5/60s** por email+ip |
-| POST   | `/auth/logout`                                                             | requer auth                         |
-| GET    | `/auth/me`                                                                 | usuário autenticado                 |
-| POST   | `/rooms/:roomId/messages` · `/rooms/:roomId/emit` · GET `/rooms/.../stats` | HTTP API p/ rooms (webhooks/bots)   |
+| Método              | Rota                                        | Notas                                                              |
+| ------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
+| GET                 | `/api` · `/api/health`                      | início e saúde                                                     |
+| GET · POST          | `/api/users`                                | listar; criar (201; 409 e-mail em uso)                             |
+| GET · PUT · DELETE  | `/api/users/:id`                            | buscar, alterar, remover (400 id inválido, 404)                    |
+| POST                | `/api/auth/register`                        | registrar + login (201; 422 e-mail em uso)                         |
+| POST                | `/api/auth/login`                           | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)        |
+| POST                | `/api/auth/logout`                          | requer login                                                       |
+| GET                 | `/api/auth/me` · `/api/auth/session`        | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
+| POST                | `/api/rooms/:roomId/messages` · `.../emit`  | falar com salas de fora (webhook, bot)                             |
+| GET                 | `/api/rooms/stats` · `/api/live/stats`      | salas e componentes ativos                                         |
+| GET                 | `/api/__csrf` · `/api/__plugins/client-hooks` | token CSRF; código dos plugins para o navegador                  |
 
-Todas com schemas TypeBox → Swagger automático + inferência Eden. **Evidência:**
-`routes/{auth,users,room}.routes.ts`, `routes/index.ts`.
+- `/api/rooms/*` e `/api/live/stats` são abertas em desenvolvimento. Em produção exigem
+  `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403.
+- Erros vêm como `{ success: false, error }`; entrada fora do schema é 422 do próprio Elysia.
+- Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
+  `core/framework/server.ts`).
+- Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os
+  textos dos grupos ficam em `config/system/swagger.config.ts`.
 
 ### 1.2 Auth (Laravel-inspired) — `app/server/auth/`
 
-- **`AuthManager`** (`AuthManager.ts:50-237`) — factory de guards/providers com cache
-  (LRU 100). `guard(name?)`, `freshGuard(name?, ctx?)`, `extend(driver, factory)`.
-- **`SessionGuard`** (`guards/SessionGuard.ts:21-167`) — sessão via cookie
+- **`AuthManager`** — factory de guards/providers com cache (até 100; sai o mais antigo). `guard(name?)`, `freshGuard(name?, ctx?)`, `extend(driver, factory)`.
+- **`SessionGuard`** (`guards/SessionGuard.ts`) — sessão via cookie
   (httpOnly/secure/sameSite); **regenera session no login** (anti-fixation); cache por request.
-- **`TokenGuard`** (`guards/TokenGuard.ts:29-205`) — Bearer token; gera 256-bit,
-  **armazena só o SHA256** no cache com TTL; comparação constant-time; multi-token por usuário.
-- **`SessionManager`** — abstração sobre `CacheDriver` (cookieName, lifetime 30min,
-  httpOnly, sameSite **'lax'**). `create/put/read/regenerate/destroy`.
-- **`RateLimiter`** (`RateLimiter.ts:23-106`) — brute-force via cache: `hit`, `tooManyAttempts`,
+- **`TokenGuard`** (`guards/TokenGuard.ts`) — Bearer token; gera 256-bit,
+  **armazena só o SHA256** no cache com TTL; multi-token por usuário. O token em texto é lido uma vez
+  (`getLastGeneratedToken()` devolve e apaga).
+- **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s,
+  httpOnly, `SESSION_SAME_SITE` **'lax'**). `create/read/put/regenerate/destroy`; `regenerate()` destrói a antiga.
+- **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
   `availableIn`, `clear`. Login usa max 5 / decay 60s.
-- **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). `buildRequestContext`
-  resolve IP por `x-forwarded-for` > `x-real-ip` > socket.
+- **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). O IP é o do socket;
+  `x-forwarded-for`/`x-real-ip` só contam com `TRUST_PROXY=true` (`core/utils/client-ip.ts`).
 - **`DevAuthProvider`** — provider de **desenvolvimento** com tokens hardcoded
-  (`admin-token`/`user-token`/`mod-token`). **Trocar por DB em produção.**
-- **`InMemoryProvider`** — provider demo de usuários.
+  (`admin-token`/`user-token`/`mod-token`). Nunca é registrado com `NODE_ENV=production`.
+- **`InMemoryProvider`** — provider demo de usuários. `toJSON()` devolve só id, nome, e-mail e data; usuário
+  inexistente gasta o mesmo tempo de hash (`Hash.checkNothing`).
+- **`auth/action.ts`** — `login`, `register`, `currentUser`, `actionGuard` para Server Actions, sempre com sessão.
 
 ### 1.3 Cache — `app/server/cache/`
 
-`CacheManager` (factory `driver()`, extensível via `extend()`) + `MemoryDriver`
-(Map + expiry por `Date.now()`). Interface `CacheDriver`:
-`get/set/has/delete/increment/decrement/remember/gc`. Usado por TokenGuard,
-RateLimiter, SessionManager (backend swappável para Redis etc).
+`CacheManager` (factory `driver()`, extensível via `extend()`) e três drivers: `MemoryDriver` (padrão; até
+10.000 entradas, sai a mais antiga), `FileDriver` e `HybridDriver` (memória na frente do disco). Interface em
+`contracts.ts`; um driver próprio (Redis etc.) implementa a mesma. Usado por TokenGuard, RateLimiter e
+SessionManager e, via `setRscCacheDriver`, pelo cache de páginas e de `cached()` (`02` 1.9).
 
 ### 1.4 Live Components da app (8) — `app/server/live/`
 
-Registrados em `auto-generated-components.ts:5-24`:
+Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar o dev e no build):
 
 | Componente          | Destaque                                                                         |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -60,18 +69,19 @@ Registrados em `auto-generated-components.ts:5-24`:
 | `LiveSharedCounter` | usa `CounterRoom` tipada + presença                                              |
 | `LiveForm`          | `validate()/reset()/submit()`, `$field` binding                                  |
 | `LiveRoomChat`      | multi-sala via `ChatRoom` + `DirectoryRoom` (senha + cleanup)                    |
-| `LiveProtectedChat` | **auth required** + per-action permission `chat.admin`                           |
+| `LiveProtectedChat` | **auth required** + permissão por action (`chat.admin`), `ProtectedChatRoom`     |
 | `LiveAdminPanel`    | `static auth = { roles:['admin'] }` + `actionAuth` (`users.delete`), audit trail |
 | `LivePingPong`      | latência via `PingRoom` com codec msgpack binário                                |
 
-> ⚠️ Docs antigas (`fluxstack-app.md`) listam **9** componentes — só existem **8**.
-
-### 1.5 Typed Rooms (4) — `app/server/live/rooms/`
+### 1.5 Typed Rooms (5) — `app/server/live/rooms/`
 
 - `CounterRoom` — increment/decrement/reset + `onlineCount`.
 - `ChatRoom` — **senha hasheada (SHA256+salt)**, auth no `onJoin`, limite 100 membros, eventos.
 - `DirectoryRoom` — registry de salas custom (`addRoom`/`removeRoom`).
 - `PingRoom` — usado pelo LivePingPong.
+- `ProtectedChatRoom` — mensagens e presença do LiveProtectedChat.
+
+Sala nova entra em `rooms/index.ts` (`liveRoomClasses`): em produção só essa lista vale.
 
 Padrão `$room`: `this.$room(ChatRoom, roomId).join()`; `room.on(event, cb)` retorna
 unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `destroy()`.
@@ -81,76 +91,27 @@ unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `des
 `app.ts` exporta o tipo da app; `lib/eden-api.ts` infere tudo.
 
 ```ts
-const { data, error } = await api.users.get()
-const { data } = await api.users.post({ name, email })
+const { data, error } = await api.users.post({ name, email })
+if (error) return error.status // corpo do erro em error.value; `data` é null
+data.user
 ```
 
 ---
 
-## 2. Pontos de falha (confirmados)
+## 2. Pontos em aberto
 
-### 🟠 FP-1 — `TokenGuard` guarda o token plain-text na instância  ✅ CORRIGIDO (2026-06-09)
+| Prio | Item                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------- |
+| 🟡   | `register` com o guard `token` cria o token e não o devolve (`auth.routes.ts`): é preciso fazer login depois  |
+| 🟡   | `AUTH_DEFAULT_PROVIDER` não tem efeito: os guards de `initAuth()` fixam o provider `memory`                   |
+| ⚪   | O cache de guards do `AuthManager` descarta o primeiro inserido, não o menos usado                            |
 
-> **Fix aplicado:** `getLastGeneratedToken()` agora é **one-shot** (retorna e zera
-> `_lastGeneratedToken`); `setRequest()` também limpa o token de requests anteriores.
-> O token plain-text não permanece residente após o consumo. `TokenGuard.ts:54-57,175-184`.
-> **Testes:** `tests/unit/app/auth/guards.test.ts` (one-shot + limpeza em setRequest;
-> sanity TDD confirmou que falham sem o fix).
-
-`login()` gera o token (`:121`), guarda só o hash no cache (`:130`), **mas** mantém a
-cópia **plain-text** em `this._lastGeneratedToken` (`:142`) para devolver via
-`getLastGeneratedToken()`. Se uma exceção ocorrer entre `login()` e o controller ler
-o getter, o token vaza; e fica acessível a debuggers/memory dumps até o fim da request.
-**Evidência:** `TokenGuard.ts:40,119-143,176-178`.
-**Fix:** retornar o token diretamente no `login()` (via return/response builder), sem armazenar.
-
-### 🟡 FP-2 — `SessionManager.regenerate()` não destrói a sessão antiga
-
-Cria novo ID mas não chama `destroy(oldId)` → vazamento de memória no cache + risco
-residual de fixation. **Fix:** `destroy(oldId)` após criar o novo.
-
-### 🟡 FP-3 — `ChatRoom.verifyPassword()` com possível timing attack
-
-Comparação não constant-time / early-exit quando salt ausente. **Fix:** comparação
-constant-time + resultado fixo `false` mesmo sem salt.
-
-### 🟡 FP-4 — `sameSite: 'lax'` por padrão em cookie de sessão
-
-Permite alguns cenários de CSRF cross-site. **Fix:** default `'strict'` com override por env.
-
-### 🟡 FP-5 — `x-forwarded-for` confiado sem validar proxy
-
-IP do rate-limit pode ser **spoofado** forjando o header. **Fix:** só confiar em
-`x-forwarded-for` de proxies confiáveis (configurável em `auth.config`).
-
-### 🟡 FP-6 — `MemoryDriver`/`CacheManager` sem limite de tamanho
-
-Crescimento ilimitado → DoS por cache. **Fix:** `maxSize` + eviction (LRU/FIFO) + métricas.
-
-### ⚪ FP-7 — Actions de Live Component sem try/catch estruturado
-
-Erro no handler pode derrubar/desconectar em vez de retornar erro estruturado ao client.
-(O **core** já isola muita coisa; aqui é sobre o contrato da app.) **Fix:** envelopar e
-retornar erro estruturado.
+Escolhas conhecidas: cookie de sessão com `sameSite=lax` (mude com `SESSION_SAME_SITE`; o token CSRF cobre os
+pedidos que gravam) e sessões em memória, perdidas ao reiniciar e não compartilhadas entre instâncias.
 
 ---
 
-## 3. O que precisa mudar
-
-| Prio | Item                                                                                                   | Ref  |
-| ---- | ------------------------------------------------------------------------------------------------------ | ---- |
-| 🟠   | Não armazenar token plain-text no `TokenGuard`                                                         | FP-1 |
-| 🟠   | `regenerate()` destruir sessão antiga                                                                  | FP-2 |
-| 🟠   | Garantir que `toJSON()` do user **nunca** inclua `passwordHash`/`remember_token` (allowlist de campos) | —    |
-| 🟡   | constant-time em `verifyPassword`                                                                      | FP-3 |
-| 🟡   | `sameSite` default 'strict'                                                                            | FP-4 |
-| 🟡   | Validar `x-forwarded-for`                                                                              | FP-5 |
-| 🟡   | `maxSize`/eviction em cache                                                                            | FP-6 |
-| 🟡   | LRU real no cache de guards do `AuthManager` (hoje evicta o primeiro inserido, não o LRU)              | —    |
-
----
-
-## 4. Ideias de melhoria
+## 3. Ideias de melhoria
 
 | Impacto | Ideia                                                                                               |
 | ------- | --------------------------------------------------------------------------------------------------- |
@@ -164,10 +125,10 @@ retornar erro estruturado.
 
 ---
 
-## 5. Arquivos-chave
+## 4. Arquivos-chave
 
 `server/index.ts` · `server/app.ts` · `routes/{index,auth,users,room}.routes.ts` ·
-`auth/{AuthManager,RateLimiter,DevAuthProvider,HashManager,middleware,index}.ts` ·
+`auth/{AuthManager,RateLimiter,DevAuthProvider,HashManager,middleware,action,index}.ts` ·
 `auth/guards/{SessionGuard,TokenGuard}.ts` · `auth/providers/InMemoryProvider.ts` ·
-`auth/sessions/SessionManager.ts` · `cache/{CacheManager,MemoryDriver,contracts}.ts` ·
+`auth/sessions/SessionManager.ts` · `cache/{CacheManager,MemoryDriver,FileDriver,HybridDriver,RscPageCache,contracts}.ts` ·
 `controllers/users.controller.ts` · `live/*.ts` · `live/rooms/*.ts`.

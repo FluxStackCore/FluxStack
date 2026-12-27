@@ -3,11 +3,8 @@
 **Local:** `app/client/src/` + `vite.config.ts`
 **Verdade central:** **RSC (React Server Components) é o modo de renderização PADRÃO.**
 
-A confusão histórica (uma ADR dizia "Caminho A SSR clássico, RSC é experimento";
-outra dizia "RSC virou padrão") está **resolvida pelo código**: RSC venceu. O
-`vite.config.ts:17` liga RSC sempre que `RSC_ENABLED !== 'false'`, e
-`app/server/index.ts:46-52` registra o `rscPlugin` (priority 860) antes do `vitePlugin`.
-O "Caminho A" (AppShell + `renderToString`) foi **removido**.
+O `vite.config.ts` liga o RSC sempre que `RSC_ENABLED !== 'false'`, e `app/server/index.ts` registra o
+`rscPlugin` (priority 860) antes do `vitePlugin` (800). Conferido em 2026-12-27 (v1.23.0).
 
 ---
 
@@ -19,9 +16,9 @@ O "Caminho A" (AppShell + `renderToString`) foi **removido**.
 
 | Entry       | Papel                                            | Arquivo                             |
 | ----------- | ------------------------------------------------ | ----------------------------------- |
-| **rsc**     | gera o RSC payload + SSR HTML; injeta CSRF       | `framework/entry.rsc.tsx:6-34`      |
+| **rsc**     | gera o RSC payload + SSR HTML; roda as actions   | `framework/entry.rsc.tsx`           |
 | **ssr**     | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx`           |
-| **browser** | hidrata, registra SPA nav, mantém WS keep-alive  | `framework/entry.browser.tsx:20-47` |
+| **browser** | hidrata, navega, mantém a conexão Live           | `framework/entry.browser.tsx`       |
 
 O payload RSC viaja **dentro do HTML** (`framework/payload.ts`): o navegador hidrata com o que
 foi renderizado, sem um segundo pedido `.rsc`. Os scripts do payload só entram entre etapas do
@@ -43,9 +40,8 @@ layout > erro > loading > 404 > conteúdo.
 erro que o React leva ao navegador em produção. Os que ocorrem depois do início do envio são
 tratados no navegador por `boundaries.tsx`.
 
-> ⚠️ **`App.tsx`/`main.tsx` (React Router) são LEGADO** — dead code quando RSC está
-> ligado (o padrão). Um dev novo pode editar `App.tsx` esperando que funcione e não
-> vê efeito. Ver "o que precisa mudar".
+**Modo SPA:** com `RSC_ENABLED=false`, `App.tsx`/`main.tsx` (React Router) assumem e `pages/` deixa de gerar rotas.
+`create --mode spa` cria projetos assim. Com o RSC ligado, os dois arquivos não são usados.
 
 ### 1.3 SPA navigation (sem reload) — `router.ts`, `navigation.ts`, `scroll.ts`
 
@@ -81,17 +77,17 @@ demos: nomes sorteados no render, diferentes no servidor e no navegador.
 - Só o stub do componente (`componentName`, `defaultState`, `publicActions`) entra no SSR e no
   navegador; o `defaultState` é, portanto, público.
 
-### 1.5 Keep-alive WebSocket — `entry.browser.tsx:37-47`
+### 1.5 Keep-alive da conexão Live — `entry.browser.tsx`
 
 Um nó DOM oculto (`data-ws-keepalive`) monta o `LiveComponentsProvider` num **root
 React dedicado**, **nunca tocado pela navegação** (a raiz do documento é separada).
-→ **uma única conexão WS** sobrevive a todas as transições de página SPA.
+→ **uma única conexão** (SSE, WebSocket ou HTTP; `liveTransport.ts`) sobrevive a todas as transições de página SPA.
 
-### 1.6 CSRF via SSR (zero round-trip) — `framework/csrf.ts`, `entry.rsc.tsx:14-34`
+### 1.6 CSRF — `core/utils/csrf.ts`, `core/plugins/built-in/rsc/serve.ts`
 
-O token CSRF é gerado **no SSR**, embutido como `<meta name="csrf-token">` no `<head>`
-e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token — sem o
-`fetch('/api/__csrf')` extra. Padrão Rails/Laravel/Livewire.
+Quem abre uma página sem o cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. O token **não** vai no HTML,
+que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cookie e manda o header; sem cookie, busca em
+`GET /api/__csrf`.
 
 ### 1.7 Envio aos poucos e cache — `core/plugins/built-in/rsc/{serve,broadcast,revalidate}.ts`
 
@@ -109,10 +105,16 @@ e setado como cookie `XSRF-TOKEN` (não-httpOnly). O client nasce com o token �
 
 ### 1.8 Eden Treaty + plugin client-hooks — `lib/eden-api.ts`, `lib/plugin-hooks.ts`
 
-`eden-api.ts:34-78` cria o client tipado e executa hooks `onEdenInit`. O endpoint
+`eden-api.ts` cria o client tipado e executa hooks `onEdenInit`. O endpoint
 `/api/__plugins/client-hooks` devolve **strings de JS** registradas por plugins do
-server, cacheadas por page-load e executadas via `new Function()` — ver ponto de
-falha 🔴 FP-1.
+server, cacheadas por page-load e executadas via `new Function()`. Duas defesas:
+
+1. **Integridade:** o HTML traz `<meta name="plugin-hooks-hash" content="sha256-...">`; o client recalcula o hash
+   do que recebeu e **recusa executar** se não bater. O hash é calculado no `rscPlugin` (o entry RSC roda num ambiente
+   isolado, onde o registro de hooks está vazio). Sem HTML do servidor (SPA), só a segunda defesa vale.
+2. **Allowlist:** `sanitizeHooks()` só aceita `onEdenInit` e `onLiveConnect`, com entradas string.
+
+O envio do token CSRF pelo Eden e por `fetch` vem de um desses hooks, registrado pelo plugin csrf-protection.
 
 ### 1.9 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
 
@@ -169,84 +171,14 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 
 ---
 
-## 2. Pontos de falha (confirmados)
+## 2. Pontos em aberto
 
-### 🔴 FP-1 — Plugin client-hooks executam código arbitrário via `new Function()`  ✅ CORRIGIDO (2026-06-10)
-
-Defesa em **duas camadas**, ambas testadas:
-
-> **1. Integridade SRI-style (canal confiável):** o SSR embute
-> `<meta name="plugin-hooks-hash" content="sha256-...">` com o hash dos hooks
-> **legítimos**. O client busca os hooks por HTTP, **recomputa o hash** (Web Crypto) e
-> **recusa executar** se não bater com o do SSR. Uma resposta HTTP adulterada não
-> consegue forjar o hash embutido no HTML (que vem do canal SSR já confiável — mesmo
-> padrão do CSRF-via-SSR). Sem SSR (SPA puro), cai no nível 2.
-> **Detalhe de arquitetura:** o entry RSC roda num **ambiente Vite isolado** onde o
-> singleton `pluginClientHooks` está vazio; por isso o hash é computado no **rscPlugin**
-> (processo Elysia, onde os hooks estão registrados) e passado ao entry via header
-> `x-plugin-hooks-hash`. Server (`crypto`) e client (Web Crypto) produzem o **mesmo**
-> `sha256-<hex>` de `JSON.stringify(hooks)`.
-> **2. Allowlist + type guard:** `sanitizeHooks()` só aceita hook names conhecidos
-> (`onEdenInit`/`onLiveConnect`) com entradas string; `executeHook` recusa nomes fora dela.
->
-> Arquivos: `framework/pluginHooksHash.ts` (server), `framework/RscRoot.tsx` (meta),
-> `core/plugins/built-in/rsc/index.ts` (hash via header), `lib/plugin-hooks.ts`
-> (`computeHooksHash` + verificação). **Testes:** `plugin-hooks-client.test.ts`
-> (server↔client hash agreement, tampering muda o hash, allowlist) + **e2e validado**:
-> `<meta>` do SSR == hash do endpoint `/api/__plugins/client-hooks`.
-> **Evolução opcional:** trocar o hash por assinatura **Ed25519** (o plugin `crypto-auth`
-> já tem a base) protege também sem SSR e contra server parcialmente comprometido.
-
-`plugin-hooks.ts:74-79` faz `new Function(...keys, code); fn(...values)` com `code`
-vindo de `/api/__plugins/client-hooks` (`:30`), **sem validação nem sandbox**, no
-escopo global do client e com acesso a valores de contexto que podem conter dados
-sensíveis (eden client, websocket, etc.). É um vetor de execução tipo-`eval`.
-**Severidade:** 🔴 — se o endpoint puder ser influenciado (plugin comprometido,
-MITM sem TLS, plugin npm malicioso), é RCE no browser do usuário.
-**Fix:** restringir o contexto a um subconjunto seguro (sem tokens/API client);
-assinar+verificar o código; ou substituir o mecanismo "código como string" por
-hooks declarativos/registrados em build.
-
-### 🟠 FP-2 — Dois sistemas de roteamento coexistem (RSC file-based + React Router)
-
-`App.tsx`/`main.tsx` (React Router) e `framework/routes.ts` (file-based RSC) **ambos
-existem**. Em modo RSC (padrão), o React Router é **dead code**. Devs podem editar
-`App.tsx` à toa. **Fix:** remover `App.tsx`/`main.tsx` e documentar file-based como
-padrão, **ou** prover flag explícita p/ modo SPA-React-Router.
-
-### 🟠 FP-3 — Eden client não injeta o header CSRF automaticamente
-
-`csrf.ts` gera o token (e o `<meta>`), mas `eden-api.ts` **não** lê o `<meta
-name="csrf-token">` para adicionar `X-CSRF-Token` nas requests. Há um gap entre gerar
-o token e assiná-lo. (O plugin csrf patcha `window.fetch`, mas convém o Eden também
-fazer explicitamente.) **Fix:** interceptor no `createEdenClient()`.
-
-### 🟡 FP-4 — `Live.use()` nos demos sem error boundary  ✅ CORRIGIDO (2026-12-27, `LiveShell`)
-
-Falha de mount do componente derruba a página silenciosamente. **Fix:** envolver em
-error boundary / fallback gracioso.
-
-### 🟡 FP-5 — navegação antes do registro do roteador  ✅ CORRIGIDO (2026-12-27)
-
-O roteador é criado antes da hidratação e guarda a navegação que terminar antes dela; sem ele, `navigate()` carrega
-a página normalmente.
+Nenhum conhecido. A execução de código de plugin no navegador (1.8) depende do HTML do servidor para conferir a
+integridade: no modo SPA resta só a allowlist.
 
 ---
 
-## 3. O que precisa mudar
-
-| Prio | Item                                                                                                                    | Ref                                                                     |
-| ---- | ----------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| ✅   | ~~**Fechar o vetor `new Function()`**~~                                                                                 | FP-1 — **CORRIGIDO**: integridade SRI-style (hash via SSR) + allowlist. |
-| 🟠   | Consolidar roteamento (remover/realçar React Router como legado)                                                        | FP-2                                                                    |
-| 🟠   | Injeção automática de header CSRF no Eden                                                                               | FP-3                                                                    |
-| 🟠   | **Atualizar `LLMD/reference/routing.md`** — afirma "React Router v7" como sistema de rotas; o real é **file-based RSC** | doc                                                                     |
-| ✅   | ~~Error boundaries em torno de `Live.use()`~~                                                                           | FP-4                                                                    |
-| ✅   | ~~Coordenação robusta da SPA nav~~                                                                                      | FP-5                                                                    |
-
----
-
-## 4. Ideias de melhoria
+## 3. Ideias de melhoria
 
 | Impacto | Ideia                                                                                                  |
 | ------- | ------------------------------------------------------------------------------------------------------ |
@@ -257,15 +189,15 @@ a página normalmente.
 
 ---
 
-## 5. Testes
+## 4. Testes
 
 Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle` faz um build e procura código de servidor no pacote do navegador). E2E: `tests/e2e/rsc/`, no servidor `rsc` do Playwright, que é o app real com
 `FLUXSTACK_PAGES_DIR=tests/fixtures/pages` (troca a pasta de páginas em dev e no build; precisa se chamar `pages`; ver `core/build/vite-plugins.ts`).
 
 ---
 
-## 6. Arquivos-chave
+## 5. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
 `framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,csrf,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
-`live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (legado).
+`live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).
