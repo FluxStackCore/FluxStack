@@ -54,6 +54,7 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 
 ### Corrigido
 
+- Imagem Docker: o servidor não subia por falta de permissão para criar `public/`; a pasta `public/` agora vai na imagem. Sem permissão de escrita, o servidor avisa e continua.
 - `bun run dev` no Linux: a página abria sem CSS nem JavaScript quando o Vite escutava só em IPv6 (`::1`).
 - O `.gitignore` dos projetos criados ignora `app/client/dist` e `.live-stubs`: iam para o Git, e o `bun run lint` depois de um build acusava milhares de erros.
 - Login com cookie de sessão vencido no navegador entrava em loop; login por Server Action não gravava cookie com `AUTH_DEFAULT_GUARD=token`.

@@ -193,16 +193,22 @@ export const staticFilesPlugin: Plugin = {
         return file
       }
 
+    // Container sem permissão de escrita não impede o servidor de subir: sem a pasta, a rota dá 404.
+    const ensureDir = (path: string) =>
+      mkdir(path, { recursive: true }).catch((error: NodeJS.ErrnoException) =>
+        context.logger.warn(`Static files: could not create ${path} (${error.code})`),
+      )
+
     // Register routes based on config flags
     const app = context.app as import('elysia').Elysia
     if (enablePublic) {
-      await mkdir(publicDir, { recursive: true })
+      await ensureDir(publicDir)
       app.get('/api/static/*', serveFile(publicDir, false))
       context.logger.debug('Static public files route registered: /api/static/*')
     }
 
     if (enableUploads) {
-      await mkdir(uploadsDir, { recursive: true })
+      await ensureDir(uploadsDir)
       app.get('/api/uploads/*', serveFile(uploadsDir, true))
       context.logger.debug('Static uploads route registered: /api/uploads/*')
     }

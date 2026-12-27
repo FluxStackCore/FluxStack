@@ -29,7 +29,7 @@ RUN bun install --frozen-lockfile
 COPY . .
 
 # Build the application
-RUN bun run build
+RUN bun run build && mkdir -p public
 
 # =====================================
 # Stage 3: Production Runner
@@ -46,7 +46,8 @@ ENV PORT=3000
 
 # Create non-root user for security
 RUN addgroup -g 1001 -S fluxstack && \
-    adduser -S fluxstack -u 1001
+    adduser -S fluxstack -u 1001 && \
+    mkdir uploads logs && chown fluxstack:fluxstack /app uploads logs
 
 # Copy production dependencies from deps stage
 COPY --from=deps --chown=fluxstack:fluxstack /app/node_modules ./node_modules
@@ -56,6 +57,9 @@ COPY --from=builder --chown=fluxstack:fluxstack /app/dist ./dist
 COPY --from=builder --chown=fluxstack:fluxstack /app/package.json ./
 # Assets, render RSC e páginas geradas no build
 COPY --from=builder --chown=fluxstack:fluxstack /app/app/client/dist ./app/client/dist
+
+# Arquivos servidos em /api/static
+COPY --from=builder --chown=fluxstack:fluxstack /app/public ./public
 
 # Copy config directory (required for runtime configuration)
 COPY --from=builder --chown=fluxstack:fluxstack /app/config ./config
