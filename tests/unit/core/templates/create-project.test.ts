@@ -108,7 +108,13 @@ describe('createProject', () => {
     expect(pkg.name).toBe('app-teste')
     expect(pkg.version).toBe('1.0.0')
     expect(pkg.bin).toBeUndefined()
-    expect(pkg.scripts['typecheck:api']).toBeUndefined()
+    // Nenhum script aponta para um arquivo que o projeto não tem
+    for (const [name, script] of Object.entries<string>(pkg.scripts)) {
+      for (const file of script.match(/\S+\.(ts|json)\b/g) ?? []) {
+        expect(existsSync(join(dir, file)), `${name}: ${file}`).toBe(true)
+      }
+      expect(script, name).not.toContain('playwright')
+    }
 
     expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
 

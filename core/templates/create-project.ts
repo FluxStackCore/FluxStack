@@ -98,7 +98,7 @@ export const FILES_TO_COPY = [
 const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
 
 /** Scripts do package.json do repo que dependem de arquivos não copiados. */
-const SCRIPTS_TO_DROP = ['typecheck:api', 'test:e2e', 'test:e2e:ui', 'test:e2e:headed', 'check:any'] as const
+const SCRIPTS_TO_DROP = /^(typecheck:api|test:e2e|check:)/
 
 export function isRenderMode(value: unknown): value is RenderMode {
   return value === 'spa' || value === 'ssr'
@@ -313,7 +313,9 @@ function customizePackageJson(path: string, packageName: string): void {
   delete pkg.homepage
   delete pkg.repository
   if (isJsonObject(pkg.scripts)) {
-    for (const script of SCRIPTS_TO_DROP) delete pkg.scripts[script]
+    for (const script of Object.keys(pkg.scripts)) {
+      if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
+    }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
 }

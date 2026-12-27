@@ -2,53 +2,67 @@
 
 All notable changes to FluxStack will be documented in this file.
 
-## [Unreleased]
+## [1.23.0]
 
-### Adicionado
+Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, auditoria de segurança e transportes novos do Live.
 
-- **Biome no lugar do ESLint:** `bun run lint` e `bun run format`, com a configuração em `biome.json`, que vai também para os projetos gerados. As regras do React Compiler continuam como avisos.
-- Server Actions: funções `'use server'` chamáveis da tela e em `<form action>`, com e sem JavaScript. A página volta
-  atualizada na mesma resposta. Entrada validada com `parseInput`, requisição e cookies em `actionRequest()`, login com
-  `currentUser()`. Guia: `LLMD/resources/server-actions.md`. Exemplos: comentários do blog e `/entrar`.
-- Live Components no HTML inicial: `<LivePage>` renderiza `defaultState` + `initialState` no servidor.
-  `<LivePage ssr={false}>` mantém o placeholder. Um demo que quebra no servidor não derruba a página.
-- Texto digitado antes de o JavaScript carregar é mantido e chega ao componente.
+### Mudanças que pedem atenção ao atualizar
 
-### Desempenho
+- `/api/rooms/*` e `/api/live/stats` respondem 403 em produção sem `LIVE_API_TOKEN`. Antes, qualquer um publicava em qualquer sala.
+- `DELETE /api/users/:id` devolve o erro em `error`, como as outras rotas; antes vinha em `message`.
+- Produção não inicia com `JWT_SECRET`/`APP_SESSION_SECRET` no valor padrão.
+- `context.body` só é preenchido para plugins com `requestBody: true`; use `await context.readBody()`.
+- ESLint deu lugar ao Biome: `bun run lint` e `bun run format`.
+- Vite 8, Vitest 5 e TypeScript 6.
 
-- Pipeline de requisição: ~2,5k → ~8,6k req/s em rotas simples (p50 19 ms → 3 ms) no backend em produção.
-  Log de requisição com gravador em lote (mesmo formato e arquivos do winston), cache de hooks de plugin,
-  contexto e corpo sob demanda (`context.readBody()`; `context.body` só com `requestBody: true` no plugin).
+### Páginas
 
-### Corrigido
+- Cache de página por invalidação: `cache = { tags }`, `revalidateTag()` e `revalidatePath()`; a cópia nova fica pronta antes do próximo visitante. Dados com as mesmas tags em `cached()`. Guia: `LLMD/resources/page-cache.md`.
+- Server Actions: funções `'use server'` em `<form action>`, com e sem JavaScript; a página volta atualizada na mesma resposta. Guia: `LLMD/resources/server-actions.md`. Exemplos: comentários do blog e `/entrar`.
+- `_layout`, `_loading`, `_error` e `_not-found` por pasta; `notFound()` e `redirect()`.
+- Páginas geradas no `bun run build`, inclusive dinâmicas com `staticParams`.
+- `RscLink` busca a página antes do clique, e a primeira visita sai aos poucos.
+- Live Components no HTML inicial: `<LivePage>` renderiza o estado inicial no servidor. O que se digita antes de o JavaScript carregar é mantido.
 
-- Vazamento de memória: o tempo de cada requisição ficava num Map que não era limpo quando um plugin
-  respondia no `onBeforeRoute` (páginas RSC, Vite, static) ou quando havia erro.
-- Header interno `x-request-timing-key` não é mais enviado nas respostas.
+### API
 
-## [1.23.0] - 2026-09-26
+- `/swagger` documenta todas as rotas: descrição, parâmetros, cada resposta, CSRF e autenticação. O botão de teste já envia o token CSRF. Textos em `config/system/swagger.config.ts`.
+- `PUT /api/users/:id` e `GET /api/auth/session`.
+- Pedido com `Authorization: Bearer` e sem cookie dispensa o token CSRF (webhooks, apps).
 
-Auditoria de segurança, transportes novos do Live e gerador unificado.
+### Live Components
+
+- Transportes SSE e HTTP (long-polling), além de WebSocket (`@fluxstack/live` 0.11). Padrão: SSE, com queda para HTTP. `VITE_LIVE_TRANSPORT=websocket` dá a menor latência.
+- Reconexão sem limite por padrão (`VITE_WS_MAX_RECONNECT_ATTEMPTS` limita).
+- O envio por SSE/HTTP não depende mais de `CSRF_EXCLUDE_PATHS`.
 
 ### Segurança
 
+- Limite de tentativas de login vale para tentativas simultâneas; uma enxurrada delas não apaga as sessões de quem está logado; o tempo de resposta não revela quais e-mails têm conta.
 - `DevAuthProvider` (tokens fixos de admin) nunca liga em produção; projetos gerados herdam a trava.
 - CORS reflete só a origem permitida (`Vary: Origin`); preflight correto.
-- Cache de página RSC não cacheia requisições com sessão/Authorization, nunca envia `Set-Cookie` como `public` e responde 404 de verdade.
-- Boot falha em produção com `JWT_SECRET`/`APP_SESSION_SECRET` no padrão.
-- IP do cliente só vem de `x-forwarded-for` com `TRUST_PROXY=true`; `x-internal-ip` saiu das respostas.
-- Senha de sala no `LiveRoomChat` passa a ser checada.
+- Requisição com sessão ou `Authorization` nunca entra no cache compartilhado de páginas.
+- O IP do cliente só vem de `X-Forwarded-For` com `TRUST_PROXY=true`, e só se for um IP.
+- `/api/static` e `/api/uploads` recusam arquivos ocultos, e HTML enviado por usuário é baixado, não aberto.
+- Senha de sala no `LiveRoomChat` passa a ser checada; `activeRoom` e `username` não são mais graváveis pelo cliente.
+- `createGuard`, `createRateLimit` e `createMiddleware` protegem de fato as rotas (os hooks não saíam da instância).
 
-### Adicionado
+### Corrigido
 
-- Live Components com transportes SSE e HTTP (long-polling) além de WebSocket (`@fluxstack/live` 0.11). Padrão do app: SSE → HTTP; `VITE_LIVE_TRANSPORT=websocket` para latência mínima. `LIVE_SSE_ENABLED` / `LIVE_HTTP_ENABLED` no servidor.
-- `bun run check:any` (catraca de tipagem) e E2E Playwright cobrindo os três transportes (`bun run test:e2e`).
+- Login com cookie de sessão vencido no navegador entrava em loop; login por Server Action não gravava cookie com `AUTH_DEFAULT_GUARD=token`.
+- Links de arquivos enviados (`/api/uploads/*`) davam 404.
+- Log de requisições inclui páginas, recusas e erros.
+- Em desenvolvimento, várias páginas abertas juntas logo após iniciar podiam responder 500.
+- Vazamento de memória por requisição respondida por plugin; `x-request-timing-key` não vai mais nas respostas.
 
-### Mudado
+### Desempenho
 
-- Um único gerador de projetos (`core/templates/create-project.ts`) para o bin e para `fluxstack create`; projetos novos não recebem mais `CLAUDE.md`/`LLMD/` defasados.
-- Dependências: `@fluxstack/live*` ^0.11.0, `plugin-csrf-protection` ^1.3.0, `plugin-crypto-auth` ^1.1.0, `plugin-kit` ^0.5.0.
-- `core/` e `app/` sem `any`; eslint zerado.
+- Pipeline de requisição: ~2,5k → ~8,6k req/s em rotas simples (p50 19 ms → 3 ms), medido no backend em produção.
+
+### Projeto
+
+- Tipagem completa: nenhum `any` em `core/` e `app/`; configs com valor padrão nunca são `undefined`.
+- `create-fluxstack` e `flux create` usam o mesmo gerador, com escolha entre SSR e SPA.
 
 ## [1.19.0] - 2026-04-11
 

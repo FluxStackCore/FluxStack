@@ -28,7 +28,7 @@ _Build modern web apps with Bun, Elysia, React, and Eden Treaty_
 
 - **Bun Runtime** - 3x faster than Node.js
 - **Elysia.js** - High-performance backend
-- **Vite 7** - Lightning-fast HMR
+- **Vite 8** - Lightning-fast HMR
 
 </td>
 <td width="50%">
@@ -46,7 +46,7 @@ _Build modern web apps with Bun, Elysia, React, and Eden Treaty_
 
 ### ⚡ **Live Components**
 
-- **WebSocket Sync** - Real-time state synchronization
+- **Real-Time Sync** - State synchronized over SSE, WebSocket or plain HTTP
 - **Reactive Proxy** - `this.state.count++` auto-syncs
 - **Room System** - Multi-room real-time communication
 - **Auth System** - Declarative RBAC for components
@@ -124,7 +124,7 @@ bun run dev
 <br>
 <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite">
 <br><b>Build</b><br>
-<sub>Vite 7</sub>
+<sub>Vite 8</sub>
 <br><br>
 </td>
 <td align="center" width="12.5%">
@@ -138,21 +138,21 @@ bun run dev
 <br>
 <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
 <br><b>Language</b><br>
-<sub>TypeScript 5.8</sub>
+<sub>TypeScript 6</sub>
 <br><br>
 </td>
 <td align="center" width="12.5%">
 <br>
 <img src="https://img.shields.io/badge/Eden-7c3aed?style=for-the-badge&logoColor=white" alt="Eden Treaty">
 <br><b>API Client</b><br>
-<sub>Eden Treaty 1.3</sub>
+<sub>Eden Treaty 1.4</sub>
 <br><br>
 </td>
 <td align="center" width="12.5%">
 <br>
 <img src="https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest">
 <br><b>Testing</b><br>
-<sub>Vitest 3</sub>
+<sub>Vitest 5</sub>
 <br><br>
 </td>
 </tr>
@@ -174,7 +174,7 @@ graph TB
 
     subgraph "🔌 Communication"
         HTTP[HTTP / REST]
-        WS[WebSocket]
+        WS[SSE / WebSocket / HTTP]
     end
 
     subgraph "⚙️ Backend Layer"
@@ -244,7 +244,7 @@ FluxStack/
 
 ## ⚡ Live Components
 
-Real-time WebSocket components with **automatic state synchronization** between server and client. Define state and logic on the server, interact with it from React — updates sync instantly via WebSocket.
+Real-time components with **automatic state synchronization** between server and client. Define state and logic on the server, interact with it from React. The default transport is SSE with a fallback to plain HTTP; set `VITE_LIVE_TRANSPORT=websocket` for the lowest latency.
 
 <table>
 <tr>
@@ -326,7 +326,7 @@ const component = Live.use(MyComponent)
 // State access
 component.$state           // Full state object
 component.myProp           // Direct property access via Proxy
-component.$connected       // Boolean - WebSocket connected?
+component.$connected       // Boolean - connected to the server?
 component.$loading         // Boolean - action in progress?
 component.$error           // Error message or null
 component.$errorCode       // Error code (e.g. 'AUTH_DENIED', 'ACTION_FAILED') or null
@@ -406,7 +406,7 @@ curl -X POST \
   }'
 ```
 
-Rooms are accessible both from Live Components (WebSocket) and via REST API for webhooks, bots, and external services.
+Rooms are reachable from Live Components and through the REST API, for webhooks and bots. These routes are open in development. In production they answer **403** until you set `LIVE_API_TOKEN` and send `Authorization: Bearer <token>`.
 
 </td>
 </tr>
@@ -490,7 +490,8 @@ Components that fail with `AUTH_DENIED` automatically retry when authentication 
 // app/server/routes/users.routes.ts
 import { Elysia, t } from 'elysia'
 
-export const userRoutes = new Elysia({ prefix: '/users' }).post('/', ({ body }) => createUser(body), {
+export const usersRoutes = new Elysia({ prefix: '/users' }).post('/', ({ body }) => createUser(body), {
+  detail: { summary: 'Create user', tags: ['Users'] }, // shown in /swagger
   body: t.Object({
     name: t.String(),
     email: t.String({ format: 'email' }),
@@ -594,7 +595,7 @@ bun run cli plugin:add fluxstack-plugin-auth
 ```bash
 bun run dev             # Full-stack with hot reload
 bun run dev:frontend    # Frontend only (port 5173)
-bun run dev:backend     # Backend only (port 3001)
+bun run dev:backend     # Backend only
 ```
 
 </td>
@@ -618,7 +619,9 @@ bun run start           # Start production server
 bun run test            # Run tests (Vitest)
 bun run test:ui         # Vitest with browser UI
 bun run test:coverage   # Coverage report
-bun run typecheck:api   # Strict TypeScript check
+bunx tsc --noEmit       # Type check
+bun run lint            # Biome
+bun run test:e2e        # Browser tests (Playwright)
 ```
 
 </td>
@@ -676,7 +679,8 @@ Default routes included in the demo app (file-based, from `app/client/src/pages/
 | `/room-chat`      | Room Chat                  |
 | `/ping-pong`      | Ping Pong                  |
 | `/auth`           | Auth Demo                  |
-| `/blog`           | Blog (page cache demo)     |
+| `/blog`           | Blog (page cache, comments with Server Actions) |
+| `/entrar`         | Login and sign-up with Server Actions |
 
 ---
 
@@ -723,7 +727,7 @@ docker build -t fluxstack-app .
 docker run -p 3000:3000 fluxstack-app
 ```
 
-The Dockerfile uses a multi-stage build with `oven/bun:1.2-alpine` and runs as a non-root user.
+The Dockerfile uses a multi-stage build with `oven/bun:1.4-alpine` and runs as a non-root user.
 
 ---
 
@@ -790,7 +794,7 @@ The Dockerfile uses a multi-stage build with `oven/bun:1.2-alpine` and runs as a
 
 ### 📦 System Requirements
 
-- **Bun** >= 1.2.0 (required runtime)
+- **Bun** >= 1.2.0 (required runtime; tested on 1.4)
 - **Git** (for version control)
 - Linux, macOS, or Windows
 
@@ -832,6 +836,8 @@ powershell -c "irm bun.sh/install.ps1 | iex"
 - [Live Components](./LLMD/resources/live-components.md)
 - [Live Auth](./LLMD/resources/live-auth.md)
 - [Live Rooms](./LLMD/resources/live-rooms.md)
+- [Page Cache](./LLMD/resources/page-cache.md)
+- [Server Actions](./LLMD/resources/server-actions.md)
 - [Routes & Eden Treaty](./LLMD/resources/routes-eden.md)
 - [CLI Reference](./LLMD/reference/cli-commands.md)
 - [Troubleshooting](./LLMD/reference/troubleshooting.md)

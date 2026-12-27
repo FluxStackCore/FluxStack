@@ -4,7 +4,7 @@
 # =====================================
 # Stage 1: Dependencies
 # =====================================
-FROM oven/bun:1.2-alpine AS deps
+FROM oven/bun:1.4-alpine AS deps
 
 WORKDIR /app
 
@@ -17,7 +17,7 @@ RUN bun install --production --frozen-lockfile
 # =====================================
 # Stage 2: Builder
 # =====================================
-FROM oven/bun:1.2-alpine AS builder
+FROM oven/bun:1.4-alpine AS builder
 
 WORKDIR /app
 
@@ -34,7 +34,7 @@ RUN bun run build
 # =====================================
 # Stage 3: Production Runner
 # =====================================
-FROM oven/bun:1.2-alpine AS runner
+FROM oven/bun:1.4-alpine AS runner
 
 WORKDIR /app
 
