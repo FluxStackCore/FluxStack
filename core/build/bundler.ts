@@ -303,6 +303,7 @@ export class Bundler {
       "vite",
       "@vitejs/plugin-react",
       "rollup",
+      "vite-plugin-checker",
       ...(this.config.external || []),
       ...(options.external || [])
     ]

@@ -883,7 +883,12 @@ export class FluxStackFramework {
     const port = this.cfg.server.port
     const apiPrefix = this.cfg.server.apiPrefix
 
-    this.app.listen(port, () => {
+    // Dev: respeita HOST (padrão localhost). Sem hostname o Bun escuta em todas as
+    // interfaces e expõe o dev server do Vite na rede. Em produção continua em
+    // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
+    const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
+
+    this.app.listen(hostname ? { port, hostname } : port, () => {
       const showBanner = this.cfg.server.showBanner !== false // default: true
       const vitePluginActive = this.pluginRegistry.has('vite')
 

@@ -15,10 +15,8 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
-    "downlevelIteration": true,
 
     // Path mapping (alias support)
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./*"],
       "@server/*": ["./app/server/*"],

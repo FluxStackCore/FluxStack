@@ -12,7 +12,7 @@ export default tseslint.config([
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
-      reactHooks.configs['recommended-latest'],
+      reactHooks.configs.flat['recommended-latest'],
       reactRefresh.configs.vite,
     ],
     languageOptions: {
@@ -20,6 +20,12 @@ export default tseslint.config([
       globals: globals.browser,
     },
     rules: {
+      // Regras novas do eslint-plugin-react-hooks 7 (React Compiler): avisos por
+      // enquanto; o código existente ainda precisa ser adaptado a elas.
+      'react-hooks/immutability': 'warn',
+      'react-hooks/purity': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
       // Convenção do projeto: prefixo `_` marca parâmetro/variável intencionalmente
       // não usado (assinaturas de interface, `import type { X as _Client }` p/
       // navegação, desestruturação para omitir campos).

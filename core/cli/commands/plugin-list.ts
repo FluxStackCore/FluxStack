@@ -56,7 +56,7 @@ export function createPluginListCommand(): Command {
           } else {
             info.installed.forEach(plugin => {
               const isWhitelisted = info.whitelisted.includes(plugin)
-              let status = ''
+              let status: string
               if (!info.config.npmDiscoveryEnabled) {
                 status = '✗ discovery disabled'
               } else if (!isWhitelisted) {
