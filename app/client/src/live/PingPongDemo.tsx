@@ -1,8 +1,9 @@
 'use client'
-import { useMemo, useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Live } from '@/core/client'
 import { LivePingPong } from '@server/live/LivePingPong'
 import type { PingRoom } from '@server/live/rooms/PingRoom'
+import { useTabName } from '../hooks/useTabName'
 import { FaGaugeHigh, FaPlay, FaSignal, FaStopwatch } from 'react-icons/fa6'
 
 interface PingEntry {
@@ -20,16 +21,20 @@ function StatCard({ label, value, tone = 'white' }: { label: string; value: stri
   )
 }
 
+function randomName(): string {
+  const prefix = ['Edge', 'Core', 'Node', 'Wire', 'Frame'][Math.floor(Math.random() * 5)]
+  return `${prefix}-${Math.floor(Math.random() * 100)}`
+}
+
 export function PingPongDemo() {
-  const username = useMemo(() => {
-    const prefix = ['Edge', 'Core', 'Node', 'Wire', 'Frame'][Math.floor(Math.random() * 5)]
-    const suffix = Math.floor(Math.random() * 100)
-    return `${prefix}-${suffix}`
-  }, [])
+  const username = useTabName('ping-pong:name', randomName)
 
   const live = Live.use(LivePingPong, {
     initialState: { ...LivePingPong.defaultState, username },
   })
+
+  // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
+  const mounted = live.$componentId !== null
 
   const [pings, setPings] = useState<PingEntry[]>([])
   const [avgRtt, setAvgRtt] = useState<number | null>(null)
@@ -68,7 +73,7 @@ export function PingPongDemo() {
   }, [live])
 
   useEffect(() => {
-    if (autoPing && live.$connected) {
+    if (autoPing && mounted) {
       intervalRef.current = setInterval(sendPing, 500)
     }
     return () => {
@@ -77,7 +82,7 @@ export function PingPongDemo() {
         intervalRef.current = null
       }
     }
-  }, [autoPing, live.$connected, sendPing])
+  }, [autoPing, mounted, sendPing])
 
   const rttColor = (rtt: number) => {
     if (rtt < 10) return 'text-emerald-300'
@@ -116,7 +121,7 @@ export function PingPongDemo() {
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button
             onClick={sendPing}
-            disabled={!live.$connected || live.$loading}
+            disabled={!mounted}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
           >
             <FaPlay className="h-3.5 w-3.5" />
@@ -124,7 +129,7 @@ export function PingPongDemo() {
           </button>
           <button
             onClick={() => setAutoPing(!autoPing)}
-            disabled={!live.$connected}
+            disabled={!mounted}
             className={`inline-flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition disabled:opacity-50 ${
               autoPing
                 ? 'border-amber-400/25 bg-amber-400/10 text-amber-200'
@@ -142,7 +147,7 @@ export function PingPongDemo() {
             Session
           </div>
           <div className="grid gap-2 text-xs">
-            <div className="flex justify-between"><span>Client</span><span className="font-mono text-gray-200">{username}</span></div>
+            <div className="flex justify-between"><span>Client</span><span className="font-mono text-gray-200">{username || '...'}</span></div>
             <div className="flex justify-between"><span>Online</span><span className="font-mono text-gray-200">{live.$state.onlineCount}</span></div>
             <div className="flex justify-between"><span>Total pings</span><span className="font-mono text-gray-200">{live.$state.totalPings}</span></div>
           </div>

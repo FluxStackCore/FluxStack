@@ -12,6 +12,9 @@ function PublicCounter() {
     persistState: false,
   })
 
+  // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
+  const mounted = counter.$componentId !== null
+
   return (
     <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
       <div className="mb-5 flex items-start justify-between gap-4">
@@ -26,9 +29,9 @@ function PublicCounter() {
       </div>
 
       <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-4">
-        <button onClick={() => counter.decrement()} className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white">-</button>
+        <button onClick={() => counter.decrement()} disabled={!mounted} className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50">-</button>
         <span className="bg-theme-gradient bg-clip-text text-5xl font-semibold text-transparent">{counter.$state.count}</span>
-        <button onClick={() => counter.increment()} className="h-10 w-10 rounded-lg bg-white text-black">+</button>
+        <button onClick={() => counter.increment()} disabled={!mounted} className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50">+</button>
       </div>
 
       <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs text-gray-500">
@@ -56,12 +59,13 @@ function AdminPanel() {
     )
   }
 
-  if (panel.$status === 'mounting' || panel.$loading) {
+  // Protegido: nada dele aparece antes de o servidor aceitar (nem no HTML inicial).
+  if (panel.$componentId === null) {
     return (
       <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5">
         <div className="flex items-center gap-3 text-sm text-gray-400">
           <div className="h-4 w-4 rounded-full border-2 border-theme border-t-transparent animate-spin" />
-          Mounting protected component...
+          {panel.$error ?? 'Mounting protected component...'}
         </div>
       </section>
     )

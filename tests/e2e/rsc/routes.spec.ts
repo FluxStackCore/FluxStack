@@ -162,3 +162,20 @@ test('pousar o mouse busca antes; o clique aproveita sem pedir de novo', async (
   expect(requests).toEqual(['/artigos/a.rsc'])
   await stayed(page)
 })
+
+test('Live dentro de layout: HTML com o estado inicial; falha do servidor vai para as telas da rota', async ({ page, request }) => {
+  expect(await (await request.get('/ao-vivo/ok')).text()).toContain('Isolated room')
+
+  await open(page)
+  await page.getByRole('link', { name: 'ir /ao-vivo/ok', exact: true }).click()
+  await expect(page.getByText('parte lenta pronta')).toBeVisible()
+  await expect(page.getByText('Isolated room')).toBeVisible()
+  await expect(page.getByText('Connected', { exact: true }).first()).toBeVisible()
+
+  await page.getByRole('link', { name: 'ir /ao-vivo/sumiu', exact: true }).click()
+  await expect(page.getByText('Esta página não existe.')).toBeVisible()
+  await page.getByRole('link', { name: 'ir /ao-vivo/erro', exact: true }).click()
+  await expect(page.getByText('erro raiz:')).toBeVisible()
+  await expect(page.getByText('Live connection interrupted')).toHaveCount(0)
+  await stayed(page)
+})

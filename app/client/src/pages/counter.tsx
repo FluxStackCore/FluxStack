@@ -1,6 +1,6 @@
 // Página /counter (file-based). Demo Live — React normal.
-// O CounterDemo usa Live.use(); no server vira placeholder (guarda SSR),
-// no client monta e conecta. O LivePage cuida do Provider/ClientOnly.
+// O HTML sai com o estado inicial do CounterDemo; no navegador ele conecta e
+// assume o estado do servidor. O LivePage cuida da conexão.
 import { LivePage } from '../framework/LivePage'
 import { CounterDemo } from '../live/CounterDemo'
 

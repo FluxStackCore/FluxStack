@@ -15,9 +15,15 @@ beforeEach(async () => {
 })
 afterEach(async () => { cleanup(); await sleep(50); await ctx.server.shutdown() })
 
+/** As salas só aceitam clique com o componente montado na tela (o servidor monta antes). */
+const roomsEnabled = () => until(() => {
+  const room = screen.queryAllByText('Engineering')[0]?.closest('button')
+  return room && !room.disabled
+}, 'liberar as salas')
 const open = async () => {
   const view = render(createElement(StrictMode, null, createElement(ChatApp, { net: ctx.net })))
   await until(() => ctx.mounted() === 1, 'montar')
+  await roomsEnabled()
   await sleep(150)
   return view
 }
@@ -33,6 +39,7 @@ const dropAndReturn = async () => {
   ctx.net.drop()
   await until(() => ctx.mounted() === 0, 'cair')
   await until(() => ctx.mounted() === 1, 'voltar')
+  await roomsEnabled()
   await sleep(150)
 }
 
@@ -40,14 +47,14 @@ describe('chat: entrar em sala', () => {
   it('depois de recarregar a página, a sala abre', async () => {
     const view = await open()
     await click('General')
-    expect(inRoom()).toBe(true)
+    await until(inRoom, 'abrir a sala')
     await sleep(80)
     view.unmount()
     await until(() => ctx.mounted() === 0, 'desmontar')
 
     await open()
     await click('General')
-    expect(inRoom()).toBe(true)
+    await until(inRoom, 'abrir a sala')
     await say('voltei')
     expect(screen.queryByText('voltei')).not.toBeNull()
   })

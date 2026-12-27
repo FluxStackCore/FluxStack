@@ -1,5 +1,6 @@
 'use client'
 import type { ReactNode } from 'react'
+import { errorDigest } from '../framework/control-flow'
 import { ErrorBoundary } from './ErrorBoundary'
 
 function LiveErrorFallback({ error, onReset }: { error: Error; onReset: () => void }) {
@@ -80,7 +81,11 @@ function LiveErrorFallback({ error, onReset }: { error: Error; onReset: () => vo
 export function LiveErrorBoundary({ children }: { children: ReactNode }) {
   return (
     <ErrorBoundary
-      fallback={(error, reset) => <LiveErrorFallback error={error} onReset={reset} />}
+      fallback={(error, reset) => {
+        // Veio de um server component (erro, notFound(), redirect()): é com as telas da rota.
+        if (errorDigest(error)) throw error
+        return <LiveErrorFallback error={error} onReset={reset} />
+      }}
     >
       {children}
     </ErrorBoundary>

@@ -4,6 +4,11 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [Unreleased]
 
+### Adicionado
+- Live Components no HTML inicial: `<LivePage>` renderiza `defaultState` + `initialState` no servidor.
+  `<LivePage ssr={false}>` mantém o placeholder. Um demo que quebra no servidor não derruba a página.
+- Texto digitado antes de o JavaScript carregar é mantido e chega ao componente.
+
 ### Desempenho
 - Pipeline de requisição: ~2,5k → ~8,6k req/s em rotas simples (p50 19 ms → 3 ms) no backend em produção.
   Log de requisição com gravador em lote (mesmo formato e arquivos do winston), cache de hooks de plugin,

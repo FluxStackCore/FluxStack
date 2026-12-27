@@ -13,6 +13,8 @@ function FieldHint({ children }: { children: string }) {
 
 export function FormDemo() {
   const form = Live.use(LiveForm)
+  // Os campos já aceitam texto antes de montar (vai para o servidor depois); as actions não.
+  const mounted = form.$componentId !== null
 
   if (form.submitted) {
     return (
@@ -112,14 +114,15 @@ export function FormDemo() {
                   alert((err instanceof Error && err.message) || 'Submit failed')
                 }
               }}
-              disabled={!form.$connected || form.$loading}
+              disabled={!mounted}
               className="h-11 flex-1 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
             >
               {form.$loading ? 'Sending...' : 'Submit'}
             </button>
             <button
               onClick={() => form.reset()}
-              className="h-11 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+              disabled={!mounted}
+              className="h-11 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.06] disabled:opacity-50"
             >
               Clear
             </button>

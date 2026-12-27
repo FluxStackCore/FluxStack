@@ -5,7 +5,7 @@ import { Counter } from './_widgets'
 const LINKS = [
   '/', '/lento', '/longa', '/longa#fim', '/artigos/a', '/artigos/b', '/artigos/sumiu', '/artigos/mudou',
   '/artigos/erro', '/tardio/sumiu', '/tardio/mudou', '/tardio/erro', '/tardio/ok', '/quebrado', '/laco/a',
-  '/nao-existe', '/longa?p=2',
+  '/ao-vivo/ok', '/ao-vivo/sumiu', '/ao-vivo/erro', '/nao-existe', '/longa?p=2',
 ]
 
 export default function RootLayout({ children }: LayoutProps) {
