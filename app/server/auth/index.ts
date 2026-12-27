@@ -65,7 +65,7 @@ import { RateLimiter } from './RateLimiter'
 import { SessionManager } from './sessions/SessionManager'
 import { InMemoryUserProvider } from './providers/InMemoryProvider'
 import { setAuthManagerForMiddleware, buildRequestContext } from './middleware'
-import { cacheManager } from '@server/cache'
+import { cacheManager, MemoryCacheDriver } from '@server/cache'
 import { processSingleton } from '@core/plugins/built-in/rsc/scope'
 import { authConfig } from '@config/system/auth.config'
 import { sessionConfig } from '@config/system/session.config'
@@ -104,7 +104,8 @@ export function initAuth(): AuthInstances {
   })
 
   // 3. Criar Rate Limiter
-  const rateLimiter = new RateLimiter(cache)
+  // Em memória, com espaço próprio: uma enxurrada de tentativas encheria o cache e apagaria as sessões.
+  const rateLimiter = new RateLimiter(cache instanceof MemoryCacheDriver ? new MemoryCacheDriver() : cache)
 
   // 4. Criar Auth Manager
   const authManager = new AuthManager(

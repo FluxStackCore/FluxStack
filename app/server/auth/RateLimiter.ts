@@ -22,17 +22,31 @@ interface RateLimitEntry {
 
 export class RateLimiter {
   private cache: CacheDriver
+  /** Última contagem em andamento por chave: as seguintes esperam por ela. */
+  private pending = new Map<string, Promise<unknown>>()
 
   constructor(cache: CacheDriver) {
     this.cache = cache
   }
 
   /**
-   * Registra uma tentativa para a chave.
+   * Registra uma tentativa para a chave e devolve o total. Tentativas simultâneas são contadas
+   * uma a uma; com várias instâncias sobre o mesmo Redis, a contagem pode passar por poucas.
    * @param key Chave identificadora (ex: 'login:user@email.com|127.0.0.1')
    * @param decaySeconds Tempo em segundos até o contador resetar
    */
-  async hit(key: string, decaySeconds: number = 60): Promise<number> {
+  hit(key: string, decaySeconds: number = 60): Promise<number> {
+    const result = (this.pending.get(key) ?? Promise.resolve()).then(() => this.count(key, decaySeconds))
+    const settled = result
+      .catch(() => {})
+      .then(() => {
+        if (this.pending.get(key) === settled) this.pending.delete(key)
+      })
+    this.pending.set(key, settled)
+    return result
+  }
+
+  private async count(key: string, decaySeconds: number): Promise<number> {
     const cacheKey = `rate_limit:${key}`
     const entry = await this.cache.get<RateLimitEntry>(cacheKey)
     const now = Date.now()

@@ -13,6 +13,7 @@
  */
 
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
+import { Hash } from '../HashManager'
 import type { CacheDriver } from '@server/cache/contracts'
 
 interface StoredToken {
@@ -101,7 +102,10 @@ export class TokenGuard implements Guard {
   async attempt(credentials: Record<string, unknown>): Promise<Authenticatable | null> {
     // 1. Buscar user
     const user = await this.provider.retrieveByCredentials(credentials)
-    if (!user) return null
+    if (!user) {
+      await Hash.checkNothing(String(credentials.password ?? ''))
+      return null
+    }
 
     // 2. Validar password
     const valid = await this.provider.validateCredentials(user, credentials)

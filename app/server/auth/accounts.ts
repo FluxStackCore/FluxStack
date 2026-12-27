@@ -4,7 +4,7 @@
  */
 import { authConfig } from '@config/system/auth.config'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
-import { AuthServerError } from './errors'
+import { AuthServerError, AuthValidationError } from './errors'
 import { getAuthManager, getRateLimiter } from './index'
 
 export type LoginResult =
@@ -12,24 +12,25 @@ export type LoginResult =
   /** `retryAfter`: segundos até poder tentar de novo, se passou do limite. */
   | { ok: false; retryAfter?: number }
 
+const normalizeEmail = (email: string) => email.trim().toLowerCase()
+
 export async function attemptLogin(
-  { email, password }: { email: string; password: string },
+  credentials: { email: string; password: string },
   context: RequestContext,
   guardName?: string,
 ): Promise<LoginResult> {
   const { maxAttempts, decaySeconds } = authConfig.rateLimit
   const rateLimiter = getRateLimiter()
+  const email = normalizeEmail(credentials.email)
   const throttleKey = `${email}|${context.ip}`
-  if (await rateLimiter.tooManyAttempts(throttleKey, maxAttempts)) {
+  // Conta antes de conferir a senha: contando depois, tentativas simultâneas passariam todas.
+  if ((await rateLimiter.hit(throttleKey, decaySeconds)) > maxAttempts) {
     return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
   }
 
   const guard = getAuthManager().freshGuard(guardName, context)
-  const user = await guard.attempt({ email, password })
-  if (!user) {
-    await rateLimiter.hit(throttleKey, decaySeconds)
-    return { ok: false }
-  }
+  const user = await guard.attempt({ email, password: credentials.password })
+  if (!user) return { ok: false }
   await rateLimiter.clear(throttleKey)
   return { ok: true, user, guard }
 }
@@ -45,8 +46,14 @@ export async function registerUser(
   const provider = authManager.getProvider(guards[defaults.guard]?.provider ?? defaults.provider)
   if (!provider) throw new AuthServerError('Auth provider not available')
 
-  if (await provider.retrieveByCredentials({ email: data.email })) return null
-  const user = await provider.createUser(data)
+  const email = normalizeEmail(data.email)
+  if (await provider.retrieveByCredentials({ email })) return null
+  const user = await provider.createUser({ ...data, email }).catch((error: unknown) => {
+    // Outro cadastro com o mesmo e-mail terminou enquanto este gerava o hash da senha.
+    if (error instanceof AuthValidationError) return null
+    throw error
+  })
+  if (!user) return null
   await authManager.freshGuard(guardName, context).login(user)
   return user
 }

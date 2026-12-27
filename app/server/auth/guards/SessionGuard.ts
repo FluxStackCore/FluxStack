@@ -11,6 +11,7 @@
  */
 
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
+import { Hash } from '../HashManager'
 import type { SessionManager } from '../sessions/SessionManager'
 
 export class SessionGuard implements Guard {
@@ -77,7 +78,10 @@ export class SessionGuard implements Guard {
   async attempt(credentials: Record<string, unknown>, _remember?: boolean): Promise<Authenticatable | null> {
     // 1. Buscar usuário pelas credenciais (SEM password)
     const user = await this.provider.retrieveByCredentials(credentials)
-    if (!user) return null
+    if (!user) {
+      await Hash.checkNothing(String(credentials.password ?? ''))
+      return null
+    }
 
     // 2. Validar password
     const valid = await this.provider.validateCredentials(user, credentials)

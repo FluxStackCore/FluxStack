@@ -16,6 +16,7 @@
  */
 
 import type { Authenticatable, UserProvider } from '../contracts'
+import { AuthValidationError } from '../errors'
 import { Hash } from '../HashManager'
 
 // ===== In-Memory User Model =====
@@ -133,12 +134,11 @@ export class InMemoryUserProvider implements UserProvider {
     }
 
     // Verificar email duplicado
-    const existing = this.users.find((u) => u.email === email)
-    if (existing) {
-      throw new Error('Email already in use')
-    }
-
     const passwordHash = await Hash.make(password)
+    // Depois do hash, sem nenhum `await` até gravar: dois cadastros simultâneos não passam juntos.
+    if (this.users.some((u) => u.email === email)) {
+      throw new AuthValidationError('Email already in use', 'email')
+    }
 
     const user = new InMemoryUser({
       id: this.nextId++,

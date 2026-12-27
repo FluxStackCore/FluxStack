@@ -61,6 +61,14 @@ export class HashManager {
     return Bun.password.verify(plaintext, hash)
   }
 
+  private decoy: Promise<string> | undefined
+
+  /** Gasta o tempo de um `check` quando não há usuário: a demora não revela quais e-mails têm conta. */
+  async checkNothing(plaintext: string): Promise<void> {
+    this.decoy ??= this.make(crypto.randomUUID())
+    await this.check(plaintext, await this.decoy)
+  }
+
   /**
    * Verifica se o hash precisa ser re-gerado.
    * Útil para migrar de bcrypt → argon2 ou mudar rounds.
@@ -116,6 +124,9 @@ export const Hash = {
   },
   async check(plaintext: string, hash: string): Promise<boolean> {
     return getHashManager().check(plaintext, hash)
+  },
+  async checkNothing(plaintext: string): Promise<void> {
+    return getHashManager().checkNothing(plaintext)
   },
   needsRehash(hash: string): boolean {
     return getHashManager().needsRehash(hash)
