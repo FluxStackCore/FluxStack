@@ -1,7 +1,10 @@
 import { swagger } from '@elysiajs/swagger'
+import { Elysia } from 'elysia'
 import type { FluxStack, PluginContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { appConfig, serverConfig, pluginsConfig } from '@config'
+import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
+import { CLIENT_HOOKS_SCRIPT, completeDocument, type OpenApiDocument } from './document'
 
 type Plugin = FluxStack.Plugin
 
@@ -16,6 +19,34 @@ function parseServers(str: string): Array<{ url: string; description: string }> 
       return { url: url || '', description: desc || 'Server' }
     })
     .filter((s) => s.url)
+}
+
+/** Página e JSON do Swagger, com o que falta neles (ver `document.ts`). */
+export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>, intro?: string) {
+  const source = swagger(config)
+  const app = new Elysia({ name: 'fluxstack-documentation' })
+  // O que `.use(source)` faria. `app` só responde pelo servidor todo depois de registrado nele.
+  Object.assign(source, {
+    getGlobalRoutes: () => app['getGlobalRoutes'](),
+    getGlobalDefinitions: () => app['getGlobalDefinitions'](),
+  })
+
+  for (const { path, handler } of source.routes) {
+    app.get(
+      path,
+      async (context) => {
+        const result: unknown = typeof handler === 'function' ? await handler(context) : handler
+        if (!(result instanceof Response)) return completeDocument(result as OpenApiDocument, intro)
+        const html = await result.clone().text()
+        return new Response(
+          html.replace('</head>', () => `${CLIENT_HOOKS_SCRIPT}</head>`),
+          { headers: result.headers },
+        )
+      },
+      { detail: { hide: true } },
+    )
+  }
+  return app
 }
 
 export const swaggerPlugin: Plugin = {
@@ -37,10 +68,8 @@ export const swaggerPlugin: Plugin = {
     // Build servers list
     const servers = parseServers((pluginsConfig.swaggerServers as string) ?? '')
     if (servers.length === 0) {
-      servers.push({
-        url: `http://${serverConfig.server.host}:${serverConfig.server.port}`,
-        description: 'Development server',
-      })
+      // Relativo: vale em qualquer endereço de onde a documentação for aberta.
+      servers.push({ url: '/', description: 'Este servidor' })
     }
 
     // Swagger configuration
@@ -50,9 +79,11 @@ export const swaggerPlugin: Plugin = {
         info: {
           title: (pluginsConfig.swaggerTitle as string) ?? (appConfig.name as string) ?? 'FluxStack API',
           version: (pluginsConfig.swaggerVersion as string) ?? (appConfig.version as string) ?? '1.0.0',
-          description: (pluginsConfig.swaggerDescription as string) ?? 'API documentation',
+          description: pluginsConfig.swaggerDescription || 'API do app',
         },
         servers,
+        tags: swaggerTags,
+        components: { securitySchemes: swaggerSecuritySchemes },
       },
       exclude: (pluginsConfig.swaggerExcludePaths as string[]) ?? [],
       swaggerOptions: {
@@ -89,7 +120,7 @@ export const swaggerPlugin: Plugin = {
       context.logger.debug(`Swagger auth enabled (user: ${pluginsConfig.swaggerAuthUsername})`)
     }
 
-    getElysiaApp(context).use(swagger(config))
+    getElysiaApp(context).use(documentation(config, swaggerIntro))
     context.logger.debug(`Swagger enabled at ${pluginsConfig.swaggerPath}`)
   },
 

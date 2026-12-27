@@ -44,7 +44,7 @@ describe('UsersController', () => {
       expect(result.user?.email).toBe(userData.email)
       expect(result.user?.id).toBeDefined()
       expect(result.user?.createdAt).toBeDefined()
-      expect(result.message).toBe('Usuario criado com sucesso')
+      expect(result.message).toBe('Usuário criado com sucesso')
     })
 
     it('should prevent duplicate email addresses', async () => {
@@ -57,7 +57,7 @@ describe('UsersController', () => {
 
       const secondResult = await UsersController.createUser(userData)
       expect(secondResult.success).toBe(false)
-      expect(secondResult.error).toBe('Email ja esta em uso')
+      expect(secondResult.error).toBe('E-mail já está em uso')
       expect(secondResult.user).toBeUndefined()
     })
 
@@ -103,7 +103,7 @@ describe('UsersController', () => {
     it('should return failure when user not found', async () => {
       const result = await UsersController.getUserById(99999)
       expect(result.success).toBe(false)
-      expect(result.error).toBe('Usuario nao encontrado')
+      expect(result.error).toBe('Usuário não encontrado')
     })
   })
 
@@ -119,7 +119,7 @@ describe('UsersController', () => {
       const deleteResult = await UsersController.deleteUser(userId)
 
       expect(deleteResult.success).toBe(true)
-      expect(deleteResult.message).toBe('Usuario deletado com sucesso')
+      expect(deleteResult.message).toBe('Usuário removido com sucesso')
 
       const findResult = await UsersController.getUserById(userId)
       expect(findResult.success).toBe(false)
@@ -129,7 +129,7 @@ describe('UsersController', () => {
       const result = await UsersController.deleteUser(99999)
 
       expect(result.success).toBe(false)
-      expect(result.message).toBe('Usuario nao encontrado')
+      expect(result.error).toBe('Usuário não encontrado')
     })
   })
 })

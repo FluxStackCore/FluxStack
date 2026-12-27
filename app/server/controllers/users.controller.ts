@@ -28,7 +28,7 @@ export class UsersController {
     if (!user) {
       return {
         success: false as const,
-        error: 'Usuario nao encontrado',
+        error: 'Usuário não encontrado',
       }
     }
     return {
@@ -42,7 +42,7 @@ export class UsersController {
     if (existingUser) {
       return {
         success: false as const,
-        error: 'Email ja esta em uso',
+        error: 'E-mail já está em uso',
       }
     }
 
@@ -58,8 +58,18 @@ export class UsersController {
     return {
       success: true as const,
       user: newUser,
-      message: 'Usuario criado com sucesso',
+      message: 'Usuário criado com sucesso',
     }
+  }
+
+  static async updateUser(id: number, data: Partial<CreateUserRequest>) {
+    const user = this.users.find((u) => u.id === id)
+    if (!user) return { success: false as const, status: 404 as const, error: 'Usuário não encontrado' }
+    if (data.email && this.users.some((u) => u.id !== id && u.email === data.email)) {
+      return { success: false as const, status: 409 as const, error: 'E-mail já está em uso' }
+    }
+    Object.assign(user, data)
+    return { success: true as const, user }
   }
 
   static async deleteUser(id: number) {
@@ -68,7 +78,7 @@ export class UsersController {
     if (userIndex === -1) {
       return {
         success: false as const,
-        message: 'Usuario nao encontrado',
+        error: 'Usuário não encontrado',
       }
     }
 
@@ -76,7 +86,7 @@ export class UsersController {
 
     return {
       success: true as const,
-      message: 'Usuario deletado com sucesso',
+      message: 'Usuário removido com sucesso',
     }
   }
 

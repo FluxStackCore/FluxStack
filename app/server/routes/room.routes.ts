@@ -1,128 +1,119 @@
-// 🔥 Room API Routes - Enviar mensagens para salas via HTTP
-//
-// Permite que sistemas externos (webhooks, outros serviços, etc)
-// enviem mensagens para salas de chat via API REST
+// Falar com as salas dos Live Components a partir de outro sistema (webhook, bot).
 
 import { Elysia, t } from 'elysia'
-import { liveServer } from '@core/server/live'
+import { canUseLiveApi, liveServer } from '@core/server/live'
 
-export const roomRoutes = new Elysia({ prefix: '/rooms' })
+const RoomParams = t.Object({
+  roomId: t.String({ description: 'Id da sala: `tipo:nome` nas salas tipadas', examples: ['chat:geral'] }),
+})
 
-  // Enviar mensagem para uma sala
+const notified = t.Number({ description: 'Quantos ouvintes receberam; 0 se a sala não existe' })
+
+const ErrorSchema = (description: string) => t.Object({ success: t.Literal(false), error: t.String() }, { description })
+const errors = {
+  403: ErrorSchema('Token ausente ou errado; em produção é preciso definir `LIVE_API_TOKEN`'),
+  503: ErrorSchema('Os Live Components ainda não iniciaram'),
+}
+
+const security = [{ bearer: [] }]
+
+export const roomRoutes = new Elysia({ prefix: '/rooms', tags: ['Rooms'] })
+  .onBeforeHandle(({ headers, status }) => {
+    if (!canUseLiveApi(headers.authorization)) {
+      return status(403, { success: false, error: 'Envie Authorization: Bearer <LIVE_API_TOKEN>' })
+    }
+    if (!liveServer) return status(503, { success: false, error: 'Live Components indisponíveis' })
+    return undefined
+  })
+
   .post(
     '/:roomId/messages',
-    ({ params, body }) => {
-      const { roomId } = params
-      const { user, text } = body
-
+    ({ params: { roomId }, body }) => {
       const message = {
-        id: `api-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        user: user || 'API Bot',
-        text,
+        id: `api-${crypto.randomUUID()}`,
+        user: body.user || 'API Bot',
+        text: body.text,
         timestamp: Date.now(),
       }
-
-      // Emitir evento para a sala
-      // Isso vai:
-      // 1. Notificar handlers server-side via liveServer!.roomEvents
-      // 2. Broadcast via WebSocket para frontends
       const notified = liveServer!.roomManager.emitToRoom(roomId, 'message:new', message)
-
-      return {
-        success: true,
-        message,
-        notified,
-        roomId,
-      }
+      return { success: true as const, message, notified, roomId }
     },
     {
-      params: t.Object({
-        roomId: t.String({ description: 'ID da sala (ex: geral, tech, random)' }),
-      }),
+      params: RoomParams,
       body: t.Object({
-        user: t.Optional(t.String({ description: 'Nome do usuário (opcional, default: API Bot)' })),
-        text: t.String({ description: 'Texto da mensagem', minLength: 1, maxLength: 1000 }),
-      }),
-      response: t.Object({
-        success: t.Boolean(),
-        message: t.Object({
-          id: t.String(),
-          user: t.String(),
-          text: t.String(),
-          timestamp: t.Number(),
+        user: t.Optional(t.String({ description: 'Quem assina; sem ele, "API Bot"', maxLength: 50 })),
+        text: t.String({
+          description: 'Texto da mensagem',
+          minLength: 1,
+          maxLength: 1000,
+          examples: ['Deploy concluído'],
         }),
-        notified: t.Number(),
-        roomId: t.String(),
       }),
+      response: {
+        200: t.Object({
+          success: t.Literal(true),
+          message: t.Object({ id: t.String(), user: t.String(), text: t.String(), timestamp: t.Number() }),
+          notified,
+          roomId: t.String(),
+        }),
+        ...errors,
+      },
       detail: {
-        tags: ['Rooms'],
-        summary: 'Enviar mensagem para sala',
-        description: 'Envia uma mensagem para todos os usuários conectados em uma sala específica',
+        security,
+        summary: 'Enviar mensagem para a sala',
+        description:
+          'Emite o evento `message:new` com a mensagem pronta (id e horário). Quem está na sala recebe se ouvir esse evento; para outro nome de evento, use `/emit`.',
       },
     },
   )
 
-  // Emitir evento customizado para uma sala
   .post(
     '/:roomId/emit',
-    ({ params, body }) => {
-      const { roomId } = params
-      const { event, data } = body
-
-      const notified = liveServer!.roomManager.emitToRoom(roomId, event, data)
-
-      return {
-        success: true,
-        event,
-        notified,
-        roomId,
-      }
-    },
+    ({ params: { roomId }, body: { event, data } }) => ({
+      success: true as const,
+      event,
+      notified: liveServer!.roomManager.emitToRoom(roomId, event, data),
+      roomId,
+    }),
     {
-      params: t.Object({
-        roomId: t.String({ description: 'ID da sala' }),
-      }),
+      params: RoomParams,
       body: t.Object({
-        event: t.String({ description: 'Nome do evento (ex: user:typing, notification)' }),
-        data: t.Any({ description: 'Dados do evento' }),
+        event: t.String({ description: 'Nome do evento que a sala ouve', minLength: 1, examples: ['chat:message'] }),
+        data: t.Optional(t.Unknown({ description: 'Conteúdo do evento, em qualquer formato' })),
       }),
-      response: t.Object({
-        success: t.Boolean(),
-        event: t.String(),
-        notified: t.Number(),
-        roomId: t.String(),
-      }),
+      response: {
+        200: t.Object({ success: t.Literal(true), event: t.String(), notified, roomId: t.String() }),
+        ...errors,
+      },
       detail: {
-        tags: ['Rooms'],
-        summary: 'Emitir evento customizado',
-        description: 'Emite um evento customizado para todos os componentes em uma sala',
+        security,
+        summary: 'Emitir evento na sala',
+        description:
+          'Emite qualquer evento para quem está na sala, como se um componente do servidor chamasse `emit()`. O formato de `data` não é conferido.',
       },
     },
   )
 
-  // Obter estatísticas das salas
   .get(
     '/stats',
-    () => {
-      const roomStats = liveServer!.roomManager.getStats()
-      const eventStats = liveServer!.roomEvents.getStats()
-
-      return {
-        success: true,
-        rooms: roomStats,
-        events: eventStats,
-      }
-    },
+    () => ({
+      success: true as const,
+      rooms: liveServer!.roomManager.getStats(),
+      events: liveServer!.roomEvents.getStats(),
+    }),
     {
-      response: t.Object({
-        success: t.Boolean(),
-        rooms: t.Any(),
-        events: t.Any(),
-      }),
+      response: {
+        200: t.Object({
+          success: t.Literal(true),
+          rooms: t.Unknown({ description: 'Total de salas e, por sala, os membros' }),
+          events: t.Unknown({ description: 'Ouvintes registrados por evento' }),
+        }),
+        ...errors,
+      },
       detail: {
-        tags: ['Rooms'],
+        security,
         summary: 'Estatísticas das salas',
-        description: 'Retorna estatísticas sobre salas ativas e eventos registrados',
+        description: 'Salas ativas, quantos membros cada uma tem e quais eventos têm ouvintes.',
       },
     },
   )

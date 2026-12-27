@@ -60,10 +60,12 @@ async function readJsonBody(request: Request): Promise<unknown> {
 }
 
 /**
- * Envio dos Live Components por SSE ou HTTP. Nenhum outro site consegue forjar um: o
- * header leva o token secreto da conexão, conferido pela própria rota (401/404 sem ele).
+ * Pedidos que nenhum outro site consegue forjar, porque a credencial vai num header que o
+ * navegador não envia sozinho: `Authorization: Bearer` (webhooks, apps) e o token da conexão
+ * no envio dos Live Components por SSE ou HTTP. Quem confere a credencial é a própria rota.
  */
-function isLiveSend(path: string, request: Request): boolean {
+function isUnforgeable(path: string, request: Request): boolean {
+  if (/^bearer /i.test(request.headers.get('authorization') ?? '')) return !request.headers.has('cookie')
   return /^\/api\/live\/(sse\/send|http\/(send|close))$/.test(path) && request.headers.has('x-live-session')
 }
 
@@ -478,7 +480,7 @@ export class FluxStackFramework {
         // - formulário de Server Action sem JavaScript, cuja origem o rscPlugin já conferiu;
         // - envio dos Live Components por SSE/HTTP, que traz o token secreto da conexão num header.
         const errors =
-          requestContext.originVerified || isLiveSend(requestContext.path, request)
+          requestContext.originVerified || isUnforgeable(requestContext.path, request)
             ? validationContext.errors.filter(({ field }) => field !== 'csrf')
             : validationContext.errors
         if (!validationContext.isValid && errors.length > 0) {

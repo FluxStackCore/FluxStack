@@ -230,6 +230,11 @@ describe('FluxStackFramework — caminho da requisição', () => {
     }
     expect(await post('/api/live/rooms', session)).toBe(400)
     expect(await post('/api/users', session)).toBe(400)
+
+    // Webhook com token: não há cookie que outro site possa aproveitar.
+    expect(await post('/api/users', { authorization: 'Bearer x' })).toBe(200)
+    expect(await post('/api/users', { authorization: 'Bearer x', cookie: 'sessao=1' })).toBe(400)
+    expect(await post('/api/users', { authorization: 'Basic x' })).toBe(400)
   })
 
   it('originVerified dispensa só o erro de CSRF; as outras validações continuam', async () => {

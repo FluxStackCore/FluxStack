@@ -5,6 +5,7 @@ import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
 import { ElysiaTransport } from '@fluxstack/live-elysia'
 import type { Plugin, PluginContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
+import { canUseLiveApi } from './http-access'
 import { pluginsConfig } from '@config'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
@@ -65,6 +66,7 @@ export const liveComponentsPlugin: Plugin = {
       ...(isProd ? {} : { componentsPath }),
       wsPath: '/api/live/ws',
       httpPrefix: '/api/live',
+      authorizeHttp: ({ headers }) => canUseLiveApi(headers.authorization),
       // Transporte SSE (fallback para redes que bloqueiam WebSocket).
       sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse' } : false,
       // Transporte HTTP puro (long-polling): passa em qualquer rede.

@@ -47,7 +47,7 @@ export const pluginsConfig = defineConfig({
   swaggerEnabled: config.boolean('SWAGGER_ENABLED', true),
   swaggerTitle: config.string('SWAGGER_TITLE', 'FluxStack API'),
   swaggerVersion: config.string('SWAGGER_VERSION', FLUXSTACK_VERSION),
-  swaggerDescription: config.string('SWAGGER_DESCRIPTION', 'API documentation for FluxStack application'),
+  swaggerDescription: config.string('SWAGGER_DESCRIPTION', ''),
   swaggerPath: config.string('SWAGGER_PATH', '/swagger'),
 
   swaggerExcludePaths: config.array('SWAGGER_EXCLUDE_PATHS', []),
@@ -91,6 +91,11 @@ export const pluginsConfig = defineConfig({
   // quando nem WebSocket nem SSE passam. Rotas: GET /api/live/http, GET /poll,
   // POST /send e POST /close. O modo 'auto' do cliente chega nele sozinho.
   liveHttpEnabled: config.boolean('LIVE_HTTP_ENABLED', true),
+
+  // Quem pode usar as rotas HTTP de sala e de estatísticas (/api/rooms/*, /api/live/stats...):
+  // pedidos com `Authorization: Bearer <LIVE_API_TOKEN>`. Sem token definido, elas funcionam
+  // em desenvolvimento e respondem 403 em produção.
+  liveApiToken: config.string('LIVE_API_TOKEN', ''),
 
   // Cache de página do SSR/RSC — evita re-renderizar a mesma rota a cada request.
   // Model Next: o HTML é user-agnostic (token só no cookie) → cacheável em CDN.

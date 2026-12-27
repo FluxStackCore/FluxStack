@@ -19,14 +19,14 @@ import { ACTION_GUARD } from '@server/auth/action'
 // ===== Schemas TypeBox (para validação + Swagger) =====
 
 const RegisterBodySchema = t.Object({
-  name: t.String({ minLength: 1, description: 'User name' }),
-  email: t.String({ format: 'email', description: 'User email' }),
-  password: t.String({ minLength: 6, description: 'User password (min 6 chars)' }),
+  name: t.String({ minLength: 1, description: 'Nome' }),
+  email: t.String({ format: 'email', description: 'E-mail' }),
+  password: t.String({ minLength: 6, description: 'Senha, com pelo menos 6 caracteres' }),
 })
 
 const LoginBodySchema = t.Object({
-  email: t.String({ format: 'email', description: 'User email' }),
-  password: t.String({ minLength: 1, description: 'User password' }),
+  email: t.String({ format: 'email', description: 'E-mail' }),
+  password: t.String({ minLength: 1, description: 'Senha' }),
 })
 
 const AuthUserResponseSchema = t.Object({
@@ -53,7 +53,7 @@ const LoginResponseSchema = t.Object({
     email: t.Optional(t.String()),
     createdAt: t.Optional(t.String()),
   }),
-  token: t.Optional(t.String({ description: 'Bearer token (only for token guard)' })),
+  token: t.Optional(t.String({ description: 'Só com o guard `token`: envie em `Authorization: Bearer`' })),
 })
 
 // ===== Routes =====
@@ -103,8 +103,8 @@ export const authRoutes = new Elysia({
         500: AuthErrorResponseSchema,
       },
       detail: {
-        summary: 'Register',
-        description: 'Create a new user account and auto-login',
+        summary: 'Criar conta',
+        description: 'Cria a conta e já entra nela. Responde 422 se o e-mail está em uso ou se os dados são inválidos.',
       },
     },
   )
@@ -176,8 +176,9 @@ export const authRoutes = new Elysia({
         500: AuthErrorResponseSchema,
       },
       detail: {
-        summary: 'Login',
-        description: 'Authenticate with email and password. Returns user data and session cookie (or token).',
+        summary: 'Entrar',
+        description:
+          'Entra com e-mail e senha. Com o guard `session`, grava o cookie de sessão; com o `token`, devolve `token`. Depois de muitas tentativas erradas, responde 429.',
       },
     },
   )
@@ -193,9 +194,9 @@ export const authRoutes = new Elysia({
     {
       response: t.Object({ user: t.Nullable(t.Object({ name: t.String() })) }),
       detail: {
-        summary: 'Browser Session',
+        summary: 'Quem está neste navegador',
         description:
-          'Who is logged in with the session cookie, or null. Pages are cached and shared, so they ask here.',
+          'O nome de quem entrou pelo cookie de sessão, ou `null`. Nunca responde 401. As páginas ficam em cache e são iguais para todos, por isso perguntam aqui.',
       },
     },
   )
@@ -232,11 +233,13 @@ export const authRoutes = new Elysia({
           success: t.Literal(true),
           message: t.String(),
         }),
+        401: AuthErrorResponseSchema,
         500: AuthErrorResponseSchema,
       },
       detail: {
-        summary: 'Logout',
-        description: 'Destroy the current session and clear the cookie.',
+        summary: 'Sair',
+        description: 'Encerra a sessão e apaga o cookie, ou invalida o token enviado.',
+        security: [{ sessao: [] }, { bearer: [] }],
       },
     },
   )
@@ -255,10 +258,12 @@ export const authRoutes = new Elysia({
     {
       response: {
         200: AuthUserResponseSchema,
+        401: AuthErrorResponseSchema,
       },
       detail: {
-        summary: 'Current User',
-        description: 'Returns the currently authenticated user.',
+        summary: 'Meus dados',
+        description: 'Os dados de quem está logado.',
+        security: [{ sessao: [] }, { bearer: [] }],
       },
     },
   )

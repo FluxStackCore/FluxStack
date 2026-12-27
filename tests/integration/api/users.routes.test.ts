@@ -63,7 +63,7 @@ describe('Users API Routes', () => {
       expect(response.status).toBe(404) // Not found
 
       const data = await response.json()
-      expect(data.error).toBe('Usuario nao encontrado')
+      expect(data.error).toBe('Usuário não encontrado')
     })
 
     it('should validate ID parameter', async () => {
@@ -165,7 +165,7 @@ describe('Users API Routes', () => {
 
       const data = await secondResponse.json()
       expect(data.success).toBe(false)
-      expect(data.error).toBe('Email ja esta em uso')
+      expect(data.error).toBe('E-mail já está em uso')
     })
   })
 
@@ -199,7 +199,7 @@ describe('Users API Routes', () => {
 
       const deleteData = await deleteResponse.json()
       expect(deleteData.success).toBe(true)
-      expect(deleteData.message).toBe('Usuario deletado com sucesso')
+      expect(deleteData.message).toBe('Usuário removido com sucesso')
     })
 
     it('should return error when deleting non-existent user', async () => {
@@ -211,7 +211,34 @@ describe('Users API Routes', () => {
 
       const data = await response.json()
       expect(data.success).toBe(false)
-      expect(data.message).toBe('Usuario nao encontrado')
+      expect(data.error).toBe('Usuário não encontrado')
+    })
+  })
+
+  describe('PUT /users/:id', () => {
+    const send = (method: string, path: string, body: unknown) =>
+      app.handle(
+        new Request(`http://localhost/users${path}`, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      )
+
+    it('altera só o que veio e recusa e-mail de outro usuário', async () => {
+      const { user } = await (await send('POST', '/', { name: 'Ana', email: 'ana@exemplo.com' })).json()
+      await send('POST', '/', { name: 'Bia', email: 'bia@exemplo.com' })
+
+      const renamed = await send('PUT', `/${user.id}`, { name: '  Ana Souza ' })
+      expect(renamed.status).toBe(200)
+      expect((await renamed.json()).user).toEqual({ ...user, name: 'Ana Souza' })
+
+      expect((await send('PUT', `/${user.id}`, { email: 'ana@exemplo.com' })).status).toBe(200)
+      expect((await send('PUT', `/${user.id}`, { email: 'bia@exemplo.com' })).status).toBe(409)
+      expect((await send('PUT', '/999', { name: 'Ninguém' })).status).toBe(404)
+      expect((await send('PUT', '/abc', { name: 'Ninguém' })).status).toBe(400)
+      expect((await send('PUT', `/${user.id}`, {})).status).toBe(422)
+      expect((await send('PUT', `/${user.id}`, { name: '   ' })).status).toBe(422)
     })
   })
 })
