@@ -6,12 +6,13 @@ import { resolve } from 'path'
 // Os `*.test.ts` ficam fora do tsconfig.json, então os `paths` não valem para eles:
 // sem estes aliases, um teste que importa `@fluxstack/live` recebe a versão do npm
 // enquanto o código testado usa o source. Fora deste workspace, vale a do npm.
-const live = (name: string, dir: string) => ({
+const live = (name: string, dir: string, entry = 'index.ts') => ({
   find: new RegExp(`^@fluxstack/${name}$`),
-  replacement: resolve(__dirname, `../fluxstack-live/packages/${dir}/src/index.ts`),
+  replacement: resolve(__dirname, `../fluxstack-live/packages/${dir}/src/${entry}`),
 })
 const liveSource = [
   live('live', 'core'),
+  live('live/build', 'core', 'build/index.ts'),
   live('live-client', 'client'),
   live('live-react', 'react'),
   live('live-elysia', 'elysia'),
