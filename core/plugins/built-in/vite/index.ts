@@ -182,10 +182,12 @@ function createStaticFallback() {
   }
 }
 
+/** Onde o Vite abriu. Definido no setup; até lá, o endereço configurado. */
+let viteUrl = `http://${clientConfig.vite.host}:${clientConfig.vite.port}`
+let warnedUnreachable = false
+
 /** Proxy request to Vite dev server — streams the response body */
 async function proxyToVite(ctx: RequestContext): Promise<void> {
-  const { host, port } = clientConfig.vite
-
   try {
     // Parse URL (handle relative URLs)
     let url: URL
@@ -197,7 +199,7 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
       url = new URL(ctx.request.url, `${protocol}://${reqHost}`)
     }
 
-    const response = await fetch(`http://${host}:${port}${ctx.path}${url.search}`, {
+    const response = await fetch(`${viteUrl}${ctx.path}${url.search}`, {
       method: ctx.method,
       headers: ctx.headers,
       ...(ctx.method !== 'GET' && ctx.method !== 'HEAD' && ctx.request.body ? { body: ctx.request.body } : {}),
@@ -211,8 +213,10 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
       headers: response.headers,
     })
   } catch (error) {
-    if (clientConfig.vite.enableLogging) {
-      console.warn(`Vite proxy error: ${error}`)
+    // Sem o Vite a página aparece, mas sem CSS nem JavaScript: o motivo precisa ficar visível.
+    if (!warnedUnreachable || clientConfig.vite.enableLogging) {
+      warnedUnreachable = true
+      console.warn(`Vite não respondeu em ${viteUrl}; a página fica sem CSS e JavaScript. ${error}`)
     }
   }
 }
@@ -247,7 +251,7 @@ export const vitePlugin: Plugin = {
     }
 
     const { setupViteDev } = await import('./vite-dev')
-    await setupViteDev(context)
+    viteUrl = (await setupViteDev(context)) ?? viteUrl
   },
 
   onServerStart: async (context: PluginContext) => {

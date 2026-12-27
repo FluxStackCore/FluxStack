@@ -34,7 +34,10 @@ describe('cleanOutDir', () => {
     expect(cleanOutDir('dist', project)).toBeNull()
   })
 
-  it.each(['.', '', './', 'dist/..', '..', '../vizinho', 'app', 'App/client', 'core', 'node_modules', '.git'])(
+  // Onde maiúsculas não diferenciam pastas, `App` é a própria `app`; no Linux ela nem existe.
+  const otherCase = process.platform === 'linux' ? [] : ['App/client']
+
+  it.each(['.', '', './', 'dist/..', '..', '../vizinho', 'app', ...otherCase, 'core', 'node_modules', '.git'])(
     'recusa %j',
     (outDir) => {
       const kept = [
