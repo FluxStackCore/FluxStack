@@ -2,8 +2,11 @@
 // Link client-side para navegação RSC sem reload. Intercepta o clique e usa o
 // roteador. Cai pra <a> normal em ctrl/cmd-click, `external`, outros sites e
 // endereços que não são páginas (/api, /swagger, arquivos).
-import type { ReactNode, MouseEvent } from 'react'
-import { navigate, pageUrl } from './navigation'
+import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react'
+import { navigate, pageUrl, prefetch as fetchAhead } from './navigation'
+
+/** Tempo do mouse parado no link antes de buscar: só passar por cima não conta. */
+const HOVER_MS = 50
 
 /** Só o hash muda: o navegador já rola sozinho até o elemento. */
 function isSamePageHash(url: URL): boolean {
@@ -16,12 +19,20 @@ export function RscLink({
   className,
   children,
   external,
+  prefetch = true,
 }: {
   href: string
   className?: string
   children: ReactNode
   external?: boolean
+  /** Buscar a página ao pousar o mouse, focar ou tocar. Desligue se só abri-la já tem efeito ou é cara. */
+  prefetch?: boolean
 }) {
+  const hover = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(hover.current), [])
+
+  const early = () => { if (prefetch && !external) fetchAhead(href) }
+
   function onClick(e: MouseEvent<HTMLAnchorElement>) {
     if (external) return // deixa o browser tratar (ex: /swagger, target _blank)
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
@@ -32,7 +43,16 @@ export function RscLink({
   }
 
   return (
-    <a href={href} className={className} onClick={onClick} {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+    <a
+      href={href}
+      className={className}
+      onClick={onClick}
+      onMouseEnter={() => { hover.current = setTimeout(early, HOVER_MS) }}
+      onMouseLeave={() => clearTimeout(hover.current)}
+      onFocus={early}
+      onTouchStart={early}
+      {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+    >
       {children}
     </a>
   )

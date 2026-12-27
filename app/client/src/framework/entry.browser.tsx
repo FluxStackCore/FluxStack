@@ -42,8 +42,17 @@ function Screen({ initial }: { initial: RscPayload }) {
 }
 
 /** Busca uma página no servidor. Rejeita se a resposta não for uma. */
-async function load(rscUrl: string, signal: AbortSignal): Promise<Loaded> {
-  const response = await fetch(rscUrl, { signal })
+async function load(rscUrl: string, signal?: AbortSignal): Promise<Loaded> {
+  return readPage(rscUrl, await fetch(rscUrl, { signal }))
+}
+
+async function loadAhead(rscUrl: string): Promise<Loaded> {
+  const response = await fetch(rscUrl, { priority: 'low' })
+  if (response.status >= 500) throw new Error(`${rscUrl}: ${response.status}`)
+  return readPage(rscUrl, response)
+}
+
+async function readPage(rscUrl: string, response: Response): Promise<Loaded> {
   const redirect = response.headers.get(REDIRECT_HEADER)
   if (redirect) return { redirect }
   // 404 e 500 também trazem a página pronta; HTML ou JSON aqui é sinal de problema.
@@ -59,6 +68,7 @@ async function main() {
   // Antes de hidratar: um redirect() tardio já pode precisar dele.
   window.__rscRouter = createRouter({
     load,
+    loadAhead,
     initial,
     show: (payload, onCommit) => showView({ payload, onCommit }),
   })

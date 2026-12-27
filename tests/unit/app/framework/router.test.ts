@@ -2,10 +2,12 @@
 // Roteador do navegador: ordem das respostas, URL, histórico, rolagem e recarga.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, type Loaded } from '@client/src/framework/router'
-import { browserLoad, navigate, refresh, toRscUrl } from '@client/src/framework/navigation'
+import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
-const requests = new Map<string, { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal }>()
+const requests = new Map<string, { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }>()
 let screen: string
+let ahead: string[]
+let settleAhead: { answer: (result: Loaded) => void; reject: (error: Error) => void }
 const page = (name: string): Loaded => ({ payload: { root: name } })
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5))
 const here = () => window.location.pathname + window.location.search + window.location.hash
@@ -16,6 +18,7 @@ let listeners: [string, EventListenerOrEventListenerObject][]
 
 beforeEach(() => {
   requests.clear()
+  ahead = []
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
@@ -32,6 +35,7 @@ beforeEach(() => {
     load: (url, signal) => new Promise((answer, reject) => {
       requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
     }),
+    loadAhead: (url) => { ahead.push(url); return new Promise((answer, reject) => { settleAhead = { answer, reject } }) },
     show: (payload, onCommit) => { screen = String(payload.root); onCommit() },
   })
 })
@@ -59,7 +63,7 @@ describe('navegação', () => {
 
   it('resposta antiga não sobrescreve a mais nova', async () => {
     navigate('/lenta'); navigate('/rapida')
-    expect(requests.get('/lenta.rsc')!.signal.aborted).toBe(true)
+    expect(requests.get('/lenta.rsc')!.signal!.aborted).toBe(true)
     await reply('/rapida.rsc')
     await reply('/lenta.rsc')
     expect([screen, here()]).toEqual(['/rapida.rsc', '/rapida'])
@@ -137,5 +141,25 @@ describe('refresh', () => {
   it('durante uma navegação, recomeça a navegação', async () => {
     navigate('/a'); refresh(); await reply('/a.rsc')
     expect(here()).toBe('/a')
+  })
+})
+
+describe('pré-carregamento', () => {
+  it('a navegação usa o que já foi (ou está sendo) buscado', async () => {
+    prefetch('/a'); prefetch('/a'); navigate('/a')
+    settleAhead.answer(page('adiantada')); await flush()
+    expect([ahead, requests.size, screen, here()]).toEqual([['/a.rsc'], 0, 'adiantada', '/a'])
+  })
+
+  it('se ele falhou, a navegação busca de novo', async () => {
+    prefetch('/a'); navigate('/a'); settleAhead.reject(new Error('rede')); await flush()
+    await reply('/a.rsc')
+    expect(here()).toBe('/a')
+  })
+
+  it('refresh() descarta o que foi buscado antes', async () => {
+    prefetch('/a'); settleAhead.answer(page('velha')); refresh(); await reply('/inicio.rsc')
+    navigate('/a'); await flush(); await reply('/a.rsc')
+    expect(screen).toBe('/a.rsc')
   })
 })

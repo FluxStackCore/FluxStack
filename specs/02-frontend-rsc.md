@@ -53,6 +53,8 @@ tratados no navegador por `boundaries.tsx`.
 - `router.ts`: só a navegação mais recente mexe na tela e no histórico; a URL muda quando a página
   aparece; falha no fetch vira carregamento normal; laço de redirect para em 20.
 - `scroll.ts`: posição por entrada do histórico (`history.state.rscKey`), guardada em `sessionStorage`.
+- `prefetch.ts`: páginas buscadas por `RscLink` antes do clique (30 s, 20 entradas, uso único). `refresh()` esvazia;
+  resposta 5xx não é guardada.
 - `.rsc` + `redirect()`: **204 com `x-rsc-redirect`** (o fetch seguiria um 307 sozinho e receberia HTML).
 - Quais endereços são páginas: `core/utils/page-route.ts`, usado pelo servidor e pelo navegador.
 
@@ -172,7 +174,6 @@ a página normalmente.
 
 | Impacto | Ideia |
 |---|---|
-| 🟡 | **Prefetch do `.rsc` no hover** do `RscLink` (reduz latência percebida). |
 | 🟡 | **Tipagem de params por rota** — passo de build gera `RouteParams` por rota → `useParams<T>()` tipado. |
 | 🟡 | **Route change hooks** (`onBeforeNav`/`onAfterNav`) p/ plugins (analytics, auth, scroll). |
 | 🟡 | **Manifest de rotas em build** (JSON) p/ validação/tipos/analytics. |

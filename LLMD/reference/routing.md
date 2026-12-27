@@ -93,6 +93,11 @@ render teve erro não é guardada. Com proxy na frente, desligue o buffer dele (
 
 `RscLink` busca `<caminho>.rsc` e troca só o conteúdo. Cuida de query, hash, voltar/avançar e rolagem.
 Uma navegação nova cancela a anterior. Se a busca falhar, a página abre pelo carregamento normal.
+
+`RscLink` busca a página antes do clique: mouse parado no link, foco ou toque. A cópia vale 30 s e uma navegação,
+com até 20 guardadas. Não busca links externos, endereços que não são páginas nem com economia de dados ligada.
+Use `prefetch={false}` quando só abrir a página já tem efeito (ex.: `/sair`) ou é caro.
+
 Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
 
 ## Páginas com Live Components

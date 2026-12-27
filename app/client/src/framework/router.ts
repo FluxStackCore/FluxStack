@@ -2,6 +2,7 @@
 // rolagem. Buscar (`load`) e desenhar (`show`) vêm do entry.browser.
 import { browserLoad, pageUrl, toRscUrl, type RscRouter } from './navigation'
 import type { RscPayload } from './payload'
+import { PrefetchCache } from './prefetch'
 import { createScrollMemory } from './scroll'
 
 /** O que o servidor respondeu a uma navegação. */
@@ -9,7 +10,9 @@ export type Loaded = { payload: RscPayload } | { redirect: string }
 
 export interface RouterDeps {
   /** Busca uma página. Rejeita se a resposta não servir; o roteador recarrega. */
-  load(rscUrl: string, signal: AbortSignal): Promise<Loaded>
+  load(rscUrl: string, signal?: AbortSignal): Promise<Loaded>
+  /** O mesmo antes do clique; rejeita também se o servidor falhou, para não guardar o erro. */
+  loadAhead(rscUrl: string): Promise<Loaded>
   /** Desenha a página e chama `onCommit` quando ela estiver na tela. */
   show(payload: RscPayload, onCommit: () => void): void
   /** Página que veio no HTML. */
@@ -36,8 +39,9 @@ function readKey(): string | undefined {
   return typeof state.rscKey === 'string' ? state.rscKey : undefined
 }
 
-export function createRouter({ load, show, initial }: RouterDeps): RscRouter {
+export function createRouter({ load, loadAhead, show, initial }: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
+  const ahead = new PrefetchCache(loadAhead)
   /** Só a navegação mais recente mexe na tela e no histórico. */
   let current: Navigation | null = null
   let shown = { payload: initial, path: pathOf(window.location) }
@@ -84,9 +88,13 @@ export function createRouter({ load, show, initial }: RouterDeps): RscRouter {
     const navigation: Navigation = { url, mode, abort: new AbortController(), loaded: false }
     current = navigation
 
+    const rscUrl = toRscUrl(url)
     let result: Loaded
     try {
-      result = await load(toRscUrl(url), navigation.abort.signal)
+      const early = ahead.take(rscUrl)
+      const ready = early && await early.catch(() => undefined)
+      if (current !== navigation) return
+      result = ready ?? await load(rscUrl, navigation.abort.signal)
     } catch {
       // Sem rede, servidor fora ou resposta estranha: o carregamento normal resolve ou mostra o erro.
       if (current === navigation) hardLoad(url, mode)
@@ -135,7 +143,11 @@ export function createRouter({ load, show, initial }: RouterDeps): RscRouter {
       const same = url.href === window.location.href
       void go(url, replace || same ? 'replace' : 'push')
     },
+    prefetch(url) {
+      ahead.add(toRscUrl(url))
+    },
     refresh() {
+      ahead.clear() // buscadas antes do que motivou a atualização
       // Uma navegação em andamento já trará dados novos: recomeça ela.
       if (current) void go(current.url, current.mode)
       else void go(new URL(window.location.href), 'refresh')

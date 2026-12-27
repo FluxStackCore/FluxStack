@@ -20,6 +20,7 @@ export interface NavigateOptions {
 export interface RscRouter {
   navigate(url: URL, options?: NavigateOptions): void
   refresh(): void
+  prefetch(url: URL): void
 }
 
 declare global {
@@ -40,6 +41,7 @@ export function toRscUrl({ pathname, search }: URL): string {
 
 /** O destino, se for uma página deste site; senão null (o navegador cuida). */
 export function pageUrl(href: string): URL | null {
+  if (!URL.canParse(href, window.location.href)) return null
   const url = new URL(href, window.location.href)
   return url.origin === window.location.origin && isPageRoute(url.pathname) ? url : null
 }
@@ -56,4 +58,17 @@ export function navigate(href: string, options: NavigateOptions = {}): void {
 export function refresh(): void {
   if (window.__rscRouter) window.__rscRouter.refresh()
   else browserLoad.reload()
+}
+
+/** O usuário pediu economia de dados, ou a conexão é lenta demais para gastar à toa. */
+function savesData(): boolean {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }
+  return Boolean(connection?.saveData || connection?.effectiveType?.includes('2g'))
+}
+
+/** Busca a página antes do clique. Ignora a atual e o que não é página deste site. */
+export function prefetch(href: string): void {
+  const url = pageUrl(href)
+  if (!url || savesData()) return
+  if (toRscUrl(url) !== toRscUrl(new URL(window.location.href))) window.__rscRouter?.prefetch(url)
 }

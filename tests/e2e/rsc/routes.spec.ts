@@ -148,3 +148,17 @@ test('laço de redirect não trava a aba', async ({ page }) => {
   await go(page, '/laco/a')
   await expect(load).rejects.toThrow(/TOO_MANY_REDIRECTS/)
 })
+
+test('pousar o mouse busca antes; o clique aproveita sem pedir de novo', async ({ page }) => {
+  await open(page)
+  const requests: string[] = []
+  page.on('request', (r) => { if (r.url().includes('.rsc')) requests.push(new URL(r.url()).pathname) })
+  const link = page.getByRole('link', { name: 'ir /artigos/a', exact: true })
+  const response = page.waitForResponse('**/artigos/a.rsc')
+  await link.hover()
+  await response
+  await link.click()
+  await expect(page).toHaveTitle('Artigo a')
+  expect(requests).toEqual(['/artigos/a.rsc'])
+  await stayed(page)
+})
