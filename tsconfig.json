@@ -8,7 +8,7 @@
     "jsx": "react-jsx",
     "allowJs": true,
     "types": ["node"],
-    "typeRoots": ["./types", "./node_modules/@types"],
+    "typeRoots": ["./node_modules/@types"],
 
     // Bundler mode
     "moduleResolution": "bundler",
@@ -45,7 +45,6 @@
     "noUnusedParameters": false
   },
   "exclude": [
-    "examples/**/*",
     "**/*.test.ts",
     "**/__tests__/**/*",
     "dist/**/*",

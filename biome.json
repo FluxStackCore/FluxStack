@@ -11,7 +11,6 @@
       "**",
       "!**/*.svg",
       "!**/*.yml",
-      "!examples",
       "!types",
       "!app/server/live/auto-generated-components.ts",
       "!core/utils/version.ts"
