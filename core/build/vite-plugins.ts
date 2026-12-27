@@ -6,15 +6,34 @@
  * vite.config.ts — no need to know about individual internal plugins.
  */
 
-import type { PluginOption } from 'vite'
-import { resolve } from 'path'
+import type { Plugin, PluginOption } from 'vite'
+import { dirname, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
 const isDevelopment = env.get('NODE_ENV', 'development') === 'development'
 
+/**
+ * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
+ * de app/client/src/pages. Os testes sobem o app real com tests/fixtures/pages.
+ */
+function pagesDirPlugin(dir: string): Plugin {
+  return {
+    name: 'fluxstack:pages-dir',
+    enforce: 'pre',
+    transform(code, id) {
+      const file = id.split('?')[0] ?? id
+      if (!file.endsWith('/framework/routes.ts')) return null
+      const from = relative(dirname(file), resolve(dir)).replace(/\\/g, '/')
+      return { code: code.replace("'../pages/**", `'${from}/**`), map: null }
+    },
+  }
+}
+
 export function fluxstackVitePlugins(): PluginOption[] {
+  const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
+    pagesDir !== '' && pagesDirPlugin(pagesDir),
     liveStripPlugin({ verbose: false }),
     tsconfigPaths({
       projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')]

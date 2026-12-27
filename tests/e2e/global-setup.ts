@@ -17,7 +17,8 @@ export default async function globalSetup(config: FullConfig) {
       baseURLs.map(async (baseURL) => {
         const context = await browser.newContext({ baseURL })
         const page = await context.newPage()
-        for (const path of PAGES) {
+        const fixtures = (await context.request.get('/lento')).ok() // servidor `rsc`: outras páginas
+        for (const path of fixtures ? ['/', '/artigos/a', '/artigos/erro', '/tardio/ok'] : PAGES) {
           await page.goto(path)
           // O placeholder do LivePage some quando o cliente hidratou e montou o Live.
           await page

@@ -23,24 +23,38 @@ O "Caminho A" (AppShell + `renderToString`) foi **removido**.
 | **ssr** | converte o stream RSC em HTML + bootstrap script | `framework/entry.ssr.tsx` |
 | **browser** | hidrata, registra SPA nav, mantém WS keep-alive | `framework/entry.browser.tsx:20-47` |
 
-`RscRoot.tsx` monta a navbar + o componente de página conforme o pathname.
+O payload RSC viaja **dentro do HTML** (`framework/payload.ts`): o navegador hidrata com o que
+foi renderizado, sem um segundo pedido `.rsc`. Os scripts do payload só entram entre etapas do
+React, nunca no meio de uma tag.
 
-### 1.2 Roteamento file-based — `framework/routes.ts:48-143`
+`render-route.tsx` descobre o resultado antes de enviar. Renderiza a parte fora de `<Suspense>`;
+se falhar, renderiza de novo com a tela da barreira mais próxima (`Outcome`: 200, 404 ou 500 e o
+nível em `segmentChain`), subindo até uma que funcione. Nas navegações `.rsc` o HTML é montado e
+descartado, só para saber o status. `RscRoot.tsx` monta a navbar e aninha, por pasta,
+layout > erro > loading > 404 > conteúdo.
 
-Rotas **auto-descobertas** de `pages/*.tsx` via `import.meta.glob`. Convenção:
-`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`.
-Compiladas para matchers RegExp com grupos nomeados. O server component da rota
-recebe `{ params }`. `RscNav` é gerada das rotas descobertas.
+### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
+
+`routes.ts` só faz o `import.meta.glob`; a lógica pura está em `route-table.ts` (testada sem Vite).
+`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Telas especiais:
+`_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
+
+`notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um
+erro que o React leva ao navegador em produção. Os que ocorrem depois do início do envio são
+tratados no navegador por `boundaries.tsx`.
 
 > ⚠️ **`App.tsx`/`main.tsx` (React Router) são LEGADO** — dead code quando RSC está
 > ligado (o padrão). Um dev novo pode editar `App.tsx` esperando que funcione e não
 > vê efeito. Ver "o que precisa mudar".
 
-### 1.3 SPA navigation (sem reload) — `RscLink.tsx`, `entry.browser.tsx:27-34`
+### 1.3 SPA navigation (sem reload) — `router.ts`, `navigation.ts`, `scroll.ts`
 
-`RscLink` intercepta cliques (safe a ctrl/cmd/shift/alt) e chama `navigate()`, que
-faz `fetch('<href>.rsc')`, deserializa o payload e renderiza na **raiz existente**
-via `startTransition`. URL atualizada por `pushState`. Função global em `window.__rscNavigate`.
+- `navigation.ts`: `navigate()`, `refresh()`, regras de URL. O roteador fica em `window.__rscRouter`.
+- `router.ts`: só a navegação mais recente mexe na tela e no histórico; a URL muda quando a página
+  aparece; falha no fetch vira carregamento normal; laço de redirect para em 20.
+- `scroll.ts`: posição por entrada do histórico (`history.state.rscKey`), guardada em `sessionStorage`.
+- `.rsc` + `redirect()`: **204 com `x-rsc-redirect`** (o fetch seguiria um 307 sozinho e receberia HTML).
+- Quais endereços são páginas: `core/utils/page-route.ts`, usado pelo servidor e pelo navegador.
 
 ### 1.4 Live Components no RSC — `LivePage.tsx`, `ClientOnly.tsx`
 
@@ -122,9 +136,9 @@ fazer explicitamente.) **Fix:** interceptor no `createEdenClient()`.
 Falha de mount do componente derruba a página silenciosamente. **Fix:** envolver em
 error boundary / fallback gracioso.
 
-### 🟡 FP-5 — `window.__rscNavigate` sem garantia de disponibilidade
-Race se navegação dispara antes do registro. **Fix:** promise/flag de "loaded" +
-fallback a full reload + estado de loading enquanto o `.rsc` é buscado.
+### 🟡 FP-5 — navegação antes do registro do roteador  ✅ CORRIGIDO (2026-12-27)
+O roteador é criado antes da hidratação e guarda a navegação que terminar antes dela; sem ele, `navigate()` carrega
+a página normalmente.
 
 ---
 
@@ -137,7 +151,7 @@ fallback a full reload + estado de loading enquanto o `.rsc` é buscado.
 | 🟠 | Injeção automática de header CSRF no Eden | FP-3 |
 | 🟠 | **Atualizar `LLMD/reference/routing.md`** — afirma "React Router v7" como sistema de rotas; o real é **file-based RSC** | doc |
 | 🟡 | Error boundaries em torno de `Live.use()` | FP-4 |
-| 🟡 | Coordenação robusta da SPA nav | FP-5 |
+| ✅ | ~~Coordenação robusta da SPA nav~~ | FP-5 |
 
 ---
 
@@ -149,13 +163,19 @@ fallback a full reload + estado de loading enquanto o `.rsc` é buscado.
 | 🟡 | **Tipagem de params por rota** — passo de build gera `RouteParams` por rota → `useParams<T>()` tipado. |
 | 🟡 | **Route change hooks** (`onBeforeNav`/`onAfterNav`) p/ plugins (analytics, auth, scroll). |
 | 🟡 | **Manifest de rotas em build** (JSON) p/ validação/tipos/analytics. |
-| ⚪ | **Restauração de scroll** na SPA nav. |
 | ⚪ | **HOC `withLiveRecovery`** — envolve `Live.use()` com boundary + reconnect. |
 
 ---
 
-## 5. Arquivos-chave
+## 5. Testes
+
+Unidade: `tests/unit/app/framework/`. E2E: `tests/e2e/rsc/`, no servidor `rsc` do Playwright, que é o app real com
+`FLUXSTACK_PAGES_DIR=tests/fixtures/pages` (troca a pasta de páginas em dev e no build; ver `core/build/vite-plugins.ts`).
+
+---
+
+## 6. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,ClientOnly}.tsx` ·
-`framework/{routes.ts,navigation.ts,params.tsx,csrf.ts}` · `lib/{eden-api,plugin-hooks}.ts` ·
+`framework/{routes,route-table,control-flow,navigation,router,scroll,payload,csrf}.ts` · `framework/{render-route,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (legado).

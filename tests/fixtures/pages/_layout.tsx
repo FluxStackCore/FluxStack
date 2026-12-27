@@ -1,0 +1,19 @@
+import { RscLink } from '@client/src/framework/RscLink'
+import type { LayoutProps } from '@client/src/framework/routes'
+import { Counter } from './_widgets'
+
+const LINKS = [
+  '/', '/lento', '/longa', '/longa#fim', '/artigos/a', '/artigos/b', '/artigos/sumiu', '/artigos/mudou',
+  '/artigos/erro', '/tardio/sumiu', '/tardio/mudou', '/tardio/erro', '/tardio/ok', '/quebrado', '/laco/a',
+  '/nao-existe', '/longa?p=2',
+]
+
+export default function RootLayout({ children }: LayoutProps) {
+  return (
+    <div data-layout="raiz">
+      <Counter name="raiz" />
+      <ul>{LINKS.map((href) => <li key={href}><RscLink href={href}>ir {href}</RscLink></li>)}</ul>
+      <main>{children}</main>
+    </div>
+  )
+}

@@ -16,12 +16,14 @@ const CSRF_EXCLUDE_PATHS =
  *   websocket :3101  cliente VITE_LIVE_TRANSPORT=websocket
  *   http      :3102  cliente VITE_LIVE_TRANSPORT=http
  *   sse-off   :3103  servidor LIVE_SSE_ENABLED=false, cliente padrão (sse→http)
+ *   rsc       :3104  app padrão com as páginas de tests/fixtures/pages
  */
 export const E2E_SERVERS = {
   default: { port: 3000, vitePort: 5173, env: {} },
   websocket: { port: 3101, vitePort: 5201, env: { VITE_LIVE_TRANSPORT: 'websocket' } },
   http: { port: 3102, vitePort: 5202, env: { VITE_LIVE_TRANSPORT: 'http' } },
   'sse-off': { port: 3103, vitePort: 5203, env: { VITE_LIVE_TRANSPORT: 'sse', LIVE_SSE_ENABLED: 'false' } },
+  rsc: { port: 3104, vitePort: 5204, env: { FLUXSTACK_PAGES_DIR: 'tests/fixtures/pages' } },
 } as const
 
 type ServerName = keyof typeof E2E_SERVERS
@@ -83,7 +85,7 @@ export default defineConfig({
     {
       // Specs de página + SSR + transporte SSE (padrão) no servidor padrão.
       name: 'chromium',
-      testIgnore: ['**/transport/websocket.spec.ts', '**/transport/http.spec.ts', '**/transport/fallback.spec.ts'],
+      testIgnore: ['**/transport/websocket.spec.ts', '**/transport/http.spec.ts', '**/transport/fallback.spec.ts', '**/rsc/**'],
       use: { ...chrome, baseURL: baseURL('default') },
     },
     {
@@ -101,7 +103,12 @@ export default defineConfig({
       testMatch: '**/transport/fallback.spec.ts',
       use: { ...chrome, baseURL: baseURL('sse-off') },
     },
+    {
+      name: 'rsc',
+      testMatch: '**/rsc/*.spec.ts',
+      use: { ...chrome, baseURL: baseURL('rsc') },
+    },
   ],
 
-  webServer: [webServer('default'), webServer('websocket'), webServer('http'), webServer('sse-off')],
+  webServer: [webServer('default'), webServer('websocket'), webServer('http'), webServer('sse-off'), webServer('rsc')],
 })

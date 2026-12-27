@@ -441,6 +441,7 @@ bun run make:component # scaffold de Live Component
 | O quê | Onde |
 |---|---|
 | Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
+| Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |

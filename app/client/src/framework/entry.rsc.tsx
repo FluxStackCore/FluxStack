@@ -1,76 +1,68 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
-import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
-import { RscDocument } from './RscRoot'
 import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
-import { matchRoute, routes } from './routes'
+import { REDIRECT_HEADER, RSC_CONTENT_TYPE } from './navigation'
+import { renderRoute } from './render-route'
+import { resolvePage, routes, type ResolvedPage } from './routes'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
 
-/** Diretiva de cache da página → header lido pelo rscPlugin (override estilo Next).
- *  'off' = não cacheia esta rota; 'ttl:<n>' = cacheia com TTL custom. */
-function cacheDirectiveHeader(pathname: string): string | null {
-  const c = matchRoute(pathname)?.route.cache
-  if (c === false) return 'off'
-  if (c && typeof c === 'object' && typeof c.revalidate === 'number') return `ttl:${c.revalidate}`
-  return null // sem diretiva → comportamento padrão do plugin
+/** Regras de cache da página → headers lidos (e removidos) pelo rscPlugin.
+ *  x-rsc-cache: 'off' = não cacheia; 'ttl:<n>' = TTL próprio; ausente = padrão.
+ *  x-rsc-cache-tags: ver revalidateTag. */
+function cacheHeaders({ route, params }: ResolvedPage): Record<string, string> {
+  const cache = route?.cache
+  if (cache === false) return { 'x-rsc-cache': 'off' }
+  const tags = typeof cache?.tags === 'function' ? cache.tags(params) : cache?.tags
+  return {
+    ...(cache?.revalidate !== undefined ? { 'x-rsc-cache': `ttl:${cache.revalidate}` } : {}),
+    ...(tags?.length ? { 'x-rsc-cache-tags': tags.map(encodeURIComponent).join(',') } : {}),
+  }
 }
 
-/** Tags declaradas pela página → header lido pelo rscPlugin (ver revalidateTag). */
-function cacheTagsHeader(pathname: string): string | null {
-  const match = matchRoute(pathname)
-  const c = match?.route.cache
-  if (!match || !c || !c.tags) return null
-  const tags = typeof c.tags === 'function' ? c.tags(match.params) : c.tags
-  return tags.map(encodeURIComponent).join(',') || null
+/** Location do redirect; no mesmo site fica só o caminho (o servidor não sabe o host público). */
+function resolveLocation(target: string, from: string): string {
+  const url = new URL(target, from)
+  return url.origin === new URL(from).origin ? url.pathname + url.search + url.hash : url.href
 }
 
-export default async function handler(request: Request): Promise<Response> {
+/** O que o host pode informar/ouvir além da Request (ver core/plugins/built-in/rsc/serve.ts). */
+interface HandlerHooks {
+  onError?: () => void
+}
+
+export default async function handler(request: Request, hooks: HandlerHooks = {}): Promise<Response> {
   const url = new URL(request.url)
   const isRscNav = url.pathname.endsWith('.rsc')
-  const pathname = url.pathname.replace(/\.rsc$/, '') || '/'
+  const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
 
+  const result = await renderRoute(page, {
+    variant: isRscNav ? 'rsc' : 'html',
+    // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
+    // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
+    pluginHooksHash: request.headers.get('x-plugin-hooks-hash') ?? undefined,
+    onError: hooks.onError,
+  })
+
+  if ('redirect' in result) {
+    const location = resolveLocation(result.redirect, new URL(page.pathname, url).href)
+    // O fetch da navegação seguiria um 307 sozinho e receberia HTML; por isso o
+    // destino vai num header e o client navega.
+    return isRscNav
+      ? new Response(null, { status: 204, headers: { [REDIRECT_HEADER]: location } })
+      : new Response(null, { status: result.status, headers: { Location: location } })
+  }
+
+  const headers = new Headers({
+    'Content-Type': isRscNav ? RSC_CONTENT_TYPE : 'text/html; charset=utf-8',
+    ...cacheHeaders(page),
+  })
   // CSRF via SSR (model Next): o token vai SÓ no cookie XSRF-TOKEN (não no HTML),
   // então o HTML é user-agnostic e cacheável. O client lê o token do cookie.
-  // Geramos/setamos o cookie quando ainda não existe.
-  const existing = hasCsrfCookie(request.headers.get('cookie'))
-
-  // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
-  // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
-  const pluginHooksHash = request.headers.get('x-plugin-hooks-hash') ?? undefined
-
-  // Diretiva de cache declarada pela página (override) → header pro rscPlugin.
-  const cacheDirective = cacheDirectiveHeader(pathname)
-  const cacheTags = cacheTagsHeader(pathname)
-
-  // Rota inexistente → 404 (o RscPage renderiza o NotFound). O rscPlugin
-  // preserva o status e não cacheia respostas ≠ 200.
-  const status = matchRoute(pathname) ? 200 : 404
-
-  const rscStream = renderToReadableStream(
-    <RscDocument pathname={pathname} pluginHooksHash={pluginHooksHash} />,
-  )
-
-  if (isRscNav) {
-    const headers: Record<string, string> = { 'Content-type': 'text/x-component;charset=utf-8' }
-    if (cacheDirective) headers['x-rsc-cache'] = cacheDirective
-    if (cacheTags) headers['x-rsc-cache-tags'] = cacheTags
-    return new Response(rscStream, { status, headers })
+  if (!isRscNav && !hasCsrfCookie(request.headers.get('cookie'))) {
+    headers.set('Set-Cookie', buildCsrfCookie(generateCsrfToken(), url.protocol === 'https:'))
   }
-
-  const ssrEntry = await import.meta.viteRsc.loadModule<
-    typeof import('./entry.ssr')
-  >('ssr', 'index')
-  const htmlStream = await ssrEntry.handleSsr(rscStream)
-
-  const headers: Record<string, string> = { 'Content-type': 'text/html' }
-  if (cacheDirective) headers['x-rsc-cache'] = cacheDirective
-  if (cacheTags) headers['x-rsc-cache-tags'] = cacheTags
-  if (!existing) {
-    // 1ª visita: emite um token novo via Set-Cookie (secure em https).
-    headers['Set-Cookie'] = buildCsrfCookie(generateCsrfToken(), url.protocol === 'https:')
-  }
-  return new Response(htmlStream, { status, headers })
+  return new Response(result.body, { status: result.status, headers })
 }
 
 if (import.meta.hot) {

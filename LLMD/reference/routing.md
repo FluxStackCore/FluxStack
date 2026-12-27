@@ -18,15 +18,69 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
   - `about.tsx` → `/about`
   - `[slug].tsx` → `/:slug`
   - `[...rest].tsx` → `/*`
-- As rotas viram matchers RegExp com grupos nomeados; o server component recebe `{ params }`.
+- A rota mais específica vence (fixa, depois `[param]`, depois `[...resto]`); o server component recebe `{ params }`.
+- Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
 - Navbar (`RscNav.tsx`) é gerada automaticamente das rotas descobertas.
-- Navegação SPA sem reload via `RscLink` → `fetch('<href>.rsc')` + `startTransition`.
+- Navegação sem recarregar via `RscLink` (ver "Navegação").
 
 ## Adicionar uma rota
 
 1. Crie `app/client/src/pages/minha-pagina.tsx` exportando o componente (server por
    padrão; adicione `'use client'` só se precisar de interatividade local/Live).
 2. Pronto — a rota `/minha-pagina` é descoberta automaticamente. Não edite `App.tsx`.
+
+A página pode ser `async` e buscar dados direto:
+
+```tsx
+// pages/posts/[slug].tsx
+import { notFound, redirect } from '../../framework/control-flow'
+import type { PageProps, RouteParams } from '../../framework/routes'
+
+export const title = async ({ slug }: RouteParams) => (await findPost(slug))?.title ?? 'Post'
+export const description = 'Texto fixo ou função dos params'
+
+export default async function Post({ params }: PageProps) {
+  const post = await findPost(params.slug)
+  if (!post) notFound()                 // 404 com o `_not-found.tsx` mais próximo
+  if (post.movedTo) redirect(post.movedTo) // 307; permanente: redirect(url, 308)
+  return <article>{post.body}</article>
+}
+```
+
+`title` em texto fixo também é o nome no menu (`export const nav = 'Outro'` muda, `nav = false` esconde).
+Não chame `notFound()`/`redirect()` dentro de um `try` que engula o erro.
+
+## Telas especiais
+
+Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.
+
+| Arquivo | Recebe | Quando aparece |
+|---|---|---|
+| `_layout.tsx` | `{ children, params }` | Moldura. Aninham da raiz até a página e continuam montados na navegação |
+| `_loading.tsx` | nada | Enquanto a página `async` não fica pronta |
+| `_error.tsx` | `{ error, reset }` | Erro no servidor ou no navegador. Precisa de `'use client'`. `reset()` busca a página de novo |
+| `_not-found.tsx` | `{ params }` | `notFound()` ou endereço inexistente abaixo da pasta |
+
+```tsx
+// pages/_error.tsx
+'use client'
+import type { ErrorPageProps } from '../framework/routes'
+
+export default function ErrorPage({ error, reset }: ErrorPageProps) {
+  return <p>{error.message} (código {error.digest}) <button onClick={reset}>Tentar de novo</button></p>
+}
+```
+
+- Erro no próprio `_layout.tsx` é tratado pelo `_error.tsx` da pasta de cima.
+- Em produção `error.message` é genérica. O erro completo vai para o log do servidor com o mesmo `digest`.
+- **Status HTTP:** 404, 500 e 307 saem corretos quando acontecem antes do envio. Com `_loading.tsx` (ou dentro
+  de um `<Suspense>`), o envio começa antes: o status fica 200 e o navegador mostra a tela ou segue o redirect.
+
+## Navegação
+
+`RscLink` busca `<caminho>.rsc` e troca só o conteúdo. Cuida de query, hash, voltar/avançar e rolagem.
+Uma navegação nova cancela a anterior. Se a busca falhar, a página abre pelo carregamento normal.
+Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
 
 ## Páginas com Live Components
 

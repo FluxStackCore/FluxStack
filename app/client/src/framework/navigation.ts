@@ -1,29 +1,59 @@
-// Navegação RSC via window (global verdadeiro), NÃO via singleton de módulo.
+// Navegação RSC: funções usadas pelos componentes e o que client e servidor combinam.
 //
 // Por quê window e não um let de módulo: no RSC, o mesmo módulo pode ser
 // carregado em ambientes/grafos diferentes (o RscLink vem do grafo do payload;
-// o entry.browser é o grafo client). Um `let` de módulo teria instâncias
-// separadas — setNavigate no entry não seria visto pelo RscLink. window é o
-// único estado compartilhado garantido entre eles no browser.
+// o entry.browser é o grafo client). window é o único estado compartilhado
+// garantido entre eles no browser. O roteador em si está em ./router.ts.
+import { isPageRoute } from '@core/utils/page-route'
 
-type NavigateFn = (href: string, push?: boolean) => void
+export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
+/** Resposta de uma navegação `.rsc` que deve ir para outro endereço. */
+export const REDIRECT_HEADER = 'x-rsc-redirect'
+
+export interface NavigateOptions {
+  /** Troca a entrada atual do histórico em vez de criar outra. */
+  replace?: boolean
+  /** Continuação de um redirect() (conta para o limite que evita laços). */
+  redirect?: boolean
+}
+
+export interface RscRouter {
+  navigate(url: URL, options?: NavigateOptions): void
+  refresh(): void
+}
 
 declare global {
-  interface Window { __rscNavigate?: NavigateFn }
+  interface Window { __rscRouter?: RscRouter }
 }
 
-/** O entry.browser registra a função de navegação. */
-export function setNavigate(fn: NavigateFn | null) {
-  if (typeof window !== 'undefined') {
-    window.__rscNavigate = fn ?? undefined
-  }
+/** Carregamento normal do navegador (num objeto para os testes poderem observar). */
+export const browserLoad = {
+  assign: (href: string) => window.location.assign(href),
+  replace: (href: string) => window.location.replace(href),
+  reload: () => window.location.reload(),
 }
 
-/** O RscLink chama isto no clique. Fallback: navegação nativa (full reload). */
-export function navigate(href: string) {
-  if (typeof window !== 'undefined' && window.__rscNavigate) {
-    window.__rscNavigate(href)
-  } else if (typeof window !== 'undefined') {
-    window.location.href = href
-  }
+/** Endereço do payload de uma página: `/blog?p=2#fim` → `/blog.rsc?p=2`. */
+export function toRscUrl({ pathname, search }: URL): string {
+  return `${pathname.replace(/(.)\/$/, '$1')}.rsc${search}`
+}
+
+/** O destino, se for uma página deste site; senão null (o navegador cuida). */
+export function pageUrl(href: string): URL | null {
+  const url = new URL(href, window.location.href)
+  return url.origin === window.location.origin && isPageRoute(url.pathname) ? url : null
+}
+
+/** Vai para um endereço sem recarregar; o que não é página daqui abre normalmente. */
+export function navigate(href: string, options: NavigateOptions = {}): void {
+  const url = pageUrl(href)
+  if (url && window.__rscRouter) window.__rscRouter.navigate(url, options)
+  else if (options.replace) browserLoad.replace(href)
+  else browserLoad.assign(href)
+}
+
+/** Busca a página atual de novo no servidor, sem perder o estado dos client components. */
+export function refresh(): void {
+  if (window.__rscRouter) window.__rscRouter.refresh()
+  else browserLoad.reload()
 }

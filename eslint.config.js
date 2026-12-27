@@ -38,4 +38,19 @@ export default tseslint.config([
       }],
     },
   },
+  {
+    // Páginas exportam metadados junto com o componente (ver framework/routes.ts).
+    files: ['app/client/src/pages/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', {
+        allowConstantExport: true,
+        allowExportNames: ['title', 'description', 'nav', 'cache', 'staticParams'],
+      }],
+    },
+  },
+  {
+    // Entries e server components não passam pelo fast refresh.
+    files: ['app/client/src/framework/{entry.*,RscRoot}.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])

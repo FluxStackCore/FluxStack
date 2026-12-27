@@ -16,6 +16,7 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
+import { isPageRoute } from '@core/utils/page-route'
 import { clientConfig, pluginsConfig, sessionConfig } from '@config'
 import { isRunnableDevEnvironment, type ViteDevServer } from 'vite'
 import { join } from 'path'
@@ -93,14 +94,6 @@ const RSC_ENTRY_ID = '/src/framework/entry.rsc.tsx'
 /** caminho do handler RSC buildado (prod) e dos assets do client */
 const PROD_RSC_HANDLER = join(process.cwd(), 'app', 'client', 'dist', 'rsc', 'index.js')
 const PROD_CLIENT_DIR = join(process.cwd(), 'app', 'client', 'dist', 'client')
-
-const ASSET_EXT = /\.(js|mjs|ts|tsx|jsx|css|map|json|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|eot|wasm|txt|xml|webmanifest)$/i
-const PASSTHROUGH_PREFIXES = ['/@', '/src/', '/node_modules/', '/api', '/swagger', '/__plugins']
-
-function isPageRoute(path: string): boolean {
-  if (ASSET_EXT.test(path)) return false
-  return !PASSTHROUGH_PREFIXES.some((p) => path === p || path.startsWith(p))
-}
 
 /** Vite dev server (dev) — capturado do vitePlugin. */
 let viteServer: Pick<ViteDevServer, 'environments'> | null = null
@@ -241,6 +234,14 @@ export const rscPlugin: Plugin = {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.error(`[RSC] render failed for ${ctx.path}, falling back: ${msg}`)
+      // Em produção não há Vite para assumir: sem detalhes do erro para o visitante.
+      if (!IS_DEV) {
+        ctx.handled = true
+        ctx.response = new Response('Erro interno do servidor', {
+          status: 500,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
+        })
+      }
     }
   },
 }

@@ -1,0 +1,230 @@
+// Transforma os arquivos de pages/ em rotas (lógica pura, testável sem o Vite).
+// As convenções de nome estão em ./routes.ts.
+import type { ComponentType, ReactNode } from 'react'
+
+export type RouteParams = Record<string, string | string[]>
+
+export interface PageProps {
+  params: RouteParams
+}
+
+/** Props de `_layout.tsx`. */
+export interface LayoutProps {
+  params: RouteParams
+  children: ReactNode
+}
+
+/** Props de `_error.tsx`. Em produção, `error.message` é genérica e `digest` é o código do log. */
+export interface ErrorPageProps {
+  error: Error & { digest?: string }
+  /** Busca a página de novo no servidor e tenta mostrá-la. */
+  reset: () => void
+}
+
+/**
+ * Diretiva de cache de página (override estilo Next). Por padrão o FluxStack
+ * cacheia rotas públicas GET; uma página pode ajustar/desligar isso:
+ *   export const cache = false                  // nunca cacheia esta rota
+ *   export const cache = { revalidate: 120 }    // cacheia com TTL custom (s)
+ *   export const cache = { tags: ['posts'] }    // sem prazo: sai com revalidateTag('posts')
+ *   export const cache = { tags: ({ slug }) => ['posts', `post:${slug}`] }
+ *
+ * `revalidateTag`/`revalidatePath` vêm de '@server/cache' e são chamados no
+ * servidor, depois de alterar o dado.
+ */
+export type PageCacheDirective =
+  | false
+  | { revalidate?: number; tags?: string[] | ((params: RouteParams) => string[]) }
+
+/** Texto fixo ou calculado a partir dos params: `({ slug }) => \`Post ${slug}\``. */
+export type PageText = string | ((params: RouteParams) => string | Promise<string>)
+
+export interface PageModule {
+  default: ComponentType<PageProps>
+  /** `<title>` da página; se for texto fixo, também é o nome no menu. */
+  title?: PageText
+  /** `<meta name="description">` da página. */
+  description?: PageText
+  nav?: boolean | string
+  /** Override de cache por página (ver PageCacheDirective). */
+  cache?: PageCacheDirective
+}
+
+export interface RouteEntry {
+  /** path estilo express (ex: /blog/:slug, /docs/*) — só p/ exibição/debug */
+  path: string
+  Component: ComponentType<PageProps>
+  title?: PageText
+  description?: PageText
+  inNav: boolean
+  navLabel: string
+  /** regex que casa o pathname; os grupos seguem a ordem de paramNames */
+  matcher: RegExp
+  paramNames: { name: string; catchAll: boolean }[]
+  /** true se a rota tem segmentos dinâmicos */
+  dynamic: boolean
+  /** Override de cache declarado pela página (undefined = comportamento padrão). */
+  cache?: PageCacheDirective
+  /** Pastas com telas especiais no caminho da página, da raiz até ela. */
+  segments: Segment[]
+}
+
+/** Uma pasta de pages/ e suas telas especiais. */
+export interface Segment {
+  /** Quantos segmentos de URL a pasta ocupa ('' = 0, 'blog' = 1). */
+  depth: number
+  Layout?: ComponentType<LayoutProps>
+  Loading?: ComponentType
+  ErrorPage?: ComponentType<ErrorPageProps>
+  NotFound?: ComponentType<{ params: RouteParams }>
+}
+
+export interface MatchResult {
+  route: RouteEntry
+  params: RouteParams
+}
+
+/** O que mostrar num endereço; sem `route`, a página não existe. */
+export interface ResolvedPage {
+  pathname: string
+  route?: RouteEntry
+  params: RouteParams
+  segments: Segment[]
+}
+
+interface SpecialModule {
+  default: unknown
+}
+
+export type PageFiles = Record<string, PageModule | SpecialModule>
+
+const SPECIAL = {
+  _layout: 'Layout',
+  _loading: 'Loading',
+  _error: 'ErrorPage',
+  '_not-found': 'NotFound',
+} as const
+
+const CLIENT_REFERENCE = Symbol.for('react.client.reference')
+
+function isClientComponent(value: unknown): boolean {
+  return typeof value === 'function' && '$$typeof' in value && value.$$typeof === CLIENT_REFERENCE
+}
+
+/** '../pages/blog/[slug].tsx' → ['blog', '[slug]'] */
+function fileParts(file: string): string[] {
+  return file.replace(/^.*?\/pages\//, '').replace(/\.tsx$/, '').split('/')
+}
+
+/** Compila segmentos de arquivo em regex + params. `prefix`: aceita endereços abaixo deles. */
+function compile(parts: string[], prefix = false): Pick<RouteEntry, 'matcher' | 'paramNames'> {
+  const paramNames: RouteEntry['paramNames'] = []
+  const pattern = parts.map((part) => {
+    const [, dots, name] = /^\[(\.\.\.)?(.+)\]$/.exec(part) ?? []
+    if (!name) return `/${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+    paramNames.push({ name, catchAll: Boolean(dots) })
+    return dots ? '/(.*?)' : '/([^/]+)'
+  }).join('')
+  return { matcher: new RegExp(`^${pattern}${prefix ? '(?:/.*)?' : '/?'}$`), paramNames }
+}
+
+function readParams({ matcher, paramNames }: Pick<RouteEntry, 'matcher' | 'paramNames'>, pathname: string): RouteParams | null {
+  const values = matcher.exec(pathname)?.slice(1)
+  if (!values) return null
+  return Object.fromEntries(paramNames.map(({ name, catchAll }, i) => {
+    const raw = values[i] ?? ''
+    return [name, catchAll ? raw.split('/').filter(Boolean) : raw]
+  }))
+}
+
+/** Fixo antes de [param] antes de [...resto], segmento a segmento. */
+function compareParts(a: string[], b: string[]): number {
+  const rank = (part: string) => (part.startsWith('[...') ? 2 : part.startsWith('[') ? 1 : 0)
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const [x, y] = [a[i] ?? '', b[i] ?? '']
+    const diff = rank(x) - rank(y) || x.localeCompare(y)
+    if (diff) return diff
+  }
+  return a.length - b.length
+}
+
+function deriveLabel(path: string): string {
+  if (path === '/') return 'Home'
+  const last = (path.split('/').pop() ?? '').replace(/^[:*]/, '')
+  return last.charAt(0).toUpperCase() + last.slice(1)
+}
+
+export function buildRouteTable(files: PageFiles) {
+  const folders = new Map<string, Segment>()
+  const pages: { parts: string[]; module: PageModule }[] = []
+
+  for (const [file, module] of Object.entries(files)) {
+    const parts = fileParts(file)
+    const base = parts[parts.length - 1] ?? ''
+    const folder = parts.slice(0, -1)
+
+    if (base in SPECIAL) {
+      if (base === '_error' && !isClientComponent(module.default)) {
+        throw new Error(`${file}: a tela de erro precisa começar com 'use client'`)
+      }
+      const key = folder.join('/')
+      const segment = folders.get(key) ?? { depth: folder.length }
+      folders.set(key, { ...segment, [SPECIAL[base as keyof typeof SPECIAL]]: module.default })
+      continue
+    }
+    // PascalCase (HomePage.tsx) é componente auxiliar; `_` reserva o nome.
+    if (/^[A-Z]/.test(base) || parts.some((part) => part.startsWith('_'))) continue
+    pages.push({ parts: base === 'index' ? folder : parts, module: module as PageModule })
+  }
+
+  /** Pastas com telas especiais em `parts` e acima, da raiz para baixo. */
+  const segmentsOf = (parts: string[]): Segment[] =>
+    Array.from({ length: parts.length + 1 }, (_, i) => folders.get(parts.slice(0, i).join('/')))
+      .filter((segment) => segment !== undefined)
+
+  const routes: RouteEntry[] = pages
+    .sort((a, b) => compareParts(a.parts, b.parts))
+    .map(({ parts, module }) => {
+      const path = `/${parts.map((p) => p.replace(/^\[\.\.\..+\]$/, '*').replace(/^\[(.+)\]$/, ':$1')).join('/')}`
+      const { matcher, paramNames } = compile(parts)
+      const dynamic = paramNames.length > 0
+      const label = typeof module.title === 'string' ? module.title : deriveLabel(path)
+      return {
+        path, matcher, paramNames, dynamic,
+        Component: module.default,
+        title: module.title,
+        description: module.description,
+        inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
+        navLabel: typeof module.nav === 'string' ? module.nav : label,
+        cache: module.cache,
+        segments: segmentsOf(parts),
+      }
+    })
+
+  /** Da pasta mais funda para a raiz: a primeira que casar é a mais próxima de um endereço sem página. */
+  const nearestFolders = [...folders.keys()]
+    .map((key) => (key ? key.split('/') : []))
+    .sort((a, b) => b.length - a.length || compareParts(a, b))
+    .map((parts) => ({ ...compile(parts, true), segments: segmentsOf(parts) }))
+
+  /** Procura a rota que casa com um pathname, extraindo os params. */
+  function matchRoute(pathname: string): MatchResult | undefined {
+    for (const route of routes) {
+      const params = readParams(route, pathname)
+      if (params) return { route, params }
+    }
+    return undefined
+  }
+
+  function resolvePage(pathname: string): ResolvedPage {
+    const match = matchRoute(pathname)
+    if (match) return { pathname, ...match, segments: match.route.segments }
+    for (const folder of nearestFolders) {
+      const params = readParams(folder, pathname)
+      if (params) return { pathname, params, segments: folder.segments }
+    }
+    return { pathname, params: {}, segments: [] }
+  }
+
+  return { routes, matchRoute, resolvePage }
+}

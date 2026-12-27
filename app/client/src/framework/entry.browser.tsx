@@ -1,41 +1,78 @@
 // ENTRY BROWSER do FluxStack — controlador client puro do RSC.
 // Roda UMA vez no load. Responsável por:
-//  1. Hidratar o documento RSC inicial.
-//  2. Registrar a navegação SPA (sem reload) no singleton — busca o .rsc da
-//     rota e re-renderiza só o conteúdo, mantendo o processo client vivo.
+//  1. Hidratar o documento com o payload que veio no HTML.
+//  2. Ligar o roteador (./router.ts): busca o .rsc da rota e re-renderiza só o
+//     conteúdo, mantendo o processo client vivo.
 //  3. Manter um keep-alive da conexão WebSocket fora da árvore RSC, num root
 //     próprio que nunca é tocado pela navegação → 1 conexão para a sessão toda.
-//
-// Por que aqui e não no RootClient: o RootClient (client component dentro do
-// payload RSC) não monta seu useEffect de forma confiável na hidratação. O
-// entry.browser é client puro e SEMPRE roda — é o lugar certo para o controle.
-import { createFromFetch } from '@vitejs/plugin-rsc/browser'
-import { hydrateRoot, createRoot, type Root } from 'react-dom/client'
-import { StrictMode, startTransition, type ReactNode } from 'react'
+import { createFromFetch, createFromReadableStream } from '@vitejs/plugin-rsc/browser'
+import { hydrateRoot, createRoot } from 'react-dom/client'
+import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
 import { LIVE_TRANSPORT } from './liveTransport'
-import { setNavigate } from './navigation'
+import { REDIRECT_HEADER } from './navigation'
+import { readEmbeddedPayload, type RscPayload } from './payload'
+import { createRouter, type Loaded } from './router'
 
-// createFromFetch retorna o payload RSC desserializado como árvore React,
-// mas tipado como Promise<unknown>. Cast seguro para ReactNode.
-const fetchRsc = (url: string) => createFromFetch(fetch(url)) as Promise<ReactNode>
+interface View {
+  payload: RscPayload
+  onCommit?: () => void
+}
+
+let setView: ((view: View) => void) | undefined
+/** Navegação concluída antes de a hidratação terminar. */
+let waiting: View | undefined
+let navigated = false
+
+function showView(view: View): void {
+  navigated = true
+  if (setView) startTransition(() => setView?.(view))
+  else waiting = view
+}
+
+/** Raiz do documento: mostra o payload atual e avisa quando ele chega à tela. */
+function Screen({ initial }: { initial: RscPayload }) {
+  const [view, set] = useState<View>({ payload: initial })
+  useLayoutEffect(() => {
+    setView = set
+    if (waiting) showView(waiting)
+  }, [])
+  useLayoutEffect(() => view.onCommit?.(), [view])
+  return view.payload.root
+}
+
+/** Busca uma página no servidor. Rejeita se a resposta não for uma. */
+async function load(rscUrl: string, signal: AbortSignal): Promise<Loaded> {
+  const response = await fetch(rscUrl, { signal })
+  const redirect = response.headers.get(REDIRECT_HEADER)
+  if (redirect) return { redirect }
+  // 404 e 500 também trazem a página pronta; HTML ou JSON aqui é sinal de problema.
+  if (!response.headers.get('content-type')?.startsWith('text/x-component')) {
+    throw new Error(`Resposta inesperada de ${rscUrl}: ${response.status}`)
+  }
+  return { payload: await createFromFetch<RscPayload>(Promise.resolve(response)) }
+}
 
 async function main() {
-  // 1. Hidratação inicial do documento.
-  const initial = await fetchRsc(window.location.href + '.rsc')
-  const documentRoot: Root = hydrateRoot(document, initial)
+  const initial = await createFromReadableStream<RscPayload>(readEmbeddedPayload())
 
-  // 2. Navegação SPA: re-renderiza o documento com o payload da nova rota.
-  //    Como é o MESMO root React, o processo client (e o keep-alive) persistem.
-  async function navigate(href: string, push = true) {
-    const payload = await fetchRsc(href + '.rsc')
-    startTransition(() => documentRoot.render(payload))
-    if (push) window.history.pushState(null, '', href)
-  }
-  setNavigate(navigate)
-  window.addEventListener('popstate', () => navigate(window.location.pathname, false))
+  // Antes de hidratar: um redirect() tardio já pode precisar dele.
+  window.__rscRouter = createRouter({
+    load,
+    initial,
+    show: (payload, onCommit) => showView({ payload, onCommit }),
+  })
 
-  // 3. Keep-alive da conexão WS — root separado, nunca tocado pela navegação.
+  hydrateRoot(document, <Screen initial={initial} />, {
+    // Sem barreira que o trate, o React apaga o documento: melhor recarregar do que
+    // tela vazia. Só depois de navegar, para não entrar em laço no carregamento.
+    onUncaughtError(error) {
+      console.error(error)
+      if (navigated) window.location.reload()
+    },
+  })
+
+  // Keep-alive da conexão WS — root separado, nunca tocado pela navegação.
   const keepAliveEl = document.createElement('div')
   keepAliveEl.style.display = 'none'
   keepAliveEl.setAttribute('data-ws-keepalive', '')

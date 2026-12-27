@@ -1,12 +1,17 @@
 // ENTRY SSR do FluxStack. Payload RSC -> HTML, com bootstrap do client.
 import { createFromReadableStream } from '@vitejs/plugin-rsc/ssr'
 import { renderToReadableStream } from 'react-dom/server.edge'
-import type { ReactNode } from 'react'
+import type { RscPayload } from './payload'
 
-export async function handleSsr(rscStream: ReadableStream) {
-  // payload RSC desserializado é uma árvore React (tipado como unknown).
-  const root = (await createFromReadableStream(rscStream)) as ReactNode
-  const bootstrapScriptContent =
-    await import.meta.viteRsc.loadBootstrapScriptContent('index')
-  return renderToReadableStream(root, { bootstrapScriptContent })
+/**
+ * Resolve quando tudo que está fora de <Suspense> ficou pronto; o resto segue no
+ * stream. Rejeita se essa parte falhar (erro, notFound() ou redirect()).
+ */
+export async function renderHtml(
+  flight: ReadableStream<Uint8Array>,
+  onError: (error: unknown) => string,
+): Promise<ReadableStream<Uint8Array>> {
+  const { root } = await createFromReadableStream<RscPayload>(flight)
+  const bootstrapScriptContent = await import.meta.viteRsc.loadBootstrapScriptContent('index')
+  return renderToReadableStream(root, { bootstrapScriptContent, onError })
 }

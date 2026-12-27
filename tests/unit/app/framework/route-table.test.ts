@@ -1,0 +1,55 @@
+// Rotas por arquivo: páginas, telas especiais e a mais próxima de um endereço sem página.
+import { describe, expect, it } from 'vitest'
+import { buildRouteTable } from '@client/src/framework/route-table'
+
+const Page = () => null
+const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })
+const table = (...files: string[]) =>
+  buildRouteTable(Object.fromEntries(files.map((f) => [`../pages/${f}.tsx`, { default: f.includes('_error') ? Client : Page }])))
+
+describe('páginas', () => {
+  it('converte arquivos em rotas; `_` e PascalCase não viram rota', () => {
+    const { routes } = table('index', 'sobre', 'blog/index', 'blog/[slug]', 'docs/[...rest]', 'HomePage',
+      '_layout', 'blog/_error', 'blog/_not-found', '_partes/menu')
+    expect(routes.map((r) => r.path)).toEqual(['/', '/blog', '/blog/:slug', '/docs/*', '/sobre'])
+  })
+
+  it('extrai params, inclusive com hífen e catch-all', () => {
+    const { matchRoute } = table('loja/[id-produto]/[aba]', 'docs/[...rest]')
+    expect(matchRoute('/loja/9/fotos/')?.params).toEqual({ 'id-produto': '9', aba: 'fotos' })
+    expect(matchRoute('/docs/a/b')?.params).toEqual({ rest: ['a', 'b'] })
+    expect(matchRoute('/loja/9')).toBeUndefined()
+  })
+
+  it('a rota mais específica vence, mesmo contra catch-all na raiz', () => {
+    const { matchRoute } = table('[...rest]', 'blog/[slug]', 'blog/novo')
+    expect(matchRoute('/blog/novo')?.route.path).toBe('/blog/novo')
+    expect(matchRoute('/blog/x')?.route.path).toBe('/blog/:slug')
+    expect(matchRoute('/outra/x')?.route.path).toBe('/*')
+  })
+
+  it('título em função não vira nome do menu', () => {
+    const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, title: () => 'x' } })
+    expect(routes[0].navLabel).toBe('Sobre')
+  })
+})
+
+describe('telas especiais', () => {
+  it('aninha da raiz até a pasta da página', () => {
+    const { resolvePage } = table('_layout', 'a/_loading', 'a/b/_layout', 'a/b/c', 'z/_layout')
+    expect(resolvePage('/a/b/c').segments.map((s) => [s.depth, Boolean(s.Layout), Boolean(s.Loading)]))
+      .toEqual([[0, true, false], [1, false, true], [2, true, false]])
+  })
+
+  it('endereço sem página usa a pasta mais próxima, com os params dela', () => {
+    const { resolvePage } = table('_not-found', 'u/[id]/_not-found', 'u/novo/_not-found')
+    expect(resolvePage('/u/7/x/y')).toMatchObject({ params: { id: '7' } })
+    expect(resolvePage('/u/7/x/y').segments).toHaveLength(2)
+    expect(resolvePage('/u/novo/x').params).toEqual({})
+    expect(resolvePage('/usuario').segments).toHaveLength(1)
+  })
+
+  it('_error sem "use client" falha com mensagem clara', () => {
+    expect(() => buildRouteTable({ '../pages/_error.tsx': { default: Page } })).toThrow(/use client/)
+  })
+})
