@@ -46,6 +46,8 @@ function webServer(name: ServerName) {
       VITE_LIVE_TRANSPORT: 'sse',
       LIVE_SSE_ENABLED: 'true',
       LIVE_HTTP_ENABLED: 'true',
+      // Os testes de login usam cookie; o .env da máquina pode ter outro guard.
+      AUTH_DEFAULT_GUARD: 'session',
       // Como num .env antigo: o Live por SSE/HTTP não pode depender desta lista.
       CSRF_EXCLUDE_PATHS: '/api/health,/api/auth/info,/swagger',
       ...s.env,

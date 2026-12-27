@@ -639,7 +639,7 @@ const rooms = this.$rooms // ['notifications', 'chat:lobby']
 | Type safety      | Full (state, events, methods)        | None                     |
 | Server-only join | Enforced                             | Client can join directly |
 | Max members      | `$options.maxMembers`                | No limit                 |
-| Browser `emit()` | Any event, or only `$options.clientEvents` (`[]` = none) | Any event |
+| Browser `emit()` | Only the ones in `$options.clientEvents` (default: none) | Any event |
 | Auto-discovery   | Yes (rooms/ directory)               | N/A                      |
 | Use case         | Complex room logic                   | Simple pub/sub           |
 

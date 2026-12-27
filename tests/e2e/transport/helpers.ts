@@ -164,7 +164,12 @@ export async function installLiveKillSwitch(page: Page): Promise<void> {
     class TrackedWebSocket extends RealWS {
       constructor(url: string | URL, protocols?: string | string[]) {
         super(url, protocols)
-        if (isLive(String(url))) w.__liveKills.push(() => this.close(3000, 'e2e kill'))
+        if (!isLive(String(url))) return
+        w.__liveKills.push(() => {
+          this.close(3000, 'e2e kill')
+          // Offline, o Chromium pode levar dezenas de segundos para avisar que fechou.
+          this.dispatchEvent(new CloseEvent('close', { code: 1006 }))
+        })
       }
     }
     window.WebSocket = TrackedWebSocket as typeof WebSocket
