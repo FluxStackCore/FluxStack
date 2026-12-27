@@ -45,7 +45,7 @@ export class SessionGuard implements Guard {
     if (!this.request) return null
 
     // 1. Ler session ID do cookie
-    const sessionId = this.getSessionId()
+    const sessionId = await this.activeSessionId()
     if (!sessionId) return null
 
     // 2. Buscar dados da sessão
@@ -97,7 +97,10 @@ export class SessionGuard implements Guard {
     const config = this.sessions.getConfig()
 
     // 1. Regenerar sessão (ou criar nova) para prevenir session fixation
-    const existingSessionId = this.getSessionId()
+    const existingSessionId = await this.activeSessionId()
+    for (const id of this.sessionIds()) {
+      if (id !== existingSessionId) await this.sessions.destroy(id)
+    }
     let sessionId: string
 
     if (existingSessionId) {
@@ -128,12 +131,9 @@ export class SessionGuard implements Guard {
     if (!this.request) return
 
     const config = this.sessions.getConfig()
-    const sessionId = this.getSessionId()
 
-    // 1. Destroir sessão
-    if (sessionId) {
-      await this.sessions.destroy(sessionId)
-    }
+    // 1. Destruir a sessão (todas que o navegador trouxe: ver sessionIds)
+    for (const id of this.sessionIds()) await this.sessions.destroy(id)
 
     // 2. Remover cookie
     this.request.removeCookie(config.cookieName)
@@ -148,12 +148,31 @@ export class SessionGuard implements Guard {
     return this.provider.validateCredentials(user, credentials)
   }
 
-  /** Lê o session ID do cookie */
-  private getSessionId(): string | null {
-    if (!this.request) return null
+  /**
+   * Session IDs que o navegador trouxe. Costuma ser um, mas ele manda dois cookies de
+   * mesmo nome quando foram gravados com path ou domínio diferentes, e o velho pode vir antes.
+   */
+  private sessionIds(): string[] {
+    if (!this.request) return []
 
-    const config = this.sessions.getConfig()
-    const cookie = this.request.cookie[config.cookieName]
-    return cookie?.value || null
+    const { cookieName } = this.sessions.getConfig()
+    const ids = new Set([this.request.cookie[cookieName]?.value ?? ''])
+    for (const part of this.request.headers.cookie?.split(';') ?? []) {
+      const [name, value = ''] = part.trim().split('=')
+      if (name === cookieName) ids.add(value)
+    }
+    ids.delete('')
+    return [...ids]
+  }
+
+  /** O primeiro que ainda tem alguém logado; sem nenhum, o primeiro que existe. */
+  private async activeSessionId(): Promise<string | null> {
+    let anonymous: string | null = null
+    for (const id of this.sessionIds()) {
+      const data = await this.sessions.read(id)
+      if (data?.userId) return id
+      if (data) anonymous ??= id
+    }
+    return anonymous
   }
 }

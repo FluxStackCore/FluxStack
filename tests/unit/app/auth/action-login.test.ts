@@ -45,3 +45,34 @@ it('senha errada não entra', async () => {
   expect(result.ok).toBe(false)
   expect(cookie).toBe('')
 })
+
+// O navegador pode trazer um cookie de sessão que não vale mais (o servidor reiniciou,
+// a sessão venceu) e até dois com o mesmo nome, gravados em caminhos diferentes.
+const STALE = `fluxstack_session=${'0'.repeat(64)}`
+const nameWith = async (cookie: string) => (await act(cookie, currentUser)).result?.toJSON().name
+
+it('entrar com um cookie vencido no navegador vale', async () => {
+  const { cookie } = await act(STALE, () => login(account))
+  expect(await nameWith(cookie)).toBe('Ana')
+})
+
+it('um cookie vencido repetido não esconde a sessão que vale', async () => {
+  const { cookie } = await act(STALE, () => login(account))
+  expect(await nameWith(`${STALE}; ${cookie}`)).toBe('Ana')
+  expect(await nameWith(`${cookie}; ${STALE}`)).toBe('Ana')
+})
+
+it('entrar e sair encerram todas as sessões que o navegador trouxe', async () => {
+  const bia = await act('', () => register({ ...account, name: 'Bia', email: 'bia@exemplo.com' }))
+  const other = await act('', () => login(account))
+  const both = `${bia.cookie}; ${other.cookie}`
+
+  const ana = await act(both, () => login(account))
+  expect(await nameWith(`${both}; ${ana.cookie}`)).toBe('Ana')
+  expect(await nameWith(both)).toBeUndefined()
+
+  const again = await act('', () => login(account))
+  const all = `${ana.cookie}; ${again.cookie}`
+  await act(all, () => actionGuard().logout())
+  expect(await nameWith(all)).toBeUndefined()
+})

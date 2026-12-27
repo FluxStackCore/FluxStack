@@ -58,7 +58,7 @@ export class SessionManager {
    */
   async create(data: SessionData = {}): Promise<string> {
     const sessionId = this.generateId()
-    await this.cache.set(this.cacheKey(sessionId), { ...data, _createdAt: Date.now() }, this.config.lifetime)
+    await this.cache.set(this.cacheKey(sessionId), { _createdAt: Date.now(), ...data }, this.config.lifetime)
     return sessionId
   }
 
@@ -116,11 +116,8 @@ export class SessionManager {
     const data = await this.read(oldSessionId)
     await this.destroy(oldSessionId)
 
-    const newSessionId = this.generateId()
-    if (data) {
-      await this.cache.set(this.cacheKey(newSessionId), data, this.config.lifetime)
-    }
-    return newSessionId
+    // A antiga pode já ter vencido: a nova precisa existir assim mesmo, senão o login se perde.
+    return this.create(data ?? {})
   }
 
   /** Retorna a configuração de sessão */
