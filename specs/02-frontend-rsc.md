@@ -82,6 +82,20 @@ falha 🔴 FP-1.
 - **Validade:** a entrada guarda o início do cálculo; vale se nenhuma marca de tag (`rsc:tag:*`) ou
   de endereço (`rsc:path:*`) for posterior.
 
+### 1.9 Páginas geradas no build — `core/build/prerender.ts`, `core/plugins/built-in/rsc/prerender.ts`
+
+Depois do `vite build`, o `FluxStackBuilder` roda `core/build/prerender.ts` num processo próprio, que
+importa o bundle RSC, pede os endereços (`prerenderPaths` do entry, a partir de `staticParams`) e grava
+`app/client/dist/rsc/prerender/{manifest.json,<buildId>/N.html,N.rsc}`. Uso: `LLMD/resources/page-cache.md`.
+
+- **Em produção** são uma camada atrás do driver (`createBuildStore`): só respondem se não houver cópia
+  guardada nem marca de invalidação posterior ao build. Não ocupam memória nem Redis.
+- **`buildId`** entra nas chaves de página e de dado, não nas marcas de invalidação: na troca de versão,
+  uma invalidação vale para as duas. O que "não vence" sai do driver em 30 dias, para builds antigos não
+  acumularem.
+- **Hash dos plugin client-hooks:** no build os plugins não estão registrados; grava-se um marcador do
+  mesmo tamanho, trocado pelo hash real ao servir.
+
 ---
 
 ## 2. Pontos de falha (confirmados)

@@ -74,6 +74,35 @@ const Comments = cachedComponent(
 As props são a chave: só dados simples, sem `children` nem funções. Client components dentro do
 trecho funcionam. Não coloque server actions que capturam variáveis dentro dele.
 
+## Páginas prontas no build
+
+`bun run build` gera o HTML e o `.rsc` de toda página de endereço fixo. Uma página dinâmica entra
+com `staticParams`:
+
+```tsx
+// pages/blog/[slug].tsx
+export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
+// catch-all, pages/docs/[...rest].tsx: export const staticParams = [{ rest: ['guia', 'inicio'] }]
+```
+
+- Produção liga respondendo com elas, sem render. Endereço fora da lista é montado na visita.
+- Logo depois de ligar, elas são **remontadas em segundo plano** (até 200; as demais, após a primeira
+  visita), porque o dado pode ter mudado desde o build. Se a remontagem falhar, a do build continua.
+- `revalidateTag`, `revalidatePath` e prazo valem sobre elas; o prazo conta de quando o servidor ligou.
+- Um build novo nunca lê página nem dado guardado pelo anterior, mesmo com Redis ou disco em comum.
+- Se uma página falha (erro, status diferente de 200, dado que não carregou, mais de 60 s), o build
+  quebra e diz qual foi e por quê.
+
+**A página precisa de algo que o build não tem** (banco, variável de ambiente)? Escolha:
+
+| Quero | Como |
+|---|---|
+| Essa página só em produção | `export const prerender = false` (o servidor a prepara ao ligar, se o endereço for fixo) |
+| Nenhuma página no build | `RSC_PRERENDER=false bun run build` (ex.: `docker build` sem acesso ao banco) |
+| Nunca guardar | `export const cache = false` |
+
+O `Dockerfile` do projeto e o gerado em `dist/` levam `app/client/dist`, onde essas páginas ficam.
+
 ## Várias instâncias
 
 Com o driver em memória, invalidar vale para o processo que chamou. Com driver compartilhado

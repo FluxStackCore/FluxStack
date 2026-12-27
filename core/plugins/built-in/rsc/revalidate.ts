@@ -86,7 +86,8 @@ export interface RegistryOptions {
   dev?: boolean
 }
 
-const pathOf = (key: string) => key.slice(key.indexOf(':', PAGE_CACHE_PREFIX.length) + 1)
+/** Endereço da página a partir da chave (`rsc:page:html:/blog` → `/blog`). */
+export const pathOf = (key: string) => key.slice(key.indexOf(':', PAGE_CACHE_PREFIX.length) + 1)
 
 export class PageCacheRegistry {
   /** Páginas guardadas por este processo (chave → tags), da mais antiga à mais recente. */
@@ -145,6 +146,7 @@ export class PageCacheRegistry {
     const page = await this.readFresh<CachedPage>(store, key, PATH_MARK_PREFIX + pathOf(key))
     // Página gravada antes de um restart (driver em disco/Redis): passa a ser conhecida.
     if (page && !this.tracked.has(key)) this.track(key, page.tags ?? [])
+    if (page?.fromBuild) this.schedule([key])
     return page
   }
 
@@ -198,7 +200,10 @@ export class PageCacheRegistry {
       return entry.data
     } catch (err) {
       // A página pode tratar o erro e seguir; ainda assim, não deve ser guardada.
-      if (scope) scope.storable = false
+      if (scope) {
+        scope.storable = false
+        scope.errors.push(err)
+      }
       throw err
     }
   }
@@ -247,8 +252,7 @@ export class PageCacheRegistry {
       flight.path = false
       const createdAt = this.now()
       const scope = newScope()
-      const result = await runInScope(scope, run)
-      parent?.errors.push(...scope.errors)
+      const result = await runInScope(scope, run).finally(() => parent?.errors.push(...scope.errors))
       if ('response' in result) return result.response
 
       const tags = [...new Set([...(result.entry.tags ?? []), ...scope.tags])]
@@ -331,9 +335,12 @@ export class PageCacheRegistry {
     const worker = async () => {
       for (let key = keys.shift(); key !== undefined; key = keys.shift()) {
         try {
-          // Um visitante pode ter montado a página antes de nós.
-          if (await this.read(this.store, key)) continue
-          await this.options?.rebuild?.(key)
+          // Um visitante pode ter montado a página antes de nós. A do build é só provisória.
+          const current = await this.store.get<CachedPage>(key)
+          if (!current?.fromBuild && (await this.read(this.store, key))) continue
+          const result = await this.options?.rebuild?.(key)
+          // Deixou de existir ou de ser cacheável (404, `cache = false`): a do build não vale mais.
+          if (current && result instanceof Response && result.status < 500) await this.store.delete(key)
         } catch (err) {
           // A cópia velha já saiu: a próxima visita tenta de novo.
           console.error(`[RSC] falha ao remontar ${key}: ${err instanceof Error ? err.message : String(err)}`)

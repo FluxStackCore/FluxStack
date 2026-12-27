@@ -45,7 +45,13 @@ export interface PageModule {
   nav?: boolean | string
   /** Override de cache por página (ver PageCacheDirective). */
   cache?: PageCacheDirective
+  /** Página dinâmica: endereços que o build já deixa prontos. Os demais são montados na visita. */
+  staticParams?: StaticParams
+  /** `false`: o build não gera esta página (ex.: precisa do banco, que só existe em produção). */
+  prerender?: false
 }
+
+export type StaticParams = RouteParams[] | (() => RouteParams[] | Promise<RouteParams[]>)
 
 export interface RouteEntry {
   /** path estilo express (ex: /blog/:slug, /docs/*) — só p/ exibição/debug */
@@ -62,6 +68,8 @@ export interface RouteEntry {
   dynamic: boolean
   /** Override de cache declarado pela página (undefined = comportamento padrão). */
   cache?: PageCacheDirective
+  staticParams?: StaticParams | undefined
+  prerender?: false | undefined
 }
 
 const allModules = import.meta.glob<PageModule>('../pages/**/*.tsx', { eager: true })
@@ -122,7 +130,7 @@ export const routes: RouteEntry[] = Object.entries(modules)
     const title = mod.title ?? deriveTitle(path)
     const inNav = mod.nav !== false && !dynamic // rotas dinâmicas não vão na navbar por padrão
     const navLabel = typeof mod.nav === 'string' ? mod.nav : title
-    return { path, Component: mod.default, title, inNav, navLabel, matcher, paramNames, dynamic, cache: mod.cache }
+    return { path, Component: mod.default, title, inNav, navLabel, matcher, paramNames, dynamic, cache: mod.cache, staticParams: mod.staticParams, prerender: mod.prerender }
   })
   // ESTÁTICAS antes de DINÂMICAS (senão /blog/novo casaria /blog/:slug antes de /blog/novo);
   // entre estáticas, / primeiro depois alfabético.

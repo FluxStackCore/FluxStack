@@ -656,7 +656,10 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
   ```
   After changing the data on the server, call `await revalidateTag('posts')` or `await revalidatePath('/blog')` (from `@server/cache`): the stored copy is dropped and rebuilt right away, so the next visitor gets the new page. Tagged pages never expire on their own, so invalidate them in every place that changes the data. A CDN in front may keep its own copy for up to `RSC_CACHE_TTL` seconds, and the memory driver only covers the current process.
 
+  Data can be cached with the same tags: `export const getPost = cached(fn, { key: 'post', tags: (slug) => [`post:${slug}`] })` (from `@server/cache`). Pages that read it are invalidated with it. See `LLMD/resources/page-cache.md`.
+
   Requests with `Authorization` or a session cookie always bypass the shared cache (`private, no-store`); responses are sent with `Vary: Cookie, Authorization`. Storage is pluggable: `setRscCacheDriver(driver)` in `app/server/index.ts`.
+- **Pages rendered at build time** — `bun run build` renders every fixed-path page, plus dynamic ones that export `staticParams`. A page that fails breaks the build; opt out with `export const prerender = false` or `RSC_PRERENDER=false`.
 - **Interactive / Live pages** — server components ship 0 JS. For client interactivity mark the component `'use client'`; wrap pages that use Live Components in `<LivePage>` (Provider + `ClientOnly`, placeholder during SSR). Use `<ClientOnly>` directly for any browser-only widget.
 
 ---
@@ -700,6 +703,7 @@ cp .env.example .env
 | `SWAGGER_ENABLED` | `true` | Enable Swagger UI |
 | `SWAGGER_PATH` | `/swagger` | Swagger UI path |
 | `RSC_ENABLED` | `true` | RSC/SSR pages; `false` = SPA |
+| `RSC_PRERENDER` | `true` | Render pages during `bun run build` |
 | `JWT_SECRET` / `APP_SESSION_SECRET` | `change-me` / empty | **Required in production** — boot fails with defaults |
 | `TRUST_PROXY` | `false` | Read `X-Forwarded-For` only behind a trusted proxy |
 | `DEV_AUTH_ENABLED` | `true` | Demo Live auth tokens (never registered in production) |

@@ -38,4 +38,14 @@ export default tseslint.config([
       }],
     },
   },
+  {
+    // Exports de configuração lidos pelo roteador (ver framework/routes.ts).
+    files: ['app/client/src/pages/**/*.tsx'],
+    rules: {
+      'react-refresh/only-export-components': ['error', {
+        allowConstantExport: true,
+        allowExportNames: ['title', 'nav', 'cache', 'staticParams', 'prerender'],
+      }],
+    },
+  },
 ])

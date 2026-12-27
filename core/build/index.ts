@@ -1,6 +1,8 @@
-import { copyFileSync, writeFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync } from "fs"
+import { copyFileSync, cpSync, writeFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "fs"
 import { join } from "path"
 import type { FluxStackConfig } from "../config"
+import { pluginsConfig } from "@config"
+import { RESULT_MARK } from "./prerender"
 import type { BuildResult, BuildManifest, BundleResult, OptimizationResult } from "../types/build"
 import { Bundler } from "./bundler"
 import { Optimizer } from "./optimizer"
@@ -64,6 +66,9 @@ type ResolvedFluxStackConfig = FluxStackConfig & {
   clientBuild: ClientBuildRuntime
 }
 
+/** Saída do `vite build` com RSC (client, rsc e ssr); o servidor lê daqui. */
+const CLIENT_DIST = join('app', 'client', 'dist')
+
 export class FluxStackBuilder {
   private config: ResolvedFluxStackConfig
   private bundler: Bundler
@@ -104,13 +109,45 @@ export class FluxStackBuilder {
     })
   }
 
-  async buildClient() {
-    return await this.bundler.bundleClient({
+  async buildClient(): Promise<BundleResult> {
+    const result = await this.bundler.bundleClient({
       env: {
         VITE_BUILD_OUTDIR: this.config.clientBuild.outDir ?? 'dist/client',
         VITE_BUILD_SOURCEMAPS: (this.config.clientBuild.sourceMaps ?? false).toString()
       }
     })
+    if (!result.success) return result
+    const error = await this.prerender()
+    return error === null ? result : { ...result, success: false, error }
+  }
+
+  /** Gera as páginas do build RSC. Devolve o motivo da falha, ou null. */
+  private async prerender(): Promise<string | null> {
+    // SPA: a pasta pode ser sobra de um build com RSC.
+    if (!pluginsConfig.rscEnabled || !existsSync(join(CLIENT_DIST, 'rsc', 'index.js'))) return null
+    if (!pluginsConfig.rscPrerender) {
+      buildLogger.step('Páginas não geradas (RSC_PRERENDER=false)')
+      return null
+    }
+    buildLogger.step('Gerando páginas...')
+    const child = Bun.spawn({
+      cmd: [process.execPath, join(import.meta.dirname, 'prerender.ts')],
+      cwd: process.cwd(),
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, NODE_ENV: 'production' }
+    })
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited
+    ])
+    const message = stdout.split(RESULT_MARK)[1]?.trim()
+    if (exitCode === 0 && message) {
+      buildLogger.success(message)
+      return null
+    }
+    const error = message || stderr.trim() || `geração de páginas terminou com código ${exitCode}`
+    buildLogger.error(error)
+    return error
   }
 
   async buildServer() {
@@ -246,6 +283,14 @@ coverage
     } catch (error) {
       buildLogger.error(`Error writing Docker files: ${error}`)
       throw error
+    }
+
+    // A imagem usa só esta pasta: leva junto o cliente e as páginas geradas.
+    if (existsSync(CLIENT_DIST)) {
+      const target = join(distDir, CLIENT_DIST)
+      rmSync(target, { recursive: true, force: true })
+      cpSync(CLIENT_DIST, target, { recursive: true })
+      buildLogger.success('Client build and prerendered pages copied')
     }
 
     // Copiar .env ou criar um de exemplo

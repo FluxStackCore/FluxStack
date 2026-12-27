@@ -20,7 +20,7 @@ export interface CacheScope {
   ttl: number | undefined
   /** false quando algo falhou: o resultado serve a quem pediu, mas não é guardado. */
   storable: boolean
-  /** Erros de server components (o React os esconde dentro do stream). */
+  /** Erros de server components (o React os esconde dentro do stream) e de `cached()`. */
   errors: unknown[]
 }
 

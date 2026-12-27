@@ -1,8 +1,11 @@
 // Rota DINÂMICA /blog/:slug (file-based: pages/blog/[slug].tsx).
 // Server component (0 JS) — recebe os params como PROP. Funciona no server.
+// Os posts conhecidos saem prontos do build; outros endereços são montados na visita.
 import type { PageProps } from '../../framework/routes'
+import { getPosts } from './posts'
 
 export const title = 'Blog Post'
+export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
 
 export default function BlogPost({ params }: PageProps) {
   const slug = params.slug as string

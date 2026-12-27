@@ -8,6 +8,9 @@ import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
 
+/** Usado pelo build para gerar as páginas. */
+export { prerenderPaths } from './prerender'
+
 /** Diretiva de cache da página → header lido pelo rscPlugin (override estilo Next).
  *  'off' = não cacheia esta rota; 'ttl:<n>' = cacheia com TTL custom. */
 function cacheDirectiveHeader(pathname: string): string | null {
