@@ -32,10 +32,24 @@ function CardView() {
   useLiveComponent('Card', { n: 0 }, { room: 'sala' })
   return null
 }
+let onServerMessage: (data: unknown) => void = () => {}
+const client = () => {
+  const transport = ctx.net.client()
+  const { open } = transport
+  transport.open = (h) =>
+    open.call(transport, {
+      ...h,
+      onMessage(data) {
+        h.onMessage(data)
+        onServerMessage(data)
+      },
+    })
+  return transport
+}
 const tree = (open: boolean) =>
   createElement(LiveComponentsProvider, {
     url: 'ws://app.test/api/live/ws',
-    transport: ctx.net.client,
+    transport: client,
     reconnectInterval: 20,
     children: open ? createElement(CardView) : null,
   })
@@ -46,6 +60,22 @@ it('no primeiro mount', async () => {
   const view = render(tree(true))
   await until(() => members() === 1, 'entrar')
   view.rerender(tree(false))
+  await sleep(80)
+  expect([mounted(), members()]).toEqual([0, 0])
+})
+
+// A janela é de um microtask entre a resposta do mount e o render: varre em volta dela.
+it.each([0, 1, 2, 3, 4, 5, 6])('%i microtasks depois da resposta do mount', async (wait) => {
+  const view = render(tree(true))
+  let closed = false
+  onServerMessage = async (data) => {
+    if (closed || !/requestId.*initialState|initialState.*requestId/.test(String(data))) return
+    closed = true
+    for (let i = 0; i < wait; i++) await Promise.resolve()
+    view.rerender(tree(false))
+  }
+  await until(() => closed, 'fechar')
+  onServerMessage = () => {}
   await sleep(80)
   expect([mounted(), members()]).toEqual([0, 0])
 })
