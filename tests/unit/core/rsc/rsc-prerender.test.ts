@@ -218,7 +218,9 @@ describe('produção', () => {
     const driver = new MemoryPageStore()
     const other = new PageCacheRegistry()
     other.configure({ store: () => driver })
-    await new Promise((r) => setTimeout(r, 5))
+    // O relógio do registro pode estar alguns ms adiantado (nunca repete): espera passar do build.
+    const builtAt = Math.max(...readPrerenderManifest(rscDir).pages.map((page) => page.createdAt ?? 0))
+    await vi.waitUntil(() => Date.now() > builtAt, { interval: 1 })
     db = 'v2'
     await other.invalidateTag('posts')
     expect(await boot(driver)('/')).toContain('v2')
