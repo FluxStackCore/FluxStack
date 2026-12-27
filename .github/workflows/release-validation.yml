@@ -1,386 +1,60 @@
-name: 🔒 FluxStack Release Validation & Security
+# Cria um projeto com o pacote que está no npm, como um usuário faria, e confere se ele funciona.
+name: Projeto criado pelo npm
 
 on:
   release:
-    types: [published, prereleased]
+    types: [published]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to validate'
-        required: true
-        default: 'v1.4.0'
+        description: Versão do create-fluxstack no npm
+        default: latest
 
-env:
-  BUN_VERSION: '1.3.2'
+permissions:
+  contents: read
 
 jobs:
-  # 🔒 Security and dependency audit
-  security-audit:
-    name: 🔒 Security & Dependency Audit
+  projeto:
+    name: Projeto novo (${{ matrix.mode }})
     runs-on: ubuntu-latest
-    steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 🚀 Setup Bun
-        uses: oven-sh/setup-bun@v1
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📦 Install dependencies
-        run: bun install
-
-      - name: 🔍 Audit dependencies for vulnerabilities
-        run: |
-          echo "🔒 Auditing dependencies for security vulnerabilities..."
-          bun audit || true
-          echo "✅ Security audit completed"
-
-      - name: 🔍 Check for outdated packages
-        run: |
-          echo "📊 Checking for outdated packages..."
-          bun outdated || true
-
-      - name: 🔍 License compliance check
-        run: |
-          echo "⚖️ Checking license compliance..."
-          bun pm ls --depth=0 | grep -E "(MIT|BSD|Apache|ISC)" || true
-          echo "✅ License check completed"
-
-  # 📦 Release artifact validation
-  release-artifacts:
-    name: 📦 Release Artifacts Validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 🚀 Setup Bun
-        uses: oven-sh/setup-bun@v1
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📦 Install dependencies
-        run: bun install
-
-      - name: 🏗️ Build release artifacts
-        run: |
-          echo "🔧 Building release artifacts..."
-          bun run build
-
-      - name: 📋 Validate build structure
-        run: |
-          echo "🔍 Validating release build structure..."
-          
-          # Check required files exist
-          required_files=(
-            "dist/client/index.html"
-            "dist/client/assets"
-            "dist/index.js"
-            "package.json"
-            "README.md"
-            "LICENSE"
-            "CLAUDE.md"
-          )
-          
-          for file in "${required_files[@]}"; do
-            if [ -e "$file" ]; then
-              echo "✅ $file exists"
-            else
-              echo "❌ Missing required file: $file"
-              exit 1
-            fi
-          done
-
-      - name: 📊 Analyze bundle sizes
-        run: |
-          echo "📈 Analyzing production bundle sizes..."
-          
-          # Frontend bundle analysis
-          if [ -d "dist/client/assets" ]; then
-            echo "🎨 Frontend bundles:"
-            find dist/client/assets -name "*.js" -exec ls -lh {} \;
-            find dist/client/assets -name "*.css" -exec ls -lh {} \;
-            
-            # Check for reasonable bundle sizes (warn if too large)
-            js_size=$(find dist/client/assets -name "*.js" -exec stat -c%s {} \; | sort -n | tail -1)
-            if [ "$js_size" -gt 1000000 ]; then  # 1MB
-              echo "⚠️ JavaScript bundle is larger than 1MB: ${js_size} bytes"
-            else
-              echo "✅ JavaScript bundle size acceptable: ${js_size} bytes"
-            fi
-          fi
-          
-          # Backend bundle analysis
-          if [ -f "dist/index.js" ]; then
-            backend_size=$(stat -c%s dist/index.js)
-            echo "⚡ Backend bundle: ${backend_size} bytes"
-            
-            if [ "$backend_size" -gt 5000000 ]; then  # 5MB
-              echo "⚠️ Backend bundle is larger than 5MB"
-            else
-              echo "✅ Backend bundle size acceptable"
-            fi
-          fi
-
-  # 🌍 Cross-platform compatibility test
-  cross-platform-test:
-    name: 🌍 Cross-Platform Compatibility
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        bun-version: ['1.1.34']
-    runs-on: ${{ matrix.os }}
+        mode: [ssr, spa]
+    env:
+      # Numa release, a tag (v1.23.0) diz a versão.
+      VERSION: ${{ inputs.version || github.event.release.tag_name }}
+      # Só para a CI: em produção o boot falha com segredos ausentes ou padrão.
+      JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
+      APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
     steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 🚀 Setup Bun
-        uses: oven-sh/setup-bun@v1
+      - uses: oven-sh/setup-bun@v2
         with:
-          bun-version: ${{ matrix.bun-version }}
-
-      - name: 📦 Install dependencies
-        run: bun install
-
-      - name: 🧪 Run tests on ${{ matrix.os }}
-        run: bun run test
-
-      - name: 🏗️ Build on ${{ matrix.os }}
-        run: bun run build
-
-      - name: ✅ Validate build artifacts exist
-        shell: bash
+          bun-version: '1.4.0'
+      - name: Cria o projeto
+        run: bunx "create-fluxstack@${VERSION#v}" app --mode ${{ matrix.mode }}
+      - name: Build, lint e tipos
+        working-directory: app
         run: |
-          if [ -f "dist/index.js" ] && [ -f "dist/client/index.html" ]; then
-            echo "✅ Build successful on ${{ matrix.os }}"
-          else
-            echo "❌ Build failed on ${{ matrix.os }}"
-            exit 1
-          fi
-
-  # 🚀 Production deployment simulation
-  production-simulation:
-    name: 🚀 Production Deployment Simulation
-    runs-on: ubuntu-latest
-    needs: [security-audit, release-artifacts]
-    steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 🚀 Setup Bun
-        uses: oven-sh/setup-bun@v1
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📦 Install dependencies (production)
-        run: bun install --production
-
-      - name: 🏗️ Build for production
-        run: bun run build
-
-      - name: 🌐 Start production server
+          bun run build
+          bun run lint
+          bunx tsc --noEmit
+      - name: Desenvolvimento (páginas, CSS e JavaScript)
+        working-directory: app
         run: |
-          echo "🚀 Starting production server simulation..."
-          bun dist/index.js &
-          SERVER_PID=$!
-          sleep 10
-
-          # Test API endpoints
-          echo "🧪 Testing API endpoints..."
-          
-          # Health check
-          if curl -f http://localhost:3000/api/health; then
-            echo "✅ Health endpoint responding"
-          else
-            echo "❌ Health endpoint failed"
-            kill $SERVER_PID
-            exit 1
-          fi
-
-          # API root
-          if curl -f http://localhost:3000/api/; then
-            echo "✅ API root responding"
-          else
-            echo "❌ API root failed"  
-            kill $SERVER_PID
-            exit 1
-          fi
-
-          # Swagger documentation  
-          if curl -f http://localhost:3000/swagger; then
-            echo "✅ Swagger UI accessible"
-          else
-            echo "❌ Swagger UI failed"
-            kill $SERVER_PID
-            exit 1
-          fi
-
-          # Frontend serving
-          if curl -f http://localhost:3000/; then
-            echo "✅ Frontend serving correctly"
-          else
-            echo "❌ Frontend serving failed"
-            kill $SERVER_PID
-            exit 1
-          fi
-
-          kill $SERVER_PID
-          echo "✅ Production simulation completed successfully"
-
-  # ⚡ Performance validation
-  performance-validation:
-    name: ⚡ Performance Validation
-    runs-on: ubuntu-latest
-    needs: [release-artifacts]
-    steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 🚀 Setup Bun
-        uses: oven-sh/setup-bun@v1
-        with:
-          bun-version: ${{ env.BUN_VERSION }}
-
-      - name: 📦 Install dependencies
-        run: bun install
-
-      - name: ⚡ Performance benchmarks
-        run: |
-          echo "📊 Running performance validation..."
-          
-          # Cold start benchmark
-          echo "🚀 Testing cold start performance..."
-          time_start=$(date +%s%3N)
-          timeout 30s bun dist/index.js &
-          SERVER_PID=$!
-          sleep 5
-          time_end=$(date +%s%3N)
-          startup_time=$((time_end - time_start))
-          
-          echo "⏱️ Server startup time: ${startup_time}ms"
-          
-          # Test API response times
-          echo "🧪 Testing API response times..."
-          response_time=$(curl -o /dev/null -s -w '%{time_total}\n' http://localhost:3000/api/health)
-          echo "⚡ Health endpoint response: ${response_time}s"
-          
-          kill $SERVER_PID
-          
-          # Validate performance thresholds
-          if (( $(echo "$response_time < 1.0" | bc -l) )); then
-            echo "✅ API response time acceptable"
-          else
-            echo "⚠️ API response slower than expected"
-          fi
-
-  # 📋 Documentation validation
-  documentation-validation:
-    name: 📋 Documentation Validation
-    runs-on: ubuntu-latest
-    steps:
-      - name: 📥 Checkout repository
-        uses: actions/checkout@v4
-
-      - name: 📚 Validate documentation completeness
-        run: |
-          echo "📋 Validating documentation..."
-          
-          required_docs=(
-            "README.md"
-            "CLAUDE.md"
-            "ai-context/00-QUICK-START.md"
-            "ai-context/README.md"
-            "ai-context/development/patterns.md"
-            "LICENSE"
-          )
-          
-          for doc in "${required_docs[@]}"; do
-            if [ -f "$doc" ]; then
-              word_count=$(wc -w < "$doc")
-              echo "✅ $doc exists (${word_count} words)"
-              
-              if [ "$word_count" -lt 100 ]; then
-                echo "⚠️ $doc seems incomplete (less than 100 words)"
-              fi
-            else
-              echo "❌ Missing documentation: $doc"
-              exit 1
-            fi
+          bun run dev &
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health
+          for path in / /counter /src/index.css /@vite/client; do
+            curl -fsS -o /dev/null "http://localhost:3000$path"
+            echo "ok $path"
           done
-
-      - name: 🔍 Check for broken links (if link checker available)
+      - name: Produção
+        working-directory: app
         run: |
-          echo "🔗 Checking for broken links in documentation..."
-          # This would require a link checker tool
-          echo "✅ Link validation completed"
-
-  # ✅ Release validation summary
-  release-summary:
-    name: ✅ Release Validation Summary
-    runs-on: ubuntu-latest
-    needs: [
-      security-audit,
-      release-artifacts,
-      cross-platform-test,
-      production-simulation,
-      performance-validation,
-      documentation-validation
-    ]
-    if: always()
-    steps:
-      - name: 📋 Release Validation Summary
-        run: |
-          echo "# 🎉 FluxStack Release Validation Summary"
-          echo ""
-          echo "## 📊 Validation Results"
-          echo "| Component | Status | Result |"
-          echo "|-----------|--------|--------|"
-
-          security_icon="$([[ "${{ needs.security-audit.result }}" == "success" ]] && echo '✅' || echo '❌')"
-          artifacts_icon="$([[ "${{ needs.release-artifacts.result }}" == "success" ]] && echo '✅' || echo '❌')"
-          platform_icon="$([[ "${{ needs.cross-platform-test.result }}" == "success" ]] && echo '✅' || echo '❌')"
-          production_icon="$([[ "${{ needs.production-simulation.result }}" == "success" ]] && echo '✅' || echo '❌')"
-          performance_icon="$([[ "${{ needs.performance-validation.result }}" == "success" ]] && echo '✅' || echo '❌')"
-          docs_icon="$([[ "${{ needs.documentation-validation.result }}" == "success" ]] && echo '✅' || echo '❌')"
-
-          echo "| 🔒 Security Audit | $security_icon | ${{ needs.security-audit.result }} |"
-          echo "| 📦 Release Artifacts | $artifacts_icon | ${{ needs.release-artifacts.result }} |"
-          echo "| 🌍 Cross-Platform | $platform_icon | ${{ needs.cross-platform-test.result }} |"
-          echo "| 🚀 Production Simulation | $production_icon | ${{ needs.production-simulation.result }} |"
-          echo "| ⚡ Performance | $performance_icon | ${{ needs.performance-validation.result }} |"
-          echo "| 📋 Documentation | $docs_icon | ${{ needs.documentation-validation.result }} |"
-
-          echo ""
-
-          # Calculate success metrics
-          success_count=0
-          total_tests=6
-
-          [[ "${{ needs.security-audit.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-          [[ "${{ needs.release-artifacts.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-          [[ "${{ needs.cross-platform-test.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-          [[ "${{ needs.production-simulation.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-          [[ "${{ needs.performance-validation.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-          [[ "${{ needs.documentation-validation.result }}" == "success" ]] && success_count=$((success_count + 1)) || true
-
-          success_rate=$((success_count * 100 / total_tests))
-
-          echo "## 📈 Release Readiness"
-          echo "| Metric | Value |"
-          echo "|--------|-------|"
-          echo "| Validation Rate | $success_count/$total_tests ($success_rate%) |"
-          echo "| Failed Tests | $((total_tests - success_count)) |"
-          echo "| Status | $([[ $success_count -eq $total_tests ]] && echo '🎉 READY FOR RELEASE' || echo '❌ NOT READY') |"
-
-          echo ""
-          if [[ $success_count -eq $total_tests ]]; then
-            echo "🎉 **Release validation PASSED! Ready for production deployment.**"
-            echo "✅ All quality gates satisfied"
-            echo "🚀 Safe to proceed with release"
-          else
-            echo "❌ **Release validation FAILED! Review issues before deployment.**"
-            echo "⚠️ Fix failed validations before proceeding"
-            echo "🔍 Check individual job results above"
-            exit 1
-          fi
+          PORT=3100 bun run start &
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3100/api/health
+          for path in / /counter; do
+            curl -fsS -o /dev/null -H 'Accept: text/html' "http://localhost:3100$path"
+            echo "ok $path"
+          done

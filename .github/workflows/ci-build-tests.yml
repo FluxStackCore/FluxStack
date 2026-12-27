@@ -30,6 +30,14 @@ jobs:
       - run: bun run check:strict
       - run: bun run check:any
       - run: bunx vitest run
+      - name: Desenvolvimento entrega CSS e JavaScript
+        run: |
+          bun run dev &
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health
+          for path in / /counter /src/index.css /@vite/client; do
+            curl -fsS -o /dev/null "http://localhost:3000$path"
+            echo "ok $path"
+          done
 
   producao:
     name: Produção (RSC_ENABLED=${{ matrix.rsc }})
