@@ -20,7 +20,7 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     lastPingBy: null as string | null,
   }
 
-  private pongUnsub: (() => void) | null = null
+  private unsubs: (() => void)[] = []
 
   constructor(
     initialState: Partial<typeof LivePingPong.defaultState> = {},
@@ -30,6 +30,8 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     super(initialState, ws, options)
 
     const room = this.$room(PingRoom, 'global')
+    // Antes do join: a própria entrada também atualiza o contador.
+    this.unsubs.push(room.on('presence:changed', ({ onlineCount }) => this.setState({ onlineCount })))
     room.join().catch((err: unknown) => console.error('[LivePingPong] falha ao entrar na sala:', err))
 
     // Sync room state on join
@@ -40,12 +42,12 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     })
 
     // Listen for pong events (binary msgpack)
-    this.pongUnsub = room.on('pong', (data) => {
+    this.unsubs.push(room.on('pong', (data) => {
       this.setState({
         totalPings: this.state.totalPings + 1,
         lastPingBy: data.from,
       })
-    })
+    }))
   }
 
   async ping(payload: { seq: number }) {
@@ -55,7 +57,8 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
   }
 
   destroy() {
-    this.pongUnsub?.()
+    this.unsubs.forEach(fn => fn())
+    this.unsubs = []
     super.destroy()
   }
 }

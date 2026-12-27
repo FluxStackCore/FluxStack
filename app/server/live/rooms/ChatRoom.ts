@@ -2,6 +2,7 @@
 
 import { LiveRoom } from '@fluxstack/live'
 import type { RoomJoinContext, RoomLeaveContext } from '@fluxstack/live'
+import { DirectoryRoom } from './DirectoryRoom'
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 
 export interface ChatMessage {
@@ -77,6 +78,15 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 
   onLeave(_ctx: RoomLeaveContext) {
     this.setState({ onlineCount: Math.max(0, this.state.onlineCount - 1) })
+  }
+
+  /**
+   * A senha vive em `meta` e some junto com a sala: tira a sala da lista, senão
+   * ela seguiria anunciada como privada e reabriria aceitando qualquer senha.
+   */
+  onDestroy() {
+    const directory = this._manager.getRoomInstance?.(`${DirectoryRoom.roomName}:main`)
+    if (directory instanceof DirectoryRoom) directory.removeRoom(this.id.slice(`${ChatRoom.roomName}:`.length))
   }
 
   addMessage(user: string, text: string) {

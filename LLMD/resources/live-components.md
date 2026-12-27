@@ -589,6 +589,14 @@ State is automatically signed and persisted on client. On reconnection, state is
 // Server validates signature and restores component
 ```
 
+Each saved state belongs to one component + room + user + initial state, so
+`<Item id=1>` never restores `<Item id=2>`. If the initial state changes on every
+load (random value, date), nothing would be restored: pass `persistKey: 'my-key'`.
+A state saved while logged in is only restored for the same user.
+
+**Rooms are not restored.** A rehydrated component is a new instance and is not a
+member of any room: join again in `onRehydrate()` (see `LiveRoomChat`).
+
 ## Room Events System
 
 ### Subscribe to Room Events

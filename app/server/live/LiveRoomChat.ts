@@ -5,6 +5,7 @@ import { ChatRoom } from './rooms/ChatRoom'
 import { DirectoryRoom } from './rooms/DirectoryRoom'
 import type { ChatMessage } from './rooms/ChatRoom'
 import type { DirectoryEntry } from './rooms/DirectoryRoom'
+import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
 
 // Componente Cliente (Ctrl+Click para navegar)
 import type { RoomChatDemo as _Client } from '@client/src/live/RoomChatDemo'
@@ -12,6 +13,8 @@ import type { RoomChatDemo as _Client } from '@client/src/live/RoomChatDemo'
 export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState> {
   static componentName = 'LiveRoomChat'
   static publicActions = ['createRoom', 'joinRoom', 'leaveRoom', 'switchRoom', 'sendMessage', 'setUsername'] as const
+  // O cliente só muda o estado pelas actions: activeRoom e username não são graváveis direto.
+  static updatableFields = []
   static defaultState = {
     username: '',
     activeRoom: null as string | null,
@@ -67,57 +70,91 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     }
   }
 
+  /**
+   * O estado re-hidratado (F5, queda de conexão) diz em que salas eu estava, mas
+   * esta instância é nova e ainda não é membro de nenhuma: entra de novo.
+   * Salas com senha saem da lista; a senha não fica no estado e é pedida de novo.
+   */
+  protected override onRehydrate(): void {
+    const { rooms, activeRoom } = this.state
+    this.setState({ rooms: [], messages: {}, activeRoom: null })
+    void this.rejoinRooms(rooms.filter(r => !r.isPrivate), activeRoom)
+  }
+
+  private async rejoinRooms(rooms: { id: string; name: string }[], activeRoom: string | null) {
+    for (const { id, name } of rooms) {
+      try {
+        await this.enterRoom(id, name)
+      } catch (error) {
+        console.error(`[LiveRoomChat] failed to rejoin room '${id}':`, error)
+      }
+    }
+    // Só se o usuário não abriu outra sala enquanto isso.
+    if (activeRoom && !this.state.activeRoom && this.roomListeners.has(activeRoom)) {
+      this.state.activeRoom = activeRoom
+    }
+  }
+
+  /** Entra na sala, escuta as mensagens e carrega o histórico. `false` se a sala recusar. */
+  private async enterRoom(roomId: string, roomName: string, password?: string): Promise<boolean> {
+    const room = this.$room(ChatRoom, roomId)
+    // await obrigatório: ChatRoom.onJoin recusa senha errada e o resultado só
+    // existe quando a Promise resolve.
+    const result = await room.join({ password })
+    if (result.rejected) return false
+
+    // Duas entradas ao mesmo tempo (duplo clique): um ouvinte só, senão a mensagem dobra.
+    if (!this.roomListeners.has(roomId)) {
+      this.roomListeners.set(roomId, [
+        room.on('chat:message', (msg: ChatMessage) => {
+          const msgs = this.state.messages[roomId] || []
+          this.setState({
+            messages: { ...this.state.messages, [roomId]: [...msgs, msg].slice(-100) }
+          })
+        })
+      ])
+    }
+
+    this.setState({
+      rooms: [...this.state.rooms.filter(r => r.id !== roomId), { id: roomId, name: roomName, isPrivate: room.state.isPrivate }],
+      messages: { ...this.state.messages, [roomId]: room.state.messages }
+    })
+    return true
+  }
+
+  /** A sala tem instância viva no servidor (mesmo vazia, dentro do prazo de 5 min). */
+  private roomExists(roomId: string): boolean {
+    return 'messages' in this.$room(ChatRoom, roomId).state
+  }
+
   async createRoom(payload: { roomId: string; roomName: string; password?: string }) {
     const { roomId, roomName, password } = payload
 
     if (!roomId || !roomName) throw new Error('Room ID and name are required')
     if (roomId.length > 30 || roomName.length > 50) throw new Error('Room ID/name too long')
 
-    // Create by joining the room first
-    const room = this.$room(ChatRoom, roomId)
-    // join() é assíncrono: sem await o resultado era uma Promise e a recusa
-    // (senha errada em sala existente) nunca era detectada.
-    const result = await room.join()
-
-    if (result.rejected) {
-      return { success: false, error: result.reason }
+    // Criar sobre uma sala existente deixaria trocar a senha e tomar a sala.
+    // enterRoom registra a sala antes do primeiro await: duas criações
+    // simultâneas não passam as duas por aqui.
+    if (DEFAULT_CHAT_ROOMS.some(r => r.id === roomId) || this.roomExists(roomId)) {
+      return { success: false, error: 'Já existe uma sala com esse nome' }
+    }
+    if (!(await this.enterRoom(roomId, roomName))) {
+      return { success: false, error: 'Não foi possível criar a sala' }
     }
 
     // Set password and creator (meta is server-only, never sent to clients)
-    if (password) {
-      room.setPassword(password)
-    }
-    room.meta.createdBy = this.state.username || 'Anonymous'
+    const room = this.$room(ChatRoom, roomId)
+    const createdBy = this.state.username || 'Anonymous'
+    if (password) room.setPassword(password)
+    room.meta.createdBy = createdBy
 
     // Register in the directory so all users can see it
-    const dir = this.$room(DirectoryRoom, 'main')
-    dir.addRoom({
-      id: roomId,
-      name: roomName,
-      isPrivate: !!password,
-      createdBy: this.state.username || 'Anonymous'
-    })
-
-    // Listen for messages with safe cleanup
-    let unsub: (() => void) | undefined
-    try {
-      unsub = room.on('chat:message', (msg: ChatMessage) => {
-        const msgs = this.state.messages[roomId] || []
-        this.setState({
-          messages: { ...this.state.messages, [roomId]: [...msgs, msg].slice(-100) }
-        })
-      })
-      this.roomListeners.set(roomId, [unsub])
-    } catch (error) {
-      unsub?.()
-      await room.leave()
-      throw error
-    }
+    this.$room(DirectoryRoom, 'main').addRoom({ id: roomId, name: roomName, isPrivate: !!password, createdBy })
 
     this.setState({
       activeRoom: roomId,
-      rooms: [...this.state.rooms.filter(r => r.id !== roomId), { id: roomId, name: roomName, isPrivate: !!password }],
-      messages: { ...this.state.messages, [roomId]: [] }
+      rooms: this.state.rooms.map(r => r.id === roomId ? { ...r, isPrivate: !!password } : r)
     })
 
     return { success: true, roomId }
@@ -127,44 +164,17 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     const { roomId, roomName, password } = payload
 
     // Already in room? Just activate it
-    if (this.roomListeners.has(roomId)) {
-      this.state.activeRoom = roomId
-      return { success: true, roomId }
+    if (!this.roomListeners.has(roomId)) {
+      // Quem manda senha espera uma sala protegida que já existe: não criar uma pública.
+      if (password && !this.roomExists(roomId)) {
+        return { success: false, error: 'Esta sala não existe mais' }
+      }
+      if (!(await this.enterRoom(roomId, roomName || roomId, password))) {
+        return { success: false, error: 'Senha incorreta' }
+      }
     }
 
-    // Use typed room: $room(ChatRoom, instanceId)
-    const room = this.$room(ChatRoom, roomId)
-    // await obrigatório: ChatRoom.onJoin recusa senha errada e o resultado só
-    // existe quando a Promise resolve.
-    const result = await room.join({ password })
-
-    if (result.rejected) {
-      return { success: false, error: 'Senha incorreta' }
-    }
-
-    // Listen for chat messages from other members with safe cleanup
-    let unsub: (() => void) | undefined
-    try {
-      unsub = room.on('chat:message', (msg: ChatMessage) => {
-        const msgs = this.state.messages[roomId] || []
-        this.setState({
-          messages: { ...this.state.messages, [roomId]: [...msgs, msg].slice(-100) }
-        })
-      })
-      this.roomListeners.set(roomId, [unsub])
-    } catch (error) {
-      unsub?.()
-      await room.leave()
-      throw error
-    }
-
-    // Update component state — load existing messages from room state
-    this.setState({
-      activeRoom: roomId,
-      rooms: [...this.state.rooms.filter(r => r.id !== roomId), { id: roomId, name: roomName || roomId, isPrivate: room.state.isPrivate }],
-      messages: { ...this.state.messages, [roomId]: room.state.messages || [] }
-    })
-
+    this.state.activeRoom = roomId
     return { success: true, roomId }
   }
 
@@ -198,6 +208,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   async sendMessage(payload: { text: string }) {
     const roomId = this.state.activeRoom
     if (!roomId) throw new Error('No active room')
+    if (!this.roomListeners.has(roomId)) throw new Error('Not in this room')
 
     const text = payload.text?.trim()
     if (!text) throw new Error('Message cannot be empty')

@@ -76,9 +76,9 @@ describe('Bug 2: LiveRoomChat listener cleanup on destroy', () => {
     expect(source).toContain('this.roomListeners.clear()')
     expect(source).toContain('this.directoryUnsubs = []')
 
-    // Verify createRoom/joinRoom have safe cleanup
-    expect(source).toContain('unsub?.()')
-    expect(source).toContain('room.leave()')
+    // createRoom/joinRoom só registram o ouvinte depois de entrar na sala
+    // (comportamento coberto em live-room-chat-rooms.test.ts)
+    expect(source.indexOf('if (result.rejected) return false')).toBeLessThan(source.indexOf("room.on('chat:message'"))
   })
 })
 

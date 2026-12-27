@@ -1,9 +1,13 @@
 /**
  * Elysia Middleware Helpers
  * Utilities to simplify middleware creation for FluxStack apps using Elysia
+ *
+ * Hooks are `scoped`: they run on the routes of whoever calls `.use()`. Elysia's
+ * default (`local`) only covers routes declared inside the middleware itself,
+ * which would silently leave the app's routes unprotected.
  */
 
-import { Elysia, type Context } from 'elysia'
+import { Elysia, type AnyElysia, type Context } from 'elysia'
 import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
 
 /**
@@ -69,11 +73,11 @@ export function createMiddleware<TDerived extends Record<string, unknown>>(
 }
 
 function deriveMiddleware<TDerived extends Record<string, unknown>>(options: DeriveMiddlewareOptions<TDerived>) {
-  return new Elysia({ name: options.name }).derive(options.handler)
+  return new Elysia({ name: options.name }).derive({ as: 'scoped' }, (ctx) => options.handler(ctx as Context))
 }
 
 function blockingMiddleware(options: MiddlewareOptions) {
-  return new Elysia({ name: options.name }).onBeforeHandle(options.handler)
+  return new Elysia({ name: options.name }).onBeforeHandle({ as: 'scoped' }, (ctx) => options.handler(ctx as Context))
 }
 
 /**
@@ -93,7 +97,7 @@ export function createDerive<TDerived extends Record<string, unknown>>(options: 
   name: string
   derive: (context: unknown) => TDerived | Promise<TDerived>
 }) {
-  return new Elysia({ name: options.name }).derive(options.derive)
+  return new Elysia({ name: options.name }).derive({ as: 'scoped' }, options.derive)
 }
 
 /**
@@ -121,7 +125,7 @@ export function createGuard<TContext = unknown>(options: {
   onFail: (set: unknown, context: TContext) => unknown
 }) {
   return new Elysia({ name: options.name })
-    .onBeforeHandle(async (ctx) => {
+    .onBeforeHandle({ as: 'scoped' }, async (ctx) => {
       const passed = await options.check(ctx as TContext)
       if (!passed) {
         return options.onFail(ctx.set, ctx as TContext)
@@ -181,7 +185,7 @@ export function createRateLimit(options: {
   }
 
   return new Elysia({ name })
-    .onBeforeHandle((ctx) => {
+    .onBeforeHandle({ as: 'scoped' }, (ctx) => {
       const key = keyGenerator(ctx)
       const now = Date.now()
       const entry = requests.get(key)
@@ -225,15 +229,16 @@ export function createRateLimit(options: {
  */
 export function composeMiddleware(options: {
   name: string
-  middlewares: Elysia[]
+  middlewares: AnyElysia[]
 }) {
-  let composed = new Elysia({ name: options.name })
+  let composed: AnyElysia = new Elysia({ name: options.name })
 
   for (const middleware of options.middlewares) {
     composed = composed.use(middleware)
   }
 
-  return composed
+  // Leva os hooks dos middlewares um nível acima: para quem usa o composto.
+  return composed.as('scoped')
 }
 
 /**

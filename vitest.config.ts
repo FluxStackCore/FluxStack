@@ -1,6 +1,22 @@
 import { defineConfig } from 'vitest/config'
 import tsconfigPaths from 'vite-tsconfig-paths'
+import { existsSync } from 'fs'
 import { resolve } from 'path'
+
+// Os `*.test.ts` ficam fora do tsconfig.json, então os `paths` não valem para eles:
+// sem estes aliases, um teste que importa `@fluxstack/live` recebe a versão do npm
+// enquanto o código testado usa o source. Fora deste workspace, vale a do npm.
+const live = (name: string, dir: string) => ({
+  find: new RegExp(`^@fluxstack/${name}$`),
+  replacement: resolve(__dirname, `../fluxstack-live/packages/${dir}/src/index.ts`),
+})
+const liveSource = [
+  live('live', 'core'),
+  live('live-client', 'client'),
+  live('live-react', 'react'),
+  live('live-elysia', 'elysia'),
+  live('plugin-kit', 'plugin-kit'),
+].filter(({ replacement }) => existsSync(replacement))
 
 export default defineConfig({
   plugins: [
@@ -8,21 +24,26 @@ export default defineConfig({
   ],
 
   resolve: {
-    alias: {
-      '@/': resolve(__dirname, './') + '/',
-      '@server/': resolve(__dirname, './app/server/') + '/',
-      '@client/': resolve(__dirname, './app/client/') + '/',
-      '@core/': resolve(__dirname, './core/') + '/',
-      '@config/': resolve(__dirname, './config/') + '/',
-      '@app/': resolve(__dirname, './app/') + '/',
-      '@shared/': resolve(__dirname, './app/shared/') + '/',
-    }
+    // Os pacotes live vêm do source (tsconfig paths) e têm o próprio node_modules:
+    // sem isto, testes de tela carregam duas cópias do React.
+    dedupe: ['react', 'react-dom'],
+    alias: [
+      ...liveSource,
+      { find: '@/', replacement: resolve(__dirname, './') + '/' },
+      { find: '@server/', replacement: resolve(__dirname, './app/server/') + '/' },
+      { find: '@client/', replacement: resolve(__dirname, './app/client/') + '/' },
+      { find: '@core/', replacement: resolve(__dirname, './core/') + '/' },
+      { find: '@config/', replacement: resolve(__dirname, './config/') + '/' },
+      { find: '@app/', replacement: resolve(__dirname, './app/') + '/' },
+      { find: '@shared/', replacement: resolve(__dirname, './app/shared/') + '/' },
+    ]
   },
 
   test: {
     globals: true,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
+    server: { deps: { inline: [/zustand/] } },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

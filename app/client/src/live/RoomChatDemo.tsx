@@ -3,12 +3,7 @@ import { useEffect, useMemo, useReducer, useRef } from 'react'
 import { Live } from '@/core/client'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
 import { FaArrowLeft, FaLock, FaPlus, FaRightFromBracket } from 'react-icons/fa6'
-
-const DEFAULT_ROOMS = [
-  { id: 'general', name: 'General' },
-  { id: 'engineering', name: 'Engineering' },
-  { id: 'support', name: 'Support' },
-]
+import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
 
 interface ChatUIState {
   text: string
@@ -85,9 +80,9 @@ export function RoomChatDemo() {
   const joinedRoomsMap = new Map(chat.$state.rooms.map(r => [r.id, r]))
   const customRooms = chat.$state.customRooms || []
   const allRooms = [
-    ...DEFAULT_ROOMS.map(r => ({ ...r, isPrivate: joinedRoomsMap.get(r.id)?.isPrivate ?? false, createdBy: '' })),
+    ...DEFAULT_CHAT_ROOMS.map(r => ({ ...r, isPrivate: joinedRoomsMap.get(r.id)?.isPrivate ?? false, createdBy: '' })),
     ...customRooms
-      .filter(r => !DEFAULT_ROOMS.some(d => d.id === r.id))
+      .filter(r => !DEFAULT_CHAT_ROOMS.some(d => d.id === r.id))
       .map(r => ({ id: r.id, name: r.name, isPrivate: r.isPrivate, createdBy: r.createdBy })),
   ]
 

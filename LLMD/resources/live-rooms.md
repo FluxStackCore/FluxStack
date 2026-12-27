@@ -314,6 +314,21 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 }
 ```
 
+### Rejoining After Reload or Reconnection
+
+State survives a reload or a dropped connection; room membership does not. Without
+this, the screen shows the room open but no message arrives:
+
+```typescript
+protected override onRehydrate() {
+  // the instance is new: join the rooms the state says I was in
+  for (const { id } of this.state.rooms) void this.enterRoom(id)
+}
+```
+
+Password rooms: do not keep the password in the state; ask for it again.
+Full example: `app/server/live/LiveRoomChat.ts`.
+
 ### Compound Room IDs
 
 Typed rooms use compound IDs: `${roomName}:${instanceId}`
