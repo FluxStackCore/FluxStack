@@ -461,7 +461,7 @@ export class Counter extends LiveComponent<{ count: number }> {
   static publicActions = ['increment'] as const
   increment() { this.state.count++ }
 }
-// client: const counter = Live.use<Counter>('Counter'); counter.$state.count; counter.increment()
+// client: const counter = Live.use(Counter); counter.$state.count; counter.increment()
 \`\`\`
 - \`this.state\` sincroniza com o client; \`this.$private\` nunca sai do server; \`this.$auth\` é read-only.
 - Só métodos listados em \`publicActions\` podem ser chamados pelo client.
