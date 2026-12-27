@@ -39,7 +39,8 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
   static roomName = 'chat'
   static defaultState: ChatState = { messages: [], onlineCount: 0, isPrivate: false }
   static defaultMeta: ChatMeta = { password: null, createdBy: null }
-  static $options = { maxMembers: 100 }
+  // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
+  static $options = { maxMembers: 100, clientEvents: [] }
 
   /** Hash a password using SHA-256 with a random salt. Returns "salt:hash". */
   private static hashPassword(password: string): string {

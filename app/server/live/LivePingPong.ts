@@ -13,6 +13,8 @@ import type { PingPongDemo as _Client } from '@client/src/live/PingPongDemo'
 export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState> {
   static componentName = 'LivePingPong'
   static publicActions = ['ping'] as const
+  // O cliente só muda o estado pelas actions.
+  static updatableFields = []
   static defaultState = {
     username: '',
     onlineCount: 0,

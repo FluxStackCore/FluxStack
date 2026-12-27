@@ -22,6 +22,8 @@ interface ProtectedChatState {
 export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
   static componentName = 'LiveProtectedChat'
   static publicActions = ['join', 'sendMessage', 'deleteMessage', 'clearMessages', 'getAuthInfo'] as const
+  // O cliente só muda o estado pelas actions.
+  static updatableFields = []
 
   static defaultState: ProtectedChatState = {
     messages: [],

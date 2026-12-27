@@ -19,6 +19,8 @@ interface CounterEvents {
 
 export class CounterRoom extends LiveRoom<CounterState, Record<string, never>, CounterEvents> {
   static roomName = 'counter'
+  // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
+  static $options = { clientEvents: [] }
   static defaultState: CounterState = { count: 0, lastUpdatedBy: null, onlineCount: 0 }
   static defaultMeta = {}
 

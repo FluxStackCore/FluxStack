@@ -20,6 +20,8 @@ interface PingEvents {
 
 export class PingRoom extends LiveRoom<PingState, Record<string, never>, PingEvents> {
   static roomName = 'ping'
+  // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
+  static $options = { clientEvents: [] }
   static defaultState: PingState = { onlineCount: 0, totalPings: 0, lastPingBy: null }
   static defaultMeta = {}
   // codec defaults to 'msgpack' — binary wire format

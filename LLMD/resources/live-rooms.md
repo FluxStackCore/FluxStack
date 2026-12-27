@@ -639,6 +639,7 @@ const rooms = this.$rooms // ['notifications', 'chat:lobby']
 | Type safety      | Full (state, events, methods)        | None                     |
 | Server-only join | Enforced                             | Client can join directly |
 | Max members      | `$options.maxMembers`                | No limit                 |
+| Browser `emit()` | Any event, or only `$options.clientEvents` (`[]` = none) | Any event |
 | Auto-discovery   | Yes (rooms/ directory)               | N/A                      |
 | Use case         | Complex room logic                   | Simple pub/sub           |
 
@@ -919,19 +920,23 @@ Send generic room events from external systems via REST API. These endpoints use
 
 For typed rooms, use the compound id (`chat:general`, `counter:global-counter`, `ping:global`). Also make sure the emitted event name matches what components are listening for. The demo `LiveRoomChat` listens for `chat:message` through `ChatRoom.addMessage()`; the convenience `POST /api/rooms/:roomId/messages` endpoint emits `message:new`, so it is best treated as a generic/untyped-room example unless you add a bridge listener for that event.
 
+In production these routes answer 403 unless `LIVE_API_TOKEN` is set and sent as `Authorization: Bearer <token>`. In development they are open.
+
 ```bash
 # Send a generic message event to an untyped room
 curl -X POST http://localhost:3000/api/rooms/notifications/messages \
+  -H "Authorization: Bearer $LIVE_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"user": "Webhook Bot", "text": "New deployment completed!"}'
 
 # Emit a custom event to a typed room by compound id
 curl -X POST http://localhost:3000/api/rooms/chat:general/emit \
+  -H "Authorization: Bearer $LIVE_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"event": "chat:message", "data": {"id":"api-1","user":"Webhook Bot","text":"Hello","timestamp":1710000000000}}'
 
 # Get room stats
-curl http://localhost:3000/api/rooms/stats
+curl http://localhost:3000/api/rooms/stats -H "Authorization: Bearer $LIVE_API_TOKEN"
 ```
 
 ---

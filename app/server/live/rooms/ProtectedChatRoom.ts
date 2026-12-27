@@ -27,6 +27,8 @@ interface ProtectedChatEvents {
 
 export class ProtectedChatRoom extends LiveRoom<ProtectedChatRoomState, { lastId: number }, ProtectedChatEvents> {
   static roomName = 'protected-chat'
+  // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
+  static $options = { clientEvents: [] }
   static defaultState: ProtectedChatRoomState = { messages: [], userCount: 0 }
   static defaultMeta = { lastId: 0 }
 

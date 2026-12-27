@@ -12,6 +12,8 @@ import type { SharedCounterDemo as _Client } from '@client/src/live/SharedCounte
 export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.defaultState> {
   static componentName = 'LiveSharedCounter'
   static publicActions = ['increment', 'decrement', 'reset'] as const
+  // O cliente só muda o estado pelas actions.
+  static updatableFields = []
   static defaultState = {
     username: '',
     count: 0,

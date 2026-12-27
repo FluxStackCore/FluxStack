@@ -6,6 +6,8 @@ import type { CounterDemo as _Client } from '@client/src/live/CounterDemo'
 export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> {
   static componentName = 'LiveCounter'
   static publicActions = ['increment', 'decrement', 'reset'] as const
+  // O cliente só muda o estado pelas actions.
+  static updatableFields = []
   static defaultState = {
     count: 0,
     lastUpdatedBy: null as string | null,

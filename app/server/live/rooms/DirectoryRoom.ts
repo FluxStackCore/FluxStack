@@ -23,6 +23,8 @@ interface DirectoryEvents {
 
 export class DirectoryRoom extends LiveRoom<DirectoryState, Record<string, never>, DirectoryEvents> {
   static roomName = 'directory'
+  // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
+  static $options = { clientEvents: [] }
   static defaultState: DirectoryState = { rooms: [] }
   static defaultMeta = {}
 
