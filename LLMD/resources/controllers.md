@@ -1,12 +1,12 @@
 # Controllers & Services
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
 - Controllers handle business logic, separate from routes
 - Use static methods for stateless operations
-- Return structured responses: `{ success: boolean, data?, error? }`
+- Return structured responses: `{ success: true, ... }` or `{ success: false, error }`
 - Service layer optional for complex business logic
 - Error handling uses FluxStackError classes
 - Database integration via controllers or separate services
@@ -21,10 +21,11 @@ import type { CreateUserRequest } from '@app/shared/types'
 
 export class UsersController {
   static async getUsers() {
+    const users = await listUsers()
     return {
       success: true as const,
-      users: this.users,
-      count: this.users.length,
+      users,
+      count: users.length,
     }
   }
 
@@ -74,31 +75,28 @@ import { Elysia, t } from 'elysia'
 import { UsersController } from '@app/server/controllers/users.controller'
 
 export const usersRoutes = new Elysia({ prefix: '/users' })
-  .get('/', async () => UsersController.getUsers(), {
+  .get('/', () => UsersController.getUsers(), {
+    detail: { summary: 'List users', description: 'All users.' },
     response: GetUsersResponseSchema,
   })
 
   .get(
     '/:id',
-    async ({ params, set }) => {
+    async ({ params, status }) => {
       const id = Number(params.id)
-
-      if (!Number.isFinite(id)) {
-        set.status = 400
-        return { success: false, error: 'Invalid ID' }
-      }
+      if (!Number.isFinite(id)) return status(400, { success: false, error: 'Invalid ID' })
 
       const result = await UsersController.getUserById(id)
-
-      if (!result.success) {
-        set.status = 404
-      }
-
-      return result
+      return result.success ? result : status(404, { success: false, error: result.error })
     },
     {
+      detail: { summary: 'Get user', description: 'One user by id.' },
       params: t.Object({ id: t.String() }),
-      response: GetUserResponseSchema,
+      response: {
+        200: GetUserResponseSchema,
+        400: ErrorSchema,
+        404: ErrorSchema,
+      },
     },
   )
 ```
@@ -108,18 +106,17 @@ export const usersRoutes = new Elysia({ prefix: '/users' })
 Consistent response format across all controllers:
 
 ```typescript
-// Success response
+// Success response: the data under its own name
 {
   success: true,
-  data: unknown,
+  user: User,
   message?: string
 }
 
 // Error response
 {
   success: false,
-  error: string,
-  details?: unknown
+  error: string
 }
 ```
 
@@ -369,12 +366,11 @@ export class UsersController {
 app/server/
 ├── controllers/
 │   ├── users.controller.ts
-│   ├── posts.controller.ts
-│   └── auth.controller.ts
+│   └── posts.controller.ts
 └── routes/
     ├── users.routes.ts
     ├── posts.routes.ts
-    └── auth.routes.ts
+    └── auth.routes.ts      # login uses the guards in app/server/auth directly
 ```
 
 ### Complex Apps
@@ -399,7 +395,7 @@ app/server/
 ## Testing Controllers
 
 ```typescript
-// tests/unit/controllers/users.controller.test.ts
+// tests/unit/app/controllers/users.controller.test.ts
 import { describe, it, expect, beforeEach } from 'vitest'
 import { UsersController } from '@app/server/controllers/users.controller'
 
@@ -433,7 +429,7 @@ describe('UsersController', () => {
     })
 
     expect(result.success).toBe(false)
-    expect(result.error).toContain('already in use')
+    expect(result.error).toBe('E-mail já está em uso')
   })
 })
 ```

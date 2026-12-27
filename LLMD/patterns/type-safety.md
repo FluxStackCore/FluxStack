@@ -1,11 +1,11 @@
 # Type Safety Patterns
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
 - Eden Treaty provides **automatic type inference** from backend to frontend
-- Response schemas in routes generate TypeScript types
+- Response schemas in routes type each status and are checked at runtime
 - No manual type definitions needed for API calls
 - Refactoring backend automatically updates frontend types
 - Type errors caught at compile time, not runtime
@@ -82,29 +82,27 @@ export { getErrorMessage }
 **Step 3: Make typed API calls**
 
 ```typescript
-// app/client/src/pages/UsersPage.tsx
+// app/client/src/components/UserList.tsx
 import { api } from '@client/src/lib/eden-api'
 
 async function loadUsers() {
   const { data, error } = await api.users.get()
 
   // TypeScript knows the exact shape:
-  // data: { success: boolean, users: User[], count: number } | undefined
-  // error: Error | undefined
+  // data: { success: boolean, users: User[], count: number } | null
+  // error: { status, value } | null
 
   if (error) {
-    console.error('Failed to load users:', error)
+    console.error('Failed to load users:', error.status, error.value)
     return
   }
 
-  if (data) {
-    // TypeScript knows data.users is User[]
-    console.log(`Loaded ${data.count} users`)
-    data.users.forEach((user) => {
-      // TypeScript knows user has id, name, email
-      console.log(user.name, user.email)
-    })
-  }
+  // After the check, data is not null and data.users is User[]
+  console.log(`Loaded ${data.count} users`)
+  data.users.forEach((user) => {
+    // TypeScript knows user has id, name, email
+    console.log(user.name, user.email)
+  })
 }
 ```
 
@@ -128,7 +126,7 @@ async function loadUsers() {
 
 // Frontend - automatic type inference
 const { data } = await api.users({ id: '123' }).get()
-//    ^? { success: boolean, user: { id: number, name: string, email: string } } | undefined
+//    ^? { success: boolean, user: { id: number, name: string, email: string } } | null
 ```
 
 ### POST Request with Body
@@ -160,14 +158,12 @@ const { data, error } = await api.users.post({
 ### Multiple Status Codes
 
 ```typescript
-// Backend
-.post('/', async ({ body, set }) => {
-  if (!body.name) {
-    set.status = 400
-    return { success: false as const, error: 'Name required' }  // `as const` keeps the literal
-  }
-  set.status = 201
-  return { success: true as const, user: newUser }
+// Backend — see app/server/routes/users.routes.ts for the canonical example
+.post('/', async ({ body, status }) => {
+  const result = await UsersController.createUser(body)
+  return result.success
+    ? status(201, { success: true, user: result.user })
+    : status(409, { success: false, error: result.error })
 }, {
   body: CreateUserSchema,
   response: {
@@ -175,22 +171,24 @@ const { data, error } = await api.users.post({
       success: t.Literal(true),
       user: UserSchema
     }),
-    400: t.Object({
+    409: t.Object({
       success: t.Literal(false),
       error: t.String()
     })
   }
 })
 
-// Frontend - union type inferred
-const { data } = await api.users.post({ name: 'John', email: 'john@example.com' })
-//    ^? { success: true, user: User } | { success: false, error: string } | undefined
+// Frontend — 2xx goes to `data`, the rest to `error`
+const { data, error } = await api.users.post({ name: 'John', email: 'john@example.com' })
 
-// Type narrowing with discriminated union
-if (data?.success) {
-  console.log(data.user.name)  // TypeScript knows user exists
-} else if (data) {
-  console.error(data.error)    // TypeScript knows error exists
+if (error) {
+  if (error.status === 409) {
+    console.error(error.value.error) // typed by the 409 schema
+  } else {
+    console.error(error.status) // 422: Elysia refused the body
+  }
+} else {
+  console.log(data.user.name) // TypeScript knows data is not null
 }
 ```
 
@@ -219,80 +217,20 @@ if (data?.success) {
 const { data } = await api.users.get({
   query: { page: '1', limit: '20' }
 })
-//    ^? { users: User[], page: number, limit: number, total: number } | undefined
+//    ^? { users: User[], page: number, limit: number, total: number } | null
 ```
-
-### Discriminated Union with t.Union
-
-The real codebase uses `t.Union` for routes that return different shapes depending on success/failure. See `app/server/routes/users.routes.ts` for the canonical example:
-
-```typescript
-// Backend — discriminated union response schema
-const CreateUserResponseSchema = t
-  .Union(
-    [
-      t.Object({
-        success: t.Literal(true),
-        user: UserSchema,
-        message: t.Optional(t.String()),
-      }),
-      t.Object({
-        success: t.Literal(false),
-        error: t.String(),
-      }),
-    ],
-    {
-      description: 'Response after attempting to create a user',
-    },
-  )
-
-  // Route with per-status-code responses
-  .post(
-    '/',
-    async ({ body, set }) => {
-      const result = await UsersController.createUser(body)
-      if (!result.success) {
-        set.status = 409
-        return result
-      }
-      set.status = 201
-      return result
-    },
-    {
-      body: CreateUserRequestSchema,
-      response: {
-        201: CreateUserResponseSchema,
-        400: t.Object({ success: t.Literal(false), error: t.String() }),
-        409: t.Object({ success: t.Literal(false), error: t.String() }),
-      },
-    },
-  )
-
-// Frontend — TypeScript narrows via the discriminant field
-const { data, error } = await api.users.post({
-  name: 'Jane',
-  email: 'jane@example.com',
-})
-
-if (data?.success) {
-  console.log(data.user.name) // TS knows `user` exists
-} else if (data) {
-  console.error(data.error) // TS knows `error` exists
-}
-```
-
-**Key takeaway:** Define `t.Union([...])` at the schema level (not just multiple status codes) so Eden Treaty infers a proper discriminated union type on the client. Use `t.Literal(true)` / `t.Literal(false)` on a shared field (like `success`) so TypeScript can narrow the type with a simple `if` check.
 
 ## Shared Types
 
 For types used across client and server, define in `app/shared/types/`:
 
 ```typescript
-// app/shared/types/user.types.ts
+// app/shared/types/index.ts
 export interface User {
   id: number
   name: string
   email: string
+  createdAt: Date
 }
 
 export interface CreateUserRequest {
@@ -354,11 +292,12 @@ function UserCard({ user }: { user: User }) {
 **Step 3: Update shared type**
 
 ```typescript
-// app/shared/types/user.types.ts
+// app/shared/types/index.ts
 export interface User {
   id: number
   name: string
   email: string
+  createdAt: Date
   role: string // ← Add field
 }
 ```
@@ -407,12 +346,7 @@ console.log(data.users) // ← TypeScript error: Property 'users' does not exist
 // No response schema defined
 ```
 
-**Result:** Frontend loses type inference
-
-```typescript
-const { data } = await api.users.get()
-//    ^? any
-```
+**Result:** Eden still infers `data` from the handler, but the response is not checked at runtime, Swagger does not describe it and `tests/integration/api/documentation.test.ts` fails. An empty array also becomes `never[]`.
 
 **Solution:** Always define response schema
 
@@ -441,7 +375,7 @@ const { data } = await api.users.get()
 })
 ```
 
-**Result:** Runtime data doesn't match types
+**Result:** TypeScript reports the difference when a field is missing or has another type. An extra field, like `count` here, is removed from the response.
 
 **Solution:** Keep schema and return value in sync
 
@@ -497,7 +431,7 @@ const { data, error } = await api.users.get()
 - ✅ Use `t.Object()` for all schemas
 - ✅ Define shared types in `app/shared/types/`
 - ✅ Let Eden Treaty infer types automatically
-- ✅ Use discriminated unions for multiple response types
+- ✅ Declare one response schema per status
 - ✅ Trust TypeScript errors - they prevent runtime bugs
 
 **DON'T:**

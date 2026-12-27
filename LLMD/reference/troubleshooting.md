@@ -1,10 +1,10 @@
 # Troubleshooting
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
-- Most issues: missing response schemas, wrong imports, or port conflicts
+- Most issues: missing CSRF token, wrong imports, or port conflicts
 - Always run `bunx tsc --noEmit` to check types first
 - Development URLs: App + API :3000 (Vite is proxied behind Elysia), Swagger :3000/swagger
 
@@ -26,16 +26,21 @@ bun run build
 
 ## Type Inference Issues
 
-### Problem: Eden Treaty Returns `unknown`
+### Problem: `data` Is Possibly `null`
 
-**Symptom:**
+**Cause:** `data` only holds a 2xx body. When the request fails it is `null`, and the body comes in `error.value`.
+
+**Solution:**
 
 ```typescript
 const { data, error } = await api.users.get()
-// data is 'unknown' instead of { users: User[] }
+if (error) return console.error(error.status, error.value)
+data.users // User[]
 ```
 
-**Cause:** Missing response schema in route definition.
+### Problem: Array Typed as `never[]`
+
+**Cause:** The route returns `[]` and has no response schema.
 
 **Solution:**
 
@@ -69,6 +74,12 @@ bun install
 
 ## Server Issues
 
+### Problem: Server Stops at Boot in Production
+
+**Symptom:** The log lists missing or placeholder secrets, or `Field 'x' is required: set X`.
+
+**Solution:** Set the variables it names. See [Production Secrets](../config/environment-vars.md#production-secrets).
+
 ### Problem: Port Already in Use
 
 **Symptom:** `Error: EADDRINUSE: address already in use :::3000`
@@ -93,29 +104,24 @@ PORT=3001 bun run dev
 **Solution:**
 
 ```bash
-# Kill all node/bun processes
-pkill -f bun  # Mac/Linux
-taskkill /F /IM bun.exe  # Windows
-
+# Stop the dev server (Ctrl+C) and make sure no old process holds port 3000 (see above)
 # Restart
 bun run dev
 ```
 
-### Problem: Vite Module Runner Error
-
-**Symptom:** `Cannot find module 'vite/module-runner'`
-
-**Cause:** Vite being imported in production mode.
-
-**Solution:**
-
-```bash
-# Ensure NODE_ENV is set correctly
-export NODE_ENV=development
-bun run dev
-```
-
 ## API/Request Issues
+
+### Problem: 400 `CSRF_TOKEN_MISSING`
+
+**Cause:** Every request that writes needs the CSRF token. The browser client sends it by itself; curl and other servers do not.
+
+**Solution:** Get a token at `GET /api/__csrf` and send it in the `x-csrf-token` header with the cookie, or authenticate with `Authorization: Bearer` and no cookie. See [REST Auth](../resources/rest-auth.md).
+
+### Problem: 403 on `/api/rooms/*` or `/api/live/stats`
+
+**Cause:** In production these routes only accept `Authorization: Bearer <LIVE_API_TOKEN>`.
+
+**Solution:** Set `LIVE_API_TOKEN` and send it. In development they are open.
 
 ### Problem: CORS Errors
 
@@ -156,7 +162,7 @@ export const apiRoutes = new Elysia({ prefix: '/api' }).use(usersRoutes) // ← 
 
 ### Problem: Validation Errors
 
-**Symptom:** `Body validation failed`
+**Symptom:** Status 422 with `type: 'validation'`
 
 **Solution:** Verify request matches schema:
 
@@ -199,20 +205,24 @@ import { api } from '@client/src/lib/eden-api'
 bunx tsc --noEmit
 
 # Clear and rebuild
-rm -rf dist/
+rm -rf dist/ app/client/dist/
 bun run build
 ```
 
 ### Problem: Assets Not Loading in Production
 
-**Solution:** Use public/ folder for static assets:
+**Solution:** Pick the URL by the folder of the file:
 
-```typescript
-// ❌ Wrong - bundler might not include
+```tsx
+// app/client/src/assets/logo.png: import it (hashed name, long cache)
 import logo from '../assets/logo.png'
+<img src={logo} />
 
-// ✅ Correct - serve from public/
-<img src="/logo.png" />  // File at public/logo.png
+// app/client/public/logo.png: site root
+<img src="/logo.png" />
+
+// public/logo.png (project root): served by the API
+<img src="/api/static/logo.png" />
 ```
 
 ## Plugin Issues
@@ -251,7 +261,7 @@ export default {
 
 ### Problem: Plugin Blocked by Security
 
-**Symptom:** Log shows `Plugin blocked: not in whitelist`
+**Symptom:** The server stops with `PLUGIN_NOT_WHITELISTED` when an npm plugin is passed to `.use()`
 
 **Solution:**
 
@@ -270,10 +280,10 @@ PLUGINS_ALLOWED=existing-plugins,new-plugin
 **Solution:** Ensure state setter is called:
 
 ```typescript
-const createUser = async (userData) => {
+const createUser = async (userData: CreateUserRequest) => {
   const { data, error } = await api.users.post(userData)
 
-  if (!error && data?.success) {
+  if (!error) {
     setUsers((prev) => [...prev, data.user]) // ← Don't forget!
   }
 }
@@ -297,9 +307,9 @@ useEffect(() => {
 }, [])
 ```
 
-### Problem: Memory Leak Warning
+### Problem: Old Response Overwrites the Screen
 
-**Symptom:** `Can't perform state update on unmounted component`
+**Cause:** The component unmounted, or another request started, before the answer arrived.
 
 **Solution:** Add cleanup:
 
@@ -333,7 +343,7 @@ docker logs <container-id>
 
 **Common causes:**
 
-1. Missing env vars → Check docker-compose.yml
+1. Missing env vars → The image has no `.env`; docker-compose.yml reads it from the folder at start
 2. Port conflict → Change exposed ports
 3. Build failure → Rebuild image
 
@@ -342,27 +352,21 @@ docker logs <container-id>
 **Check .dockerignore doesn't exclude:**
 
 - `package.json`
-- `bun.lockb`
+- `bun.lock`
 - `tsconfig.json`
 
 ## Testing Issues
 
 ### Problem: Tests Can't Find Module
 
-**Solution:** Ensure test config matches main tsconfig paths:
+**Solution:** `vitest.config.ts` repeats the aliases of `tsconfig.json`. A new alias must be added to both:
 
 ```typescript
-// vitest.config.ts
-export default defineConfig({
-  resolve: {
-    alias: {
-      '@client': './app/client/src',
-      '@server': './app/server',
-      '@shared': './app/shared',
-    },
-  },
-})
+// vitest.config.ts → resolve.alias
+{ find: '@shared/', replacement: resolve(__dirname, './app/shared/') + '/' },
 ```
+
+`@client/` is `app/client/`, so use `@client/src/...`.
 
 ### Problem: Mocks Not Applied
 
@@ -380,8 +384,8 @@ import { Component } from './Component'
 When something breaks:
 
 1. **Check types:** `bunx tsc --noEmit`
-2. **Check ports:** Are 3000/5173 free?
-3. **Check schemas:** Response schemas defined?
+2. **Check ports:** Is 3000 free?
+3. **Check the server log:** plugin, config and render errors are there
 4. **Check imports:** Using path aliases?
 5. **Restart:** `bun run dev` fresh
 6. **Clean:** `rm -rf node_modules && bun install`

@@ -1,11 +1,12 @@
 # Routes with Eden Treaty
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
 - Routes use Elysia with `t.Object()` validation schemas
-- **Response schemas are REQUIRED** for Eden Treaty type inference
+- **Response schemas are REQUIRED**: they validate what leaves the server, document the route and describe each error status
+- **`detail` is REQUIRED** (`summary`, `description`, `tags`): `tests/integration/api/documentation.test.ts` fails without it
 - Frontend gets automatic type inference via Eden Treaty
 - Route grouping uses `prefix` option
 - Validation happens automatically via schemas
@@ -65,7 +66,7 @@ const CreateUserRequestSchema = t.Object(
 
 ## Response Schema (REQUIRED!)
 
-**Every route MUST define a response schema** for Eden Treaty type inference:
+**Every route MUST define a response schema**, one per status it returns:
 
 ```typescript
 .get('/users', async () => {
@@ -78,21 +79,19 @@ const CreateUserRequestSchema = t.Object(
 })
 ```
 
-Without response schema, frontend loses type inference.
+Without it Eden Treaty still infers the success type from the handler, but nothing checks the response at runtime, Swagger shows no response and the documentation test fails.
 
 ## Multiple Status Code Responses
 
+Use `status()`: TypeScript checks each body against the schema of that status.
+
 ```typescript
-.post('/', async ({ body, set }) => {
-  // Validation error
-  if (!body.name) {
-    set.status = 400
-    return { success: false as const, error: 'Name required' }
-  }
-  
-  // Success
-  set.status = 201
-  return { success: true as const, user: newUser }
+.post('/', async ({ body, status }) => {
+  const result = await UsersController.createUser(body)
+
+  return result.success
+    ? status(201, { success: true, user: result.user })
+    : status(409, { success: false, error: result.error })
 }, {
   body: CreateUserRequestSchema,
   response: {
@@ -100,7 +99,7 @@ Without response schema, frontend loses type inference.
       success: t.Literal(true),
       user: UserSchema
     }),
-    400: t.Object({
+    409: t.Object({
       success: t.Literal(false),
       error: t.String()
     })
@@ -108,12 +107,14 @@ Without response schema, frontend loses type inference.
 })
 ```
 
+A body that does not match the schema never reaches the handler: Elysia answers 422 by itself.
+
 ## Route Parameters
 
 ```typescript
-.get('/:id', async ({ params }) => {
-  const id = Number(params.id)
-  return { success: true, user: foundUser }
+.get('/:id', async ({ params, status }) => {
+  const result = await UsersController.getUserById(Number(params.id))
+  return result.success ? result : status(404, { success: false, error: result.error })
 }, {
   params: t.Object({
     id: t.String({ description: 'User ID' })
@@ -156,15 +157,15 @@ export const apiRoutes = new Elysia({ prefix: '/api' })
 
 ## Frontend Usage (Eden Treaty)
 
-Once routes are defined with response schemas, frontend gets automatic type inference:
+The frontend gets the types from the routes:
 
 ```typescript
 import { api } from '@client/src/lib/eden-api'
 
-// GET request - types inferred from response schema
+// GET request - types inferred from the route
 const { data, error } = await api.users.get()
-// data: { success: boolean, users: User[], count: number } | undefined
-// error: Error | undefined
+// data: the 2xx body, or null when the request failed
+// error: { status, value } | null
 
 // POST request - body type inferred from body schema
 const { data, error } = await api.users.post({
@@ -176,10 +177,25 @@ const { data, error } = await api.users.post({
 // Path parameters
 const { data } = await api.users({ id: '123' }).get()
 
-// Query parameters
-const { data } = await api.users.get({
+// Query parameters (the route must declare a `query` schema; /api/users has none)
+const { data } = await api.posts.get({
   query: { page: 1, limit: 10 },
 })
+```
+
+### Handling Errors
+
+The error body is in `error.value`, typed by `error.status`:
+
+```typescript
+const { data, error } = await api.users.post({ name, email })
+
+if (error) {
+  if (error.status === 409) return showMessage(error.value.error) // typed by the 409 schema
+  return showMessage('Could not create the user') // 422 validation, network, ...
+}
+
+data.user.name // no longer null here
 ```
 
 ## Type Flow Diagram
@@ -187,7 +203,7 @@ const { data } = await api.users.get({
 ```
 Backend Route Definition
   ↓
-t.Object() Schema (response)
+t.Object() Schema (response, per status)
   ↓
 Eden Treaty Type Inference
   ↓
@@ -240,20 +256,20 @@ The `detail` object generates OpenAPI/Swagger documentation:
 })
 ```
 
-Access Swagger UI at `/swagger` when server is running.
+Access Swagger UI at `/swagger` when server is running. The text of each group (tag) is in `config/system/swagger.config.ts`: add an entry there for a new tag.
 
 ## Critical Rules
 
 **ALWAYS:**
 
-- Define response schema for every route
+- Define response schema and `detail` for every route
 - Use `t.Object()` for validation
-- Set `set.status` for non-200 responses
+- Return `status(code, body)` for non-200 responses
 - Define schemas at file top for reusability
 
 **NEVER:**
 
-- Omit response schema (breaks type inference)
+- Omit response schema (no validation, no documentation)
 - Use plain objects without `t.Object()`
 - Forget to validate user input
 - Mix route logic with business logic (use controllers)

@@ -1,6 +1,6 @@
 # Anti-Patterns
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -15,12 +15,12 @@
 ```typescript
 // ❌ NEVER do this
 // Editing core/server/framework.ts
-// Editing core/plugins/manager.ts
+// Editing core/plugins/types.ts
 // Editing core/config/define.ts
 
 // ✅ Use extension points instead
 // Create plugins in plugins/
-// Override configs in config/
+// Change settings in .env and config/
 // Add business logic in app/
 ```
 
@@ -56,7 +56,7 @@ const { data, error } = await api.users({ id: 1 }).get()
 ```typescript
 // ❌ WRONG - No response schema
 export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', () => {
-  return { users: [] } // Response type is 'unknown' in Eden
+  return { users: [] } // Not validated, not documented; Eden infers never[]
 })
 
 // ✅ CORRECT - Always define response schema
@@ -66,6 +66,7 @@ export const usersRoutes = new Elysia({ prefix: '/users' }).get(
     return { users: [] }
   },
   {
+    detail: { summary: 'List users', description: 'All users.' },
     response: t.Object({
       users: t.Array(
         t.Object({
@@ -78,7 +79,7 @@ export const usersRoutes = new Elysia({ prefix: '/users' }).get(
 )
 ```
 
-**Why**: Response schemas enable type inference AND generate Swagger docs.
+**Why**: Response schemas check what leaves the server, type each error status AND generate Swagger docs.
 
 ### Never Define Types Manually for API Responses
 
@@ -152,25 +153,25 @@ import type { User } from '@shared/types'
 
 ```typescript
 // ❌ WRONG - Internal implementation details
-import { internalHelper } from '@core/framework/internal/utils'
+import { serveAction } from '@core/plugins/built-in/rsc/action-gate'
 
 // ✅ CORRECT - Use public exports only
-import { publicUtil } from '@core/utils'
+import { ValidationError } from '@core/utils/errors'
 ```
 
 ## Plugin Security Anti-Patterns
 
-### Never Enable NPM Discovery Without Whitelist
+### Never Turn Off the NPM Whitelist
 
 ```bash
-# ❌ WRONG - All NPM plugins auto-loaded (dangerous!)
-PLUGINS_DISCOVER_NPM=true
-# No PLUGINS_ALLOWED set
+# ❌ WRONG - Any npm plugin passed to .use() is accepted
+PLUGINS_ENFORCE_NPM_WHITELIST=false
 
-# ✅ CORRECT - Whitelist required packages
-PLUGINS_DISCOVER_NPM=true
+# ✅ CORRECT - Whitelist the packages you registered
 PLUGINS_ALLOWED=fluxstack-plugin-auth,@acme/fplugin-payments
 ```
+
+Plugins only run when registered with `.use()` in `app/server/index.ts`; nothing is loaded by itself.
 
 ### Never Skip Plugin Auditing
 
@@ -186,15 +187,14 @@ bun run cli plugin:add some-random-plugin
 ### Never Trust Plugin Config Blindly
 
 ```typescript
-// ❌ WRONG - Using unvalidated plugin config
-const pluginConfig = await loadPluginConfig(pluginName)
-database.connect(pluginConfig.connectionString) // Potential injection
+// ❌ WRONG - Using unvalidated values
+database.connect(process.env.DB_URL as string)
 
-// ✅ CORRECT - Validate with schema
-const schema = {
+// ✅ CORRECT - Validate with schema: the boot stops with a clear message
+const dbConfig = defineConfig({
   connectionString: config.string('DB_URL', '', true),
-}
-const validatedConfig = defineConfig(schema)
+})
+database.connect(dbConfig.connectionString)
 ```
 
 ## Route Definition Anti-Patterns
@@ -212,7 +212,7 @@ export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', async () =>
 
 // ✅ CORRECT - Use controller/service pattern
 export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', async () => {
-  return await userController.list()
+  return await UsersController.getUsers()
 })
 ```
 
@@ -232,7 +232,7 @@ export const usersRoutes = new Elysia({ prefix: '/users' }).get('/', async () =>
     return { success: true, user }
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
-    return status(400, { success: false, message })
+    return status(400, { success: false, error: message })
   }
 })
 ```
@@ -254,7 +254,7 @@ vi.mock('@client/src/lib/eden-api', () => ({
     users: {
       get: vi.fn().mockResolvedValue({
         data: { users: [{ id: 1, name: 'Test' }] },
-        error: undefined,
+        error: null,
       }),
     },
   },
@@ -325,7 +325,7 @@ static publicActions = ['sendMessage', 'setValue'] as const
 static publicActions = ['sendMessage', 'deleteMessage'] as const
 ```
 
-**Why**: `setValue` is a generic action that allows the client to modify any state property. Only include it if all state fields are safe for clients to modify.
+**Why**: `setValue` is a generic action that allows the client to modify any state property. Only include it if all state fields are safe for clients to modify. Even without it, a client can write any key of `defaultState` directly: limit that with `static updatableFields` (`[]` = none).
 
 ### Never Trust MIME Types Alone for Uploads
 
@@ -367,7 +367,7 @@ export class Chat extends LiveComponent<State> {
 }
 ```
 
-**Why**: Everything in `state` is serialized and sent to the client via WebSocket. Use `$private` for tokens, API keys, internal IDs, or any data the client should not see.
+**Why**: Everything in `state` is serialized and sent to the client. Use `$private` for tokens, API keys, internal IDs, or any data the client should not see.
 
 ### Never Ignore Double Extensions
 
@@ -386,7 +386,7 @@ const ext = filename.split('.').pop() // Returns 'jpg' for 'malware.exe.jpg'
 | ------------------------------- | --------------------- | ------------------------------- |
 | Modifying `core/`               | Update conflicts      | Use plugins/app                 |
 | Wrapping Eden Treaty            | Lost type inference   | Use directly                    |
-| Missing response schemas        | Unknown types         | Always define schemas           |
+| Missing response schemas        | Unchecked responses   | Always define schemas           |
 | Direct process.env              | No validation         | Use config system               |
 | Deep relative imports           | Fragile paths         | Use aliases                     |
 | NPM plugins without whitelist   | Security risk         | Set PLUGINS_ALLOWED             |

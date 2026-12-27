@@ -1,18 +1,15 @@
 # Routing — file-based (RSC)
 
-> ⚠️ **CORRIGIDO em 2026-06-09.** A versão anterior deste arquivo dizia "React Router v7"
-> — isso está **errado** para o FluxStack atual (v1.23.0). O roteamento real é
-> **file-based via RSC**. React Router (`App.tsx`/`main.tsx`) é **legado/dead code**
-> quando RSC está ligado (o padrão). Fonte de verdade:
-> [`../../specs/02-frontend-rsc.md`](../../specs/02-frontend-rsc.md).
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
-## Como funciona (real)
+Como funciona por dentro: [`../../specs/02-frontend-rsc.md`](../../specs/02-frontend-rsc.md).
+
+## Como funciona
 
 FluxStack usa **roteamento file-based** dirigido por **React Server Components**
-(`@vitejs/plugin-rsc`). RSC é o modo padrão: `RSC_ENABLED !== 'false'`
-(`vite.config.ts:17`).
+(`@vitejs/plugin-rsc`). RSC é o modo padrão; só `RSC_ENABLED=false` o desliga.
 
-- Descoberta: `app/client/src/framework/routes.ts` lê `pages/*.tsx` via `import.meta.glob`.
+- Descoberta: `app/client/src/framework/routes.ts` lê `pages/**/*.tsx` via `import.meta.glob`.
 - Convenção de nomes:
   - `index.tsx` → `/`
   - `about.tsx` → `/about`
@@ -125,8 +122,14 @@ export default function PlacarPage() {
     </LivePage>
   )
 }
+```
+
+```tsx
 // app/client/src/live/Placar.tsx
-;('use client')
+'use client'
+import { Live } from '@/core/client'
+import { LivePlacar } from '@server/live/LivePlacar'
+
 export function Placar({ inicial }: { inicial: number }) {
   const placar = Live.use(LivePlacar, { initialState: { pontos: inicial } })
   const mounted = placar.$componentId !== null
@@ -160,5 +163,7 @@ A conexão é mantida viva por um keep-alive root separado da navegação.
 
 ## Modo SPA (sem RSC)
 
-`RSC_ENABLED=false` desliga o RSC. Nesse modo o React Router (`App.tsx`) volta a ser
-relevante — mas o caminho suportado/padrão é o RSC file-based acima.
+Com `RSC_ENABLED=false` o app vira uma SPA com React Router: as rotas ficam em `app/client/src/App.tsx` e a
+entrada é `main.tsx`. `pages/` deixa de gerar rotas, e não há HTML do servidor, cache de página nem Server
+Actions. `bun run cli create <nome> --mode spa` cria um projeto já assim. Com o RSC ligado, esses dois arquivos
+não são usados.

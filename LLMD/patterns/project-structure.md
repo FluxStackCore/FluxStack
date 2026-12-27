@@ -1,13 +1,13 @@
 # Project Structure
 
-**Version:** 1.23.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
 - `core/` is **read-only** framework code - NEVER modify
 - `app/` contains all user application code
 - `config/` holds declarative configuration files
-- `plugins/` is for external plugin development
+- `plugins/` holds your project plugins (created by `make:plugin`)
 - Path aliases simplify imports across the project
 
 ## Directory Organization
@@ -19,14 +19,16 @@
 ```
 core/
 ├── framework/      # Core framework server and lifecycle
-├── plugins/        # Plugin system (manager, registry, types)
+├── plugins/        # Plugin types and built-in plugins (rsc, vite, swagger, ...)
 ├── server/         # Server utilities (live components, middleware)
 ├── client/         # Client-side framework utilities
+├── config/         # defineConfig, validation
 ├── build/          # Build system and bundling
 ├── cli/            # CLI commands and generators
 ├── utils/          # Framework utilities
 ├── types/          # Framework type definitions
-└── templates/      # Code generation templates
+├── testing/        # Test helpers
+└── templates/      # Project generator (create)
 ```
 
 **Why read-only?**
@@ -52,7 +54,8 @@ app/
 │   ├── controllers/# Business logic and services
 │   ├── live/       # Live component implementations (+ live/rooms/)
 │   ├── auth/       # Auth system (guards, providers, sessions)
-│   ├── cache/      # Cache drivers (page cache, etc.)
+│   ├── cache/      # Page and data cache (cached, revalidateTag) and its drivers
+│   ├── action.ts   # Helpers for Server Actions
 │   ├── app.ts      # Elysia app configuration
 │   └── index.ts    # Server entrypoint
 ├── client/         # Frontend code
@@ -63,11 +66,13 @@ app/
 │   │   ├── hooks/       # Custom React hooks
 │   │   ├── lib/         # Eden Treaty client (eden-api.ts), plugin hooks
 │   │   ├── framework/   # RSC entries, router, LivePage, ClientOnly
-│   │   ├── App.tsx      # Legacy SPA root (only with RSC_ENABLED=false)
-│   │   └── main.tsx     # Legacy SPA entrypoint (RSC_ENABLED=false)
-│   └── index.html  # HTML template
+│   │   ├── assets/      # Images and files imported by components
+│   │   ├── App.tsx      # SPA root (only with RSC_ENABLED=false)
+│   │   └── main.tsx     # SPA entrypoint (only with RSC_ENABLED=false)
+│   ├── public/     # Files served from the site root (/favicon.svg)
+│   └── index.html  # HTML template (SPA mode)
 └── shared/         # Shared code between client and server
-    └── types/      # Shared TypeScript types
+    └── types/      # Shared TypeScript types (index.ts)
 ```
 
 **Organization principles:**
@@ -81,29 +86,23 @@ app/
 
 ```
 config/
-├── system/              # Framework system configs (rarely modified)
+├── system/              # The configs themselves: variables, defaults, validation
 │   ├── app.config.ts
 │   ├── server.config.ts
 │   ├── client.config.ts
 │   ├── build.config.ts
 │   ├── plugins.config.ts
+│   ├── auth.config.ts
+│   ├── session.config.ts
+│   ├── swagger.config.ts
 │   └── ...
-├── app.config.ts        # Application-specific config
-├── server.config.ts     # Server configuration
-├── client.config.ts     # Client configuration
-├── database.config.ts   # Database configuration
-├── plugins.config.ts    # Plugin configuration
-└── index.ts             # Config aggregator
+├── *.config.ts          # Re-exports of system/ (@config/server.config); your own configs go here
+└── index.ts             # Config aggregator (reads from system/)
 ```
-
-**Two-tier system:**
-
-- `config/system/`: Framework defaults (use `defineConfig`)
-- `config/*.config.ts`: User overrides and custom configs
 
 **Best practices:**
 
-- Override system configs by creating same-named file in `config/`
+- Change a value in `.env`; to change a default, edit the file in `config/system/`
 - Use `defineConfig` for type safety and validation
 - Keep sensitive values in environment variables
 
@@ -128,16 +127,17 @@ plugins/
 **When NOT to use plugins:**
 
 - Application-specific business logic → use `app/`
-- Simple utilities → use `app/server/utils/` or `app/client/utils/`
+- Simple utilities → use a folder of yours in `app/server/` or `app/client/src/lib/`
 
 ## File Naming Conventions
 
 ### General Rules
 
 - **kebab-case** for directories: `user-management/`, `auth-service/`
-- **kebab-case** for files: `user-controller.ts`, `auth-utils.ts`
-- **PascalCase** for React components: `UserProfile.tsx`, `LoginForm.tsx`
-- **camelCase** for utility files: `formatDate.ts`, `apiClient.ts`
+- **lowercase** for pages: `pages/minha-pagina.tsx` is a route; `pages/MinhaPagina.tsx` is not
+- **`name.role.ts`** for routes, controllers and configs: `users.routes.ts`, `users.controller.ts`
+- **PascalCase** for React components and classes: `LiveErrorBoundary.tsx`, `LiveCounter.ts`
+- **camelCase** for hooks and utilities: `useTabName.ts`, `colorHarmony.ts`
 
 ### Specific Patterns
 
@@ -147,6 +147,7 @@ plugins/
 app/server/routes/
 ├── users.routes.ts    # /api/users endpoints
 ├── auth.routes.ts     # /api/auth endpoints
+├── room.routes.ts     # /api/rooms endpoints
 └── index.ts           # apiRoutes: registers every *.routes.ts with .use()
 ```
 
@@ -154,28 +155,23 @@ app/server/routes/
 
 ```
 app/server/controllers/
-├── users.controller.ts
-└── auth.controller.ts
+└── users.controller.ts
 ```
 
 **React Components:**
 
 ```
 app/client/src/components/
-├── UserProfile.tsx
-├── LoginForm.tsx
-└── common/
-    ├── Button.tsx
-    └── Input.tsx
+├── AppLayout.tsx
+├── ErrorBoundary.tsx
+└── ThemePicker.tsx
 ```
 
 **Types:**
 
 ```
 app/shared/types/
-├── user.types.ts
-├── auth.types.ts
-└── api.types.ts
+└── index.ts           # import type { User } from '@shared/types'
 ```
 
 ## Import Path Aliases
@@ -205,25 +201,25 @@ app/shared/types/
 ```typescript
 // ✅ Good - Use aliases
 import { UsersController } from '@server/controllers/users.controller'
-import { UserType } from '@shared/types'
+import type { User } from '@shared/types'
 import { serverConfig } from '@config'
 
 // ❌ Bad - Relative paths
 import { UsersController } from '../../server/controllers/users.controller'
-import { UserType } from '../../../shared/types/user.types'
+import type { User } from '../../../shared/types'
 ```
 
 **Client-side imports:**
 
 ```typescript
 // ✅ Good - Use aliases
-import { UserProfile } from '@client/src/components/UserProfile'
-import { useAuth } from '@client/src/hooks/useAuth'
-import { UserType } from '@shared/types'
+import { ThemePicker } from '@client/src/components/ThemePicker'
+import { useSessionUser } from '@client/src/hooks/useSessionUser'
+import type { User } from '@shared/types'
 
 // ❌ Bad - Relative paths
-import { UserProfile } from '../components/UserProfile'
-import { useAuth } from '../../hooks/useAuth'
+import { ThemePicker } from '../../components/ThemePicker'
+import { useSessionUser } from '../../hooks/useSessionUser'
 ```
 
 **Plugin imports:**
@@ -234,24 +230,24 @@ import type { Plugin } from '@core/plugins/types'
 import { logger } from '@core/utils/logger'
 
 // ✅ Good - Import app code if needed
-import { UserType } from '@shared/types'
+import type { User } from '@shared/types'
 ```
 
 ### Alias Rules
 
 1. **Always use aliases** for cross-directory imports
 2. **Relative paths OK** for same-directory imports: `./utils`, `./types`
-3. **Never import from `core/`** in app code (except types)
+3. **From `core/`, import only the public entry points**: `@/core/client`, `@core/server`, `@core/server/live`, `@core/types/types`, `@core/plugins/types`, `@core/config/define`, `@core/utils/*`
 4. **Use `@shared/*`** for code used by both client and server
 
 ## Common Patterns
 
 ### Creating a New Feature
 
-1. **Define types** in `app/shared/types/feature.types.ts`
+1. **Define types** used by both sides in `app/shared/types/` (API responses need none: Eden infers them)
 2. **Create route** in `app/server/routes/feature.routes.ts` and register it in `app/server/routes/index.ts`
 3. **Implement controller** in `app/server/controllers/feature.controller.ts`
-4. **Build UI** in `app/client/src/pages/FeaturePage.tsx`
+4. **Build UI** in `app/client/src/pages/feature.tsx` (route `/feature`; lowercase name)
 5. **Use Eden Treaty** in client to call API with type safety
 
 ### Adding Configuration
