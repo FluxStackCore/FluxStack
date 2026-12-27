@@ -3,7 +3,7 @@
  * System information and environment variables
  */
 
-import { defineConfig, config } from '@fluxstack/config'
+import { defineConfig, config } from '../../core/config/define'
 
 /**
  * System environment variables config

@@ -1,6 +1,6 @@
 # Build System
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -194,11 +194,10 @@ From `config/system/build.config.ts`:
 
 ```typescript
 {
-  target: 'bun',              // Build target (bun, node)
+  target: 'bun',              // Build target (bun, node, docker)
   outDir: 'dist',             // Output directory
   mode: 'production',         // Build mode
   sourceMaps: false,          // Generate source maps
-  minify: true,               // Minify output
   clean: true,                // Clean output before build
   optimize: true,             // Run optimizer
   external: []                // External dependencies
@@ -214,20 +213,24 @@ From `config/system/client.config.ts`:
   outDir: 'dist/client',      // Client output directory
   sourceMaps: false,          // Generate source maps
   minify: true,               // Minify output
-  treeshake: true,            // Remove unused code
-  compress: true              // Compress assets
+  target: 'esnext',           // Client build target
+  assetsDir: 'assets',        // Assets folder inside outDir
+  cssCodeSplit: true,         // Split CSS per chunk
+  chunkSizeWarningLimit: 500, // Chunk size warning (KB)
+  emptyOutDir: true           // Empty outDir before build
 }
 ```
 
 ### Optimization Options
 
-From `config/system/optimization.config.ts`:
+From the `optimization` section of `config/system/build.config.ts` (`buildConfig.optimization`):
 
 ```typescript
 {
   minify: true,               // Minify JS/CSS
   treeshake: true,            // Remove dead code
   compress: true,             // Compress output
+  splitChunks: true,          // Split code into chunks
   removeUnusedCSS: false,     // Remove unused CSS
   optimizeImages: false,      // Optimize images
   bundleAnalyzer: false       // Generate bundle analysis

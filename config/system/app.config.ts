@@ -3,7 +3,7 @@
  * Core application settings and metadata
  */
 
-import { defineConfig, config } from '@fluxstack/config'
+import { defineConfig, config } from '../../core/config/define'
 
 /**
  * App configuration schema

@@ -43,7 +43,7 @@ function AdminPanel() {
   const [error, setError] = useState<string | null>(null)
   const panel = Live.use(LiveAdminPanel, { persistState: false })
 
-  if (panel.$error?.includes('AUTH_DENIED')) {
+  if (panel.$errorCode === 'AUTH_DENIED') {
     return (
       <section className="rounded-lg border border-red-400/20 bg-red-400/10 p-5">
         <div className="mb-3 flex items-center gap-2 text-red-200">

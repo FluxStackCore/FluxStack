@@ -1,6 +1,6 @@
 # Declarative Configuration System
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -9,14 +9,15 @@
 - Environment variable mapping with type casting
 - Runtime reload support via `ReactiveConfig`
 - Located in `config/system/*.config.ts`
-- Core implementation: `core/utils/config-schema.ts`
+- Core implementation: `core/config/define.ts` (typed wrapper over the `@fluxstack/config` package)
+- A field with a default value is never `undefined` in the inferred type, and an invalid number in the environment variable (`PORT=abc`) stops the boot with the variable name
 
 ## defineConfig Function
 
 Creates a static configuration object from a schema:
 
 ```typescript
-import { defineConfig, config } from '@core/utils/config-schema'
+import { defineConfig, config } from '@core/config/define'
 
 const appConfig = defineConfig({
   name: config.string('APP_NAME', 'MyApp', true),
@@ -43,7 +44,7 @@ appConfig.env   // "development" | "production"
 }
 
 // Shorthand
-config.string('VAR_NAME', 'default', required)
+config.string('VAR_NAME', 'default', false)  // 3rd argument: required
 ```
 
 ### number
@@ -162,7 +163,7 @@ Return `true` for valid, `false` or error string for invalid.
 For configs that need runtime updates:
 
 ```typescript
-import { defineReactiveConfig } from '@core/utils/config-schema'
+import { defineReactiveConfig } from '@core/config/define'
 
 const reactiveConfig = defineReactiveConfig({
   feature: config.boolean('FEATURE_FLAG', false)
@@ -190,7 +191,7 @@ See [runtime-reload.md](./runtime-reload.md) for detailed usage.
 Group related configs:
 
 ```typescript
-import { defineNestedConfig } from '@core/utils/config-schema'
+import { defineNestedConfig } from '@core/config/define'
 
 const serverConfig = defineNestedConfig({
   server: {
@@ -211,7 +212,7 @@ serverConfig.cors.origins   // ['http://localhost:3000']
 ## Helper Functions
 
 ```typescript
-import { config } from '@core/utils/config-schema'
+import { config } from '@core/config/define'
 
 // All helpers: (envVar, default, required)
 config.string('VAR', 'default', false)
@@ -230,7 +231,7 @@ Apply custom logic before validation:
   type: 'string',
   env: 'API_URL',
   default: 'http://localhost:3000',
-  transform: (value) => value.endsWith('/') ? value.slice(0, -1) : value
+  transform: (value) => String(value).replace(/\/$/, '')  // value arrives as unknown
 }
 ```
 
@@ -245,21 +246,25 @@ All system configs in `config/system/`:
 - `database.config.ts` - Database connection
 - `plugins.config.ts` - Plugin system settings
 - `services.config.ts` - External services
-- `monitoring.config.ts` - Logging and metrics
+- `monitoring.config.ts` - Metrics and monitoring
+- `logger.config.ts` - Logging
+- `runtime.config.ts` - Runtime-reloadable settings (`appRuntimeConfig`)
+- `auth.config.ts` / `session.config.ts` - Auth and sessions
+- `system.config.ts` - System information
 
 ## Type Inference
 
 Full TypeScript type safety:
 
 ```typescript
-const config = defineConfig({
+const myConfig = defineConfig({
   port: config.number('PORT', 3000),
   env: config.enum('NODE_ENV', ['dev', 'prod'] as const, 'dev')
 })
 
 // Inferred types:
-config.port  // number
-config.env   // "dev" | "prod"
+myConfig.port  // number
+myConfig.env   // "dev" | "prod"
 ```
 
 ## Related

@@ -1,6 +1,6 @@
 # Framework Lifecycle
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -70,16 +70,20 @@ All plugins are registered manually via `.use()` in `app/server/index.ts`. Auto-
 import { FluxStackFramework } from "@core/server"
 import { vitePlugin } from "@core/plugins/built-in/vite"
 import { swaggerPlugin } from "@core/plugins/built-in/swagger"
+import { rscPlugin } from "@core/plugins/built-in/rsc"
 import { liveComponentsPlugin } from "@core/server/live"
 import { csrfProtectionPlugin } from "@fluxstack/plugin-csrf-protection"
+import { appInstance } from "@server/app"
+import { appConfig } from "@config"
 
 const framework = new FluxStackFramework()
   .use(swaggerPlugin)
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
 
-// Vite only in full-stack mode
+// RSC (SSR) and Vite only in full-stack mode
 if (appConfig.mode !== 'backend-only') {
+  framework.use(rscPlugin)
   framework.use(vitePlugin)
 }
 
@@ -223,9 +227,10 @@ Every plugin receives a `PluginContext` object:
 {
   config: FluxStackConfig,      // Full framework configuration
   logger: Logger,                // Plugin-specific logger
-  app: Elysia,                   // Elysia app instance
+  app: unknown,                  // Elysia app instance (narrow with getElysiaApp(context))
   utils: PluginUtils,            // Utility functions
-  registry: PluginRegistry       // Access to other plugins
+  registry?: unknown,            // Plugin registry reference
+  clientHooks: PluginClientHooksAPI  // Inject client-side JS
 }
 ```
 

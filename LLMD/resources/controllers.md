@@ -1,6 +1,6 @@
 # Controllers & Services
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -107,7 +107,7 @@ Consistent response format across all controllers:
 // Success response
 {
   success: true,
-  data: any,
+  data: unknown,
   message?: string
 }
 
@@ -115,7 +115,7 @@ Consistent response format across all controllers:
 {
   success: false,
   error: string,
-  details?: any
+  details?: unknown
 }
 ```
 
@@ -166,6 +166,8 @@ Controller uses service:
 
 ```typescript
 // app/server/controllers/users.controller.ts
+import { FluxStackError } from '@core/utils/errors'
+import type { CreateUserRequest } from '@app/shared/types'
 import { UserService } from '@app/server/services/user.service'
 
 export class UsersController {

@@ -75,8 +75,8 @@ bun run dev
 
 | Service | URL |
 |---------|-----|
-| 🌐 **Frontend** | http://localhost:5173 |
-| ⚙️ **Backend API** | http://localhost:3000 |
+| 🌐 **Frontend** | http://localhost:3000 |
+| ⚙️ **Backend API** | http://localhost:3000/api |
 | 📚 **Swagger Docs** | http://localhost:3000/swagger |
 | 🩺 **Health Check** | http://localhost:3000/api/health |
 
@@ -228,7 +228,7 @@ FluxStack/
 │   ├── fluxstack.config.ts    # FluxStack config
 │   └── index.ts               # Centralized exports
 │
-├── 🔌 plugins/                 # Project Plugins (auto-discovered)
+├── 🔌 plugins/                 # Project Plugins (registered with `.use()`)
 ├── 🧪 tests/                   # Test suite (unit + integration)
 ├── 🤖 LLMD/                    # LLM-Optimized Documentation
 └── 🐳 Dockerfile               # Multi-stage production build
@@ -332,6 +332,7 @@ component.myProp           // Direct property access via Proxy
 component.$connected       // Boolean - WebSocket connected?
 component.$loading         // Boolean - action in progress?
 component.$error           // Error message or null
+component.$errorCode       // Error code (e.g. 'AUTH_DENIED', 'ACTION_FAILED') or null
 
 // Actions
 await component.myAction() // Call server method (type-safe)
@@ -360,9 +361,11 @@ Multi-room real-time communication for Live Components — users in the same roo
 ```typescript
 // app/server/live/ChatRoom.ts
 export class ChatRoom extends LiveComponent<State> {
+  static componentName = 'ChatRoom'
+  static publicActions = ['joinRoom', 'sendMessage'] as const
 
   async joinRoom(payload: { roomId: string }) {
-    this.$room(payload.roomId).join()
+    await this.$room(payload.roomId).join()
 
     this.$room(payload.roomId).on('message:new', (msg) => {
       this.setState({
@@ -426,6 +429,7 @@ Declarative auth for Live Components with role-based access control.
 // app/server/live/AdminPanel.ts
 export class AdminPanel extends LiveComponent<State> {
   static componentName = 'AdminPanel'
+  static publicActions = ['deleteUser'] as const
   static defaultState = { users: [] }
 
   // Component requires admin role
@@ -441,7 +445,7 @@ export class AdminPanel extends LiveComponent<State> {
 
   async deleteUser(payload: { userId: string }) {
     // Access user info via $auth
-    console.log(`${this.$auth.user?.id} deleting user`)
+    console.log(`${this.$auth.session?.id} deleting user`)
     return { success: true }
   }
 }
@@ -516,8 +520,8 @@ export const userRoutes = new Elysia({ prefix: '/users' })
 ### ✨ Use in Frontend (Fully Typed!)
 
 ```typescript
-// app/client/src/lib/eden-api.ts
-import { api } from './eden-api'
+// app/client/src/components/UserList.tsx
+import { api } from '@client/src/lib/eden-api'
 
 // TypeScript knows all types automatically!
 const { data, error } = await api.users.post({
@@ -548,7 +552,7 @@ Laravel-inspired config system with schema validation and full type inference.
 
 ```typescript
 // config/system/app.config.ts
-import { defineConfig, config } from '@/core/utils/config-schema'
+import { defineConfig, config } from '@core/config/define'
 
 const appConfigSchema = {
   name: config.string('APP_NAME', 'FluxStack', true),
@@ -569,13 +573,13 @@ All environment variables are validated at boot time. See [`.env.example`](.env.
 
 Three-layer plugin architecture with security-first design:
 
-| Layer | Location | Auto-discovered | Trusted |
-|-------|----------|-----------------|---------|
-| 🔒 **Built-in** | `core/plugins/` | No (manual `.use()`) | ✅ Yes |
-| 📁 **Project** | `plugins/` | ✅ Yes | ✅ Yes |
-| 📦 **NPM** | `node_modules/` | ❌ No (opt-in) | 🔒 Whitelist required |
+| Layer | Location | Registration | Trusted |
+|-------|----------|--------------|---------|
+| 🔒 **Built-in** | `core/plugins/` | Manual `.use()` | ✅ Yes |
+| 📁 **Project** | `plugins/` | Manual `.use()` | ✅ Yes |
+| 📦 **NPM** | `node_modules/` | Manual `.use()` | 🔒 Whitelist required |
 
-NPM plugins are **blocked by default**. To add one safely:
+There is no auto-discovery: every plugin is imported and registered with `.use()` in `app/server/index.ts`. NPM plugins are **blocked by default** (`PLUGINS_ALLOWED` whitelist). To add one safely:
 
 ```bash
 bun run cli plugin:add fluxstack-plugin-auth
@@ -659,16 +663,18 @@ Pages are **React Server Components rendered on the server** (via `@vitejs/plugi
 
 ## 🔀 Frontend Routes
 
-Default routes included in the demo app (React Router v7):
+Default routes included in the demo app (file-based, from `app/client/src/pages/`):
 
 | Route | Page |
 |-------|------|
 | `/` | Home |
 | `/counter` | Live Counter |
 | `/form` | Live Form |
-| `/upload` | Live Upload |
+| `/shared-counter` | Shared Counter (Live Room) |
+| `/room-chat` | Room Chat |
+| `/ping-pong` | Ping Pong |
 | `/auth` | Auth Demo |
-| `/api-test` | Eden Treaty Demo |
+| `/blog` | Blog (page cache demo) |
 
 ---
 

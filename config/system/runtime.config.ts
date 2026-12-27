@@ -3,7 +3,7 @@
  * Configs that can be reloaded without server restart
  */
 
-import { defineReactiveConfig, config } from '@fluxstack/config'
+import { defineReactiveConfig, config } from '../../core/config/define'
 
 /**
  * Runtime app configuration

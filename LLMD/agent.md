@@ -1,6 +1,6 @@
 # FluxStack Agent Guide
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-12-26
 
 > Guia completo para agentes de IA que auxiliam desenvolvedores a configurar, construir e manter aplicacoes FluxStack.
 
@@ -82,7 +82,7 @@ bun run dev
 
 **Validar que tudo funciona:**
 - Backend: http://localhost:3000/api/health
-- Frontend: http://localhost:5173
+- Frontend: http://localhost:3000 (o Vite roda por tras do Elysia)
 - Swagger: http://localhost:3000/swagger
 
 ---
@@ -181,20 +181,22 @@ export class ItemsController {
 }
 ```
 
-**Passo 3 - Registrar a rota** em `app/server/app.ts`:
+**Passo 3 - Registrar a rota** em `app/server/routes/index.ts` (dentro de `apiRoutes`, que ja tem o prefixo `/api`):
 
 ```typescript
-import { itemsRoutes } from './routes/items.routes'
+import { itemsRoutes } from './items.routes'
 
-// Dentro da configuracao da app Elysia
-app.use(itemsRoutes)
+// Na cadeia de apiRoutes, junto de usersRoutes e roomRoutes
+export const apiRoutes = new Elysia({ prefix: "/api" })
+  // ...rotas existentes
+  .use(itemsRoutes)
 ```
 
 **Passo 4 - Usar no frontend** (types automaticos via Eden Treaty):
 
 ```typescript
 // No componente React - SEM tipos manuais!
-import { api } from '@/lib/eden-api'
+import { api } from '@client/src/lib/eden-api'
 
 const { data, error } = await api.items.get()
 // data.items e automaticamente tipado como Item[]
@@ -221,6 +223,7 @@ import type { {Nome}Demo as _Client } from '@client/src/live/{Nome}Demo'
 
 export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
   static componentName = 'Live{Nome}'
+  static publicActions = ['increment', 'addItem', 'reset'] as const  // OBRIGATORIO: so estas actions sao chamaveis pelo client
   static logging = ['lifecycle', 'messages'] as const  // opcional
 
   static defaultState = {
@@ -298,13 +301,20 @@ export function {Nome}Demo() {
 
 ```typescript
 // Server: sincronizar entre usuarios
+import { LiveComponent, type FluxStackWebSocket } from '@core/types/types'
+
 export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   static componentName = 'LiveChat'
+  static publicActions = ['sendMessage'] as const
   static defaultState = {
     messages: [] as { user: string; text: string; ts: number }[]
   }
 
-  constructor(initialState: any, ws: any, options?: any) {
+  constructor(
+    initialState: Partial<typeof LiveChat.defaultState> = {},
+    ws: FluxStackWebSocket,
+    options?: { room?: string; userId?: string }
+  ) {
     super(initialState, ws, options)
 
     // Escutar eventos de OUTROS usuarios
@@ -341,7 +351,7 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
 
 ```typescript
 // config/{nome}.config.ts
-import { defineConfig, config } from '@core/utils/config-schema'
+import { defineConfig, config } from '@core/config/define'
 
 const myConfigSchema = {
   apiKey: config.string('MY_API_KEY', '', true),
@@ -388,32 +398,32 @@ import { myConfig } from '@config/my.config'
 **Passo 1 - Gerar scaffold:**
 
 ```bash
-bun run flux make:plugin meu-plugin
+bun run cli make:plugin meu-plugin
 ```
 
 **Passo 2 - Implementar o plugin** em `plugins/meu-plugin/index.ts`:
 
 ```typescript
-import type { FluxStackPlugin } from '@core/types/plugin'
+import type { Plugin } from '@core/plugins/types'
+import { getElysiaApp } from '@core/plugins/host-app'
 
-const meuPlugin: FluxStackPlugin = {
+const meuPlugin: Plugin = {
   name: 'meu-plugin',
   version: '1.0.0',
 
-  // Hooks do ciclo de vida
-  async setup(app) {
+  // Hooks do ciclo de vida (direto no objeto do plugin)
+  async setup(context) {
     // Registrar rotas, middleware, etc.
+    const app = getElysiaApp(context)
     app.get('/api/meu-plugin/status', () => ({ active: true }))
   },
 
-  hooks: {
-    onServerStart: async (app) => {
-      console.log('[meu-plugin] Servidor iniciado')
-    },
+  onServerStart: async ({ logger }) => {
+    logger.info('[meu-plugin] Servidor iniciado')
+  },
 
-    onRequest: async (ctx) => {
-      // Middleware em cada request
-    }
+  onRequest: async (context) => {
+    // Middleware em cada request (context.path, context.method, ...)
   }
 }
 
@@ -444,17 +454,17 @@ const framework = new FluxStackFramework()
 ```typescript
 // app/server/routes/protected.routes.ts
 import { Elysia, t } from 'elysia'
-import { authMiddleware } from '@app/server/auth'
+import { auth } from '@server/auth'
 
 export const protectedRoutes = new Elysia({ prefix: '/protected' })
-  .use(authMiddleware)  // Aplica auth em todas as rotas deste grupo
+  .use(auth())  // Exige login em todas as rotas deste grupo (401 se nao autenticado)
 
   .get('/profile', async ({ user }) => {
-    return { success: true, user }
+    return { success: true, id: String(user?.getAuthId()) }
   }, {
     response: t.Object({
       success: t.Boolean(),
-      user: t.Object({ id: t.String(), name: t.String() })
+      id: t.String()
     })
   })
 ```
@@ -464,7 +474,8 @@ export const protectedRoutes = new Elysia({ prefix: '/protected' })
 ```typescript
 export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
   static componentName = 'AdminPanel'
-  static defaultState = { users: [] as any[] }
+  static publicActions = ['deleteUser'] as const
+  static defaultState = { users: [] as { id: string; name: string }[] }
 
   // Auth declarativo na classe
   static auth = {
@@ -479,7 +490,7 @@ export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
 
   async deleteUser(payload: { userId: string }) {
     // $auth disponivel automaticamente
-    console.log(`${this.$auth.user?.id} deletando usuario`)
+    console.log(`${this.$auth.session?.id} deletando usuario`)
     return { success: true }
   }
 }
@@ -508,11 +519,6 @@ const Create{Recurso}Schema = t.Object({
 
 const Update{Recurso}Schema = t.Object({
   name: t.Optional(t.String({ minLength: 2 }))
-})
-
-const SuccessResponse = (data: any) => t.Object({
-  success: t.Literal(true),
-  ...data
 })
 
 const ErrorResponse = t.Object({
@@ -695,7 +701,7 @@ import { ... } from '@config/...'    // config/*
 
 ```bash
 # Desenvolvimento
-bun run dev                  # Full-stack (backend 3000 + frontend 5173)
+bun run dev                  # Full-stack (tudo pela porta 3000; Vite proxied)
 bun run dev --backend-only   # Somente backend
 bun run dev --frontend-only  # Somente frontend
 
@@ -705,19 +711,19 @@ bun run start                # Executar build
 
 # Testes
 bun run test                 # Vitest
-bun run typecheck            # tsc --noEmit
+bun run typecheck:api        # tsc --noEmit (tsconfig.api-strict.json)
 
 # Geradores
-bun run flux g controller NomeController
-bun run flux g route nome-rota
-bun run flux g component NomeComponente
-bun run flux g service NomeService
-bun run flux g plugin nome-plugin
+bun run cli g controller NomeController
+bun run cli g route nome-rota
+bun run cli g component NomeComponente
+bun run cli g service NomeService
+bun run cli g plugin nome-plugin
 
 # Plugins
-bun run flux plugin:add nome-plugin    # Instalar com auditoria
-bun run flux plugin:list               # Listar plugins
-bun run flux plugin:remove nome-plugin # Remover plugin
+bun run cli plugin:add nome-plugin    # Instalar com auditoria
+bun run cli plugin:list               # Listar plugins
+bun run cli plugin:remove nome-plugin # Remover plugin
 ```
 
 ---
@@ -761,7 +767,7 @@ Problema com tipos no frontend?
 ├── Response schema definido na rota?
 │   ├── NAO → Adicionar response: t.Object({...})
 │   └── SIM → Eden Treaty importado corretamente?
-│       ├── NAO → import { api } from '@/lib/eden-api'
+│       ├── NAO → import { api } from '@client/src/lib/eden-api'
 │       └── SIM → Verificar app.ts exporta o tipo da app
 
 "bun: command not found"?

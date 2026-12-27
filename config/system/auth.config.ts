@@ -8,7 +8,7 @@
  * Providers: ONDE buscar usuários (memory, database...)
  */
 
-import { defineConfig, defineNestedConfig, config } from '@fluxstack/config'
+import { defineNestedConfig, config } from '../../core/config/define'
 
 // ===== Defaults =====
 

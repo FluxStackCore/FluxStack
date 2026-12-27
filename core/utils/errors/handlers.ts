@@ -2,8 +2,11 @@ import { FluxStackError, wrapError, type ErrorMetadata, type ErrorSerializedResp
 import type { Logger } from "../logger/index"
 import { v4 as uuidv4 } from 'uuid'
 
+/** Só os níveis que o tratador de erros usa; `console` também cumpre. */
+export type ErrorLogger = Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>
+
 export interface ErrorHandlerContext {
-  logger: Logger
+  logger: ErrorLogger
   isDevelopment: boolean
   request?: Request | undefined
   path?: string | undefined
@@ -118,7 +121,7 @@ export class EnhancedErrorHandler {
     return this.generateErrorResponse(fluxError, isDevelopment)
   }
 
-  private logError(error: FluxStackError, logger: Logger, isDevelopment: boolean): void {
+  private logError(error: FluxStackError, logger: ErrorLogger, isDevelopment: boolean): void {
     const logLevel = this.getLogLevel(error)
 
     // Format stack trace properly (handles CallSite objects from Bun)

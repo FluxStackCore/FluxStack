@@ -1,12 +1,12 @@
 # Troubleshooting
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
 - Most issues: missing response schemas, wrong imports, or port conflicts
 - Always run `bunx tsc --noEmit` to check types first
-- Development URLs: Backend :3000, Frontend :5173, Swagger :3000/swagger
+- Development URLs: App + API :3000 (Vite is proxied behind Elysia), Swagger :3000/swagger
 
 ## Diagnostic Commands
 
@@ -114,22 +114,18 @@ bun run dev
 
 **Symptom:** Browser console shows CORS policy errors.
 
-**Note:** CORS is expected when frontend (5173) calls backend (3000).
+**Note:** In the default setup everything is served from :3000 (same origin). CORS only matters when another origin (e.g. Vite directly on :5173) calls the backend.
 
 **Verify API works:**
 ```bash
 curl http://localhost:3000/api/health
 ```
 
-**If CORS config needed:**
-```typescript
-// config/server.config.ts
-export const serverConfig = defineConfig({
-  cors: {
-    origins: config.array('CORS_ORIGINS', ['http://localhost:5173']),
-    credentials: config.boolean('CORS_CREDENTIALS', true)
-  }
-})
+**If CORS config needed** (read by `config/system/server.config.ts`):
+```bash
+# .env
+CORS_ORIGINS=http://localhost:3000,http://localhost:5173
+CORS_CREDENTIALS=false   # with true, only origins from the list are allowed (never "*")
 ```
 
 ### Problem: 404 Not Found
@@ -179,7 +175,7 @@ await api.users.post({
 import { api } from '../../../lib/eden-api'
 
 // ✅ Correct
-import { api } from '@client/lib/eden-api'
+import { api } from '@client/src/lib/eden-api'
 ```
 
 ### Problem: Build Type Errors
@@ -209,22 +205,25 @@ import logo from '../assets/logo.png'
 
 ### Problem: Plugin Not Loading
 
-**Check 1:** NPM plugins require whitelist
-```bash
-# .env
-PLUGINS_DISCOVER_NPM=true
-PLUGINS_ALLOWED=plugin-name
+**Check 1:** The plugin is imported and registered with `.use()` (there is no auto-discovery)
+```typescript
+// app/server/index.ts
+import myPlugin from '../../plugins/my-plugin'
+
+framework.use(myPlugin)
 ```
 
-**Check 2:** Project plugins auto-discover
+**Check 2:** NPM plugins require whitelist
 ```bash
-# Must be in plugins/ directory
-plugins/my-plugin/index.ts
+# .env
+PLUGINS_ALLOWED=plugin-name
 ```
 
 **Check 3:** Plugin exports correctly
 ```typescript
 // plugins/my-plugin/index.ts
+import type { FluxStack } from '@core/plugins/types'
+
 export default {
   name: 'my-plugin',
   setup: async (ctx) => { /* ... */ }
@@ -238,7 +237,7 @@ export default {
 **Solution:**
 ```bash
 # Add to whitelist
-bun run flux plugin:add plugin-name
+bun run cli plugin:add plugin-name
 
 # Or manually in .env
 PLUGINS_ALLOWED=existing-plugins,new-plugin
@@ -253,7 +252,7 @@ PLUGINS_ALLOWED=existing-plugins,new-plugin
 const createUser = async (userData) => {
   const { data, error } = await api.users.post(userData)
 
-  if (!error && data.success) {
+  if (!error && data?.success) {
     setUsers(prev => [...prev, data.user])  // ← Don't forget!
   }
 }
@@ -287,7 +286,7 @@ useEffect(() => {
 
   const loadData = async () => {
     const { data, error } = await api.users.get()
-    if (mounted && !error) {
+    if (mounted && !error && data) {
       setUsers(data.users)
     }
   }
@@ -342,7 +341,7 @@ export default defineConfig({
 ```typescript
 // ✅ Correct order
 import { vi } from 'vitest'
-vi.mock('@client/lib/eden-api')
+vi.mock('@client/src/lib/eden-api')
 import { Component } from './Component'
 ```
 

@@ -1,8 +1,8 @@
 # Binary Delta (High-Frequency State Sync)
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
-> **Nota:** Este recurso (`sendBinaryDelta`) est\u00e1 dispon\u00edvel no `@fluxstack/live` mas n\u00e3o \u00e9 usado nos componentes de exemplo do FluxStack app.
+> **Nota:** Este recurso (`sendBinaryDelta`) está disponível no `@fluxstack/live`, mas não é usado nos componentes de exemplo do FluxStack app.
 
 ## Overview
 
@@ -65,26 +65,32 @@ public sendBinaryDelta(
 
 ```typescript
 // app/server/live/LiveTracker.ts
-import { LiveComponent } from '@core/types/types'
+import { LiveComponent } from '@fluxstack/live'
+
+interface Position {
+  x: number
+  y: number
+  speed: number
+}
 
 // Encoder: convert delta to binary using DataView
-function encodePosition(delta: Record<string, any>): Uint8Array {
+function encodePosition(delta: Partial<Position>): Uint8Array {
   // Calculate size: 1 byte flags + 4 bytes per float field
   let flags = 0
   let size = 1 // flags byte
 
-  if ('x' in delta) { flags |= 0x01; size += 4 }
-  if ('y' in delta) { flags |= 0x02; size += 4 }
-  if ('speed' in delta) { flags |= 0x04; size += 4 }
+  if (delta.x !== undefined) { flags |= 0x01; size += 4 }
+  if (delta.y !== undefined) { flags |= 0x02; size += 4 }
+  if (delta.speed !== undefined) { flags |= 0x04; size += 4 }
 
   const buffer = new ArrayBuffer(size)
   const dv = new DataView(buffer)
   let offset = 0
 
   dv.setUint8(offset, flags); offset += 1
-  if ('x' in delta) { dv.setFloat32(offset, delta.x, true); offset += 4 }
-  if ('y' in delta) { dv.setFloat32(offset, delta.y, true); offset += 4 }
-  if ('speed' in delta) { dv.setFloat32(offset, delta.speed, true); offset += 4 }
+  if (delta.x !== undefined) { dv.setFloat32(offset, delta.x, true); offset += 4 }
+  if (delta.y !== undefined) { dv.setFloat32(offset, delta.y, true); offset += 4 }
+  if (delta.speed !== undefined) { dv.setFloat32(offset, delta.speed, true); offset += 4 }
 
   return new Uint8Array(buffer)
 }
@@ -138,13 +144,19 @@ Pass the `binaryDecoder` option when mounting the component. The decoder receive
 // app/client/src/live/TrackerDemo.tsx
 import { useLiveComponent } from '@fluxstack/live-react'
 
+interface Position {
+  x: number
+  y: number
+  speed: number
+}
+
 // Decoder: must mirror the encoder logic
-function decodePosition(buffer: Uint8Array): Record<string, any> {
+function decodePosition(buffer: Uint8Array): Partial<Position> {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   let offset = 0
 
   const flags = dv.getUint8(offset); offset += 1
-  const result: Record<string, any> = {}
+  const result: Partial<Position> = {}
 
   if (flags & 0x01) { result.x = dv.getFloat32(offset, true); offset += 4 }
   if (flags & 0x02) { result.y = dv.getFloat32(offset, true); offset += 4 }
@@ -154,16 +166,16 @@ function decodePosition(buffer: Uint8Array): Record<string, any> {
 }
 
 export function TrackerDemo() {
-  const { state, call, connected } = useLiveComponent('LiveTracker', {
-    initialState: { x: 0, y: 0, speed: 0 },
+  // useLiveComponent(componentName, initialState, options) returns the same proxy as Live.use()
+  const tracker = useLiveComponent('LiveTracker', { x: 0, y: 0, speed: 0 }, {
     binaryDecoder: decodePosition  // <-- register decoder here
   })
 
   return (
     <div>
-      <p>Position: ({state.x.toFixed(2)}, {state.y.toFixed(2)})</p>
-      <p>Speed: {state.speed.toFixed(2)}</p>
-      <p>{connected ? 'Connected' : 'Disconnected'}</p>
+      <p>Position: ({tracker.$state.x.toFixed(2)}, {tracker.$state.y.toFixed(2)})</p>
+      <p>Speed: {tracker.$state.speed.toFixed(2)}</p>
+      <p>{tracker.$connected ? 'Connected' : 'Disconnected'}</p>
     </div>
   )
 }
@@ -176,7 +188,7 @@ import { LiveConnection, LiveComponentHandle } from '@fluxstack/live-client'
 
 const conn = new LiveConnection({ url: 'ws://localhost:3000/api/live/ws' })
 const tracker = new LiveComponentHandle(conn, 'LiveTracker', {
-  x: 0, y: 0, speed: 0
+  initialState: { x: 0, y: 0, speed: 0 }
 })
 
 await tracker.mount()
@@ -200,25 +212,25 @@ Use `DataView` with typed fields. Best for fixed schemas with numbers.
 ```typescript
 // Shared between server and client (e.g. app/shared/codec/trackerCodec.ts)
 
-export function encode(delta: Record<string, any>): Uint8Array {
+export function encode(delta: Partial<{ x: number; y: number }>): Uint8Array {
   let flags = 0, size = 1
-  if ('x' in delta) { flags |= 0x01; size += 4 }
-  if ('y' in delta) { flags |= 0x02; size += 4 }
+  if (delta.x !== undefined) { flags |= 0x01; size += 4 }
+  if (delta.y !== undefined) { flags |= 0x02; size += 4 }
 
   const buf = new ArrayBuffer(size)
   const dv = new DataView(buf)
   let off = 0
   dv.setUint8(off, flags); off += 1
-  if (flags & 0x01) { dv.setFloat32(off, delta.x, true); off += 4 }
-  if (flags & 0x02) { dv.setFloat32(off, delta.y, true); off += 4 }
+  if (delta.x !== undefined) { dv.setFloat32(off, delta.x, true); off += 4 }
+  if (delta.y !== undefined) { dv.setFloat32(off, delta.y, true); off += 4 }
   return new Uint8Array(buf)
 }
 
-export function decode(buffer: Uint8Array): Record<string, any> {
+export function decode(buffer: Uint8Array): Partial<{ x: number; y: number }> {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   let off = 0
   const flags = dv.getUint8(off); off += 1
-  const result: Record<string, any> = {}
+  const result: Partial<{ x: number; y: number }> = {}
   if (flags & 0x01) { result.x = dv.getFloat32(off, true); off += 4 }
   if (flags & 0x02) { result.y = dv.getFloat32(off, true); off += 4 }
   return result
@@ -232,11 +244,11 @@ export function decode(buffer: Uint8Array): Record<string, any> {
 If you want binary transport without writing a custom codec, just JSON-encode into bytes:
 
 ```typescript
-function encode(delta: Record<string, any>): Uint8Array {
+function encode(delta: Record<string, unknown>): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(delta))
 }
 
-function decode(buffer: Uint8Array): Record<string, any> {
+function decode(buffer: Uint8Array): Record<string, unknown> {
   return JSON.parse(new TextDecoder().decode(buffer))
 }
 ```
@@ -253,7 +265,7 @@ const FLAG_TANKS      = 0x01
 const FLAG_BULLETS    = 0x02
 const FLAG_EXPLOSIONS = 0x04
 
-function encode(delta: Record<string, any>): Uint8Array {
+function encode(delta: Partial<{ tanks: unknown[]; bullets: unknown[]; explosions: unknown[] }>): Uint8Array {
   let flags = 0
   if (delta.tanks)      flags |= FLAG_TANKS
   if (delta.bullets)    flags |= FLAG_BULLETS
@@ -261,6 +273,7 @@ function encode(delta: Record<string, any>): Uint8Array {
 
   // Calculate total size, allocate buffer, write fields...
   // See the full game codec example below
+  return new Uint8Array([flags])
 }
 ```
 
@@ -278,7 +291,7 @@ function writeString(dv: DataView, offset: number, str: string): number {
   dv.setUint8(offset, bytes.length)  // max 255 chars
   offset += 1
   for (let i = 0; i < bytes.length; i++) {
-    dv.setUint8(offset + i, bytes[i])
+    dv.setUint8(offset + i, bytes[i] ?? 0)
   }
   return offset + bytes.length
 }
@@ -299,7 +312,7 @@ This codec is used by Battle Tanks to encode tanks, bullets, explosions, and las
 ```typescript
 // app/shared/codec/gameCodec.ts
 
-interface TankDynamic {
+export interface TankDynamic {
   id: string
   x: number
   z: number
@@ -310,16 +323,23 @@ interface TankDynamic {
   laserCharge: number
 }
 
+export interface GameState {
+  tanks: TankDynamic[]
+  bullets: unknown[]
+  explosions: unknown[]
+  matchTime: number
+}
+
 const FLAG_TANKS      = 0x01
 const FLAG_BULLETS    = 0x02
 const FLAG_EXPLOSIONS = 0x04
 const FLAG_LASERS     = 0x08
 
-export function encodeGameState(delta: Record<string, any>): Uint8Array {
+export function encodeGameState(delta: Partial<GameState>): Uint8Array {
   let size = 1 + 4  // flags (1B) + matchTime (4B)
   let flags = 0
 
-  const tanks: TankDynamic[] | undefined = delta.tanks
+  const tanks = delta.tanks
   if (tanks) {
     flags |= FLAG_TANKS
     size += 2  // tank count (uint16)
@@ -356,13 +376,13 @@ export function encodeGameState(delta: Record<string, any>): Uint8Array {
   return new Uint8Array(buffer)
 }
 
-export function decodeGameState(buffer: Uint8Array): Record<string, any> {
+export function decodeGameState(buffer: Uint8Array): Partial<GameState> {
   const dv = new DataView(buffer.buffer, buffer.byteOffset, buffer.byteLength)
   let offset = 0
 
   const flags = dv.getUint8(offset); offset += 1
   const matchTime = dv.getUint32(offset, true); offset += 4
-  const result: Record<string, any> = { matchTime }
+  const result: Partial<GameState> = { matchTime }
 
   if (flags & FLAG_TANKS) {
     const count = dv.getUint16(offset, true); offset += 2
@@ -391,7 +411,8 @@ export function decodeGameState(buffer: Uint8Array): Record<string, any> {
 ### Server Usage (Game Loop)
 
 ```typescript
-import { encodeGameState } from '@app/shared/codec/gameCodec'
+import { LiveComponent } from '@fluxstack/live'
+import { encodeGameState, type TankDynamic } from '@app/shared/codec/gameCodec'
 
 export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaultState> {
   static componentName = 'LiveBattleTanks'
@@ -399,8 +420,8 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
   static publicActions = ['join', 'move', 'shoot'] as const
   static defaultState = {
     tanks: [] as TankDynamic[],
-    bullets: [] as any[],
-    explosions: [] as any[],
+    bullets: [] as unknown[],
+    explosions: [] as unknown[],
     matchTime: 0
   }
 
@@ -437,16 +458,16 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
 
 ```typescript
 import { useLiveComponent } from '@fluxstack/live-react'
-import { decodeGameState } from '@app/shared/codec/gameCodec'
+import { decodeGameState, type GameState } from '@app/shared/codec/gameCodec'
 
 export function BattleTanks() {
-  const { state, call } = useLiveComponent('LiveBattleTanks', {
-    initialState: { tanks: [], bullets: [], explosions: [], matchTime: 0 },
+  const initialState: GameState = { tanks: [], bullets: [], explosions: [], matchTime: 0 }
+  const game = useLiveComponent('LiveBattleTanks', initialState, {
     binaryDecoder: decodeGameState
   })
 
-  // Render game using state.tanks, state.bullets, etc.
-  return <GameCanvas tanks={state.tanks} bullets={state.bullets} />
+  // Render game using game.$state.tanks, game.$state.bullets, etc.
+  return <GameCanvas tanks={game.$state.tanks} bullets={game.$state.bullets} />
 }
 ```
 

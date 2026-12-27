@@ -1,6 +1,6 @@
 # Live Components Authentication
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -37,8 +37,8 @@ class JWTProvider implements LiveAuthProvider {
   }
 }
 
-// Server: register
-liveAuthManager.register(new JWTProvider())
+// Server: register (import { registerAuthProvider } from '@core/server/live')
+registerAuthProvider(new JWTProvider())
 
 // Client: login
 const { authenticate } = useLiveComponents()
@@ -162,16 +162,22 @@ export class ModerationPanel extends LiveComponent<State> {
     deleteReport: { permissions: ['reports.delete'] },
     banUser: { roles: ['admin', 'moderator'] },
   }
+}
 
-  // Action authorize receives the payload
-  static actionAuth = {
+// Action authorize receives the payload
+export class ProfilePanel extends LiveComponent<State> {
+  static componentName = 'ProfilePanel'
+  static publicActions = ['editProfile', 'adminDelete'] as const
+
+  static actionAuth: LiveActionAuthMap = {
     editProfile: {
-      authorize: (auth, payload) => auth.session?.id === payload.userId
+      // payload is unknown: narrow it before use
+      authorize: (auth, payload) => auth.session?.id === (payload as { userId?: string }).userId
     },
     adminDelete: {
       roles: ['admin'],
       authorize: async (auth, payload) => {
-        if (payload.itemId === 'protected') {
+        if ((payload as { itemId?: string }).itemId === 'protected') {
           return { allowed: false, reason: 'Item is protected' }
         }
         return true
@@ -187,16 +193,19 @@ Auth configs are plain objects — compose and reuse them:
 
 ```typescript
 // auth/rules.ts
+import type { LiveAuthContext } from '@fluxstack/live'
+
 export const adminOnly = { required: true, roles: ['admin'] }
 export const proOnly = {
   required: true,
-  authorize: async (auth) => {
+  authorize: async (auth: LiveAuthContext) => {
     const plan = await db.getUserPlan(auth.session?.id)
     return plan === 'pro'
   }
 }
 export const ownerOnly = (field = 'userId') => ({
-  authorize: (auth, payload) => auth.session?.id === payload?.[field]
+  authorize: (auth: LiveAuthContext, payload: unknown) =>
+    auth.session?.id === (payload as Record<string, unknown> | undefined)?.[field]
 })
 
 // Components import and use
@@ -306,7 +315,7 @@ panel.$authenticated        // boolean
 panel.$auth.authenticated   // boolean
 panel.$auth.session         // { id, name, roles, ... } or null
 
-if (panel.$error?.includes('AUTH_DENIED')) {
+if (panel.$errorCode === 'AUTH_DENIED') {
   return <p>Access denied</p>
 }
 ```
@@ -457,8 +466,8 @@ return new AuthenticatedContext({
 
 ```typescript
 // app/server/index.ts
-import { liveAuthManager } from '@core/server/live'
-liveAuthManager.register(new MyAuthProvider())
+import { registerAuthProvider } from '@core/server/live'
+registerAuthProvider(new MyAuthProvider())
 ```
 
 ## Security Layers (Action Execution Order)
@@ -549,7 +558,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
 
   // Uses $auth in actions to identify user and check roles
   async join(payload: { room: string }) {
-    this.$room(payload.room).join()
+    await this.$room(payload.room).join()
     const userId = this.$auth.session?.id || this.userId || 'anonymous'
     const isAdmin = this.$auth.hasRole('admin')
     this.setState({ currentUser: userId, isAdmin })

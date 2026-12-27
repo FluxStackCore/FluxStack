@@ -1,6 +1,6 @@
 # Routes with Eden Treaty
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -78,12 +78,12 @@ Without response schema, frontend loses type inference.
   // Validation error
   if (!body.name) {
     set.status = 400
-    return { success: false, error: 'Name required' }
+    return { success: false as const, error: 'Name required' }
   }
   
   // Success
   set.status = 201
-  return { success: true, user: newUser }
+  return { success: true as const, user: newUser }
 }, {
   body: CreateUserRequestSchema,
   response: {
@@ -150,7 +150,7 @@ export const apiRoutes = new Elysia({ prefix: "/api" })
 Once routes are defined with response schemas, frontend gets automatic type inference:
 
 ```typescript
-import { api } from '@/lib/eden-api'
+import { api } from '@client/src/lib/eden-api'
 
 // GET request - types inferred from response schema
 const { data, error } = await api.users.get()
@@ -208,7 +208,7 @@ t.Optional(t.String())
 
 // Unions (multiple types)
 t.Union([
-  t.Object({ success: t.Literal(true), data: t.Any() }),
+  t.Object({ success: t.Literal(true), data: t.Unknown() }),
   t.Object({ success: t.Literal(false), error: t.String() })
 ])
 

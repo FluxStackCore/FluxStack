@@ -1,6 +1,6 @@
 # Live Components
 
-**Version:** @fluxstack/live 0.7.2 | **Updated:** 2026-04-14
+**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -101,7 +101,7 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
 
     this.roomId = options?.room ?? 'default'
     const room = this.$room(CounterRoom, this.roomId)
-    room.join()
+    room.join().catch((error: unknown) => console.error('failed to join room:', error))
 
     // Load authoritative room state for new joiners.
     this.setState({
@@ -152,14 +152,22 @@ Presence must be tracked by authoritative room state, not by incrementing each c
 
 ```typescript
 // app/server/live/rooms/CounterRoom.ts
+import { LiveRoom } from '@fluxstack/live'
+
+interface CounterState {
+  count: number
+  lastUpdatedBy: string | null
+  onlineCount: number
+}
+
 interface CounterEvents {
   'counter:updated': { count: number; updatedBy: string }
   'presence:changed': { onlineCount: number }
 }
 
-export class CounterRoom extends LiveRoom<CounterState, {}, CounterEvents> {
+export class CounterRoom extends LiveRoom<CounterState, Record<string, never>, CounterEvents> {
   static roomName = 'counter'
-  static defaultState = { count: 0, lastUpdatedBy: null, onlineCount: 0 }
+  static defaultState: CounterState = { count: 0, lastUpdatedBy: null, onlineCount: 0 }
   static defaultMeta = {}
 
   onJoin() {
@@ -203,7 +211,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
   // 2. Called AFTER component is fully mounted (rooms, auth, injections ready)
   // Can be async!
   protected async onMount() {
-    this.$room('main').join()
+    await this.$room('main').join()
     const data = await fetchInitialData(this.$auth.session?.id)
     this.state.ready = true
     this._pollTimer = setInterval(() => this.poll(), 5000)
@@ -234,7 +242,7 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
   }
 
   // Called before each action -- return false to cancel
-  protected onAction(action: string, payload: any) {
+  protected onAction(action: string, payload: unknown) {
     console.log(`[${this.id}] ${action}`, payload)
     // return false  // would cancel the action
   }
@@ -339,23 +347,27 @@ export class LiveMigration extends LiveComponent<typeof LiveMigration.defaultSta
 
   // Define shape and defaults for persistent data
   static persistent = {
-    cache: {} as Record<string, any>,
+    cache: {} as Record<string, string>,
     runCount: 0
   }
 
   protected onMount() {
-    this.$persistent.runCount++
-    console.log(`Mount #${this.$persistent.runCount}`) // Survives HMR!
+    // $persistent is Record<string, unknown>: narrow before using
+    const runCount = Number(this.$persistent.runCount ?? 0) + 1
+    this.$persistent.runCount = runCount
+    console.log(`Mount #${runCount}`) // Survives HMR!
   }
 
   async runMigration(payload: { key: string }) {
     // Check HMR-safe cache
-    if (this.$persistent.cache[payload.key]) {
-      return { cached: true, result: this.$persistent.cache[payload.key] }
+    const cache = this.$persistent.cache as Record<string, string>
+    const cached = cache[payload.key]
+    if (cached) {
+      return { cached: true, result: cached }
     }
 
     const result = await expensiveComputation(payload.key)
-    this.$persistent.cache[payload.key] = result
+    cache[payload.key] = result
     this.state.lastResult = result
     return { cached: false, result }
   }
@@ -418,7 +430,7 @@ export class LiveDashboard extends LiveComponent<typeof LiveDashboard.defaultSta
 - `emit` / `setState` / `this.state.x = y` broadcast to ALL connected WebSockets
 - When a client disconnects, it's removed from the singleton's connections
 - When the LAST client disconnects, the singleton is destroyed
-- Stats visible at `/api/live/stats` (shows singleton connection counts)
+- Connection counts per singleton come from `getStats()` on the component registry (in-process; the app registers no HTTP stats route)
 - Cluster support: coordinated across server instances via `IClusterAdapter` (Redis)
 
 **Use cases:** Shared dashboards, global migration state, admin panels, live counters
@@ -548,7 +560,7 @@ export class Chat extends LiveComponent<typeof Chat.defaultState, ChatPrivate> {
 }
 ```
 
-The second generic defaults to `Record<string, any>`, so existing components work without changes.
+The second generic defaults to `Record<string, unknown>` (every value is `unknown` until narrowed), so existing components work without changes.
 
 **Key facts:**
 - Starts as an empty `{}` -- no static default needed
@@ -637,7 +649,7 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     super(initialState, ws, options)
 
     const room = this.$room(CounterRoom, 'global')
-    room.join()
+    room.join().catch((error: unknown) => console.error('failed to join room:', error))
 
     // Load current state from room
     this.setState({
@@ -962,11 +974,45 @@ onLeave() {
 
 // In the component constructor.
 const room = this.$room(CounterRoom, options?.room ?? 'default')
-room.join()
+room.join().catch((error: unknown) => console.error('failed to join room:', error))
 this.setState({ connectedUsers: room.state.onlineCount })
 
 const unsub = room.on('presence:changed', (data) => {
   this.setState({ connectedUsers: data.onlineCount })
+})
+```
+
+### Broadcast Between Components
+
+`broadcast()` sends a typed event to the other components mounted with the same `room` option (without a `room`, nothing is sent). The third generic of `LiveComponent` declares the events, and the client reads them with `$onBroadcast`:
+
+```typescript
+// Server
+import { LiveComponent } from '@fluxstack/live'
+
+export class LiveNotes extends LiveComponent<{ count: number }, {}, { message: { text: string } }> {
+  static componentName = 'LiveNotes'
+  static publicActions = ['send'] as const
+  static defaultState = { count: 0 }
+
+  send(payload: { text: string }) {
+    this.state.count++
+    this.broadcast('message', { text: payload.text })  // typed: 'message' + { text }
+  }
+}
+```
+
+```tsx
+// Client
+import { Live } from '@/core/client'
+import { LiveNotes } from '@server/live/LiveNotes'
+
+export function Notes() {
+  const notes = Live.use(LiveNotes, { room: 'notes' })
+  notes.$onBroadcast((event) => {
+    console.log(event.type, event.data)  // typed by the third generic of LiveNotes
+  })
+  return <button onClick={() => notes.send({ text: 'hi' })}>Send</button>
 }
 ```
 
@@ -974,21 +1020,37 @@ Do not calculate presence with `this.state.connectedUsers + 1` inside each compo
 
 ## Error Handling
 
+An action that throws reaches the client with a `code`. A plain `Error` arrives as `ACTION_FAILED`; throw `LiveError` to send your own code (framework codes are in `@fluxstack/live`, `protocol/errors.ts`).
+
 ```typescript
 // Server-side - throw errors
+import { LiveError } from '@fluxstack/live'
+
 async submit() {
   if (!this.state.email) {
-    throw new Error('Email required')
+    throw new Error('Email required')                       // code: ACTION_FAILED
+  }
+  if (this.state.stock === 0) {
+    throw new LiveError('OUT_OF_STOCK', 'Produto esgotado') // code: OUT_OF_STOCK
   }
   // Process...
 }
 
 // Client-side - catch errors
+import { isLiveError } from '@fluxstack/live-react'
+
 try {
   await form.submit()
 } catch (error) {
-  alert(error.message)
+  if (isLiveError(error, 'OUT_OF_STOCK')) {
+    alert('Out of stock')
+  } else if (error instanceof Error) {
+    alert(error.message)
+  }
 }
+
+// Or read it from the proxy
+// form.$errorCode === 'AUTH_DENIED'
 ```
 
 ## Performance Monitoring
@@ -996,15 +1058,15 @@ try {
 Built-in performance tracking:
 
 ```typescript
-// Automatic metrics collection
-// - Render times
-// - Action execution times
-// - Error counts
-// - Memory usage
+import type { PerformanceMonitor } from '@fluxstack/live'
 
-// Access via registry
-const health = componentRegistry.getComponentHealth(componentId)
-// { status: 'healthy', metrics: {...} }
+// Collected automatically: render times, action execution times, state changes, errors
+declare const monitor: PerformanceMonitor  // liveServer.performanceMonitor
+declare const componentId: string
+
+const metrics = monitor.getComponentMetrics(componentId)  // metrics of one component (or null)
+const all = monitor.getAllMetrics()
+const alerts = monitor.getAlerts()                        // slow actions / renders
 ```
 
 ## Existing Components
@@ -1211,7 +1273,7 @@ export function UploadDemo() {
 
 ### Error Handling
 
-- If an action throws, the error surfaces in `live.$error` on the client.
+- If an action throws, the error surfaces in `live.$error` (text) and `live.$errorCode` on the client.
 - The widget shows `localError || state.error || $error`.
 
 ### Files Involved

@@ -108,8 +108,8 @@ export function initAuth(): {
   authManagerInstance = new AuthManager(
     {
       defaults: {
-        guard: authConfig.defaults.guard ?? 'session',
-        provider: authConfig.defaults.provider ?? 'memory',
+        guard: authConfig.defaults.guard,
+        provider: authConfig.defaults.provider,
       },
       guards: {
         session: {

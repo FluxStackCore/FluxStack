@@ -1,6 +1,6 @@
 # Migration Guide: ai-context/ → LLMD/
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Overview
 
@@ -184,7 +184,7 @@ This section documents the major changes that occurred between v1.12 and v1.19. 
 ### Theme System (v1.18)
 
 - Built-in theme support for the frontend with light/dark mode.
-- Theme configuration via `config/client.config.ts`.
+- Theme picker component in `app/client/src/components/ThemePicker.tsx` (no theme option in `config/client.config.ts`).
 
 ---
 
@@ -195,5 +195,3 @@ If you find outdated content or missing information in `LLMD/`, please update th
 ## Related Documents
 
 - [INDEX.md](INDEX.md) - Main navigation hub
-- [requirements.md](../.kiro/specs/llm-docs-refactor/requirements.md) - Requirements for this refactor
-- [design.md](../.kiro/specs/llm-docs-refactor/design.md) - Design decisions

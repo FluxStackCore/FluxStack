@@ -3,7 +3,7 @@
  * Server-specific settings (port, host, CORS, middleware)
  */
 
-import { defineConfig, defineNestedConfig, config } from '@fluxstack/config'
+import { defineNestedConfig, config } from '../../core/config/define'
 
 /**
  * CORS configuration schema

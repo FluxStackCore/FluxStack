@@ -1,10 +1,10 @@
 # CLI Commands Reference
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
-- CLI entry: `bun run flux <command>` or directly via npm scripts
+- CLI entry: `bun run cli <command>` or directly via npm scripts
 - Commands are modular, each in `core/cli/commands/`
 - Plugins can register custom commands
 - Aliases supported (e.g., `g` for `generate`)
@@ -50,7 +50,7 @@ bun run build --backend-only   # Server bundle only
 
 **Output:**
 - Frontend: `dist/client/`
-- Backend: `dist/server/`
+- Backend: `dist/index.js`
 - Config: `dist/config/`
 
 ## Generator Commands
@@ -60,14 +60,14 @@ bun run build --backend-only   # Server bundle only
 Generate code from templates.
 
 ```bash
-bun run flux generate <type> <name> [options]
+bun run cli generate <type> <name> [options]
 # Aliases: g, gen
 
-bun run flux g controller user
-bun run flux g component UserCard
-bun run flux g service auth
-bun run flux g route api/users
-bun run flux g plugin my-plugin
+bun run cli g controller user
+bun run cli g component UserCard
+bun run cli g service auth
+bun run cli g route api/users
+bun run cli g plugin my-plugin
 ```
 
 | Type | Description | Output Location |
@@ -90,7 +90,7 @@ bun run flux g plugin my-plugin
 Interactive generator with prompts.
 
 ```bash
-bun run flux interactive
+bun run cli interactive
 # Walks through generation options step by step
 ```
 
@@ -101,10 +101,10 @@ bun run flux interactive
 Install and whitelist an NPM plugin securely.
 
 ```bash
-bun run flux plugin:add <plugin-name> [options]
+bun run cli plugin:add <plugin-name> [options]
 
-bun run flux plugin:add fluxstack-plugin-auth
-bun run flux plugin:add @acme/fplugin-payments --skip-audit
+bun run cli plugin:add fluxstack-plugin-auth
+bun run cli plugin:add @acme/fplugin-payments --skip-audit
 ```
 
 | Option | Description |
@@ -124,11 +124,11 @@ bun run flux plugin:add @acme/fplugin-payments --skip-audit
 Remove plugin from whitelist and optionally uninstall.
 
 ```bash
-bun run flux plugin:remove <plugin-name> [options]
+bun run cli plugin:remove <plugin-name> [options]
 # Alias: plugin:rm
 
-bun run flux plugin:remove fluxstack-plugin-auth
-bun run flux plugin:remove my-plugin --keep-installed
+bun run cli plugin:remove fluxstack-plugin-auth
+bun run cli plugin:remove my-plugin --keep-installed
 ```
 
 | Option | Description |
@@ -141,13 +141,13 @@ bun run flux plugin:remove my-plugin --keep-installed
 List all plugins (installed, whitelisted, discovered).
 
 ```bash
-bun run flux plugin:list [options]
+bun run cli plugin:list [options]
 # Alias: plugin:ls
 
-bun run flux plugin:list
-bun run flux plugin:list --installed
-bun run flux plugin:list --whitelisted
-bun run flux plugin:list --json
+bun run cli plugin:list
+bun run cli plugin:list --installed
+bun run cli plugin:list --whitelisted
+bun run cli plugin:list --json
 ```
 
 | Option | Description |
@@ -161,14 +161,14 @@ bun run flux plugin:list --json
 Manage plugin dependencies.
 
 ```bash
-bun run flux plugin:deps <subcommand> [options]
+bun run cli plugin:deps <subcommand> [options]
 
-bun run flux plugin:deps install           # Install all plugin deps
-bun run flux plugin:deps install --dry-run # Preview installation
-bun run flux plugin:deps list              # List plugin dependencies
-bun run flux plugin:deps list --plugin crypto-auth  # Specific plugin
-bun run flux plugin:deps check             # Check for conflicts
-bun run flux plugin:deps clean             # Remove unused deps
+bun run cli plugin:deps install           # Install all plugin deps
+bun run cli plugin:deps install --dry-run # Preview installation
+bun run cli plugin:deps list              # List plugin dependencies
+bun run cli plugin:deps list --plugin crypto-auth  # Specific plugin
+bun run cli plugin:deps check             # Check for conflicts
+bun run cli plugin:deps clean             # Remove unused deps
 ```
 
 | Subcommand | Description |
@@ -195,9 +195,9 @@ bunx create-fluxstack my-app --no-install
 Create a new plugin scaffold.
 
 ```bash
-bun run flux make:plugin <name>
+bun run cli make:plugin <name>
 
-bun run flux make:plugin my-custom-plugin
+bun run cli make:plugin my-custom-plugin
 ```
 
 **Creates:**
@@ -215,11 +215,11 @@ plugins/my-custom-plugin/
 Display help for commands.
 
 ```bash
-bun run flux help
-bun run flux help <command>
+bun run cli help
+bun run cli help <command>
 
-bun run flux help dev
-bun run flux help generate
+bun run cli help dev
+bun run cli help generate
 ```
 
 ## NPM Script Shortcuts

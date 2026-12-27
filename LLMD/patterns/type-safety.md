@@ -1,6 +1,6 @@
 # Type Safety Patterns
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -80,7 +80,7 @@ export { getErrorMessage }
 
 ```typescript
 // app/client/src/pages/UsersPage.tsx
-import { api } from '@/lib/eden-api'
+import { api } from '@client/src/lib/eden-api'
 
 async function loadUsers() {
   const { data, error } = await api.users.get()
@@ -161,10 +161,10 @@ const { data, error } = await api.users.post({
 .post('/', async ({ body, set }) => {
   if (!body.name) {
     set.status = 400
-    return { success: false, error: 'Name required' }
+    return { success: false as const, error: 'Name required' }  // `as const` keeps the literal
   }
   set.status = 201
-  return { success: true, user: newUser }
+  return { success: true as const, user: newUser }
 }, {
   body: CreateUserSchema,
   response: {
@@ -291,7 +291,7 @@ export interface CreateUserRequest {
 
 **Use in backend:**
 ```typescript
-import type { User, CreateUserRequest } from '@shared/types/user.types'
+import type { User, CreateUserRequest } from '@shared/types'
 
 // Use for internal logic, not for schemas
 async function createUser(data: CreateUserRequest): Promise<User> {
@@ -301,7 +301,7 @@ async function createUser(data: CreateUserRequest): Promise<User> {
 
 **Use in frontend:**
 ```typescript
-import type { User } from '@shared/types/user.types'
+import type { User } from '@shared/types'
 
 function UserCard({ user }: { user: User }) {
   return <div>{user.name}</div>

@@ -133,24 +133,19 @@ const DEFAULTS = {
 
 type MonitoringOptions = { [K in keyof typeof DEFAULTS]: typeof DEFAULTS[K] extends number ? number : typeof DEFAULTS[K] extends boolean ? boolean : typeof DEFAULTS[K] }
 
+/** Listas substituem; `thresholds` mescla campo a campo; o resto substitui quando definido. */
 function mergeMonitoringOptions(base: MonitoringOptions, overrides: Partial<MonitoringOptions>): MonitoringOptions {
-  const result = { ...base } as Record<string, unknown>
-  const baseRecord = base as Record<string, unknown>
-
-  for (const key of Object.keys(overrides) as (keyof MonitoringOptions)[]) {
-    const value = (overrides as Record<string, unknown>)[key]
-    if (value === undefined) continue
-
-    if (Array.isArray(value)) {
-      result[key] = value
-    } else if (value && typeof value === 'object' && !Array.isArray(value)) {
-      result[key] = { ...(baseRecord[key] as object), ...(value as object) }
-    } else {
-      result[key] = value
-    }
+  return {
+    enabled: overrides.enabled ?? base.enabled,
+    httpMetrics: overrides.httpMetrics ?? base.httpMetrics,
+    systemMetrics: overrides.systemMetrics ?? base.systemMetrics,
+    customMetrics: overrides.customMetrics ?? base.customMetrics,
+    collectInterval: overrides.collectInterval ?? base.collectInterval,
+    retentionPeriod: overrides.retentionPeriod ?? base.retentionPeriod,
+    exporters: overrides.exporters ?? base.exporters,
+    thresholds: { ...base.thresholds, ...overrides.thresholds },
+    alerts: overrides.alerts ?? base.alerts,
   }
-
-  return result as unknown as MonitoringOptions
 }
 
 function resolveMonitoringOptions(source: MonitoringResponseContext | MonitoringPluginContext): MonitoringOptions {

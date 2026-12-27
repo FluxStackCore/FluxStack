@@ -15,7 +15,7 @@ import {
   auth,
   buildRequestContext,
 } from '@server/auth'
-import type { Guard, Authenticatable } from '@server/auth'
+import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
 import { authConfig } from '@config/system/auth.config'
 
@@ -149,8 +149,8 @@ export const authRoutes = new Elysia({
     const throttleKey = `${body.email}|${requestContext.ip}`
 
     // Rate limiting
-    const maxAttempts = authConfig.rateLimit.maxAttempts ?? 5
-    const decaySeconds = authConfig.rateLimit.decaySeconds ?? 60
+    const maxAttempts = authConfig.rateLimit.maxAttempts
+    const decaySeconds = authConfig.rateLimit.decaySeconds
 
     if (await rateLimiter.tooManyAttempts(throttleKey, maxAttempts)) {
       const retryAfter = await rateLimiter.availableIn(throttleKey)
@@ -233,7 +233,7 @@ export const authRoutes = new Elysia({
   // ───── Logout ─────
   .use(auth())
   .post('/logout', async (ctx) => {
-    const guard = (ctx as unknown as { auth: Guard | null }).auth
+    const guard = ctx.auth
 
     try {
       if (guard) {
@@ -269,7 +269,7 @@ export const authRoutes = new Elysia({
 
   // ───── Me (current user) ─────
   .get('/me', async (ctx) => {
-    const user = (ctx as unknown as { user: Authenticatable }).user
+    const user = ctx.user
 
     return {
       success: true as const,

@@ -3,7 +3,7 @@
  * Declarative plugin management configuration
  */
 
-import { defineConfig, config } from '@fluxstack/config'
+import { defineConfig, config } from '../../core/config/define'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 
 const defaultPluginConfigs = {

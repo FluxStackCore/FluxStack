@@ -1,6 +1,6 @@
 # Project Structure
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -48,21 +48,21 @@ app/
 ├── server/         # Backend code
 │   ├── routes/     # API route definitions (Eden Treaty)
 │   ├── controllers/# Business logic and services
-│   ├── live/       # Live component implementations
-│   ├── websockets/ # WebSocket handlers
-│   ├── utils/      # Server-side utilities
+│   ├── live/       # Live component implementations (+ live/rooms/)
+│   ├── auth/       # Auth system (guards, providers, sessions)
+│   ├── cache/      # Cache drivers (page cache, etc.)
 │   ├── app.ts      # Elysia app configuration
 │   └── index.ts    # Server entrypoint
 ├── client/         # Frontend code
 │   ├── src/        # React application source
 │   │   ├── components/  # React components
-│   │   ├── pages/       # Page components
+│   │   ├── pages/       # File-based routes (RSC): index.tsx -> /, blog/[slug].tsx -> /blog/:slug
+│   │   ├── live/        # Client components of Live Components
 │   │   ├── hooks/       # Custom React hooks
-│   │   ├── stores/      # State management (Zustand)
-│   │   ├── utils/       # Client-side utilities
-│   │   ├── App.tsx      # Root component
-│   │   └── main.tsx     # React entrypoint
-│   ├── public/     # Static assets
+│   │   ├── lib/         # Eden Treaty client (eden-api.ts), plugin hooks
+│   │   ├── framework/   # RSC entries, router, LivePage, ClientOnly
+│   │   ├── App.tsx      # Legacy SPA root (only with RSC_ENABLED=false)
+│   │   └── main.tsx     # Legacy SPA entrypoint (RSC_ENABLED=false)
 │   └── index.html  # HTML template
 └── shared/         # Shared code between client and server
     └── types/      # Shared TypeScript types
@@ -137,20 +137,16 @@ plugins/
 **Routes:**
 ```
 app/server/routes/
-├── users.ts           # /users endpoints
-├── auth.ts            # /auth endpoints
-└── admin/
-    └── dashboard.ts   # /admin/dashboard endpoints
+├── users.routes.ts    # /api/users endpoints
+├── auth.routes.ts     # /api/auth endpoints
+└── index.ts           # apiRoutes: registers every *.routes.ts with .use()
 ```
 
 **Controllers:**
 ```
 app/server/controllers/
-├── UserController.ts
-├── AuthController.ts
-└── services/
-    ├── UserService.ts
-    └── AuthService.ts
+├── users.controller.ts
+└── auth.controller.ts
 ```
 
 **React Components:**
@@ -178,13 +174,15 @@ app/shared/types/
 ```typescript
 {
   "paths": {
+    "@/*": ["./*"],                    // Project root
     "@core/*": ["./core/*"],           // Framework code
     "@app/*": ["./app/*"],             // Application root
     "@server/*": ["./app/server/*"],   // Server code
     "@client/*": ["./app/client/*"],   // Client code
     "@shared/*": ["./app/shared/*"],   // Shared code
     "@config": ["./config/index.ts"],  // Config aggregator
-    "@config/*": ["./config/*"]        // Individual configs
+    "@config/*": ["./config/*"],       // Individual configs
+    "@plugins/*": ["./plugins/*"]      // Project plugins
   }
 }
 ```
@@ -194,21 +192,21 @@ app/shared/types/
 **Server-side imports:**
 ```typescript
 // ✅ Good - Use aliases
-import { UserController } from '@server/controllers/UserController'
-import { UserType } from '@shared/types/user.types'
+import { UsersController } from '@server/controllers/users.controller'
+import { UserType } from '@shared/types'
 import { serverConfig } from '@config'
 
 // ❌ Bad - Relative paths
-import { UserController } from '../../server/controllers/UserController'
+import { UsersController } from '../../server/controllers/users.controller'
 import { UserType } from '../../../shared/types/user.types'
 ```
 
 **Client-side imports:**
 ```typescript
 // ✅ Good - Use aliases
-import { UserProfile } from '@client/components/UserProfile'
-import { useAuth } from '@client/hooks/useAuth'
-import { UserType } from '@shared/types/user.types'
+import { UserProfile } from '@client/src/components/UserProfile'
+import { useAuth } from '@client/src/hooks/useAuth'
+import { UserType } from '@shared/types'
 
 // ❌ Bad - Relative paths
 import { UserProfile } from '../components/UserProfile'
@@ -218,11 +216,11 @@ import { useAuth } from '../../hooks/useAuth'
 **Plugin imports:**
 ```typescript
 // ✅ Good - Import from core for plugin development
-import type { FluxStackPlugin } from '@core/types/plugin.types'
+import type { Plugin } from '@core/plugins/types'
 import { logger } from '@core/utils/logger'
 
 // ✅ Good - Import app code if needed
-import { UserType } from '@shared/types/user.types'
+import { UserType } from '@shared/types'
 ```
 
 ### Alias Rules
@@ -237,8 +235,8 @@ import { UserType } from '@shared/types/user.types'
 ### Creating a New Feature
 
 1. **Define types** in `app/shared/types/feature.types.ts`
-2. **Create route** in `app/server/routes/feature.ts`
-3. **Implement controller** in `app/server/controllers/FeatureController.ts`
+2. **Create route** in `app/server/routes/feature.routes.ts` and register it in `app/server/routes/index.ts`
+3. **Implement controller** in `app/server/controllers/feature.controller.ts`
 4. **Build UI** in `app/client/src/pages/FeaturePage.tsx`
 5. **Use Eden Treaty** in client to call API with type safety
 
@@ -252,9 +250,9 @@ import { UserType } from '@shared/types/user.types'
 ### Creating a Plugin
 
 1. **Create directory** in `plugins/my-plugin/`
-2. **Implement interface** from `@core/types/plugin.types`
-3. **Add to whitelist** in `config/plugins.config.ts`
-4. **Framework auto-discovers** on startup
+2. **Implement the `Plugin` type** from `@core/plugins/types`
+3. **Import it and register with `.use()`** in `app/server/index.ts` (there is no auto-discovery)
+4. **NPM plugins only:** also add the package to `PLUGINS_ALLOWED` (whitelist)
 
 ## Related
 

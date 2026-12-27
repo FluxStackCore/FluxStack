@@ -1,7 +1,7 @@
 # Routing — file-based (RSC)
 
 > ⚠️ **CORRIGIDO em 2026-06-09.** A versão anterior deste arquivo dizia "React Router v7"
-> — isso está **errado** para o FluxStack atual (v1.22.1). O roteamento real é
+> — isso está **errado** para o FluxStack atual (v1.23.0). O roteamento real é
 > **file-based via RSC**. React Router (`App.tsx`/`main.tsx`) é **legado/dead code**
 > quando RSC está ligado (o padrão). Fonte de verdade:
 > [`../../specs/02-frontend-rsc.md`](../../specs/02-frontend-rsc.md).

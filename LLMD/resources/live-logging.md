@@ -1,6 +1,6 @@
 # Live Logging
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 > **Nota:** O recurso `static logging` \u00e9 uma feature do `@fluxstack/live`, dispon\u00edvel mas n\u00e3o usada nos componentes de exemplo do FluxStack app.
 
@@ -41,8 +41,8 @@ export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   // ✅ All categories to console
   static logging = true
 
-  // ✅ Specific categories only
-  static logging = ['lifecycle', 'rooms'] as const
+  // ✅ Or specific categories only (use one of the two forms):
+  // static logging = ['lifecycle', 'rooms'] as const
 
   // ✅ Silent (default — omit property or set false)
   // No static logging needed

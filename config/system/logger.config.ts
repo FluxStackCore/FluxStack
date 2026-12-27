@@ -3,7 +3,7 @@
  * Declarative logger config using FluxStack config system
  */
 
-import { defineConfig, config } from '@fluxstack/config'
+import { defineConfig, config } from '../../core/config/define'
 
 export const loggerConfig = defineConfig({
   // Log level

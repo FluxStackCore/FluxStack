@@ -1,6 +1,6 @@
 # Plugin System
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -179,12 +179,14 @@ export default {
 3. **Circular Detection**: Throw error if circular dependency found
 4. **Priority Sort**: Within dependency groups, sort by priority
 
-**Priority Values**:
-- `highest` or `100+`: Load first (core infrastructure)
-- `high` or `50-99`: Load early (auth, database)
-- `normal` or `0-49`: Default (most plugins)
-- `low` or `-50 to -1`: Load late (monitoring)
-- `lowest` or `-100 or less`: Load last (cleanup)
+**Priority Values** (higher runs first):
+- `highest` = 1000: Load first (core infrastructure)
+- `high` = 750: Load early (auth, database)
+- `normal` = 500: Default (most plugins)
+- `low` = 250: Load late (monitoring)
+- `lowest` = 0: Load last (cleanup)
+
+A plain number can be used instead of a name.
 
 **Example Load Order**:
 ```
@@ -234,7 +236,7 @@ Optional `plugin.json` or `package.json` with `fluxstack` field:
     "jsonwebtoken": "^9.0.0"
   },
   "fluxstack": {
-    "version": "1.19.0",
+    "version": "1.23.0",
     "hooks": ["setup", "onRequest", "onBeforeRoute"],
     "category": "security",
     "tags": ["auth", "jwt"]
@@ -258,9 +260,9 @@ Optional `plugin.json` or `package.json` with `fluxstack` field:
 initialize(): Promise<void>
 shutdown(): Promise<void>
 registerPlugin(plugin: Plugin): Promise<void>
-unregisterPlugin(name: string): void
-executeHook(hook: PluginHook, context?: any, options?: HookExecutionOptions): Promise<PluginHookResult[]>
-executePluginHook(plugin: Plugin, hook: PluginHook, context?: any): Promise<PluginHookResult>
+unregisterPlugin(name: string): Promise<void>
+executeHook(hook: PluginHook, context?: unknown, options?: HookExecutionOptions): Promise<PluginHookResult[]>
+executePluginHook(plugin: Plugin, hook: PluginHook, context?: unknown): Promise<PluginHookResult>
 getPluginMetrics(pluginName?: string): PluginMetrics | Map<string, PluginMetrics>
 ```
 
@@ -307,9 +309,10 @@ Every hook receives appropriate context:
 {
   config: FluxStackConfig,       // Full configuration
   logger: Logger,                // Plugin-specific logger
-  app: Elysia,                   // Elysia app instance
+  app: unknown,                  // Elysia app instance (narrow with getElysiaApp(context))
   utils: PluginUtils,            // Utility functions
-  registry: PluginRegistry       // Access other plugins
+  registry?: unknown,            // Plugin registry reference
+  clientHooks: PluginClientHooksAPI  // Inject client-side JS (e.g. 'onEdenInit')
 }
 ```
 
@@ -322,8 +325,9 @@ Every hook receives appropriate context:
   headers: Record<string, string>,
   query: Record<string, string>,
   params: Record<string, string>,
-  body?: any,
-  user?: any,
+  body?: unknown,                // Only filled if a plugin declares requestBody: true
+  readBody?: () => Promise<unknown>,  // Reads the JSON body on demand
+  user?: unknown,
   startTime: number,
   handled?: boolean,             // Set to true to handle request
   response?: Response            // Set to return custom response
@@ -363,8 +367,8 @@ Available in `context.utils`:
   isDevelopment: () => boolean,
   getEnvironment: () => string,
   createHash: (data: string) => string,
-  deepMerge: (target: any, source: any) => any,
-  validateSchema: (data: any, schema: any) => { valid: boolean; errors: string[] }
+  deepMerge: (target: Record<string, unknown>, source: Record<string, unknown>) => Record<string, unknown>,
+  validateSchema: (data: Record<string, unknown>, schema: PluginConfigSchema) => { valid: boolean; errors: string[] }
 }
 ```
 
@@ -418,16 +422,25 @@ Optional but validated:
 
 ### Configuration Validation
 
-If plugin has `configSchema`, validates config against schema:
+The registry does not validate a `configSchema` on its own. Validate the plugin config
+yourself in `setup` with `context.utils.validateSchema`:
 ```typescript
-{
-  configSchema: {
-    type: 'object',
-    properties: {
-      apiKey: { type: 'string' },
-      timeout: { type: 'number' }
-    },
-    required: ['apiKey']
+import type { Plugin, PluginConfigSchema } from '@core/plugins/types'
+
+const configSchema: PluginConfigSchema = {
+  type: 'object',
+  properties: {
+    apiKey: { type: 'string' },
+    timeout: { type: 'number' }
+  },
+  required: ['apiKey']
+}
+
+export const myPlugin: Plugin = {
+  name: 'my-plugin',
+  setup: async ({ utils }) => {
+    const result = utils.validateSchema({ apiKey: 'abc', timeout: 5000 }, configSchema)
+    if (!result.valid) throw new Error(result.errors.join(', '))
   }
 }
 ```

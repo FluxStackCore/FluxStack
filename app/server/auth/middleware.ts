@@ -133,15 +133,17 @@ export function auth(guardName?: string) {
         auth: guard,
       }
     })
-    .onBeforeHandle(async (ctx) => {
-      if (!ctx.user) {
-        ctx.set.status = 401
-        return {
+    // resolve roda no mesmo ponto do ciclo que o onBeforeHandle (após a validação) e,
+    // ao passar pelo 401, entrega `user` já sem null para as rotas.
+    .resolve(({ user, status }) => {
+      if (!user) {
+        return status(401, {
           success: false,
           error: 'Unauthenticated',
           message: 'You must be logged in to access this resource.',
-        }
+        })
       }
+      return { user }
     })
     .as('scoped')
 }

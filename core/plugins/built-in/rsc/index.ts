@@ -17,7 +17,7 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { clientConfig, pluginsConfig, sessionConfig } from '@config'
-import { isRunnableDevEnvironment } from 'vite'
+import { isRunnableDevEnvironment, type ViteDevServer } from 'vite'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { createHash } from 'crypto'
@@ -103,7 +103,7 @@ function isPageRoute(path: string): boolean {
 }
 
 /** Vite dev server (dev) — capturado do vitePlugin. */
-let viteServer: { environments: Record<string, unknown> } | null = null
+let viteServer: Pick<ViteDevServer, 'environments'> | null = null
 /** Handler RSC buildado (prod) — importado uma vez e cacheado. */
 let prodHandler: RscHandler | null = null
 /** Páginas fixas do build (prod), para preparar ao ligar. */
@@ -127,9 +127,8 @@ async function getHandler(): Promise<RscHandler | null> {
   if (IS_DEV) {
     if (!viteServer) return null
     const rscEnv = viteServer.environments.rsc
-    if (!rscEnv || !isRunnableDevEnvironment(rscEnv as never)) return null
-    const mod = await (rscEnv as { runner: { import: (id: string) => Promise<{ default: RscHandler }> } })
-      .runner.import(RSC_ENTRY_ID)
+    if (!rscEnv || !isRunnableDevEnvironment(rscEnv)) return null
+    const mod = await rscEnv.runner.import<{ default: RscHandler }>(RSC_ENTRY_ID)
     return mod.default
   }
   // prod: importa o handler buildado uma vez
@@ -207,9 +206,9 @@ export const rscPlugin: Plugin = {
         .catch((err) => context.logger.warn('RSC: não foi possível preparar as páginas ao ligar', { error: String(err) }))
       return
     }
-    const cfg = (context as PluginContext & { viteConfig?: { server?: unknown } }).viteConfig
+    const cfg = (context as PluginContext & { viteConfig?: { server?: ViteDevServer } }).viteConfig
     if (cfg?.server) {
-      viteServer = cfg.server as { environments: Record<string, unknown> }
+      viteServer = cfg.server
       context.logger.debug('RSC: Vite dev server capturado para o runner')
     }
   },

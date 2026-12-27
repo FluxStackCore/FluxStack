@@ -1,6 +1,6 @@
 # Live Room System
 
-**Version:** 0.8.x | **Updated:** 2026-04-15
+**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-04-15
 
 ## Quick Facts
 
@@ -63,6 +63,13 @@ interface ChatEvents {
   'chat:message': ChatMessage
 }
 
+// The join payload comes from the client (unknown): read `password` only if it is a string
+function readPassword(payload: unknown): string | undefined {
+  if (typeof payload !== 'object' || payload === null || !('password' in payload)) return undefined
+  const { password } = payload
+  return typeof password === 'string' ? password : undefined
+}
+
 export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
   // Required: unique room type name (used as prefix in compound IDs)
   static roomName = 'chat'
@@ -94,7 +101,7 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
   onJoin(ctx: RoomJoinContext) {
     // Validate password if room is protected
     if (this.meta.password) {
-      const provided = ctx.payload?.password
+      const provided = readPassword(ctx.payload)
       if (!provided || !ChatRoom.verifyPassword(provided, this.meta.password)) {
         return false // Reject join
       }
@@ -133,8 +140,8 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 abstract class LiveRoom<TState, TMeta, TEvents> {
   // === Static Fields (required in subclass) ===
   static roomName: string                      // Unique type name (e.g. 'chat')
-  static defaultState: Record<string, any>     // Initial public state
-  static defaultMeta: Record<string, any>      // Initial private metadata
+  static defaultState: object                  // Initial public state
+  static defaultMeta: object                   // Initial private metadata
   static $options?: LiveRoomOptions             // { maxMembers?, deepDiff?, deepDiffDepth? }
 
   // === Instance Properties ===
@@ -151,7 +158,7 @@ abstract class LiveRoom<TState, TMeta, TEvents> {
   // === Lifecycle Hooks (override in subclass) ===
   onJoin(ctx: RoomJoinContext): void | false | Promise<void | false>
   onLeave(ctx: RoomLeaveContext): void | Promise<void>
-  onEvent(event: string, data: any, ctx: RoomEventContext): void | Promise<void>
+  onEvent(event: string, data: unknown, ctx: RoomEventContext): void | Promise<void>
   onCreate(): void | Promise<void>              // First member joined
   onDestroy(): void | false | Promise<void | false>
 }
@@ -162,8 +169,10 @@ abstract class LiveRoom<TState, TMeta, TEvents> {
 ```typescript
 interface RoomJoinContext {
   componentId: string
-  userId?: string
-  payload?: any         // Arbitrary data passed from room.join({ ... })
+  session?: LiveAuthSession   // Auth session of the joining peer (when authenticated)
+  userId?: string             // @deprecated: use session?.id
+  payload?: unknown           // Arbitrary data passed from room.join({ ... }) (validate it!)
+  membership: TMembership     // Per-member server-only bag, handed back to onLeave
 }
 
 interface RoomLeaveContext {
@@ -267,11 +276,12 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // $room(Class, instanceId) — returns typed handle with custom methods
     const room = this.$room(ChatRoom, payload.roomId)
 
-    // Join with payload (passed to onJoin lifecycle hook)
-    const result = room.join({ password: payload.password })
+    // Join with payload (passed to onJoin lifecycle hook).
+    // join() is async: await it to know whether onJoin rejected.
+    const result = await room.join({ password: payload.password })
 
     // Check rejection
-    if ('rejected' in result && result.rejected) {
+    if (result.rejected) {
       return { success: false, error: result.reason }
     }
 
@@ -358,9 +368,9 @@ On the component side:
 
 ```typescript
 const room = this.$room(VIPRoom, 'exclusive')
-const result = room.join({ password: '1234' })
+const result = await room.join({ token: '1234' })
 
-if ('rejected' in result && result.rejected) {
+if (result.rejected) {
   return { success: false, error: result.reason }
 }
 ```
@@ -431,10 +441,13 @@ export class LiveRoomChat extends LiveComponent<...> {
 
     // All instances auto-join the directory
     const dir = this.$room(DirectoryRoom, 'main')
+    // join() is async: the room instance only exists after it resolves
     dir.join()
-
-    // Load existing rooms
-    this.setState({ customRooms: dir.state.rooms || [] })
+      .then(() => {
+        // Load existing rooms
+        this.setState({ customRooms: dir.state.rooms || [] })
+      })
+      .catch((error: unknown) => console.error('failed to join directory room:', error))
 
     // Listen for real-time updates
     dir.on('room:added', (entry) => {
@@ -444,7 +457,7 @@ export class LiveRoomChat extends LiveComponent<...> {
 
   async createRoom(payload: { roomId: string; roomName: string; password?: string }) {
     const room = this.$room(ChatRoom, payload.roomId)
-    room.join()
+    await room.join()
 
     if (payload.password) room.setPassword(payload.password)
 
@@ -514,10 +527,10 @@ class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 ```typescript
 async joinRoom(payload: { roomId: string; password?: string }) {
   const room = this.$room(ChatRoom, payload.roomId)
-  const result = room.join({ password: payload.password })
-  //                        ^^^^^^^^^ passed to onJoin ctx.payload
+  const result = await room.join({ password: payload.password })
+  //                              ^^^^^^^^^ passed to onJoin ctx.payload
 
-  if ('rejected' in result && result.rejected) {
+  if (result.rejected) {
     return { success: false, error: 'Invalid password' }
   }
   return { success: true }
@@ -525,7 +538,7 @@ async joinRoom(payload: { roomId: string; password?: string }) {
 
 async createRoom(payload: { roomId: string; roomName: string; password?: string }) {
   const room = this.$room(ChatRoom, payload.roomId)
-  room.join()  // Creator joins without password (first join, no password set yet)
+  await room.join()  // Creator joins without password (first join, no password set yet)
 
   if (payload.password) {
     room.setPassword(payload.password)  // Now set password for future joiners
@@ -657,10 +670,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   constructor(initialState: Partial<typeof LiveRoomChat.defaultState> = {}, ws: FluxStackWebSocket, options?: { room?: string; userId?: string }) {
     super(initialState, ws, options)
 
-    // Auto-join directory for room discovery
+    // Auto-join directory for room discovery (join() is async)
     const dir = this.$room(DirectoryRoom, 'main')
     dir.join()
-    this.setState({ customRooms: dir.state.rooms || [] })
+      .then(() => this.setState({ customRooms: dir.state.rooms || [] }))
+      .catch((error: unknown) => console.error('failed to join directory room:', error))
 
     const unsubAdd = dir.on('room:added', (entry: DirectoryEntry) => {
       const current = this.state.customRooms.filter(r => r.id !== entry.id)
@@ -674,8 +688,8 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
   async createRoom(payload: { roomId: string; roomName: string; password?: string }) {
     const room = this.$room(ChatRoom, payload.roomId)
-    const result = room.join()
-    if ('rejected' in result && result.rejected) return { success: false, error: result.reason }
+    const result = await room.join()
+    if (result.rejected) return { success: false, error: result.reason }
 
     if (payload.password) room.setPassword(payload.password)
     room.meta.createdBy = this.state.username || 'Anonymous'
@@ -707,8 +721,8 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     }
 
     const room = this.$room(ChatRoom, payload.roomId)
-    const result = room.join({ password: payload.password })
-    if ('rejected' in result && result.rejected) return { success: false, error: 'Invalid password' }
+    const result = await room.join({ password: payload.password })
+    if (result.rejected) return { success: false, error: 'Invalid password' }
 
     const unsub = room.on('chat:message', (msg: ChatMessage) => {
       const msgs = this.state.messages[payload.roomId] || []

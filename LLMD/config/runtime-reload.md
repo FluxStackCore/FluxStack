@@ -1,6 +1,6 @@
 # Runtime Configuration Reload
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -15,7 +15,7 @@
 ### Creating Reactive Config
 
 ```typescript
-import { defineReactiveConfig, config } from '@core/utils/config-schema'
+import { defineReactiveConfig, config } from '@core/config/define'
 
 const reactiveConfig = defineReactiveConfig({
   featureEnabled: config.boolean('FEATURE_FLAG', false),
@@ -141,12 +141,17 @@ appRuntimeConfig.reload()
 Enable maintenance without downtime:
 
 ```typescript
+import { Elysia } from 'elysia'
+import { appRuntimeConfig } from '@config/system/runtime.config'
+
 // Middleware check
-if (appRuntimeConfig.values.maintenanceMode) {
-  return new Response(appRuntimeConfig.values.maintenanceMessage, {
-    status: 503
-  })
-}
+export const maintenanceGuard = new Elysia().onRequest(() => {
+  if (appRuntimeConfig.values.maintenanceMode) {
+    return new Response(appRuntimeConfig.values.maintenanceMessage, {
+      status: 503
+    })
+  }
+})
 
 // Update .env: MAINTENANCE_MODE=true
 // Reload config
@@ -303,7 +308,7 @@ const runtimeConfig = defineReactiveConfig({
 })
 
 // Can reload
-runtimeConfig.reload() ✅
+runtimeConfig.reload() // ✅
 ```
 
 Use for:
@@ -377,21 +382,24 @@ Plugins can use reactive config:
 
 ```typescript
 // plugins/my-plugin/index.ts
+import type { Plugin } from '@core/plugins/types'
 import { appRuntimeConfig } from '@config/system/runtime.config'
 
-export default {
+const myPlugin: Plugin = {
   name: 'my-plugin',
   version: '1.0.0',
-  
-  setup: async (app, config) => {
+
+  setup: async ({ logger }) => {
     // Watch for config changes
     appRuntimeConfig.watch((runtimeConfig) => {
       if (runtimeConfig.maintenanceMode) {
-        // Disable plugin features
+        logger.info('Maintenance mode on: disabling plugin features')
       }
     })
   }
 }
+
+export default myPlugin
 ```
 
 ## Related

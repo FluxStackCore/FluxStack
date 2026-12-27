@@ -10,7 +10,7 @@ import { beforeEach, vi } from 'vitest'
  */
 export function setupFluxStackTests() {
   // Mock fetch globally
-  global.fetch = vi.fn() as unknown as typeof fetch
+  vi.stubGlobal('fetch', vi.fn())
 
   // Mock localStorage
   const localStorageMock = {

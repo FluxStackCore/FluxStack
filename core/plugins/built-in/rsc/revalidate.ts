@@ -39,10 +39,14 @@ const MAX_ATTEMPTS = 3
 
 export type Produced = { page: CachedPage; ttl: number; store: boolean } | { response: Response }
 
-interface Flight {
-  promise: Promise<CachedPage | Response>
+/** O que o render em andamento marca enquanto roda. */
+interface FlightTrack {
   tags: Set<string>
   path: boolean
+}
+
+interface Flight extends FlightTrack {
+  promise: Promise<CachedPage | Response>
 }
 
 export class PageCacheRegistry {
@@ -95,8 +99,11 @@ export class PageCacheRegistry {
       return 'response' in own ? own.response : own.page
     }
 
-    const flight: Flight = { promise: Promise.resolve() as never, tags: new Set(), path: false }
-    flight.promise = this.renderAndStore(store, key, render, flight).finally(() => this.flights.delete(key))
+    const track: FlightTrack = { tags: new Set(), path: false }
+    // O mesmo objeto vira o Flight: o render segue marcando `tags`/`path` nele.
+    const flight: Flight = Object.assign(track, {
+      promise: this.renderAndStore(store, key, render, track).finally(() => this.flights.delete(key)),
+    })
     this.flights.set(key, flight)
     return flight.promise
   }
@@ -105,7 +112,7 @@ export class PageCacheRegistry {
     store: RscCacheStore,
     key: string,
     render: () => Promise<Produced>,
-    flight: Flight,
+    flight: FlightTrack,
   ): Promise<CachedPage | Response> {
     for (let attempt = 1; ; attempt++) {
       flight.tags.clear()

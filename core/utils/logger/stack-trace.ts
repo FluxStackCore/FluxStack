@@ -26,8 +26,12 @@ export function getCallerInfo(): CallerInfo {
     const err = new Error()
     let stack: NodeJS.CallSite[] = []
 
-    Error.prepareStackTrace = (_: Error, stackTraces: NodeJS.CallSite[]) => stackTraces
-    stack = err.stack as unknown as NodeJS.CallSite[]
+    // `err.stack` é string no tipo; capturamos os CallSites pelo próprio hook (chamado ao ler `stack`).
+    Error.prepareStackTrace = (_: Error, stackTraces: NodeJS.CallSite[]) => {
+      stack = stackTraces
+      return ''
+    }
+    void err.stack
 
     // Find the first frame that is not from the logger
     for (let i = 2; i < stack.length; i++) {

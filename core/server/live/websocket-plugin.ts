@@ -4,6 +4,7 @@ import { LiveServer, RoomRegistry } from '@fluxstack/live'
 import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
 import { ElysiaTransport } from '@fluxstack/live-elysia'
 import type { Plugin, PluginContext } from '@core/plugins/types'
+import { getElysiaApp } from '@core/plugins/host-app'
 import { pluginsConfig } from '@config'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
@@ -42,10 +43,8 @@ export const liveComponentsPlugin: Plugin = {
     }
     const { liveComponentClasses } = await import('./auto-generated-components')
 
-    // dual-Elysia: FluxStack tem elysia@1.4.7, @fluxstack/live-elysia (monorepo
-    // linkado) tem elysia@1.4.28 — tipos de instâncias DIFERENTES, mesma API em
-    // runtime. `as never` neutraliza o mismatch de tipo no argumento.
-    const transport = new ElysiaTransport(context.app as never)
+    // Duas cópias físicas de elysia (FluxStack e fluxstack-live/node_modules): tipos nominalmente distintos, mesma API.
+    const transport = new ElysiaTransport(getElysiaApp(context) as never)
 
     // Rooms: em DEV, auto-descobre varrendo rooms/ (import do disco). Em PROD,
     // usa o registro ESTÁTICO (@app/server/live/rooms) — import do disco em prod

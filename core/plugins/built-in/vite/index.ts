@@ -258,7 +258,7 @@ export const vitePlugin: Plugin = {
   onBeforeRoute: async (ctx: RequestContext) => {
     if (!IS_DEV) return
 
-    const shouldSkip = ((pluginsConfig.viteExcludePaths ?? []) as string[]).some((prefix: string) =>
+    const shouldSkip = pluginsConfig.viteExcludePaths.some((prefix: string) =>
       ctx.path === prefix || ctx.path.startsWith(prefix + '/')
     )
 

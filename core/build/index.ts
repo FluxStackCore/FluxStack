@@ -547,7 +547,7 @@ MONITORING_ENABLED=true
       const plugin = this.pluginRegistry.get(pluginName)
       if (!plugin) continue
 
-      const hookFn = (plugin as unknown as Record<string, unknown>)[hookName]
+      const hookFn = plugin[hookName]
       if (typeof hookFn === 'function') {
         try {
           await hookFn(context)

@@ -6,11 +6,7 @@
 import type { CLICommand } from '../command-registry'
 import { FluxStackBuilder } from '@core/build'
 import { fluxStackConfig } from '@config'
-import {
-  PluginRegistry,
-  PluginManager,
-  type FluxStack,
-} from '@fluxstack/plugin-kit'
+import { PluginManager } from '@fluxstack/plugin-kit'
 import type { FluxStackConfig } from '@config'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 
@@ -45,14 +41,9 @@ export const buildCommand: CLICommand = {
   handler: async (args, options, context) => {
     const config = fluxStackConfig
 
-    // Load plugins for build hooks. PluginRegistry + PluginManager now
-    // come from @fluxstack/plugin-kit (the single source of truth).
-    // Both constructors expect the plugin-related config slice explicitly
-    // via `settings`, and the manager additionally requires `clientHooks`.
-    const pluginRegistry = new PluginRegistry({
-      logger: context.logger,
-      settings: config.plugins,
-    })
+    // Load plugins for build hooks. O PluginManager (de @fluxstack/plugin-kit) é dono do
+    // registry; o builder usa esse mesmo registry, sem cópia entre dois registries.
+    // `settings` leva a fatia de config de plugins; `clientHooks` é exigido pelo manager.
     const pluginManager = new PluginManager<FluxStackConfig>({
       config,
       settings: config.plugins,
@@ -65,32 +56,11 @@ export const buildCommand: CLICommand = {
 
     try {
       await pluginManager.initialize()
-      // Sync plugins to registry (same as framework does)
-      const discoveredPlugins = pluginManager.getRegistry().getAll()
-      const registryInternals = pluginRegistry as unknown as {
-        plugins: Map<string, FluxStack.Plugin>
-        dependencies: Map<string, string[]>
-        loadOrder: string[]
-        updateLoadOrder(): void
-      }
-      for (const plugin of discoveredPlugins) {
-        if (!pluginRegistry.has(plugin.name)) {
-          registryInternals.plugins.set(plugin.name, plugin)
-          if (plugin.dependencies) {
-            registryInternals.dependencies.set(plugin.name, plugin.dependencies)
-          }
-        }
-      }
-      try {
-        registryInternals.updateLoadOrder()
-      } catch {
-        registryInternals.loadOrder = Array.from(registryInternals.plugins.keys())
-      }
     } catch (error) {
       context.logger.warn('Failed to load plugins for build hooks', { error })
     }
 
-    const builder = new FluxStackBuilder(config, pluginRegistry)
+    const builder = new FluxStackBuilder(config, pluginManager.getRegistry())
 
     if (options['frontend-only']) {
       await builder.buildClient()

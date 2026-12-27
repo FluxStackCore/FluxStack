@@ -3,13 +3,13 @@
  * Utilities to simplify middleware creation for FluxStack apps using Elysia
  */
 
-import { Elysia } from 'elysia'
+import { Elysia, type Context } from 'elysia'
 import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
 
 /**
- * Options for creating middleware
+ * Options for a blocking middleware (runs in onBeforeHandle)
  */
-export interface MiddlewareOptions<TContext = unknown> {
+export interface MiddlewareOptions {
   /** Unique name for the middleware (required for Elysia) */
   name: string
 
@@ -17,13 +17,23 @@ export interface MiddlewareOptions<TContext = unknown> {
    * Handler function that runs before the route handler.
    * Return undefined to continue, or return a response to block execution.
    */
-  handler: (context: TContext) => void | Promise<void> | unknown | Promise<unknown>
+  handler: (context: Context) => unknown
 
   /**
    * If true, uses derive() instead of onBeforeHandle().
    * Use this when you want to add data to context without blocking.
    */
-  nonBlocking?: boolean
+  nonBlocking?: false
+}
+
+/**
+ * Options for a non-blocking middleware (runs in derive): the handler returns
+ * the object that is merged into the context.
+ */
+export interface DeriveMiddlewareOptions<TDerived extends Record<string, unknown>> {
+  name: string
+  handler: (context: Context) => TDerived | Promise<TDerived>
+  nonBlocking: true
 }
 
 /**
@@ -45,19 +55,25 @@ export interface MiddlewareOptions<TContext = unknown> {
  * app.use(myAuth)
  * ```
  */
-export function createMiddleware<TContext = unknown>(
-  options: MiddlewareOptions<TContext>
+export function createMiddleware<TDerived extends Record<string, unknown>>(
+  options: DeriveMiddlewareOptions<TDerived>
+): ReturnType<typeof deriveMiddleware<TDerived>>
+export function createMiddleware(options: MiddlewareOptions): ReturnType<typeof blockingMiddleware>
+export function createMiddleware<TDerived extends Record<string, unknown>>(
+  options: MiddlewareOptions | DeriveMiddlewareOptions<TDerived>
 ) {
-  const { name, handler, nonBlocking = false } = options
-
-  // Elysia's derive/onBeforeHandle have complex overloaded type signatures
-  // that cannot be satisfied by a generic TContext handler. We cast through
-  // 'never' to bridge the generic handler with Elysia's strict internal types.
-  if (nonBlocking) {
-    return new Elysia({ name }).derive(handler as never)
-  } else {
-    return new Elysia({ name }).onBeforeHandle(handler as never)
+  if (options.nonBlocking) {
+    return deriveMiddleware(options)
   }
+  return blockingMiddleware(options)
+}
+
+function deriveMiddleware<TDerived extends Record<string, unknown>>(options: DeriveMiddlewareOptions<TDerived>) {
+  return new Elysia({ name: options.name }).derive(options.handler)
+}
+
+function blockingMiddleware(options: MiddlewareOptions) {
+  return new Elysia({ name: options.name }).onBeforeHandle(options.handler)
 }
 
 /**
@@ -108,7 +124,7 @@ export function createGuard<TContext = unknown>(options: {
     .onBeforeHandle(async (ctx) => {
       const passed = await options.check(ctx as TContext)
       if (!passed) {
-        return options.onFail((ctx as unknown as TContext & { set: unknown }).set, ctx as unknown as TContext)
+        return options.onFail(ctx.set, ctx as TContext)
       }
       return undefined
     })

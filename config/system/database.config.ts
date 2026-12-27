@@ -3,7 +3,7 @@
  * Optional database settings for backward compatibility
  */
 
-import { defineConfig, config } from '@fluxstack/config'
+import { defineConfig, config } from '../../core/config/define'
 
 export const databaseConfig = defineConfig({
   url: config.string('DATABASE_URL', ''),

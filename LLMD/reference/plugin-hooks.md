@@ -1,6 +1,6 @@
 # Plugin Hooks Reference
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -69,9 +69,10 @@ onBeforeBuild → onBuild → onBuildAsset (per asset) → onBuildComplete
 interface PluginContext {
   config: FluxStackConfig
   logger: Logger
-  app: Elysia  // The Elysia app instance
+  app: unknown  // The Elysia app instance (narrow it with getElysiaApp(context))
   utils: PluginUtils
-  registry?: PluginRegistry
+  registry?: unknown
+  clientHooks: PluginClientHooksAPI  // Inject client-side JS
 }
 
 interface ConfigLoadContext {
@@ -84,15 +85,18 @@ interface ConfigLoadContext {
 ### Example: Lifecycle Hook
 
 ```typescript
+import type { FluxStack } from '@core/plugins/types'
+import { getElysiaApp } from '@core/plugins/host-app'
+
 const myPlugin: FluxStack.Plugin = {
   name: 'my-plugin',
   version: '1.0.0',
 
-  setup: async ({ app, logger }) => {
-    logger.info('Plugin initializing')
+  setup: async (context) => {
+    context.logger.info('Plugin initializing')
 
     // Register Elysia plugin
-    app.use(myElysiaPlugin())
+    getElysiaApp(context).use(myElysiaPlugin())
   },
 
   onAfterServerStart: ({ config, logger }) => {
@@ -124,8 +128,9 @@ interface RequestContext {
   headers: Record<string, string>
   query: Record<string, string>
   params: Record<string, string>
-  body?: any
-  user?: any
+  body?: unknown                       // Only filled if a plugin declares requestBody: true
+  readBody?: () => Promise<unknown>    // Reads the JSON body on demand
+  user?: unknown
   startTime: number
   handled?: boolean
   response?: Response
@@ -164,20 +169,22 @@ interface TransformContext extends ResponseContext {
 ### Example: Request Hook
 
 ```typescript
+import type { FluxStack } from '@core/plugins/types'
+
 const authPlugin: FluxStack.Plugin = {
   name: 'auth-plugin',
 
-  onRequest: async ({ request, headers }) => {
-    const token = headers['authorization']
+  // Hooks return nothing: mutate the context to pass data along
+  onRequest: async (context) => {
+    const token = context.headers['authorization']
     if (token) {
       // Validate token and attach user
-      const user = await validateToken(token)
-      return { user }  // Merged into context
+      context.user = await validateToken(token)
     }
   },
 
-  onError: ({ error, path, method, logger }) => {
-    logger.error(`${method} ${path} failed: ${error.message}`)
+  onError: ({ error, path, method }) => {
+    console.error(`${method} ${path} failed: ${error.message}`)
   }
 }
 ```
@@ -206,7 +213,7 @@ interface BuildAssetContext {
   assetPath: string
   assetType: 'js' | 'css' | 'html' | 'image' | 'font' | 'other'
   size: number
-  content?: string | Buffer
+  content?: string | Uint8Array
 }
 
 interface BuildErrorContext {
@@ -220,6 +227,8 @@ interface BuildErrorContext {
 ### Example: Build Hook
 
 ```typescript
+import type { FluxStack } from '@core/plugins/types'
+
 const optimizerPlugin: FluxStack.Plugin = {
   name: 'optimizer',
 
@@ -248,7 +257,7 @@ interface PluginEventContext {
   pluginName: string
   pluginVersion?: string
   timestamp: number
-  data?: any
+  data?: unknown
 }
 ```
 
@@ -264,25 +273,29 @@ interface PluginUtils {
   isDevelopment: () => boolean
   getEnvironment: () => string
   createHash: (data: string) => string
-  deepMerge: (target: any, source: any) => any
-  validateSchema: (data: any, schema: any) => { valid: boolean; errors: string[] }
+  deepMerge: (target: Record<string, unknown>, source: Record<string, unknown>) => Record<string, unknown>
+  validateSchema: (data: Record<string, unknown>, schema: PluginConfigSchema) => { valid: boolean; errors: string[] }
 }
 ```
 
 ### Example: Using Utilities
 
 ```typescript
+import type { FluxStack } from '@core/plugins/types'
+
+let isProduction = false
+
 const metricsPlugin: FluxStack.Plugin = {
   name: 'metrics',
 
-  onRequest: ({ utils }) => {
-    const timer = utils.createTimer('request')
-    return { timer }  // Pass to response hook
+  // `utils` only exists in lifecycle contexts (PluginContext): keep what you need
+  setup: ({ utils }) => {
+    isProduction = utils.isProduction()
   },
 
-  onResponse: ({ timer, utils }) => {
-    const duration = timer?.end()
-    if (utils.isProduction()) {
+  // ResponseContext already carries the request duration (ms)
+  onResponse: ({ duration }) => {
+    if (isProduction) {
       sendMetric('request_duration', duration)
     }
   }
@@ -296,9 +309,11 @@ Plugins execute in priority order:
 ```typescript
 type PluginPriority = 'highest' | 'high' | 'normal' | 'low' | 'lowest' | number
 
+import type { FluxStack } from '@core/plugins/types'
+
 const plugin: FluxStack.Plugin = {
   name: 'high-priority-plugin',
-  priority: 'high',  // or numeric: 100 (higher = earlier)
+  priority: 'high',  // or numeric: 750 (higher = earlier)
   // ...
 }
 ```
@@ -306,10 +321,10 @@ const plugin: FluxStack.Plugin = {
 | Priority | Numeric | Order |
 |----------|---------|-------|
 | `highest` | 1000 | First |
-| `high` | 100 | Second |
-| `normal` | 0 | Default |
-| `low` | -100 | Fourth |
-| `lowest` | -1000 | Last |
+| `high` | 750 | Second |
+| `normal` | 500 | Default |
+| `low` | 250 | Fourth |
+| `lowest` | 0 | Last |
 
 ## Hook Execution Options
 
@@ -337,12 +352,7 @@ export const analyticsPlugin: FluxStack.Plugin = {
     logger.info('Analytics plugin initialized')
   },
 
-  onRequest: ({ path, method }) => {
-    return { requestStart: Date.now() }
-  },
-
-  onResponse: ({ path, method, statusCode, requestStart }) => {
-    const duration = Date.now() - (requestStart || 0)
+  onResponse: ({ path, method, statusCode, duration }) => {
     trackRequest({ path, method, statusCode, duration })
   },
 

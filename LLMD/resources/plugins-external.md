@@ -1,6 +1,6 @@
 # External Plugins
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -127,8 +127,8 @@ setup: async (context: PluginContext) => {
   // Initialize services
   const service = new MyService(context.config)
   
-  // Store in global for access in other hooks
-  ;(global as any).myService = service
+  // Keep it in module scope for access in other hooks
+  myService = service
   
   // Register with plugin registry
   context.logger.info('Plugin initialized')
@@ -206,7 +206,7 @@ Use declarative config system:
 
 ```typescript
 // plugins/my-plugin/config/index.ts
-import { defineConfig, config } from '@core/utils/config-schema'
+import { defineConfig, config } from '@core/config/define'
 
 const myPluginConfigSchema = {
   enabled: config.boolean('MY_PLUGIN_ENABLED', true),
@@ -292,14 +292,14 @@ import type { CliCommand } from "@core/plugins/types"
 export const myCommand: CliCommand = {
   name: "my:command",
   description: "Does something useful",
-  usage: "flux my:command [options]",
+  usage: "bun run cli my:command [options]",
   examples: [
-    "flux my:command --option value"
+    "bun run cli my:command --option value"
   ],
   options: [
     {
       name: "option",
-      alias: "o",
+      short: "o",
       description: "An option",
       type: "string",
       required: false
@@ -335,7 +335,7 @@ Create reusable middleware:
 ```typescript
 // plugins/my-plugin/server/middleware.ts
 export class MyMiddleware {
-  constructor(private config: any) {}
+  constructor(private config: Record<string, unknown>) {}
 
   async handle(requestContext: RequestContext) {
     // Validate request
@@ -369,12 +369,11 @@ export const myPlugin: FluxStack.Plugin = {
   
   setup: async (context) => {
     const middleware = new MyMiddleware(myPluginConfig)
-    ;(global as any).myMiddleware = middleware
+    middlewareInstance = middleware
   },
   
   onRequest: async (requestContext) => {
-    const middleware = (global as any).myMiddleware
-    await middleware.handle(requestContext)
+    await middlewareInstance?.handle(requestContext)
   }
 }
 ```
@@ -435,7 +434,8 @@ export const myPlugin: FluxStack.Plugin = {
   setup: async (context) => {
     // Dependencies are loaded first
     // Access other plugin services
-    const authService = (global as any).cryptoAuthService
+    // Import the other plugin's exported service instead of using globals
+    const authService = getCryptoAuthService()
   }
 }
 ```
@@ -464,16 +464,11 @@ Load order:
 
 ### Plugin Whitelist
 
-Only whitelisted plugins are loaded:
+NPM plugins (scoped `@scope/...` or `fluxstack-plugin-*`) must be listed in `PLUGINS_ALLOWED`:
 
-```typescript
-// config/system/plugins.config.ts
-export const pluginsConfig = defineConfig({
-  whitelist: config.array('PLUGINS_WHITELIST', [
-    'crypto-auth',
-    'my-plugin'
-  ])
-})
+```bash
+# .env
+PLUGINS_ALLOWED=crypto-auth,my-plugin
 ```
 
 ### Validate Input
@@ -562,7 +557,7 @@ export const cryptoAuthPlugin: FluxStack.Plugin = {
       logger: context.logger
     })
     
-    ;(global as any).cryptoAuthService = authService
+    setCryptoAuthService(authService)
   },
 
   plugin: new Elysia({ prefix: "/api/auth" })

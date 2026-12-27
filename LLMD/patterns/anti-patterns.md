@@ -1,6 +1,6 @@
 # Anti-Patterns
 
-**Version:** 1.19.0 | **Updated:** 2026-04-14
+**Version:** 1.23.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -16,7 +16,7 @@
 // ❌ NEVER do this
 // Editing core/server/framework.ts
 // Editing core/plugins/manager.ts
-// Editing core/utils/config-schema.ts
+// Editing core/config/define.ts
 
 // ✅ Use extension points instead
 // Create plugins in plugins/
@@ -102,9 +102,9 @@ const port = process.env.PORT || 3000
 const debug = process.env.DEBUG === 'true'
 
 // ✅ CORRECT - Use config system
-import { appConfig } from '@config/app.config'
-const port = appConfig.port  // number, validated
-const debug = appConfig.debug  // boolean, validated
+import { serverConfig, appRuntimeConfig } from '@config'
+const port = serverConfig.server.port  // number, validated
+const debug = appRuntimeConfig.values.enableDebugMode  // boolean, validated
 ```
 
 ### Never Hardcode Configuration
@@ -122,8 +122,8 @@ const corsOrigins = serverConfig.cors.origins
 
 ```typescript
 // ❌ WRONG - Accessing system config from app code
-import { systemConfig } from '@config/system.config'
-console.log(systemConfig.framework.name)  // Framework details in app
+import { systemConfig } from '@config/system/system.config'
+console.log(systemConfig.username)  // System/OS details in app code
 
 // ✅ CORRECT - Use appropriate config layer
 import { appConfig } from '@config/app.config'
@@ -140,7 +140,7 @@ import { api } from '../../../lib/eden-api'
 import type { User } from '../../../../shared/types'
 
 // ✅ CORRECT - Use path aliases
-import { api } from '@client/lib/eden-api'
+import { api } from '@client/src/lib/eden-api'
 import type { User } from '@shared/types'
 ```
 
@@ -175,7 +175,7 @@ PLUGINS_ALLOWED=fluxstack-plugin-auth,@acme/fplugin-payments
 bun add some-random-plugin
 
 # ✅ CORRECT - Use plugin:add with audit
-bun run fluxstack plugin:add some-random-plugin
+bun run cli plugin:add some-random-plugin
 # Automatically audits before install
 ```
 
@@ -224,12 +224,13 @@ export const usersRoutes = new Elysia({ prefix: '/users' })
 })
 
 // ✅ CORRECT - Handle errors properly
-.post('/', async ({ body, error }) => {
+.post('/', async ({ body, status }) => {
   try {
     const user = await createUser(body)
     return { success: true, user }
   } catch (e) {
-    return error(400, { success: false, message: e.message })
+    const message = e instanceof Error ? e.message : String(e)
+    return status(400, { success: false, message })
   }
 })
 ```
@@ -246,7 +247,7 @@ it('should fetch users', async () => {
 })
 
 // ✅ CORRECT - Mock Eden Treaty
-vi.mock('@client/lib/eden-api', () => ({
+vi.mock('@client/src/lib/eden-api', () => ({
   api: {
     users: {
       get: vi.fn().mockResolvedValue({
@@ -353,7 +354,7 @@ export class Chat extends LiveComponent<State> {
 
   async connect(payload: { token: string }) {
     this.$private.token = payload.token  // 🔒 Never leaves the server
-    this.state.messages = await fetch(this.$private.token)
+    this.state.messages = await fetchMessages(payload.token)
   }
 }
 ```

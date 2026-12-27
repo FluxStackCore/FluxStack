@@ -1,6 +1,6 @@
 # REST API Authentication
 
-**Version:** 1.19.0 | **Updated:** 2026-02-14
+**Version:** 1.23.0 | **Updated:** 2026-02-14
 
 ## Quick Facts
 
@@ -174,7 +174,10 @@ Opções: `bcrypt` ou `argon2id`.
 Três níveis de proteção disponíveis para rotas customizadas:
 
 ```typescript
+import { Elysia } from 'elysia'
 import { auth, guest, authOptional } from '@server/auth'
+
+const app = new Elysia()
 
 // Requer autenticação (401 se não autenticado)
 app.use(auth()).get('/protected', ({ user }) => user.toJSON())
@@ -191,21 +194,23 @@ app.use(authOptional()).get('/public', ({ user }) => ({ user }))
 As rotas definem schemas para validação e Swagger:
 
 ```typescript
+import { t } from 'elysia'
+
 // Body do register
-RegisterBodySchema = t.Object({
+const RegisterBodySchema = t.Object({
   name: t.String({ minLength: 1 }),
   email: t.String({ format: 'email' }),
   password: t.String({ minLength: 6 }),
 })
 
 // Body do login
-LoginBodySchema = t.Object({
+const LoginBodySchema = t.Object({
   email: t.String({ format: 'email' }),
   password: t.String({ minLength: 1 }),
 })
 
 // Response do login (token guard)
-LoginResponseSchema = t.Object({
+const LoginResponseSchema = t.Object({
   success: t.Literal(true),
   user: t.Object({
     id: t.Union([t.String(), t.Number()]),

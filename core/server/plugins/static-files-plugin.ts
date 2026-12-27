@@ -1,5 +1,6 @@
 // FluxStack Static Files Plugin - Serve Public Files & Uploads
 
+import type { Context } from 'elysia'
 import { mkdir } from 'fs/promises'
 import { resolve, extname, basename } from 'path'
 import type { Plugin, PluginContext } from '../../plugins/types'
@@ -71,14 +72,14 @@ export const staticFilesPlugin: Plugin = {
     }
 
     const projectRoot = process.cwd()
-    const publicDir = resolve(projectRoot, pluginsConfig.staticPublicDir ?? 'public')
-    const uploadsDir = resolve(projectRoot, pluginsConfig.staticUploadsDir ?? 'uploads')
+    const publicDir = resolve(projectRoot, pluginsConfig.staticPublicDir)
+    const uploadsDir = resolve(projectRoot, pluginsConfig.staticUploadsDir)
     const cacheMaxAge = pluginsConfig.staticCacheMaxAge
     const enablePublic = pluginsConfig.staticEnablePublic
     const enableUploads = pluginsConfig.staticEnableUploads
 
     // Async handler — uses Bun.file() APIs instead of Node fs
-    const serveFile = (baseDir: string, isUpload: boolean) => async ({ params, set, request }: { params: Record<string, string>; set: { status: number; headers: Record<string, string> }; request: Request }) => {
+    const serveFile = (baseDir: string, isUpload: boolean) => async ({ params, set, request }: Context) => {
       const requestedPath: string = params['*'] || ''
 
       // Reject null bytes early — prevents filesystem confusion
@@ -160,13 +161,13 @@ export const staticFilesPlugin: Plugin = {
     const app = context.app as import('elysia').Elysia
     if (enablePublic) {
       await mkdir(publicDir, { recursive: true })
-      app.get('/api/static/*', serveFile(publicDir, false) as never)
+      app.get('/api/static/*', serveFile(publicDir, false))
       context.logger.debug('Static public files route registered: /api/static/*')
     }
 
     if (enableUploads) {
       await mkdir(uploadsDir, { recursive: true })
-      app.get('/api/uploads/*', serveFile(uploadsDir, true) as never)
+      app.get('/api/uploads/*', serveFile(uploadsDir, true))
       context.logger.debug('Static uploads route registered: /api/uploads/*')
     }
 

@@ -1,6 +1,6 @@
 # Live Upload (Chunked Upload via WebSocket)
 
-**Version:** @fluxstack/live 0.7.2 | **Updated:** 2026-04-14
+**Version:** @fluxstack/live 0.11.0 | **Updated:** 2026-04-14
 
 ## Overview
 
@@ -10,9 +10,9 @@ chunks without loading the entire file into memory.
 
 ## Security Features
 
-### Implemented in LiveUpload.ts (app example)
+### Implemented in LiveUpload.ts (example, not shipped in the app)
 
-The `LiveUpload` component in `app/server/live/LiveUpload.ts` implements these validations directly:
+The app has no `LiveUpload` component or `/upload` page; create `app/server/live/LiveUpload.ts` from the example below. It implements these validations directly:
 
 - **Filename length validation** - Must be 1-255 characters
 - **Path traversal prevention** - Blocks `..`, `/`, `\` in filenames
@@ -38,6 +38,8 @@ The `FileUploadManager` in `@fluxstack/live` core provides additional security f
 
 ```typescript
 // Configuration options available in @fluxstack/live
+import type { ActiveUpload } from '@fluxstack/live'
+
 interface FileUploadConfig {
   maxUploadSize?: number        // Default: 50MB
   chunkTimeout?: number         // Default: 30s
@@ -46,7 +48,7 @@ interface FileUploadConfig {
   allowedTypes?: string[]       // Default: images, PDF, text, JSON, archives
   blockedExtensions?: string[]  // Default: 31 dangerous extensions
   uploadsDir?: string           // Default: './uploads'
-  assembleFile?: (upload: ActiveUpload) => Promise<string>  // Custom handler
+  assembleFile?: (upload: ActiveUpload) => Promise<string>  // Custom handler (ActiveUpload is exported by @fluxstack/live)
 }
 ```
 
@@ -54,7 +56,7 @@ interface FileUploadConfig {
 
 ```typescript
 // app/server/live/LiveUpload.ts
-import { LiveComponent } from '@core/types/types'
+import { LiveComponent } from '@fluxstack/live'
 
 export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
   static componentName = 'LiveUpload'
@@ -85,7 +87,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
     }
 
     // Block Windows reserved names
-    const baseName = fileName.split('.')[0].toUpperCase()
+    const baseName = (fileName.split('.')[0] ?? '').toUpperCase()
     const reserved = ['CON', 'PRN', 'AUX', 'NUL', 'COM1', 'COM2', 'COM3', 'COM4', 'LPT1', 'LPT2', 'LPT3']
     if (reserved.includes(baseName)) {
       throw new Error('Invalid file name: reserved name')
@@ -147,18 +149,25 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
 }
 ```
 
-## Client: useLiveUpload + Widget
+## Client: useLiveChunkedUpload
 
-```typescript
+```tsx
 // app/client/src/live/UploadDemo.tsx
-import { useLiveUpload } from './useLiveUpload'
-import { LiveUploadWidget } from '../components/LiveUploadWidget'
+import { Live, useLiveChunkedUpload } from '@/core/client'
+import { LiveUpload } from '@server/live/LiveUpload'
 
 export function UploadDemo() {
-  const { live } = useLiveUpload()
+  const live = Live.use(LiveUpload)
+  const upload = useLiveChunkedUpload(live)
 
   return (
-    <LiveUploadWidget live={live} />
+    <input
+      type="file"
+      onChange={(e) => {
+        const file = e.target.files?.[0]
+        if (file) void upload.uploadFile(file)
+      }}
+    />
   )
 }
 ```
@@ -207,7 +216,7 @@ const usage = fileUploadManager.getUserUploadUsage(userId)
 
 ## Error Handling
 
-- If an action throws, the error surfaces in `live.$error` on the client.
+- If an action throws, the error surfaces in `live.$error` (text) and `live.$errorCode` (e.g. `ACTION_FAILED`, or the code of a `LiveError`) on the client.
 - The widget shows `localError || state.error || $error`.
 - Magic bytes validation failure: `"File content does not match claimed type 'image/jpeg'"`
 - Quota exceeded: `"Upload quota exceeded for user"`
@@ -218,11 +227,10 @@ const usage = fileUploadManager.getUserUploadUsage(userId)
 ## Files Involved
 
 **Server**
-- `app/server/live/LiveUpload.ts` -- Component with state tracking and filename validation
-- `core/server/live/FileUploadManager.ts` (from `@fluxstack/live`) -- chunk handling, magic bytes, quotas, extension blocking, file assembly
+- `app/server/live/LiveUpload.ts` -- the example component above (create it; not shipped)
+- `FileUploadManager` (from `@fluxstack/live`, `LiveServer.fileUploadManager`) -- chunk handling, magic bytes, quotas, extension blocking, file assembly
 - `core/server/live/websocket-plugin.ts` -- upload message routing, userId passthrough
 
 **Client**
-- `core/client/hooks/useChunkedUpload.ts` -- streaming chunks over WebSocket
-- `core/client/hooks/useLiveUpload.ts` -- Live Component wrapper hook
-- `app/client/src/components/LiveUploadWidget.tsx` -- UI widget
+- `useChunkedUpload` (from `@fluxstack/live-react`, re-exported by `@/core/client`) -- streaming chunks over WebSocket
+- `useLiveChunkedUpload` (same package) -- wrapper that drives the Live Component actions (`startUpload`, `updateProgress`, `completeUpload`, `failUpload`, `reset`)
