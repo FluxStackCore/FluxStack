@@ -13,10 +13,10 @@ import { join } from 'path'
 import type { FluxStackConfig } from '../config'
 import { pluginsConfig } from '@config'
 import { RESULT_MARK } from './prerender'
-import type { BuildResult, BuildManifest, BundleResult, OptimizationResult } from '../types/build'
+import type { BuildResult, BundleResult } from '../types/build'
 import { Bundler } from './bundler'
+import { cleanOutDir } from './clean'
 import { Optimizer } from './optimizer'
-import { FLUXSTACK_VERSION } from '../utils/version'
 import { buildLogger } from '../utils/build-logger'
 import type { PluginRegistry } from '@fluxstack/plugin-kit'
 import type { BuildContext, BuildAssetContext, BuildErrorContext } from '../plugins/types'
@@ -330,10 +330,7 @@ coverage
       // Criar um .env básico para produção
       const defaultEnv = `NODE_ENV=production
 PORT=3000
-FLUXSTACK_APP_NAME=fluxstack-app
-FLUXSTACK_APP_VERSION=${FLUXSTACK_VERSION}
 LOG_LEVEL=info
-MONITORING_ENABLED=true
 `
       writeFileSync(distEnvPath, defaultEnv)
       buildLogger.success('Default environment file created')
@@ -390,7 +387,7 @@ MONITORING_ENABLED=true
 
       // Clean output directory if requested
       if (this.config.build.clean) {
-        await this.clean()
+        this.clean()
       }
 
       // Execute onBuild hooks
@@ -443,9 +440,6 @@ MONITORING_ENABLED=true
 
       // Create Docker files
       await this.createDockerFiles()
-
-      // Generate build manifest
-      const _manifest = await this.generateManifest(clientResult, serverResult, optimizationResult)
 
       const duration = Date.now() - startTime
 
@@ -538,63 +532,10 @@ MONITORING_ENABLED=true
     }
   }
 
-  private async clean(): Promise<void> {
-    // Clean output directory - implementation would go here
+  private clean(): void {
     buildLogger.step('Cleaning output directory...')
-  }
-
-  private async generateManifest(
-    clientResult: BundleResult,
-    serverResult: BundleResult,
-    optimizationResult?: OptimizationResult,
-  ): Promise<BuildManifest> {
-    const target = (this.config.build.target ?? 'bun') as import('../types/build').BuildTarget
-    const mode = (this.config.build.mode ?? 'production') as import('../types/build').BuildMode
-
-    // Map string asset paths to AssetManifest objects
-    const clientAssets: import('../types/build').AssetManifest[] = (clientResult.assets || []).map((assetPath) => ({
-      name: assetPath.split('/').pop() || assetPath,
-      file: assetPath,
-      size: 0,
-      hash: '',
-      type: 'asset',
-    }))
-
-    return {
-      version: this.config.app.version ?? '0.0.0',
-      timestamp: new Date().toISOString(),
-      target,
-      mode,
-      client: {
-        entryPoints: [],
-        chunks: [],
-        assets: clientAssets,
-        publicPath: '/',
-      },
-      server: {
-        entryPoint: serverResult.entryPoint || '',
-        dependencies: [],
-        externals: this.config.build.external || [],
-      },
-      assets: [],
-      optimization: {
-        minified: this.config.optimization?.minify ?? false,
-        treeshaken: this.config.optimization?.treeshake ?? false,
-        compressed: this.config.optimization?.compress ?? false,
-        originalSize: optimizationResult?.originalSize || 0,
-        optimizedSize: optimizationResult?.optimizedSize || 0,
-        compressionRatio: optimizationResult?.compressionRatio || 0,
-      },
-      metrics: {
-        buildTime: clientResult.duration + serverResult.duration,
-        bundleTime: 0,
-        optimizationTime: optimizationResult?.duration || 0,
-        totalSize: optimizationResult?.optimizedSize || 0,
-        gzippedSize: 0,
-        chunkCount: 0,
-        assetCount: clientResult.assets?.length || 0,
-      },
-    }
+    const refused = cleanOutDir(this.config.build.outDir)
+    if (refused) buildLogger.warn(`Output directory not cleaned: ${refused}`)
   }
 
   /**

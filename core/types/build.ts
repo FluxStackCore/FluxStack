@@ -140,67 +140,6 @@ export interface OptimizationConfig {
   bundleAnalysis: boolean
 }
 
-export interface BuildManifest {
-  version: string
-  timestamp: string
-  target: BuildTarget
-  mode: BuildMode
-  client: ClientBuildManifest
-  server: ServerBuildManifest
-  assets: AssetManifest[]
-  optimization: OptimizationManifest
-  metrics: BuildMetrics
-}
-
-export interface ClientBuildManifest {
-  entryPoints: string[]
-  chunks: ChunkManifest[]
-  assets: AssetManifest[]
-  publicPath: string
-}
-
-export interface ServerBuildManifest {
-  entryPoint: string
-  dependencies: string[]
-  externals: string[]
-}
-
-export interface ChunkManifest {
-  name: string
-  file: string
-  size: number
-  hash: string
-  imports: string[]
-  dynamicImports: string[]
-}
-
-export interface AssetManifest {
-  name: string
-  file: string
-  size: number
-  hash: string
-  type: string
-}
-
-export interface OptimizationManifest {
-  minified: boolean
-  treeshaken: boolean
-  compressed: boolean
-  originalSize: number
-  optimizedSize: number
-  compressionRatio: number
-}
-
-export interface BuildMetrics {
-  buildTime: number
-  bundleTime: number
-  optimizationTime: number
-  totalSize: number
-  gzippedSize: number
-  chunkCount: number
-  assetCount: number
-}
-
 export interface BuildCache {
   enabled: boolean
   directory: string

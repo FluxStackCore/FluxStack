@@ -81,8 +81,7 @@ export class Bundler {
     const startTime = Date.now()
 
     try {
-      // Run pre-build steps (component discovery + plugins generation)
-      await this.runPreBuildSteps()
+      this.discoverLiveComponents()
 
       // Ensure output directory exists
       this.ensureOutputDirectory()
@@ -124,9 +123,6 @@ export class Bundler {
       if (exitCode === 0) {
         buildLogger.success(`Server bundle completed in ${buildLogger.formatDuration(duration)}`)
 
-        // Run post-build cleanup
-        await this.runPostBuildCleanup()
-
         return {
           success: true,
           duration,
@@ -141,9 +137,6 @@ export class Bundler {
         if (stdout.trim()) buildLogger.error(`stdout:\n${stdout.trim()}`)
         if (stderr.trim()) buildLogger.error(`stderr:\n${stderr.trim()}`)
 
-        // Run post-build cleanup
-        await this.runPostBuildCleanup()
-
         return {
           success: false,
           duration,
@@ -152,13 +145,6 @@ export class Bundler {
       }
     } catch (error) {
       const duration = Date.now() - startTime
-
-      // 🧹 CLEANUP: Restore original files on error
-      try {
-        await this.runPostBuildCleanup()
-      } catch (cleanupError) {
-        buildLogger.warn(`Failed to cleanup generated files: ${cleanupError}`)
-      }
 
       return {
         success: false,
@@ -178,8 +164,7 @@ export class Bundler {
     const startTime = Date.now()
 
     try {
-      // Run pre-build steps (component discovery + plugins generation)
-      await this.runPreBuildSteps()
+      this.discoverLiveComponents()
 
       // Ensure output directory exists
       this.ensureOutputDirectory()
@@ -262,9 +247,6 @@ export class Bundler {
       if (exitCode === 0) {
         buildLogger.success(`Executable compiled in ${buildLogger.formatDuration(duration)}`)
 
-        // Run post-build cleanup
-        await this.runPostBuildCleanup()
-
         return {
           success: true,
           duration,
@@ -273,9 +255,6 @@ export class Bundler {
         }
       } else {
         buildLogger.error('Executable compilation failed')
-
-        // Run post-build cleanup
-        await this.runPostBuildCleanup()
 
         const stderr = await new Response(buildProcess.stderr).text()
         return {
@@ -286,13 +265,6 @@ export class Bundler {
       }
     } catch (error) {
       const duration = Date.now() - startTime
-
-      // 🧹 CLEANUP: Restore original files on error
-      try {
-        await this.runPostBuildCleanup()
-      } catch (cleanupError) {
-        buildLogger.warn(`Failed to cleanup generated files: ${cleanupError}`)
-      }
 
       return {
         success: false,
@@ -329,19 +301,6 @@ export class Bundler {
   }
 
   /**
-   * Run pre-build steps (component discovery + plugins generation)
-   */
-  private async runPreBuildSteps(): Promise<void> {
-    // 🚀 PRE-BUILD: Auto-generate Live Components registration
-    this.discoverLiveComponents()
-
-    // 🔌 PRE-BUILD: Auto-generate FluxStack Plugins registration
-    const pluginsGeneratorModule = await import('./flux-plugins-generator')
-    const fluxPluginsGenerator = pluginsGeneratorModule.fluxPluginsGenerator
-    await fluxPluginsGenerator.preBuild()
-  }
-
-  /**
    * Scan and generate the Live Components registration file.
    */
   private discoverLiveComponents(): void {
@@ -355,15 +314,6 @@ export class Bundler {
     } else {
       buildLogger.warn('No app/server/live/ directory found, skipping component discovery')
     }
-  }
-
-  /**
-   * Run post-build cleanup
-   */
-  private async runPostBuildCleanup(): Promise<void> {
-    const pluginsGeneratorModule = await import('./flux-plugins-generator')
-    const fluxPluginsGenerator = pluginsGeneratorModule.fluxPluginsGenerator
-    await fluxPluginsGenerator.postBuild(false)
   }
 
   private async getClientAssets(): Promise<string[]> {

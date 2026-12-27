@@ -1,31 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { FluxPluginsGenerator } from '@core/build/flux-plugins-generator'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import { TemplateEngine } from '@core/cli/generators/template-engine'
 import { join } from 'path'
 import { existsSync, readFileSync } from 'fs'
 
 describe('Build System - Integration', () => {
-  it('flux-plugins-generator produces valid TypeScript', () => {
-    const generator = new FluxPluginsGenerator()
-
-    // discoverPlugins scans the plugins/ directory
-    const plugins = generator.discoverPlugins()
-
-    // The generator should return an array (possibly empty if no plugins exist)
-    expect(Array.isArray(plugins)).toBe(true)
-
-    // Each plugin entry should have the correct shape
-    for (const plugin of plugins) {
-      expect(plugin.pluginName).toBeDefined()
-      expect(typeof plugin.pluginName).toBe('string')
-      expect(plugin.entryFile).toBeDefined()
-      expect(typeof plugin.entryFile).toBe('string')
-      expect(plugin.relativePath).toBeDefined()
-      expect(['external', 'built-in']).toContain(plugin.type)
-    }
-  })
-
   it('generateLiveComponentsFile discovers components', () => {
     const componentsDir = join(process.cwd(), 'app', 'server', 'live')
     const outFile = join(process.cwd(), 'core', 'server', 'live', 'auto-generated-components.ts')
