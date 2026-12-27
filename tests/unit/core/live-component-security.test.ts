@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 
 /**
  * 🔒 Security Attack Tests for Live Components
@@ -615,6 +615,9 @@ describe('🔒 Security: WebSocket Rate Limiting (CWE-770)', () => {
   })
 
   it('ATTACK: should block message flood (100+ rapid messages)', () => {
+    // Relógio parado: numa máquina ocupada, os ms do laço já devolvem alguns tokens.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    onTestFinished(() => void vi.useRealTimers())
     const limiter = new TestRateLimiter(100, 50)
 
     // Rapidly send 150 messages
