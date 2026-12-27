@@ -1,9 +1,11 @@
 // Rota DINÂMICA /blog/:slug (file-based: pages/blog/[slug].tsx).
-// Server component (0 JS) — recebe os params como PROP. Funciona no server.
+// Server component — recebe os params como PROP; só o formulário de comentário tem JS.
 // Os posts conhecidos saem prontos do build; notFound() responde 404 com a tela de ./_not-found.tsx.
 import { notFound } from '../../framework/control-flow'
 import type { PageProps, RouteParams } from '../../framework/routes'
 import { RscLink } from '../../framework/RscLink'
+import { CommentForm } from './CommentForm'
+import { getComments } from './comments'
 import { getPosts } from './posts'
 
 const findPost = async ({ slug }: RouteParams) => (await getPosts()).find((post) => post.slug === slug)
@@ -14,6 +16,7 @@ export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ 
 export default async function BlogPost({ params }: PageProps) {
   const post = await findPost(params)
   if (!post) notFound()
+  const comments = await getComments(post.slug)
   return (
     <div className="relative min-h-[calc(100vh-57px)] px-4 py-10">
       <div className="absolute inset-0 app-grid-bg opacity-70" />
@@ -21,10 +24,20 @@ export default async function BlogPost({ params }: PageProps) {
         <RscLink href="/blog" className="text-sm text-gray-400 hover:text-white">← Blog</RscLink>
         <h1 className="mt-4 text-4xl font-semibold text-white">{post.title}</h1>
         <p className="mt-4 text-gray-400">
-          Rota dinâmica renderizada no <strong>server</strong> (0 JS). O slug
+          Rota dinâmica renderizada no <strong>server</strong>. O slug
           <code className="text-theme"> {post.slug} </code> veio de <code className="text-theme">params</code>,
           extraído da URL pelo roteador file-based — arquivo <code className="text-theme">pages/blog/[slug].tsx</code>.
         </p>
+
+        <section className="mt-10 border-t border-white/10 pt-6" aria-label="Comentários">
+          <h2 className="text-xl font-semibold text-white">Comentários</h2>
+          <ul className="mt-4 space-y-3">
+            {comments.map(({ id, author, text }) => (
+              <li key={id} className="text-gray-300"><strong className="text-white">{author}</strong>: {text}</li>
+            ))}
+          </ul>
+          <CommentForm slug={post.slug} />
+        </section>
       </div>
     </div>
   )
