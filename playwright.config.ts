@@ -46,6 +46,7 @@ function webServer(name: ServerName) {
       RSC_ENABLED: process.env.RSC_ENABLED ?? 'true',
       PORT: String(s.port),
       VITE_PORT: String(s.vitePort),
+      VITE_CACHE_DIR: `node_modules/.vite-e2e/${name}`,
       FRONTEND_PORT: String(s.vitePort),
       VITE_LIVE_TRANSPORT: 'sse',
       LIVE_SSE_ENABLED: 'true',

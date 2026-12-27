@@ -57,6 +57,10 @@ export default defineConfig({
 
   root: resolve(rootDir, 'app/client'),
 
+  // Servidores ao mesmo tempo na mesma pasta (e2e) precisam de caches separados:
+  // um regrava as dependências do outro e o navegador recebe 504.
+  ...(process.env.VITE_CACHE_DIR ? { cacheDir: resolve(rootDir, process.env.VITE_CACHE_DIR) } : {}),
+
   // Aliases são lidos do tsconfig.json pelo plugin vite-tsconfig-paths
 
   resolve: {
