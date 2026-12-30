@@ -23,6 +23,7 @@ export function RscNav({ active }: { active: string }) {
               <RscLink
                 key={item.path}
                 href={item.path}
+                aria-current={isActive ? 'page' : undefined}
                 className={`rounded-lg px-3 py-1.5 text-sm transition ${
                   isActive ? 'bg-white/10 text-white' : 'text-gray-400 hover:bg-white/[0.05] hover:text-white'
                 }`}

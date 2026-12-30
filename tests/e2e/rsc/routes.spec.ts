@@ -83,6 +83,14 @@ test('acento no endereço, e nome com cara de arquivo', async ({ page, request }
   expect([disguised.status(), disguised.headers().location]).toEqual([308, '/artigos/a'])
 })
 
+test('leitor de tela: a página nova é anunciada e o menu diz qual é a atual', async ({ page }) => {
+  await open(page)
+  await page.getByRole('navigation').getByRole('link', { name: 'longa' }).click()
+  await expect(page).toHaveURL('/longa')
+  await expect(page.locator('.sr-only[aria-live=polite]')).toHaveText(await page.title())
+  await expect(page.getByRole('navigation').locator('[aria-current=page]')).toHaveAttribute('href', '/longa')
+})
+
 test('404, erro e redirect na navegação, sem recarregar', async ({ page }) => {
   await open(page)
   await go(page, '/artigos/sumiu')

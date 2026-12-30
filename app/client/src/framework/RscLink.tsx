@@ -2,7 +2,7 @@
 // Link client-side para navegação RSC sem reload. Intercepta o clique e usa o
 // roteador. Cai pra <a> normal em ctrl/cmd-click, `external`, outros sites e
 // endereços que não são páginas (/api, /swagger, arquivos).
-import { useEffect, useRef, type ReactNode, type MouseEvent } from 'react'
+import { useEffect, useRef, type AriaAttributes, type ReactNode, type MouseEvent } from 'react'
 import { navigate, pageUrl, prefetch as fetchAhead } from './navigation'
 
 /** Tempo do mouse parado no link antes de buscar: só passar por cima não conta. */
@@ -20,7 +20,8 @@ export function RscLink({
   children,
   external,
   prefetch = true,
-}: {
+  ...aria
+}: AriaAttributes & {
   href: string
   className?: string
   children: ReactNode
@@ -46,6 +47,7 @@ export function RscLink({
 
   return (
     <a
+      {...aria}
       href={href}
       className={className}
       onClick={onClick}

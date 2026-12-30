@@ -25,6 +25,18 @@ let setView: ((view: View) => void) | undefined
 let waiting: View | undefined
 let navigated = false
 
+/** Leitor de tela: diz o título da página nova, como faria num carregamento comum. */
+const announcer = document.createElement('div')
+announcer.setAttribute('aria-live', 'polite')
+announcer.className = 'sr-only'
+let announced = window.location.pathname
+
+function announcePage(): void {
+  if (window.location.pathname === announced) return
+  announced = window.location.pathname
+  announcer.textContent = document.title
+}
+
 function showView(view: View, now = false): void {
   navigated = true
   if (!setView) waiting = view
@@ -39,7 +51,10 @@ function Screen({ initial }: { initial: RscPayload }) {
     setView = set
     if (waiting) showView(waiting)
   }, [])
-  useLayoutEffect(() => view.onCommit?.(), [view])
+  useLayoutEffect(() => {
+    view.onCommit?.()
+    announcePage()
+  }, [view])
   return view.payload.root
 }
 
@@ -91,7 +106,7 @@ async function main() {
   const keepAliveEl = document.createElement('div')
   keepAliveEl.style.display = 'none'
   keepAliveEl.setAttribute('data-ws-keepalive', '')
-  document.body.appendChild(keepAliveEl)
+  document.body.append(keepAliveEl, announcer)
   createRoot(keepAliveEl).render(
     <StrictMode>
       <LiveComponentsProvider transport={LIVE_TRANSPORT} autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
