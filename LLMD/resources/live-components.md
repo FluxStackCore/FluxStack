@@ -904,9 +904,19 @@ const form = Live.use(LiveForm)
 // Sync on change with debounce
 <input {...form.$field('email', { syncOn: 'change', debounce: 500 })} />
 
-// Manual sync
-await form.$sync()
+// Manual sync: also sends `syncOn: 'manual'` fields
+try {
+  await form.$sync()
+  await form.submit()
+} catch (error) {
+  // refused field, refused action or component not mounted
+}
 ```
+
+- Pending fields (debounced or already blurred) are sent before any action, and when the component unmounts or its `room` changes. No `$sync()` needed for those.
+- `$sync()` rejects with a `LiveError` if the server refuses a value or nothing is mounted. Always handle it.
+- A value in flight when the connection drops stays on screen and is resent after reconnecting. Last write wins, even over someone else's newer value.
+- The server may correct the value (trim, mask): the input shows the corrected one.
 
 ### Client API
 

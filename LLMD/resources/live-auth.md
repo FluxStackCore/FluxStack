@@ -43,6 +43,12 @@ registerAuthProvider(new JWTProvider())
 // Client: login
 const { authenticate } = useLiveComponents()
 await authenticate({ token: jwtToken })
+
+// Client: logout. `reconnect()` does not log out: the last accepted credentials are sent again.
+await authenticate({})
+
+// Single-use or expiring credentials: a function, called on every connection
+await authenticate(async () => ({ token: await getFreshToken() }))
 ```
 
 ### 2. Action + `$private` (component-managed)

@@ -20,6 +20,14 @@ const newChat = (state: Partial<typeof LiveRoomChat.defaultState> = {}) =>
   new LiveRoomChat({ username: 'ana', ...state }, createMockLiveWs())
 const texts = (chat: LiveRoomChat, room: string) => chat.state.messages[room]?.map((m) => m.text)
 
+it('switchRoom vazio volta para a lista de salas', async () => {
+  const chat = newChat()
+  await chat.joinRoom({ roomId: 'time' })
+  await chat.switchRoom({ roomId: '' })
+  expect(chat.state.activeRoom).toBeNull()
+  await expect(chat.switchRoom({ roomId: 'outra' })).rejects.toThrow('Not in this room')
+})
+
 describe('LiveRoomChat — criar sala', () => {
   it('recusa o nome de uma sala em que já estou, sem perder histórico nem duplicar mensagem', async () => {
     const chat = newChat()

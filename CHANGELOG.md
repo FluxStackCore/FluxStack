@@ -20,6 +20,16 @@ All notable changes to FluxStack will be documented in this file.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
+- Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
+
+### Formulários e demos
+
+- O texto digitado chega ao servidor antes da action chamada em seguida, ao sair da página e depois de uma queda. Antes sumia, ou ia para a sala aberta depois.
+- Demo de login: o botão Logout desloga. Ele só reconectava, e a conexão entrava de novo com o mesmo token.
+- Demo de chat: o que se digita enquanto a mensagem anterior é enviada não some mais, a mensagem que falhou volta ao campo e os erros do servidor aparecem na tela.
+- `make:live`: os modelos `form` e `chat` aceitam o que se digita (o servidor recusava os campos), e as telas geradas vêm com `'use client'`.
+- Demo de chat: "voltar" no celular volta para a lista de salas.
+- Demo de formulário: "Clear" esvazia também o campo que acabou de ser editado.
 
 ### Segurança e estabilidade
 
