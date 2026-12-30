@@ -520,6 +520,7 @@ Besides calling actions, a client can write state fields directly with a `PROPER
 ```typescript
 static updatableFields = ['draft'] as const // only `draft`
 static updatableFields = []                 // nothing: state changes only through actions
+static mountFields = ['username']           // only in `initialState`, when the component mounts
 ```
 
 Fields starting with `$` are always refused.

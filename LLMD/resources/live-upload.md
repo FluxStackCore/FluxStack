@@ -1,12 +1,22 @@
 # Live Upload (Chunked Upload)
 
-**Version:** @fluxstack/live 0.11.1 | **Updated:** 2026-12-27
+**Version:** @fluxstack/live 0.11.2 | **Updated:** 2026-12-30
 
 ## Overview
 
 FluxStack supports chunked file upload over the Live Components connection. The
 client reads and sends one chunk at a time. The server keeps the chunks in memory
 until the upload completes, then writes the file to `uploads/`.
+
+Uploads are refused by default. Only a component mounted by the sender, whose class declares `static upload`, receives
+files, so `static auth` decides who can send them:
+
+```typescript
+static auth = { required: true }
+static upload = { maxSize: 5 * 1024 * 1024, types: ['image/*'] } // or `true`: only the server limits
+```
+
+Without `static auth`, anyone who opens the page can send files, and each file is public at `/api/uploads/<uuid>`.
 
 ## Security Features
 
@@ -28,7 +38,7 @@ The `FileUploadManager` in `@fluxstack/live` core provides additional security f
 - **Extension blocklist** - 25 dangerous extensions blocked (.exe, .bat, .sh, .js, .dll, .ps1, .vbs, etc.)
 - **Double extension prevention** - Detects `malware.exe.jpg` style attacks
 - **Magic bytes validation** - Verifies actual file content matches claimed MIME type on completion
-- **Upload quota** - Configurable daily limit per user, or per connection when anonymous (default: 500MB/day)
+- **Upload quota** - Configurable daily limit per user, or per IP when anonymous (default: 500MB/day)
 - **File size limit** - Configurable max per file (default: 50MB)
 - **Filename sanitization** - The file is saved under a random UUID; only the extension comes from the original name
 - **Stale upload cleanup** - Abandoned uploads removed automatically (chunk timeout x2)
@@ -44,7 +54,12 @@ interface FileUploadConfig {
   maxUploadSize?: number // Default: 50MB
   chunkTimeout?: number // Default: 30s
   maxBytesPerUser?: number // Default: 500MB/day
+  maxBytesPerIp?: number // Default: 500MB/day, anonymous only
   quotaResetInterval?: number // Default: 24h
+  maxActiveUploads?: number // Default: 1000 on the whole server
+  maxActiveUploadsPerClient?: number // Default: 100
+  maxActiveBytes?: number // Default: 1GB in memory
+  publicPath?: string // Default: '/uploads'; the app sets '/api/uploads'
   allowedTypes?: string[] // Default: images, PDF, text, JSON, archives
   blockedExtensions?: string[] // Default: 25 dangerous extensions
   uploadsDir?: string // Default: './uploads'
@@ -52,7 +67,7 @@ interface FileUploadConfig {
 }
 ```
 
-It is the `fileUpload` option of `LiveServer`. The FluxStack app does not set it (`core/server/live/websocket-plugin.ts`), so the defaults above apply.
+It is the `fileUpload` option of `LiveServer`. The FluxStack app sets only `publicPath` (`core/server/live/websocket-plugin.ts`); the other defaults apply.
 
 ## Server: LiveUpload Component
 
@@ -64,6 +79,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
   static componentName = 'LiveUpload'
   static publicActions = ['startUpload', 'updateProgress', 'completeUpload', 'failUpload', 'reset'] as const
   static updatableFields = [] // state changes only through the actions
+  static upload = true
   static defaultState = {
     status: 'idle' as 'idle' | 'uploading' | 'complete' | 'error',
     progress: 0,
@@ -161,10 +177,7 @@ import { LiveUpload } from '@server/live/LiveUpload'
 
 export function UploadDemo() {
   const live = Live.use(LiveUpload)
-  const upload = useLiveChunkedUpload(live, {
-    // The server returns /uploads/...; the app serves that folder at /api/uploads/...
-    fileUrlResolver: (fileUrl) => `/api${fileUrl}`,
-  })
+  const upload = useLiveChunkedUpload(live)
 
   return (
     <input
@@ -184,8 +197,7 @@ export function UploadDemo() {
 2. Client opens the upload and streams the chunks with `useChunkedUpload`. `FileUploadManager` checks size, type, extension and quota before accepting it.
 3. Server (`FileUploadManager`) receives chunks and validates size/count.
 4. On completion, `FileUploadManager` validates **magic bytes** against claimed MIME type.
-5. Server assembles file in `uploads/` with UUID filename and returns `/uploads/...`.
-6. Client maps to `/api/uploads/...` for access (`fileUrlResolver`).
+5. Server assembles file in `uploads/` with UUID filename and returns `/api/uploads/...`.
 
 ## Magic Bytes Validation (framework level)
 
@@ -210,7 +222,7 @@ Each authenticated user has a daily upload quota (default: 500MB/day), managed b
 - Quota is checked before upload starts
 - Quota is reserved when upload begins (even if upload doesn't complete)
 - Quotas reset daily (configurable interval)
-- Anonymous uploads are counted per connection
+- Anonymous uploads are counted per IP (behind a proxy, set `TRUST_PROXY`)
 
 ```typescript
 // Check user's remaining quota (framework API)

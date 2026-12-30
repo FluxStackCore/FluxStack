@@ -14,6 +14,8 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
   static publicActions = ['increment', 'decrement', 'reset'] as const
   // O cliente só muda o estado pelas actions.
   static updatableFields = []
+  // O nome é escolhido na página, ao montar
+  static mountFields = ['username']
   static defaultState = {
     username: '',
     count: 0,

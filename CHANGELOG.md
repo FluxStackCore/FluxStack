@@ -11,8 +11,13 @@ All notable changes to FluxStack will be documented in this file.
 - Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
 - O 422 traz `error`, `property`, `summary` e `errors`, em JSON também quando o schema tem mensagem própria. Em produção ele devolvia o corpo enviado, com a senha, e não dizia o campo.
 
+- Live Components (`@fluxstack/live` 0.11.2): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
+- Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
+
 ### Segurança e estabilidade
 
+- Sair ou trocar de usuário vale na hora para os Live Components já abertos: quem não passa mais em `static auth` é desmontado.
+- O endereço do arquivo enviado já vem como `/api/uploads/...`, sem `fileUrlResolver`.
 - Uma promessa rejeitada sem `catch` não derruba mais o servidor: vai para o log com a pilha. Uma exceção solta desliga em ordem e sai com código 1.
 - No SIGTERM, os pedidos em andamento terminam antes de o processo sair (até `SHUTDOWN_TIMEOUT_MS`, 8 s), e as conexões do Live são encerradas. Antes, cada deploy cortava tudo no meio.
 - `bun dist/index.js` roda sempre em produção. Sem `NODE_ENV`, ligava os tokens de demonstração.

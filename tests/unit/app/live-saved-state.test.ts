@@ -12,6 +12,7 @@ class Item extends LiveComponent<{ id: number; note: string }> {
   static defaultState = { id: 0, note: '' }
   static publicActions = [] as const
   static updatableFields = [] as const
+  static mountFields = ['id'] as const
   protected onMount() {
     this.state.note = `nota do ${this.state.id}`
   }

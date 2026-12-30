@@ -15,6 +15,8 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
   static publicActions = ['ping'] as const
   // O cliente só muda o estado pelas actions.
   static updatableFields = []
+  // O nome é escolhido na página, ao montar
+  static mountFields = ['username']
   static defaultState = {
     username: '',
     onlineCount: 0,

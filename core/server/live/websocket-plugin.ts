@@ -7,6 +7,7 @@ import type { Plugin, PluginContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { canUseLiveApi } from './http-access'
 import { pluginsConfig } from '@config'
+import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
 import { readdirSync, existsSync } from 'fs'
@@ -18,6 +19,10 @@ export let liveServer: LiveServer | null = null
 export const pendingAuthProviders: LiveAuthProvider[] = []
 // Queue for room classes registered before LiveServer is created
 export const pendingRoomClasses: LiveRoomClass[] = []
+
+/** O limite de upload de quem não entrou é por IP: atrás de proxy, o do visitante. */
+const getRemoteAddress = (request: Request, socketAddress: string) =>
+  resolveClientIP(request, { trustProxy: trustedProxyHops(), socketAddress })
 
 export const liveComponentsPlugin: Plugin = {
   name: 'live-components',
@@ -68,9 +73,11 @@ export const liveComponentsPlugin: Plugin = {
       httpPrefix: '/api/live',
       authorizeHttp: ({ headers }) => canUseLiveApi(headers.authorization),
       // Transporte SSE (fallback para redes que bloqueiam WebSocket).
-      sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse' } : false,
+      sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse', getRemoteAddress } : false,
       // Transporte HTTP puro (long-polling): passa em qualquer rede.
-      http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http' } : false,
+      http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http', getRemoteAddress } : false,
+      // Onde o staticFilesPlugin serve os arquivos recebidos
+      fileUpload: { publicPath: '/api/uploads' },
       rooms: [...discoveredRooms, ...pendingRoomClasses],
       components: liveComponentClasses,
     })

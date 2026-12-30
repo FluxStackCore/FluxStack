@@ -15,6 +15,8 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   static publicActions = ['createRoom', 'joinRoom', 'leaveRoom', 'switchRoom', 'sendMessage', 'setUsername'] as const
   // O cliente só muda o estado pelas actions: activeRoom e username não são graváveis direto.
   static updatableFields = []
+  // O nome é escolhido na página, ao montar
+  static mountFields = ['username']
   static defaultState = {
     username: '',
     activeRoom: null as string | null,
