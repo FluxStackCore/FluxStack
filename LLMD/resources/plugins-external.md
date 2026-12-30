@@ -505,7 +505,7 @@ Never expose sensitive config in responses:
 
 ```typescript
 // plugins/my-plugin/__tests__/plugin.test.ts
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, mock } from 'bun:test'
 import type { PluginContext } from '@core/plugins/types'
 import { myPlugin } from '../index'
 
@@ -518,7 +518,7 @@ describe('MyPlugin', () => {
   it('should initialize correctly', async () => {
     const mockContext = {
       config: {},
-      logger: { info: vi.fn() },
+      logger: { info: mock() },
       app: {},
       utils: {},
     }

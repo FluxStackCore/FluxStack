@@ -106,7 +106,6 @@ describe('createProject', () => {
       'CLAUDE.md',
       'README.md',
       'plugins/README.md',
-      'vitest.config.ts',
       'tests/api.test.ts',
     ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
@@ -136,6 +135,14 @@ describe('createProject', () => {
       }
       expect(script, name).not.toContain('playwright')
     }
+
+    // Os testes do projeto rodam no Bun: com o Vitest, `bun:sqlite` não abre
+    expect(pkg.scripts.test).toBe('bun test')
+    expect(Object.keys(pkg.devDependencies).filter((name) => /vitest|jsdom|playwright/.test(name))).toEqual([])
+    const imports = readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(dir, file), 'utf-8').includes("from 'vitest"))
+    expect(imports).toEqual([])
 
     expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
 

@@ -293,9 +293,10 @@ bun run build:backend    # Backend build only
 bun run start            # NODE_ENV=production bun dist/index.js
 
 # Testing
-bun run test             # vitest (watch mode)
-bun run test:ui          # vitest with browser UI (--ui)
-bun run test:coverage    # vitest run with coverage report
+bun test                 # tests/, on Bun (`--watch`, `--coverage`)
+
+# Only in the FluxStack repository
+bunx vitest run          # Unit and integration tests
 bun run test:e2e         # Playwright end-to-end tests
 bun run test:e2e:ui      # Playwright with interactive UI
 bun run test:e2e:headed  # Playwright in headed browser mode

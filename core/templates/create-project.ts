@@ -19,7 +19,7 @@
  */
 
 import { basename, join, resolve } from 'path'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { FLUXSTACK_VERSION } from '../utils/version'
 
@@ -98,7 +98,10 @@ export const FILES_TO_COPY = [
 const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
 
 /** Scripts do package.json do repo que dependem de arquivos não copiados. */
-const SCRIPTS_TO_DROP = /^(typecheck:api|test:e2e|check:)/
+const SCRIPTS_TO_DROP = /^(typecheck:api|test:|check:)/
+
+/** Os testes do repo rodam no Vitest; os do projeto, no `bun test`, que abre `bun:sqlite`. */
+const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.+|@playwright\/test)$/
 
 export function isRenderMode(value: unknown): value is RenderMode {
   return value === 'spa' || value === 'ssr'
@@ -236,6 +239,8 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
         filter: (src) => !COPY_EXCLUDES.has(basename(src)),
       })
     }
+    // Usa o Vitest, que o projeto não tem.
+    rmSync(join(projectPath, 'core', 'testing'), { recursive: true, force: true })
 
     const pluginsDir = join(projectPath, 'plugins')
     mkdirSync(pluginsDir, { recursive: true })
@@ -243,7 +248,6 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     writeFileSync(join(projectPath, '.gitignore'), GITIGNORE)
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
-    writeFileSync(join(projectPath, 'vitest.config.ts'), VITEST_CONFIG)
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName)
@@ -325,6 +329,12 @@ function customizePackageJson(path: string, packageName: string): void {
   if (isJsonObject(pkg.scripts)) {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
+    }
+    pkg.scripts.test = 'bun test'
+  }
+  if (isJsonObject(pkg.devDependencies)) {
+    for (const name of Object.keys(pkg.devDependencies)) {
+      if (DEV_DEPENDENCIES_TO_DROP.test(name)) delete pkg.devDependencies[name]
     }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
@@ -443,7 +453,7 @@ bun run dev:backend    # só backend
 bun run dev:frontend   # só frontend (Vite)
 bun run build          # build de produção (dist/)
 bun run start          # roda o build (NODE_ENV=production)
-bunx vitest run        # testes
+bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
 bunx tsc --noEmit      # type check
 bun run make:component # scaffold de Live Component
 \`\`\`
@@ -688,32 +698,7 @@ export default myPlugin
 ${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
 }
 
-// Sem ele, o Vitest usa o vite.config.ts, cuja raiz é app/client, e não acha os testes.
-const VITEST_CONFIG = `import { resolve } from 'path'
-import { defineConfig } from 'vitest/config'
-import tsconfigPaths from 'vite-tsconfig-paths'
-
-const folder = (path: string) => resolve(import.meta.dirname, path) + '/'
-
-export default defineConfig({
-  plugins: [tsconfigPaths()],
-  // Os testes ficam fora do tsconfig.json: os atalhos precisam ser repetidos para eles.
-  resolve: {
-    alias: {
-      '@server/': folder('app/server'),
-      '@client/': folder('app/client'),
-      '@shared/': folder('app/shared'),
-      '@config/': folder('config'),
-      '@core/': folder('core'),
-      '@app/': folder('app'),
-      '@/': folder('.'),
-    },
-  },
-  test: { include: ['tests/**/*.test.{ts,tsx}'] },
-})
-`
-
-const EXAMPLE_TEST = `import { expect, it } from 'vitest'
+const EXAMPLE_TEST = `import { expect, it } from 'bun:test'
 import { appInstance } from '@server/app'
 
 it('a API responde', async () => {
