@@ -7,11 +7,42 @@ Tudo mora no servidor, usa o mesmo driver (`setRscCacheDriver`) e sai pelas mesm
 ```tsx
 export const cache = { tags: ['posts'] } // sem prazo: sai com revalidateTag('posts')
 export const cache = { revalidate: 120 } // prazo em segundos
-export const cache = false // nunca guarda
+export const cache = false // montada para cada pessoa, nunca guardada
 ```
 
 Sem nada disso, vale `RSC_CACHE_TTL` (60 s). O cache de página só liga em produção; pedidos
 com sessão, `Authorization` ou query nunca o usam.
+
+## Página por pessoa
+
+Com `export const cache = false` o render enxerga quem pediu: login, cookies e a busca do endereço.
+
+```tsx
+// app/client/src/pages/pedidos.tsx
+import { currentUser, pageRequest } from '@server/page'
+import { redirect } from '../framework/control-flow'
+
+export const cache = false
+
+export default async function Orders() {
+  const user = await currentUser()
+  if (!user) redirect('/entrar')
+  const { searchParams, cookies } = pageRequest() // também: url, headers, ip
+  const orders = await ordersOf(user.getAuthId(), searchParams.get('mes'))
+  return <h1>Pedidos de {user.toJSON().name}: {orders.length}</h1>
+}
+```
+
+- Por papel: `if (!user?.getRoles?.().includes('admin')) notFound()`.
+- `_layout`, `title`, `_error` e os trechos em `<Suspense>` dessa página também enxergam. Num `_layout` dividido com páginas em
+  cache, `currentUser()` falha nelas: ponha-o numa pasta só de páginas por pessoa.
+- Ela nunca é guardada: nem na memória, nem no build, nem no navegador ou na CDN (`private, no-store`).
+- Quando alguém entra ou sai, em qualquer aba, a página é buscada de novo e as cópias de links pré-carregados são descartadas.
+- O render só lê. Para gravar um cookie, use uma Server Action.
+- **Sem `cache = false`, `currentUser()` e `pageRequest()` lançam**, para todos: a página iria para o cache com o nome de alguém.
+  `cached()` também não enxerga quem pediu: passe o id como argumento.
+- Só uma parte da página é da pessoa, e o resto é igual para todos? Deixe a página em cache e peça essa parte no navegador
+  (`useSessionUser()`, uma rota da API ou um Live Component): ela abre mais rápido.
 
 ## Dado: `cached`
 

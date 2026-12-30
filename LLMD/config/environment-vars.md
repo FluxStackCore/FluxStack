@@ -155,6 +155,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour (attempts: 10x). Set `TRUST_PROXY` behind a proxy | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only). `0` = never expires | auth.config.ts |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number | `20`        | Open sessions or tokens per user; above it, the oldest one ends. `0` = no limit | auth.config.ts |
+| `AUTH_LIVE_CHECK_SECONDS` | number | `60` | Seconds between checks of the login of open Live connections, 1 or more | auth.config.ts |
 
 A number outside its range stops the server from starting.
 
@@ -165,13 +166,13 @@ A number outside its range stops the server from starting.
 | Variable            | Type    | Default                       | Description                              | Config File       |
 | ------------------- | ------- | ----------------------------- | ---------------------------------------- | ----------------- |
 | `SESSION_COOKIE`    | string  | `'fluxstack_session'`         | Session cookie name                      | session.config.ts |
-| `SESSION_LIFETIME`  | number  | `7200`                        | Session duration (seconds), 1 or more    | session.config.ts |
+| `SESSION_LIFETIME`  | number  | `7200`                        | Seconds without using the site until the session ends; each use starts it again | session.config.ts |
+| `SESSION_MAX_LIFETIME` | number | `604800`                    | Seconds from the login until it ends even in use (7 days) | session.config.ts |
 | `SESSION_HTTP_ONLY` | boolean | `true`                        | HttpOnly cookie flag                     | session.config.ts |
 | `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)          | session.config.ts |
 | `SESSION_SAME_SITE` | enum    | `'lax'`                       | SameSite policy: `lax`, `strict`, `none` | session.config.ts |
 | `SESSION_PATH`      | string  | `'/'`                         | Cookie path                              | session.config.ts |
 | `SESSION_DOMAIN`    | string  | `''`                          | Cookie domain (empty = current host)     | session.config.ts |
-| `SESSION_DRIVER`    | enum    | `'memory'`                    | Session driver (only `memory`)           | session.config.ts |
 
 ## Logging
 
@@ -262,7 +263,7 @@ Setting them does not turn anything on.
 | Group             | Variables                                                                                                                                    | Config object                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS` | `monitoringConfig` (its plugin is not registered in the app) |
-| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
+| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `SQLITE_FILE` (`data/app.sqlite`), `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
 | Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
 | JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |
 | Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`             |

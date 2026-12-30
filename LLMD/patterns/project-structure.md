@@ -27,7 +27,6 @@ core/
 ├── cli/            # CLI commands and generators
 ├── utils/          # Framework utilities
 ├── types/          # Framework type definitions
-├── testing/        # Test helpers
 └── templates/      # Project generator (create)
 ```
 

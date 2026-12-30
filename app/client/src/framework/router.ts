@@ -4,6 +4,7 @@ import { browserLoad, pageUrl, toRscUrl, type RscRouter } from './navigation'
 import type { RscPayload } from './payload'
 import { PrefetchCache } from './prefetch'
 import { createScrollMemory } from './scroll'
+import { loginMark } from '../lib/login-cookie'
 
 /** O que o servidor respondeu a uma navegação. */
 export type Loaded = { payload: RscPayload } | { redirect: string }
@@ -51,6 +52,9 @@ interface Navigation {
 
 /** Como os navegadores: passou disso é laço. */
 const MAX_REDIRECTS = 20
+
+/** A página foi montada para um login que não é mais o deste navegador. */
+const isForSomeoneElse = ({ login }: RscPayload) => login !== undefined && login !== loginMark()
 
 const pathOf = (url: URL | Location) => url.pathname + url.search
 
@@ -120,6 +124,8 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
         current = null
         shown = { payload, path: pathOf(url) }
         commit(url, mode)
+        // Alguém entrou ou saiu enquanto ela vinha. Uma vez só, para não haver laço.
+        if (mode !== 'refresh' && acting === 0 && isForSomeoneElse(payload)) refresh()
       },
       now,
     )
@@ -220,8 +226,15 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
   })
 
   scroll.enter(claimEntry())
+  // Saiu entre o HTML e o JavaScript.
+  if (isForSomeoneElse(initial)) refresh()
 
   return {
+    loginChanged() {
+      ahead.clear() // buscadas para quem estava antes
+      // Numa ação, a página que ela devolve já é a de quem entrou.
+      if (acting === 0 && isForSomeoneElse(shown.payload)) refresh()
+    },
     navigate(url, { replace, redirect } = {}) {
       redirects = redirect ? redirects + 1 : 0
       if (redirects > MAX_REDIRECTS) return console.error(`redirect() em laço; parado em ${url.href}`)

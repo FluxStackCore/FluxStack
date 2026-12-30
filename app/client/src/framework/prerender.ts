@@ -34,8 +34,9 @@ export async function sitemapPaths(): Promise<string[]> {
     if (!route.inNav && !route.dynamic) continue
     for (const { path, params } of await addresses(route)) {
       const metadata = await readMetadata(route, params).catch((error: unknown) => {
-        if (isControlFlow(error)) return null // notFound(): não existe mais
-        throw error
+        // notFound(): não existe mais. `cache = false`: o título depende de quem visita, e aqui não há ninguém.
+        if (!isControlFlow(error) && route.cache !== false) console.error(`[RSC] sitemap.xml sem ${path}:`, error)
+        return null // uma página com defeito não tira as outras do sitemap
       })
       if (metadata && !metadata.robots?.includes('noindex')) paths.push(path)
     }

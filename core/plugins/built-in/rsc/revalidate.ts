@@ -234,7 +234,7 @@ export class PageCacheRegistry {
       if (entry && !entry.tags?.some((tag) => track.tags.has(tag))) return { entry, stored: true }
     } catch (err) {
       console.error('[cache] driver indisponível, calculando sem cache:', err)
-      const data = await run()
+      const data = await outsideAction(run) // dividido com quem pediu junto
       return { entry: { data, tags: request.tags, createdAt: Date.now(), ttl: 0 }, stored: false }
     }
     const ttl = request.revalidate ?? (request.tags.length > 0 ? 0 : (this.options?.ttl ?? DEFAULT_TTL))

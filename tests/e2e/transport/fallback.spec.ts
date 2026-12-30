@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures'
-import { recordLiveTraffic, openCounterAndIncrement } from './helpers'
+import { recordLiveTraffic, openCounterAndIncrement, assertFollowsSiteLogin } from './helpers'
 
 // Servidor :3103 com LIVE_SSE_ENABLED=false e cliente padrão (sse→http).
 // O SSE nunca abre; após as falhas o LiveConnection desce para HTTP e a página
@@ -18,5 +18,9 @@ test.describe('Fallback SSE → HTTP', () => {
     expect(traffic.has('GET', '/api/live/http/poll'), 'desceu para long-poll').toBe(true)
     expect(traffic.count('POST', '/api/live/http/send')).toBeGreaterThanOrEqual(2)
     expect(traffic.liveSockets).toEqual([])
+  })
+
+  test('o login do site vale no Live, e sair vale nas outras abas', async ({ context }) => {
+    await assertFollowsSiteLogin(context)
   })
 })

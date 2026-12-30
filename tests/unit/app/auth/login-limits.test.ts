@@ -16,7 +16,7 @@ beforeAll(() => {
 })
 
 beforeEach(async () => {
-  ;(getAuthManager().getProvider('memory') as InMemoryUserProvider).reset()
+  ;(getAuthManager().getProvider('users') as InMemoryUserProvider).reset()
   await registerUser(ana, context(), 'token')
   await getRateLimiter().clear(`${ana.email}|10.0.0.1`)
 })

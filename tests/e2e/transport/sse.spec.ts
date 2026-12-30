@@ -4,6 +4,7 @@ import {
   openCounterAndIncrement,
   assertRealtimeBetweenClients,
   assertReconnectsAfterOffline,
+  assertFollowsSiteLogin,
 } from './helpers'
 
 // Servidor padrão (:3000): cliente VITE_LIVE_TRANSPORT=sse (cadeia sse→http),
@@ -44,5 +45,9 @@ test.describe('Transporte SSE (padrão)', () => {
     // Reconectou abrindo outro stream SSE (não desceu para HTTP).
     expect(traffic.count('GET', '/api/live/sse')).toBeGreaterThanOrEqual(2)
     expect(traffic.has('GET', '/api/live/http/poll')).toBe(false)
+  })
+
+  test('o login do site vale no Live, e sair vale nas outras abas', async ({ context }) => {
+    await assertFollowsSiteLogin(context)
   })
 })

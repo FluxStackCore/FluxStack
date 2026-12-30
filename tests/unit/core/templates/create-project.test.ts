@@ -106,7 +106,6 @@ describe('createProject', () => {
       'CLAUDE.md',
       'README.md',
       'plugins/README.md',
-      'vitest.config.ts',
       'tests/api.test.ts',
     ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
@@ -137,6 +136,14 @@ describe('createProject', () => {
       expect(script, name).not.toContain('playwright')
     }
 
+    // Os testes do projeto rodam no Bun: com o Vitest, `bun:sqlite` não abre
+    expect(pkg.scripts.test).toBe('bun test')
+    expect(Object.keys(pkg.devDependencies).filter((name) => /vitest|jsdom|playwright/.test(name))).toEqual([])
+    const imports = readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => /\.tsx?$/.test(file))
+      .filter((file) => readFileSync(join(dir, file), 'utf-8').includes("from 'vitest"))
+    expect(imports).toEqual([])
+
     expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
 
     // Os guias ficam no repositório do framework: o projeto só pode citá-los por link.
@@ -150,6 +157,22 @@ describe('createProject', () => {
     // DevAuthProvider continua protegido por shouldEnableDevAuth no projeto gerado
     const serverIndex = readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
     expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
+  }, 60_000)
+
+  it('--db sqlite liga o banco; sem a opção, o projeto não leva os arquivos dele', async () => {
+    const options = { cwd: tmpRoot, install: false, git: false }
+    const { projectPath: plain } = await createProject({ ...options, projectName: 'sem-banco' })
+    const { projectPath: stored } = await createProject({ ...options, projectName: 'com-banco', db: 'sqlite' })
+    const entry = (dir: string) => readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
+
+    expect(existsSync(join(plain, 'app/server/db'))).toBe(false)
+    expect(entry(plain)).toMatch(/^initAuth\(\)$/m)
+    expect(entry(stored)).toContain(
+      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })',
+    )
+    expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
+    expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
+    expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
   }, 60_000)
 
   it.each([
@@ -176,6 +199,7 @@ describe('createProject', () => {
 
       expect(run()).toMatchObject({ status: 1, output: expect.stringContaining('nome do projeto') })
       expect(run('outro', '--mode', 'errado')).toMatchObject({ status: 1, output: expect.stringContaining('--mode') })
+      expect(run('outro', '--db', 'oracle')).toMatchObject({ status: 1, output: expect.stringContaining('--db') })
       expect(existsSync(join(tmpRoot, 'outro'))).toBe(false)
       expect(run(name).status).toBe(1) // já existe
     },

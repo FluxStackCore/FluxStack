@@ -28,6 +28,7 @@ export class InMemoryUser implements Authenticatable {
   passwordHash: string
   rememberToken: string | null = null
   createdAt: Date
+  roles: string[] = []
 
   constructor(data: {
     id: number
@@ -45,6 +46,10 @@ export class InMemoryUser implements Authenticatable {
 
   getAuthId(): number {
     return this.id
+  }
+
+  getRoles(): string[] {
+    return this.roles
   }
 
   getAuthIdField(): string {

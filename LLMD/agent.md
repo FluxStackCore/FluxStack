@@ -28,7 +28,7 @@ Sempre priorize type safety, separação de responsabilidades e as convenções 
 | Linguagem     | TypeScript   | 6.0      |
 | Styling       | Tailwind CSS | 4        |
 | Type-safe API | Eden Treaty  | 1.4      |
-| Testes        | Vitest       | 5        |
+| Testes        | `bun test`   | -        |
 | Lint/formato  | Biome        | 2        |
 
 ---
@@ -46,7 +46,7 @@ FluxStack/
 │   ├── system/     #   Variáveis, padrões e validação
 │   └── *.config.ts #   Re-exports e as suas configs
 ├── plugins/        # PLUGINS DO PROJETO (registro manual via .use())
-├── tests/          # TESTES (Vitest)
+├── tests/          # TESTES (bun test)
 └── LLMD/           # DOCUMENTAÇÃO otimizada para LLM
 ```
 
@@ -687,7 +687,7 @@ export class {Recurso}Controller {
 
 ```typescript
 // tests/unit/{recurso}.test.ts
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach } from 'bun:test'
 import { {Recurso}Controller } from '@app/server/controllers/{recurso}.controller'
 
 describe('{Recurso}Controller', () => {
@@ -747,7 +747,7 @@ bun run build                # Build de produção
 bun run start                # Executar build
 
 # Testes
-bunx vitest run              # Vitest (bun run test fica em modo watch)
+bun test                     # Testes
 bun run lint                 # Biome
 bun run format               # Biome, grava a formatação
 bun run typecheck:api        # tsc --noEmit (tsconfig.api-strict.json)
@@ -913,7 +913,7 @@ Antes de finalizar qualquer implementação, verificar:
 - [ ] `declare` usado para propriedades de state
 - [ ] Erros tratados com classes de erro do framework
 - [ ] `bun run dev` funciona após as mudanças
-- [ ] `bunx tsc --noEmit`, `bun run lint` e `bunx vitest run` passam sem erros
+- [ ] `bunx tsc --noEmit`, `bun run lint` e `bun test` passam sem erros
 
 ---
 

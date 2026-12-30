@@ -43,7 +43,7 @@ it('erro já tratado no servidor aparece direto e some quando chega página nova
 
 it('redirect() tardio navega substituindo a entrada atual', () => {
   const navigate = vi.fn()
-  window.__rscRouter = { navigate, refresh: vi.fn(), prefetch: vi.fn(), act: vi.fn() }
+  window.__rscRouter = { navigate, refresh: vi.fn(), prefetch: vi.fn(), act: vi.fn(), loginChanged: vi.fn() }
   const view = render(
     tree(
       h(Throw, {

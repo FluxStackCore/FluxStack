@@ -4,6 +4,9 @@
  * Gerencia sessões de usuários usando o cache system modular.
  * Cada sessão é um registro no cache com TTL automático.
  *
+ * O prazo (`lifetime`) recomeça enquanto a pessoa usa o site, até `maxLifetime` contado do login.
+ * O cookie dura `maxLifetime`: quem decide se a sessão ainda vale é o servidor.
+ *
  * ```ts
  * const sessionId = await sessionManager.create({ userId: 1 })
  * const data = await sessionManager.read(sessionId)
@@ -14,15 +17,17 @@
 import type { CacheDriver } from '@server/cache/contracts'
 import { cacheManager } from '@server/cache'
 import { KeyedQueue } from '@server/cache/KeyedQueue'
-import { addToUserList } from '../userList'
+import { addToUserList, takeUserList, type UserList } from '../userList'
 
 export interface SessionData {
   [key: string]: unknown
 }
 
 export interface SessionConfig {
-  /** Tempo de vida da sessão em segundos (default: 7200 = 2h) */
+  /** Segundos sem uso até a sessão vencer (default: 7200 = 2h) */
   lifetime: number
+  /** Segundos do login até ela vencer mesmo em uso (default: 604800 = 7 dias) */
+  maxLifetime: number
   /** Nome do cookie (default: 'fluxstack_session') */
   cookieName: string
   /** Cookie httpOnly (default: true) */
@@ -39,8 +44,12 @@ export interface SessionConfig {
   maxPerUser: number
 }
 
+/** Renovar grava no storage: só depois desta parte do prazo. */
+const RENEW_AFTER = 0.1
+
 const DEFAULT_CONFIG: SessionConfig = {
   lifetime: 7200,
+  maxLifetime: 604_800,
   cookieName: 'fluxstack_session',
   httpOnly: true,
   secure: false,
@@ -54,6 +63,7 @@ export class SessionManager {
   private config: SessionConfig
   /** Quem grava e quem encerra a mesma sessão esperam um pelo outro: a encerrada não volta. */
   private writes = new KeyedQueue()
+  private readonly endListeners = new Set<(sessionId: string) => unknown>()
 
   constructor(cache?: CacheDriver, config?: Partial<SessionConfig>) {
     this.cache = cache ?? cacheManager.driver()
@@ -65,7 +75,7 @@ export class SessionManager {
    */
   async create(data: SessionData = {}): Promise<string> {
     const sessionId = this.generateId()
-    await this.cache.set(this.cacheKey(sessionId), { _createdAt: Date.now(), ...data }, this.config.lifetime)
+    await this.save(sessionId, { _createdAt: Date.now(), ...data })
     return sessionId
   }
 
@@ -86,8 +96,21 @@ export class SessionManager {
   private change(sessionId: string, apply: (existing: SessionData) => SessionData): Promise<void> {
     return this.writes.run(sessionId, async () => {
       const existing = await this.read(sessionId)
-      if (existing) await this.cache.set(this.cacheKey(sessionId), apply(existing), this.config.lifetime)
+      if (existing) await this.save(sessionId, apply(existing))
     })
+  }
+
+  private async save(sessionId: string, data: SessionData): Promise<void> {
+    const { lifetime, maxLifetime } = this.config
+    const age = (Date.now() - Number(data._loginAt ?? data._createdAt ?? 0)) / 1000
+    const ttl = Math.floor(Math.min(lifetime, maxLifetime - age))
+    if (ttl > 0) await this.cache.set(this.cacheKey(sessionId), { ...data, _usedAt: Date.now() }, ttl)
+    else await this.cache.delete(this.cacheKey(sessionId))
+  }
+
+  /** A pessoa usou o site: o prazo recomeça. `usedAt`: quando foi, se não agora. */
+  async renew(sessionId: string, data: SessionData, usedAt = Date.now()): Promise<void> {
+    if (usedAt - Number(data._usedAt ?? 0) > this.config.lifetime * 1000 * RENEW_AFTER) await this.update(sessionId, {})
   }
 
   /**
@@ -108,15 +131,33 @@ export class SessionManager {
    * Destroi uma sessão.
    */
   async destroy(sessionId: string): Promise<void> {
-    await this.writes.run(sessionId, () => this.cache.delete(this.cacheKey(sessionId)))
+    if (await this.writes.run(sessionId, () => this.cache.delete(this.cacheKey(sessionId)))) {
+      for (const listener of this.endListeners) await listener(sessionId)
+    }
+  }
+
+  /** Chama `listener` quando uma sessão é encerrada (não quando vence). Devolve como parar. */
+  onEnd(listener: (sessionId: string) => unknown): () => void {
+    this.endListeners.add(listener)
+    return () => this.endListeners.delete(listener)
   }
 
   /** Liga a sessão a quem entrou e encerra as mais antigas dessa pessoa além de `maxPerUser`. */
-  async assignTo(userId: string | number, sessionId: string): Promise<void> {
-    await this.update(sessionId, { userId, _loginAt: Date.now() })
-    const list = { cache: this.cache, key: `user_sessions:${userId}`, entryKey: (id: string) => this.cacheKey(id) }
-    const excess = await addToUserList(list, sessionId, this.config.maxPerUser, this.config.lifetime)
-    for (const old of excess) await this.destroy(old)
+  async assignTo(userId: string | number, sessionId: string, data: SessionData = {}): Promise<void> {
+    await this.update(sessionId, { ...data, userId, _loginAt: Date.now() })
+    const { maxPerUser, maxLifetime } = this.config
+    for (const old of await addToUserList(this.listOf(userId), sessionId, maxPerUser, maxLifetime)) {
+      await this.destroy(old)
+    }
+  }
+
+  /** Encerra todas as sessões da pessoa, em todos os aparelhos. */
+  async endAll(userId: string | number): Promise<void> {
+    for (const id of await takeUserList(this.listOf(userId))) await this.destroy(id)
+  }
+
+  private listOf(userId: string | number): UserList {
+    return { cache: this.cache, key: `user_sessions:${userId}`, entryKey: (id) => this.cacheKey(id) }
   }
 
   /**

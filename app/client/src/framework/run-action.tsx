@@ -105,7 +105,7 @@ async function answerCall(
     if (target) {
       const location = resolveLocation(target.url, base)
       const next = pageAt(location)
-      const result = next && (await renderRoute(next, options))
+      const result = next && (await renderRoute(next, { ...options, url: new URL(location, base) }))
       return result && 'body' in result
         ? new Response(result.body, {
             status: result.status,
@@ -170,7 +170,7 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
   const prepared = id === null ? await prepareForm(request) : await prepareCall(request, id)
   if (prepared instanceof Response) return prepared
 
-  // A requisição só existe durante a ação; o render abaixo já é o mesmo para todos.
+  // O render abaixo já é o mesmo para todos, menos o de página com `cache = false`.
   const action = openAction(request, ip)
   const settled = await action.run(async (): Promise<Settled> => {
     try {
@@ -183,9 +183,10 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
   const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
   const base = new URL(page.pathname, url).href
   const { form, temporaryReferences } = prepared
+  const { visitor } = action
   const response = form
-    ? await answerForm(settled, form, page, base, { variant: 'html', pluginHooksHash })
-    : await answerCall(settled, page, base, { variant: 'rsc', pluginHooksHash, temporaryReferences })
+    ? await answerForm(settled, form, page, base, { variant: 'html', pluginHooksHash, visitor })
+    : await answerCall(settled, page, base, { variant: 'rsc', pluginHooksHash, visitor, temporaryReferences })
 
   for (const cookie of action.setCookies()) response.headers.append('Set-Cookie', cookie)
   return response

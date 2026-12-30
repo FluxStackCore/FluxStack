@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router'
 import { api } from './lib/eden-api'
-import { LiveComponentsProvider, useLiveComponents } from '@/core/client'
-import { LIVE_TRANSPORT } from './framework/liveTransport'
+import { useLiveComponents } from '@/core/client'
+import { FollowLogin, LiveConnection } from './framework/LiveConnection'
 import { executeHook } from './lib/plugin-hooks'
 import { FormDemo } from './live/FormDemo'
 import { CounterDemo } from './live/CounterDemo'
@@ -251,17 +251,12 @@ function App() {
   // WS na mesma origem, então o WS resolve para ws(s)://<host>/api/live/ws.
   // (Acessar o Vite cru na 5173 não tem WS Live — entre sempre pela 3000.)
   return (
-    <LiveComponentsProvider
-      transport={LIVE_TRANSPORT}
-      autoConnect={true}
-      reconnectInterval={1000}
-      heartbeatInterval={30000}
-      debug={false}
-    >
+    <LiveConnection>
+      <FollowLogin />
       <PluginHookExecutor />
       <ScrollOnNavigate />
       <AppContent />
-    </LiveComponentsProvider>
+    </LiveConnection>
   )
 }
 

@@ -58,9 +58,10 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
 - **Páginas:** cada arquivo em minúsculas de `app/client/src/pages/` é uma rota (`blog/[slug].tsx` →
   `/blog/:slug`). `_layout`, `_loading`, `_error` e `_not-found` valem para a pasta. O padrão é RSC;
   `RSC_ENABLED=false` volta para SPA.
-- **HTML igual para todos:** as páginas ficam em cache compartilhado. Dado do usuário logado nunca entra
-  no HTML: a tela o pede depois (`useSessionUser`, `/api/auth/session`).
+- **HTML igual para todos:** as páginas ficam em cache compartilhado. Dado do usuário logado não entra no HTML: a tela
+  o pede depois (`useSessionUser`), ou a página declara `export const cache = false` e usa `currentUser()` (`@server/page`).
 - **API:** rotas Elysia em `app/server/routes/`, consumidas com `api` de `app/client/src/lib/eden-api.ts`.
+- **Login no Live:** quem entrou no site está em `this.$auth` (`app/server/auth/live.ts`).
 - **Tempo real:** Live Components por SSE, com queda para HTTP. `VITE_LIVE_TRANSPORT=websocket` dá a menor latência.
 
 ## Regras

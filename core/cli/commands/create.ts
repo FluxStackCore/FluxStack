@@ -8,6 +8,7 @@
 import type { CLICommand } from '../command-registry'
 import {
   createProject,
+  isProjectDatabase,
   isRenderMode,
   promptCreateOptions,
   type CreateProjectReporter,
@@ -26,10 +27,11 @@ export const createCommand: CLICommand = {
   name: 'create',
   description: 'Create a new FluxStack project',
   category: 'Project',
-  usage: 'flux create [project-name] [--mode ssr|spa] [--no-install] [--no-git]',
+  usage: 'flux create [project-name] [--mode ssr|spa] [--db sqlite] [--no-install] [--no-git]',
   examples: [
     'flux create                          # Interactive (asks name + render mode)',
     'flux create my-app --mode ssr        # RSC/SSR project (default mode)',
+    'flux create my-app --db sqlite       # Accounts and sessions kept in SQLite',
     'flux create my-app --mode spa --no-install --no-git',
   ],
   arguments: [
@@ -42,6 +44,7 @@ export const createCommand: CLICommand = {
   ],
   options: [
     { name: 'mode', description: 'Render mode: "ssr" (default) or "spa"', type: 'string' },
+    { name: 'db', description: 'Database for accounts and sessions: "sqlite" (default: in memory)', type: 'string' },
     { name: 'no-install', description: 'Skip dependency installation', type: 'boolean' },
     { name: 'no-git', description: 'Skip git initialization', type: 'boolean' },
   ],
@@ -49,6 +52,8 @@ export const createCommand: CLICommand = {
     const nameArg = typeof args[0] === 'string' ? args[0] : undefined
     const modeOption = options.mode
     if (modeOption !== undefined && !isRenderMode(modeOption)) throw new Error('--mode must be "ssr" or "spa"')
+    const { db } = options
+    if (db !== undefined && !isProjectDatabase(db)) throw new Error('--db must be "sqlite"')
 
     const { projectName, mode } = await promptCreateOptions({
       projectName: nameArg,
@@ -58,6 +63,7 @@ export const createCommand: CLICommand = {
     const result = await createProject({
       projectName,
       mode,
+      db,
       install: options['no-install'] !== true,
       git: options['no-git'] !== true,
       reporter: loggerReporter,

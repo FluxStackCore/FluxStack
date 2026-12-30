@@ -14,7 +14,7 @@ All notable changes to FluxStack will be documented in this file.
 - `TRUST_PROXY` conta os proxies a partir do fim do `X-Forwarded-For`. Antes valia o primeiro IP, que o visitante escreve como quiser, e isso burlava o limite de tentativas de login. Com dois proxies seguidos (Cloudflare e nginx), use `TRUST_PROXY=2`.
 - Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
 - O 422 traz `error`, `property`, `summary` e `errors`, em JSON também quando o schema tem mensagem própria. Em produção ele devolvia o corpo enviado, com a senha, e não dizia o campo.
-- Live Components (`@fluxstack/live` 0.12.0): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
+- Live Components (`@fluxstack/live` 0.12.1): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
 - Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Ao montar um endereço com o valor (`revalidatePath`, `redirect`, links), use `encodeURIComponent`. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
@@ -22,6 +22,11 @@ All notable changes to FluxStack will be documented in this file.
 - Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
+- A sessão vence depois de `SESSION_LIFETIME` (2 h) **sem uso**, e não mais 2 h depois do login; `SESSION_MAX_LIFETIME` (7 dias) é o limite mesmo em uso. Para o comportamento antigo, ponha os dois com o mesmo valor. Sessões guardadas fora da memória por versões anteriores deixam de valer: as pessoas entram de novo.
+- `getAuthManager().registerProvider('memory', provider)` agora impede o servidor de iniciar: passe o provider em `initAuth({ provider })`. O nome interno virou `'users'`, e um nome que ninguém usa deixaria as contas na memória sem aviso. `SESSION_DRIVER`, que só aceitava `memory`, saiu.
+- Saiu `core/testing` (`setupFluxStackTests`, `createMockLogger`, `createMockServiceContext`): nada o usava, e ele importava o Vitest em todo projeto.
+- Projetos novos testam com `bun test`, e não mais com o Vitest, que roda no Node e não abre `bun:sqlite`. Num projeto já criado, os testes que importam de `vitest` passam sem mudança: ponha `"test": "bun test"` no `package.json` e, no `bunfig.toml`, `[test]` com `root = "./tests"`. Para continuar no Vitest, mantenha as linhas dele no merge.
+- Live Components: se você já registrava um provider seu com a conta do site, pode apagá-lo. Se ele tem `authorizeRoom` ou `authorizeAction`, registre-o antes de `new SessionLiveAuth()` em `app/server/index.ts`: essas regras são lidas só do primeiro. `<LiveComponentsProvider>` escrito à mão deve virar `<LiveConnection>` (`framework/LiveConnection.tsx`), senão a página abre outra conexão, anônima.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
@@ -46,6 +51,13 @@ All notable changes to FluxStack will be documented in this file.
 - `make:live`: os modelos `form` e `chat` aceitam o que se digita (o servidor recusava os campos), e as telas geradas vêm com `'use client'`.
 - Demo de chat: "voltar" no celular volta para a lista de salas.
 - Demo de formulário: "Clear" esvazia também o campo que acabou de ser editado.
+
+### Contas
+
+- **Quem entra no site está logado nos Live Components**, em SSE, HTTP e WebSocket: `this.$auth.session` traz a conta, e `static auth = { roles: ['admin'] }` usa os papéis de `getRoles()`. Sair, encerrar a sessão ou trocar a senha vale na hora em todas as abas abertas; depois de mudar um papel, chame `accountChanged(userId)`. Antes era preciso escrever um provider e um token.
+- `create-fluxstack --db sqlite`: contas e sessões guardadas em SQLite, sem nada para instalar. Quem entrou continua logado depois de um deploy. Para outro banco, `initAuth({ provider, sessionStore })`.
+- `processSingleton` (`@core/utils/process-singleton`) cria uma conexão por processo, que páginas, Server Actions e rotas compartilham.
+- A sessão renova com o uso, e trocar a senha encerra as sessões da pessoa nos outros aparelhos, sem código no app. `getSessionManager().endAll(userId)` encerra todas.
 
 ### Segurança e estabilidade
 
@@ -81,6 +93,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas
 
+- **Página por pessoa:** com `export const cache = false`, o render enxerga `currentUser()`, cookies e a busca do endereço (`@server/page`), com `redirect()` e `notFound()`. Ela nunca é guardada, e sai da tela quando a pessoa sai, em qualquer aba. Sem essa linha, `currentUser()` no render continua sendo erro, agora com a mensagem do que fazer.
 - Deploy com o site aberto em outra aba: a página nova é aberta por inteiro, com o JavaScript novo. Antes aparecia "Algo deu errado" até a pessoa dar F5, ou o componente antigo rodava calado. Um formulário já aberto mostra a resposta da ação e um aviso para recarregar; se a ação não existe mais, o texto fica na tela.
 - Arquivo com acento em `pages/` (`preços.tsx`) e parâmetro com cara de arquivo (`/tags/next.js`, fora da raiz) abrem; antes davam 404.
 - `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.

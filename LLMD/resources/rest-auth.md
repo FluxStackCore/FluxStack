@@ -8,7 +8,7 @@
 - Configuração via `AUTH_DEFAULT_GUARD` no `.env`
 - Rate limiting automático no login (5 tentativas / 60s)
 - Password hashing com bcrypt ou argon2id
-- Provider in-memory por padrão: as contas somem quando o servidor reinicia. Outro provider: `getAuthManager().registerProvider('memory', meuProvider)` depois de `initAuth()`
+- Provider in-memory por padrão: as contas somem quando o servidor reinicia. Para guardar contas e sessões: `initAuth({ provider, sessionStore })`, ver [Banco de dados](./database.md)
 - REST test files disponíveis em `rest-tests/`
 
 ## Endpoints
@@ -18,6 +18,7 @@
 | `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login                                                                 |
 | `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password                                                          |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
+| `GET`  | `/api/auth/live-ticket` | Pública | Bilhete de uso único que leva o login à conexão Live; as páginas pedem sozinhas ([Live Auth](./live-auth.md)) |
 | `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado                                                              |
 | `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token                                                            |
 
@@ -53,7 +54,8 @@ Login → Servidor cria sessão → Cookie `fluxstack_session` → Browser envia
 ```bash
 AUTH_DEFAULT_GUARD=session
 SESSION_COOKIE=fluxstack_session
-SESSION_LIFETIME=7200        # 2 horas
+SESSION_LIFETIME=7200        # vence após 2 horas sem uso; usar o site recomeça a conta
+SESSION_MAX_LIFETIME=604800  # vence 7 dias depois do login, mesmo em uso
 SESSION_HTTP_ONLY=true
 # SESSION_SECURE: true em produção e false em desenvolvimento, se não for definida
 SESSION_SAME_SITE=lax
@@ -73,7 +75,11 @@ SESSION_SAME_SITE=lax
 }
 ```
 
-**Requests autenticados**: cookie enviado automaticamente pelo browser.
+**Requests autenticados**: cookie enviado automaticamente pelo browser. Ele dura `SESSION_MAX_LIFETIME`; quem decide se a
+sessão ainda vale é o servidor, e por isso o cookie não precisa ser regravado a cada uso.
+
+**Trocar a senha** encerra as sessões da pessoa em todos os aparelhos, sem código no app: a sessão guarda uma marca da senha
+com que foi aberta. Para quem trocou continuar no site, chame `actionGuard().login(user)` com a conta já atualizada.
 
 ### Token Guard (Bearer)
 
@@ -172,6 +178,12 @@ Authorization: Bearer <token>
 
 # 200 OK → token revogado no cache
 ```
+
+## Marca de login no navegador
+
+Ao lado do cookie de sessão, httpOnly, vai o `fluxstack_login`, que o JavaScript lê: outro valor a cada entrada, apagado ao
+sair. Não prova nada e o servidor nunca o lê. `onLoginChange(fn)` (`app/client/src/lib/login-cookie.ts`) avisa que alguém entrou ou
+saiu, também em outra aba.
 
 ## Rate Limiting
 
@@ -288,8 +300,10 @@ servidor de desenvolvimento com `CSRF_ENABLED=false`.
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
+| `AUTH_LIVE_CHECK_SECONDS`       | number  | `60`                | De quantos em quantos segundos o login das conexões Live abertas é conferido |
 | `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
-| `SESSION_LIFETIME`              | number  | `7200`              | Duração da sessão (segundos)       |
+| `SESSION_LIFETIME`              | number  | `7200`              | Segundos sem uso até a sessão vencer |
+| `SESSION_MAX_LIFETIME`          | number  | `604800`            | Segundos do login até ela vencer, mesmo em uso |
 | `SESSION_HTTP_ONLY`             | boolean | `true`              | Cookie httpOnly                    |
 | `SESSION_SECURE`                | boolean | `true` em produção  | Cookie secure (HTTPS)              |
 | `SESSION_SAME_SITE`             | enum    | `lax`               | SameSite policy                    |

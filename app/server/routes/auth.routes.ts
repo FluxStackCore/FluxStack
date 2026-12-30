@@ -7,14 +7,16 @@
  * - POST /api/auth/logout   — Logout (destroi sessão)
  * - GET  /api/auth/me       — Retorna usuário autenticado
  * - GET  /api/auth/session  — Quem está logado neste navegador, ou null
+ * - GET  /api/auth/live-ticket — Bilhete que leva o login à conexão Live
  */
 
 import { Elysia, t } from 'elysia'
-import { auth, buildRequestContext, getAuthManager } from '@server/auth'
+import { auth, buildRequestContext, getAuthManager, SessionGuard } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser } from '@server/auth/accounts'
 import { ACTION_GUARD } from '@server/auth/action'
+import { issueLiveTicket } from '@server/auth/live'
 
 // ===== Schemas TypeBox (para validação + Swagger) =====
 
@@ -199,6 +201,25 @@ export const authRoutes = new Elysia({
         summary: 'Quem está neste navegador',
         description:
           'O nome de quem entrou pelo cookie de sessão, ou `null`. Nunca responde 401. As páginas ficam em cache e são iguais para todos, por isso perguntam aqui.',
+      },
+    },
+  )
+
+  // ───── Login na conexão Live ─────
+  .get(
+    '/live-ticket',
+    async (ctx) => {
+      ctx.set.headers['Cache-Control'] = 'private, no-store'
+      const guard = getAuthManager().freshGuard(ACTION_GUARD, buildRequestContext(ctx))
+      const sessionId = guard instanceof SessionGuard ? await guard.sessionId() : null
+      return { ticket: sessionId && (await issueLiveTicket(sessionId)) }
+    },
+    {
+      response: t.Object({ ticket: t.Nullable(t.String()) }),
+      detail: {
+        summary: 'Bilhete da conexão Live',
+        description:
+          'Bilhete de uso único, válido por 30 segundos, que leva o login do cookie à conexão dos Live Components. `null` se ninguém entrou. As páginas pedem sozinhas.',
       },
     },
   )

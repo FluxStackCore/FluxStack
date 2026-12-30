@@ -22,6 +22,9 @@
  * 5. Status ≠ 200 (ex.: 404 de rota inexistente) não é cacheado e o status é
  *    preservado.
  *
+ *    Página com `cache = false` enxerga quem pediu (`currentUser()`) e não passa por nada
+ *    daqui: nem leitura, nem gravação, nem render dividido com outro visitante.
+ *
  * 6. Sem cópia guardada, a página sai aos poucos, conforme o render avança, e é
  *    guardada no fim (ver ./broadcast.ts). Enquanto não terminou não se sabe se vai
  *    dar certo: a resposta sai `private, no-store`, e render com erro não é guardado.
@@ -66,6 +69,8 @@ export interface ServePageOptions {
   handlerHeaders?: Record<string, string>
   /** Ninguém está esperando (build, remontagem): HTML completo de uma vez, que se lê sem JavaScript. */
   whole?: boolean
+  /** Página montada para cada pessoa (`cache = false`): o cache nem é consultado. */
+  personal?: boolean
   /** Tentativas de render (dev: 2 cobre cold-start). */
   attempts?: number
 }
@@ -266,8 +271,8 @@ async function openPage(
  * Lança se o handler falhar em todas as tentativas (o plugin faz fallback).
  */
 export async function servePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
-  // Auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
-  if (!isRequestCacheable(request, opts)) {
+  // Página por pessoa, auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
+  if (opts.personal || !isRequestCacheable(request, opts)) {
     return serveDynamic(request, await callHandler(request, handler, opts))
   }
 

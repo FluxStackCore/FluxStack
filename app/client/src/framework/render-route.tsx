@@ -1,6 +1,8 @@
 // Renderiza uma página e descobre o resultado (200, 404, 500, redirect) ANTES de
 // começar a enviar, para o status HTTP sair certo.
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
+import { LOGIN_COOKIE } from '@app/shared/login-cookie'
+import { outsideAction, pageRequest, type Visitor } from '@core/plugins/built-in/rsc/action-context'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
 import { embedPayload, type RscPayload } from './payload'
@@ -15,6 +17,10 @@ export interface RenderOptions {
   whole?: boolean
   /** Vem de uma Server Action: vai junto com a página. */
   extra?: Omit<RscPayload, 'root'>
+  /** Quem pediu. Só a página com `cache = false` o enxerga. */
+  visitor?: Visitor
+  /** Endereço da página, se não for o do pedido. */
+  url?: URL
   /** Já começa pela tela deste erro (ou notFound()), em vez da página. */
   failure?: unknown
   /** Argumentos que o navegador guardou para si e que podem voltar no resultado. */
@@ -117,7 +123,17 @@ export function resolveLocation(target: string, from: string): string {
   return url.origin === new URL(from).origin ? url.pathname + url.search + url.hash : url.href
 }
 
-export async function renderRoute(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {
+export function renderRoute(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {
+  const { visitor, url, extra } = options
+  // Única porta para a requisição: qualquer outra página pode ir para o cache, e roda sem ela.
+  if (page.route?.cache !== false || !visitor) return outsideAction(() => render(page, options))
+  return visitor(() => {
+    const login = pageRequest().cookies.get(LOGIN_COOKIE) ?? ''
+    return render(page, { ...options, extra: { ...extra, login } })
+  }, url)
+}
+
+async function render(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {
   const deepest = segmentChain(page).length - 1
   const failure = page.route ? options.failure : notFoundError()
   let outcome: Outcome = failure === undefined ? { status: 200 } : outcomeFor(page, failure, deepest)

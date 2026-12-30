@@ -2,6 +2,10 @@
 [build]
 target = "bun"
 
+[test]
+# Só no `bun test`, usado pelos projetos criados. Os testes deste repositório rodam no Vitest.
+root = "./tests"
+
 [install]
 # Package installation settings
 cache = true

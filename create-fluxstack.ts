@@ -11,6 +11,7 @@
  *   create-fluxstack my-app        → pergunta só o modo
  *   create-fluxstack . --mode ssr  → pasta atual, sem perguntas
  *   sem terminal (CI, agente)      → não pergunta: SSR; sem nome, sai com 1
+ *   --db sqlite                    → contas e sessões guardadas em SQLite
  *   --no-install / --no-git        → pula `bun install` / `git init`
  */
 
@@ -21,6 +22,7 @@ import { FLUXSTACK_VERSION } from './core/utils/version'
 import {
   createProject,
   CreateProjectError,
+  isProjectDatabase,
   isRenderMode,
   promptCreateOptions,
   type CreateProjectReporter,
@@ -41,6 +43,7 @@ interface CliOptions {
   install: boolean
   git: boolean
   mode?: string
+  db?: string
 }
 
 function spinnerReporter(): CreateProjectReporter {
@@ -70,6 +73,7 @@ program
   .option('--no-install', 'Skip dependency installation')
   .option('--no-git', 'Skip git initialization')
   .option('--mode <mode>', 'Render mode: "spa" or "ssr" (skips the prompt)')
+  .option('--db <database>', 'Keep accounts and sessions in a database: "sqlite" (default: in memory)')
   .action(async (projectNameArg: string | undefined, options: CliOptions) => {
     console.clear()
     console.log(chalk.magenta(logo))
@@ -77,6 +81,9 @@ program
     try {
       if (options.mode !== undefined && !isRenderMode(options.mode)) {
         throw new CreateProjectError('--mode must be "ssr" or "spa"')
+      }
+      if (options.db !== undefined && !isProjectDatabase(options.db)) {
+        throw new CreateProjectError('--db must be "sqlite"')
       }
       const { projectName, mode } = await promptCreateOptions(
         { projectName: projectNameArg, mode: options.mode },
@@ -92,6 +99,7 @@ program
       const result = await createProject({
         projectName,
         mode,
+        db: options.db,
         install: options.install,
         git: options.git,
         reporter: spinnerReporter(),

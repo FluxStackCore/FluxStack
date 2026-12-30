@@ -1,5 +1,10 @@
 import { test, expect } from '../fixtures'
-import { recordLiveTraffic, openCounterAndIncrement, assertReconnectsAfterOffline } from './helpers'
+import {
+  recordLiveTraffic,
+  openCounterAndIncrement,
+  assertReconnectsAfterOffline,
+  assertFollowsSiteLogin,
+} from './helpers'
 
 // Servidor :3101 com cliente VITE_LIVE_TRANSPORT=websocket (cadeia websocket→sse→http).
 test.describe('Transporte WebSocket', () => {
@@ -19,5 +24,9 @@ test.describe('Transporte WebSocket', () => {
     // Reconectou abrindo outro WebSocket (não desceu para SSE/HTTP).
     expect(traffic.liveSockets.filter((p) => p === '/api/live/ws').length).toBeGreaterThanOrEqual(2)
     expect(traffic.has('GET', '/api/live/sse')).toBe(false)
+  })
+
+  test('o login do site vale no Live, e sair vale nas outras abas', async ({ context }) => {
+    await assertFollowsSiteLogin(context)
   })
 })

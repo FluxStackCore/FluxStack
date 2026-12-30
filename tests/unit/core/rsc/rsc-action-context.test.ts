@@ -1,6 +1,12 @@
 // O que uma Server Action enxerga da requisição, e onde isso NÃO pode aparecer.
-import { afterEach, describe, expect, it } from 'vitest'
-import { actionRequest, openAction } from '@core/plugins/built-in/rsc/action-context'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  actionRequest,
+  currentRequest,
+  openAction,
+  pageRequest,
+  pageVisitor,
+} from '@core/plugins/built-in/rsc/action-context'
 import { MemoryPageStore } from '@core/plugins/built-in/rsc/cache'
 import { PageCacheRegistry, pageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { cached, revalidateTag } from '@server/cache'
@@ -55,6 +61,43 @@ describe('actionRequest()', () => {
 
   it('fora de uma ação: erro claro', () => {
     expect(() => actionRequest()).toThrow(/Server Action/)
+  })
+})
+
+describe('pageRequest(): página por pessoa', () => {
+  const page = (headers: Record<string, string> = { cookie: 'sessao=abc' }) =>
+    pageVisitor(new Request('http://app.com/conta.rsc?q=azul', { headers }))
+
+  it('lê a requisição, também depois de um await, e não grava', async () => {
+    const seen = await page({ cookie: 'sessao=abc', 'x-fluxstack-visitor-ip': '10.0.0.9' })(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      const { cookies, searchParams, url, ip, headers } = pageRequest()
+      expect(() => currentRequest().cookies.set('a', '1')).toThrow(/Server Action/)
+      return [cookies.get('sessao'), searchParams.get('q'), url.pathname, ip, headers.has('x-fluxstack-visitor-ip')]
+    })
+    expect(seen).toEqual(['abc', 'azul', '/conta', '10.0.0.9', false])
+  })
+
+  it('uma não serve no lugar da outra, e fora das duas o erro diz o que fazer', async () => {
+    expect(() => page()(() => actionRequest())).toThrow(/Server Action/)
+    expect(() => open().run(() => pageRequest())).toThrow(/cache = false/)
+    expect(() => currentRequest()).toThrow(/cache = false/)
+  })
+
+  it('depois da ação, a página vê os cookies que ela gravou', async () => {
+    const action = open()
+    await action.run(async () => actionRequest().cookies.set('sessao', 'nova'))
+    expect(action.visitor(() => pageRequest().cookies.get('sessao'))).toBe('nova')
+  })
+
+  it('cached() chamado por ela não enxerga quem pediu, nem com o driver fora do ar', async () => {
+    const who = cached(async () => currentRequest().cookies.get('sessao') ?? '', { key: 'quem-e' })
+    await expect(page()(() => who())).rejects.toThrow(/igual para todos/)
+    const broken = new MemoryPageStore()
+    broken.get = () => Promise.reject(new Error('fora do ar'))
+    pageCacheRegistry.configure({ store: () => broken })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await expect(page()(() => who())).rejects.toThrow(/igual para todos/)
   })
 })
 

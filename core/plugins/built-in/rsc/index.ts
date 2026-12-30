@@ -17,7 +17,7 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
-import { BUILD_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { BUILD_HEADER, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { appConfig, clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
@@ -156,6 +156,7 @@ interface RscEntry {
   staticPaths?: string[]
   sitemapPaths?: () => Promise<string[]>
   hasPage?: (path: string) => boolean
+  isPersonal?: (path: string) => boolean
   clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
 }
@@ -231,12 +232,15 @@ async function withBuild(path: string, response: Response): Promise<Response> {
   return response
 }
 
+const visitorIP = (request: Request) =>
+  resolveClientIP(request, {
+    trustProxy: trustedProxyHops(),
+    socketAddress: host?.server?.requestIP(request)?.address,
+  })
+
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
-  const ip = resolveClientIP(ctx.request, {
-    trustProxy: trustedProxyHops(),
-    socketAddress: host?.server?.requestIP(ctx.request)?.address,
-  })
+  const ip = visitorIP(ctx.request)
   // O corpo ainda não foi lido: quem lê, com limite, é o serveAction.
   const request = new Request(absoluteUrl(ctx), ctx.request)
   return serveAction(
@@ -408,7 +412,10 @@ export const rscPlugin: Plugin = {
       if (!handler) return // sem handler → fallback
 
       const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
-      const response = await runInScope(newScope(), () => servePage(request, handler, pageOptions()))
+      const options = pageOptions()
+      options.personal = (await getEntry())?.isPersonal?.(ctx.path) === true
+      options.handlerHeaders = { ...options.handlerHeaders, [VISITOR_IP_HEADER]: visitorIP(ctx.request) }
+      const response = await runInScope(newScope(), () => servePage(request, handler, options))
       ctx.handled = true
       ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
     } catch (err) {

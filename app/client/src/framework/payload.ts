@@ -10,6 +10,8 @@ export interface RscPayload {
   action?: Promise<unknown>
   /** Resposta de um formulário enviado sem JavaScript: o estado do `useActionState`. */
   formState?: ReactFormState | null
+  /** Só na página montada para quem pediu (`cache = false`): a marca do login dela (app/shared/login-cookie.ts). */
+  login?: string
 }
 
 /** Uma Server Action que falhou: não traz página. */

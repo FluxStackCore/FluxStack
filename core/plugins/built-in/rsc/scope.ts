@@ -7,12 +7,9 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { isControlFlow } from '@core/utils/control-flow'
+import { processSingleton } from '@core/utils/process-singleton'
 
-/** Uma instância por processo, mesmo que o módulo seja carregado mais de uma vez. */
-export function processSingleton<T>(name: string, create: () => T): T {
-  const slots = globalThis as unknown as Record<symbol, T | undefined>
-  return (slots[Symbol.for(`fluxstack.${name}`)] ??= create())
-}
+export { processSingleton }
 
 export interface CacheScope {
   /** Tags de todos os dados guardados que o render leu. */

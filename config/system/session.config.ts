@@ -8,10 +8,10 @@
 import { defineConfig, config, integerBetween } from '../../core/config/define'
 
 const sessionConfigSchema = {
-  /** Driver de sessão (memory = processo, extensível para redis, database) */
-  driver: config.enum('SESSION_DRIVER', ['memory'] as const, 'memory'),
-  /** Tempo de vida da sessão em segundos (default: 7200 = 2 horas) */
+  /** Segundos sem usar o site até a sessão vencer (default: 7200 = 2 horas) */
   lifetime: integerBetween('SESSION_LIFETIME', 7200, 1),
+  /** Segundos do login até ela vencer mesmo em uso (default: 604800 = 7 dias) */
+  maxLifetime: integerBetween('SESSION_MAX_LIFETIME', 604_800, 1),
   /** Nome do cookie de sessão */
   cookieName: config.string('SESSION_COOKIE', 'fluxstack_session'),
   /** Cookie httpOnly (default: true) */

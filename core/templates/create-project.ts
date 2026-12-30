@@ -19,18 +19,23 @@
  */
 
 import { basename, join, resolve } from 'path'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { FLUXSTACK_VERSION } from '../utils/version'
 
 /** Modo de renderização do projeto criado. */
 export type RenderMode = 'spa' | 'ssr'
 
+/** Banco que já vem ligado às contas e sessões. */
+export type ProjectDatabase = 'sqlite'
+
 export interface CreateProjectOptions {
   /** Nome/caminho do projeto; "." (ou caminho terminado em "/" ou "/.") = diretório atual. */
   projectName: string
   /** Padrão: 'ssr' (RSC é o modo oficial). */
   mode?: RenderMode
+  /** Sem ele, contas e sessões ficam na memória. */
+  db?: ProjectDatabase | undefined
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -98,10 +103,17 @@ export const FILES_TO_COPY = [
 const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
 
 /** Scripts do package.json do repo que dependem de arquivos não copiados. */
-const SCRIPTS_TO_DROP = /^(typecheck:api|test:e2e|check:)/
+const SCRIPTS_TO_DROP = /^(typecheck:api|test:|check:)/
+
+/** Os testes do repo rodam no Vitest; os do projeto, no `bun test`, que abre `bun:sqlite`. */
+const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.+|@playwright\/test)$/
 
 export function isRenderMode(value: unknown): value is RenderMode {
   return value === 'spa' || value === 'ssr'
+}
+
+export function isProjectDatabase(value: unknown): value is ProjectDatabase {
+  return value === 'sqlite'
 }
 
 // ─── Resolução do destino ────────────────────────────────────────────────────
@@ -237,13 +249,15 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       })
     }
 
+    if (options.db === 'sqlite') connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
+    else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
+
     const pluginsDir = join(projectPath, 'plugins')
     mkdirSync(pluginsDir, { recursive: true })
     writeFileSync(join(pluginsDir, 'README.md'), renderPluginsReadme(repoUrl))
     writeFileSync(join(projectPath, '.gitignore'), GITIGNORE)
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
-    writeFileSync(join(projectPath, 'vitest.config.ts'), VITEST_CONFIG)
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName)
@@ -253,7 +267,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
     writeFileSync(
       join(projectPath, 'CLAUDE.md'),
-      renderClaudeMd({ packageName, mode, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
+      renderClaudeMd({ packageName, mode, db: options.db, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
     )
 
     reporter.succeed('Project structure created!')
@@ -326,6 +340,12 @@ function customizePackageJson(path: string, packageName: string): void {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
     }
+    pkg.scripts.test = 'bun test'
+  }
+  if (isJsonObject(pkg.devDependencies)) {
+    for (const name of Object.keys(pkg.devDependencies)) {
+      if (DEV_DEPENDENCIES_TO_DROP.test(name)) delete pkg.devDependencies[name]
+    }
   }
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
 }
@@ -346,6 +366,24 @@ export function stripMonorepoPaths(tsconfig: string): string {
 function customizeTsconfig(path: string): void {
   if (!existsSync(path)) return
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
+}
+
+/** Liga as contas e sessões de app/server/db ao login. */
+function connectSqlite(entry: string): void {
+  const source = readFileSync(entry, 'utf-8').replace(/\r\n/g, '\n')
+  const wired = source
+    .replace(
+      /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
+      `// Contas e sessões no SQLite: ver app/server/db\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\n`,
+    )
+    .replace(
+      /^import \{ initAuth \} from '@server\/auth'\n/m,
+      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\n`,
+    )
+  if (!wired.includes('new SqliteUserProvider()') || !wired.includes("'@server/db/accounts'")) {
+    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
+  }
+  writeFileSync(entry, wired)
 }
 
 const SECRETS_COMMENT = `# Security — OBRIGATÓRIO em produção (NODE_ENV=production): o boot FALHA com
@@ -412,6 +450,7 @@ function specsUrl(repoUrl: string | undefined, file = ''): string | undefined {
 export interface ClaudeMdInput {
   packageName: string
   mode: RenderMode
+  db?: ProjectDatabase | undefined
   frameworkVersion: string
   liveVersion?: string | undefined
   repoUrl?: string | undefined
@@ -443,7 +482,7 @@ bun run dev:backend    # só backend
 bun run dev:frontend   # só frontend (Vite)
 bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
-bunx vitest run        # testes
+bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
 bunx tsc --noEmit      # type check
 bun run make:component # scaffold de Live Component
 \`\`\`
@@ -454,12 +493,18 @@ bun run make:component # scaffold de Live Component
 | Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
 | Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
+| Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
+${
+  input.db === 'sqlite'
+    ? '| Banco SQLite: tabelas, contas e sessões | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db` |'
+    : '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |'
+}
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
 | Framework (não edite) | \`core/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
@@ -501,6 +546,8 @@ export class Counter extends LiveComponent<{ count: number }> {
 }
 // client: const counter = Live.use(Counter); counter.$state.count; counter.increment()
 \`\`\`
+- Quem entrou no site está em \`this.$auth.session\` (\`id\`, \`name\`, \`roles\`); proteja com \`static auth = { required: true }\` ou \`{ roles: ['admin'] }\`.
+  Mudou papel, nome ou senha de alguém? \`await accountChanged(userId)\` (\`@server/auth/live\`) atualiza as telas abertas.
 - \`this.state\` sincroniza com o client; \`this.$private\` nunca sai do server; \`this.$auth\` é read-only.
 - Só métodos listados em \`publicActions\` podem ser chamados pelo client.
 
@@ -693,32 +740,7 @@ export default myPlugin
 ${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
 }
 
-// Sem ele, o Vitest usa o vite.config.ts, cuja raiz é app/client, e não acha os testes.
-const VITEST_CONFIG = `import { resolve } from 'path'
-import { defineConfig } from 'vitest/config'
-import tsconfigPaths from 'vite-tsconfig-paths'
-
-const folder = (path: string) => resolve(import.meta.dirname, path) + '/'
-
-export default defineConfig({
-  plugins: [tsconfigPaths()],
-  // Os testes ficam fora do tsconfig.json: os atalhos precisam ser repetidos para eles.
-  resolve: {
-    alias: {
-      '@server/': folder('app/server'),
-      '@client/': folder('app/client'),
-      '@shared/': folder('app/shared'),
-      '@config/': folder('config'),
-      '@core/': folder('core'),
-      '@app/': folder('app'),
-      '@/': folder('.'),
-    },
-  },
-  test: { include: ['tests/**/*.test.{ts,tsx}'] },
-})
-`
-
-const EXAMPLE_TEST = `import { expect, it } from 'vitest'
+const EXAMPLE_TEST = `import { expect, it } from 'bun:test'
 import { appInstance } from '@server/app'
 
 it('a API responde', async () => {
@@ -797,6 +819,7 @@ Thumbs.db
 uploads/
 public/uploads/
 .fluxstack/
+/data/
 
 # Bun
 bun.lockb

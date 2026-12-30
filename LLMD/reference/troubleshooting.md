@@ -373,25 +373,23 @@ docker logs <container-id>
 
 ### Problem: Tests Can't Find Module
 
-**Solution:** `vitest.config.ts` repeats the aliases of `tsconfig.json`. A new alias must be added to both:
-
-```typescript
-// vitest.config.ts → resolve.alias
-{ find: '@shared/', replacement: resolve(__dirname, './app/shared/') + '/' },
-```
-
-`@client/` is `app/client/`, so use `@client/src/...`.
+**Solution:** `bun test` reads the aliases of `tsconfig.json`: run it from the project root. `@client/` is `app/client/`, so use `@client/src/...`.
 
 ### Problem: Mocks Not Applied
 
-**Solution:** Import order matters:
+**Solution:** Replace the module before importing who uses it:
 
 ```typescript
-// ✅ Correct order
-import { vi } from 'vitest'
-vi.mock('@client/src/lib/eden-api')
-import { Component } from './Component'
+import { mock } from 'bun:test'
+mock.module('@client/src/lib/eden-api', () => ({ api: {} }))
+const { Component } = await import('./Component')
 ```
+
+### Problem: `Cannot find package 'bun:sqlite'`
+
+**Cause:** Vitest runs on Node.js, which does not have the modules of Bun. Projects created before 1.24 came with it.
+
+**Solution:** Run the tests with `bun test`: it accepts test files that import from `vitest`.
 
 ## Quick Checklist
 

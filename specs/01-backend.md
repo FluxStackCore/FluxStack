@@ -18,6 +18,7 @@
 | POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso; 429, 20/h por IP)      |
 | POST               | `/api/auth/login`                             | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)       |
 | POST               | `/api/auth/logout`                            | requer login                                                      |
+| GET                | `/api/auth/live-ticket`                       | bilhete do login na conexão Live, ou `null`                       |
 | GET                | `/api/auth/me` · `/api/auth/session`          | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
 | POST               | `/api/rooms/:roomId/messages` · `.../emit`    | falar com salas de fora (webhook, bot)                            |
 | GET                | `/api/rooms/stats` · `/api/live/stats`        | salas e componentes ativos                                        |
@@ -33,14 +34,18 @@
 
 ### 1.2 Auth (Laravel-inspired) — `app/server/auth/`
 
+- **`initAuth({ provider, sessionStore })`** — contas e sessões; sem eles, na memória. `sessionStore` é um `CacheDriver` e serve
+  também a tokens e ao RateLimiter. `app/server/db/` é a versão em SQLite, que o gerador só copia com `--db sqlite`.
 - **`AuthManager`** — factory de guards/providers com cache (até 100; sai o mais antigo). `guard(name?)`, `freshGuard(name?, ctx?)`, `extend(driver, factory)`.
 - **`SessionGuard`** (`guards/SessionGuard.ts`) — sessão via cookie
   (httpOnly/secure/sameSite); **regenera session no login** (anti-fixation); cache por request.
 - **`TokenGuard`** (`guards/TokenGuard.ts`) — Bearer token; gera 256-bit,
   **armazena só o SHA256** no cache com TTL; multi-token por usuário. O token em texto é lido uma vez
   (`getLastGeneratedToken()` devolve e apaga).
-- **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s,
-  httpOnly, `SESSION_SAME_SITE` **'lax'**). `create/read/put/regenerate/destroy`; `regenerate()` destrói a antiga;
+- **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s sem uso, `SESSION_MAX_LIFETIME` 7 dias do login,
+  httpOnly, `SESSION_SAME_SITE` **'lax'**). O cookie dura o máximo e o prazo é conferido no storage; renovar só grava depois de
+  10% do prazo. `sessionUser()` (em `SessionGuard.ts`) recusa a sessão cuja marca da senha mudou.
+  `create/read/renew/regenerate/destroy/endAll`; `regenerate()` destrói a antiga;
   `assignTo(userId, id)` liga ao usuário e encerra as mais antigas além de `AUTH_MAX_SESSIONS_PER_USER` (20).
 - **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
   `availableIn`, `clear`. Login usa max 5 / decay 60s.
@@ -50,6 +55,11 @@
   (`admin-token`/`user-token`/`mod-token`). Nunca é registrado com `NODE_ENV=production`.
 - **`InMemoryProvider`** — provider demo de usuários. `toJSON()` devolve só id, nome, e-mail e data; usuário
   inexistente gasta o mesmo tempo de hash (`Hash.checkNothing`).
+- **`auth/live.ts`** — `SessionLiveAuth`: o login do site nos Live Components. `GET /api/auth/live-ticket` troca a sessão por um
+  bilhete de uso único (30 s), que o cliente manda no `AUTH` (`framework/LiveConnection.tsx`). `SessionManager.onEnd` e
+  `accountChanged(userId)` chamam `liveServer.refreshAuth()`; o que não avisa (sessão vencida) é visto a cada
+  `AUTH_LIVE_CHECK_SECONDS`. Escolhido em vez de ler o cookie ao abrir a conexão: não depende de conferir a origem do WebSocket
+  atrás de cada proxy, e trocar de conta não exige reconectar.
 - **`auth/action.ts`** — `login`, `register`, `currentUser`, `actionGuard` para Server Actions, sempre com sessão.
 
 ### 1.3 Cache — `app/server/cache/`
@@ -107,7 +117,7 @@ data.user
 | ⚪   | O cache de guards do `AuthManager` descarta o primeiro inserido, não o menos usado |
 
 Escolhas conhecidas: cookie de sessão com `sameSite=lax` (mude com `SESSION_SAME_SITE`; o token CSRF cobre os
-pedidos que gravam) e sessões em memória, perdidas ao reiniciar e não compartilhadas entre instâncias.
+pedidos que gravam) e, sem `sessionStore`, sessões em memória, perdidas ao reiniciar e não compartilhadas entre instâncias.
 
 ---
 
