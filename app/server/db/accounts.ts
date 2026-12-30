@@ -2,6 +2,7 @@
 import type { Authenticatable, UserProvider } from '@server/auth/contracts'
 import { AuthValidationError } from '@server/auth/errors'
 import { Hash } from '@server/auth/HashManager'
+import { accountChanged } from '@server/auth/live'
 import { db } from './index'
 
 interface UserRow {
@@ -70,4 +71,21 @@ export class SqliteUserProvider implements UserProvider {
     if (!row) throw new AuthValidationError('Email already in use', 'email')
     return new SqliteUser(row)
   }
+}
+
+/** O papel aparece em `$auth` e em `static auth = { roles: ['admin'] }`. Vale já nas telas que a pessoa tem abertas. */
+export async function setRole(userId: string | number, role: string): Promise<void> {
+  db().query('UPDATE users SET role = ? WHERE id = ?').run(role, userId)
+  await accountChanged(userId)
+}
+
+/**
+ * Encerra as sessões da pessoa em todos os aparelhos. Confira a senha atual antes (`actionGuard().validate()`); para quem
+ * trocou continuar no site, entre de novo com `login()`.
+ */
+export async function changePassword(userId: string | number, password: string): Promise<void> {
+  db()
+    .query('UPDATE users SET password = ? WHERE id = ?')
+    .run(await Hash.make(password), userId)
+  await accountChanged(userId)
 }

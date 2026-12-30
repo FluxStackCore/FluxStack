@@ -4,6 +4,7 @@ import {
   openCounterAndIncrement,
   assertRealtimeBetweenClients,
   assertReconnectsAfterOffline,
+  assertFollowsSiteLogin,
 } from './helpers'
 
 // Servidor :3102 com cliente VITE_LIVE_TRANSPORT=http (long-polling + POST).
@@ -45,5 +46,9 @@ test.describe('Transporte HTTP (long-polling)', () => {
     // Reconectou abrindo outra sessão HTTP.
     expect(traffic.count('GET', '/api/live/http')).toBeGreaterThanOrEqual(2)
     expect(traffic.has('GET', '/api/live/sse')).toBe(false)
+  })
+
+  test('o login do site vale no Live, e sair vale nas outras abas', async ({ context }) => {
+    await assertFollowsSiteLogin(context)
   })
 })

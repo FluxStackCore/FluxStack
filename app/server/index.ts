@@ -31,6 +31,7 @@ import { DevAuthProvider, shouldEnableDevAuth } from './auth/DevAuthProvider'
 
 // Auth system (Guard + Provider, Laravel-inspired)
 import { initAuth } from '@server/auth'
+import { SessionLiveAuth } from '@server/auth/live'
 
 // Provider de desenvolvimento (tokens estáticos admin-token/user-token/mod-token).
 // NUNCA em produção (NODE_ENV=production desliga sem override); em dev/test pode
@@ -69,6 +70,10 @@ if (appConfig.mode !== 'backend-only') {
   framework.use(rscPlugin)
   framework.use(vitePlugin)
 }
+
+// Quem entrou no site está logado nos Live Components. Por último: as regras de sala e de action
+// (`authorizeRoom`, `authorizeAction`) são as do primeiro provider registrado, que pode ser um seu.
+registerAuthProvider(new SessionLiveAuth())
 
 framework.routes(appInstance)
 await framework.listen()

@@ -63,6 +63,7 @@ export class SessionManager {
   private config: SessionConfig
   /** Quem grava e quem encerra a mesma sessão esperam um pelo outro: a encerrada não volta. */
   private writes = new KeyedQueue()
+  private readonly endListeners = new Set<(sessionId: string) => unknown>()
 
   constructor(cache?: CacheDriver, config?: Partial<SessionConfig>) {
     this.cache = cache ?? cacheManager.driver()
@@ -130,7 +131,15 @@ export class SessionManager {
    * Destroi uma sessão.
    */
   async destroy(sessionId: string): Promise<void> {
-    await this.writes.run(sessionId, () => this.cache.delete(this.cacheKey(sessionId)))
+    if (await this.writes.run(sessionId, () => this.cache.delete(this.cacheKey(sessionId)))) {
+      for (const listener of this.endListeners) await listener(sessionId)
+    }
+  }
+
+  /** Chama `listener` quando uma sessão é encerrada (não quando vence). Devolve como parar. */
+  onEnd(listener: (sessionId: string) => unknown): () => void {
+    this.endListeners.add(listener)
+    return () => this.endListeners.delete(listener)
   }
 
   /** Liga a sessão a quem entrou e encerra as mais antigas dessa pessoa além de `maxPerUser`. */

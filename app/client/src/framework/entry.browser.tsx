@@ -8,10 +8,9 @@
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot, createRoot } from 'react-dom/client'
 import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
-import { LiveComponentsProvider } from '@/core/client'
 import { REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { callAction, offerReload, pageCacheMode } from './call-action'
-import { LIVE_TRANSPORT } from './liveTransport'
+import { FollowLogin, LiveConnection } from './LiveConnection'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
 import { isOutdated, mayReload } from './version'
@@ -113,9 +112,9 @@ async function main() {
   document.body.append(keepAliveEl, announcer)
   createRoot(keepAliveEl).render(
     <StrictMode>
-      <LiveComponentsProvider transport={LIVE_TRANSPORT} autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
-        {null}
-      </LiveComponentsProvider>
+      <LiveConnection>
+        <FollowLogin />
+      </LiveConnection>
     </StrictMode>,
   )
 }

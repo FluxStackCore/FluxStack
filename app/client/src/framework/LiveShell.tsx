@@ -2,10 +2,9 @@
 // Parte client do LivePage: Provider da conexão Live, params e o isolamento de
 // um demo que quebra. Use <LivePage>, não este componente direto.
 import { Suspense, type ComponentType, type ReactNode } from 'react'
-import { LiveComponentsProvider } from '@/core/client'
 import { LiveErrorBoundary } from '../components/LiveErrorBoundary'
-import { LIVE_TRANSPORT } from './liveTransport'
 import { ClientOnly } from './ClientOnly'
+import { LiveConnection } from './LiveConnection'
 import { KeepTyped } from './KeepTyped'
 import { ParamsProvider } from './params'
 import type { RouteParams } from './routes'
@@ -30,14 +29,14 @@ export interface LiveShellProps {
 export function LiveShell({ params, ssr, children }: LiveShellProps) {
   return (
     <ParamsProvider params={params}>
-      <LiveComponentsProvider transport={LIVE_TRANSPORT} autoConnect reconnectInterval={1000} heartbeatInterval={30000}>
+      <LiveConnection>
         <LiveErrorBoundary>
           {/* Erro no servidor: o React manda o fallback deste trecho e o navegador tenta de novo. */}
           <Suspense fallback={<Loading />}>
             {ssr ? <KeepTyped>{children}</KeepTyped> : <ClientOnly fallback={<Loading />}>{children}</ClientOnly>}
           </Suspense>
         </LiveErrorBoundary>
-      </LiveComponentsProvider>
+      </LiveConnection>
     </ParamsProvider>
   )
 }

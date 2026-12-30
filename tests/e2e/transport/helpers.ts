@@ -1,4 +1,4 @@
-import type { Page, Locator } from '@playwright/test'
+import type { BrowserContext, Page, Locator } from '@playwright/test'
 import { expect } from '../fixtures'
 
 /**
@@ -207,4 +207,34 @@ export async function assertReconnectsAfterOffline(
   const before = await counterValue(card)
   await card.getByRole('button', { name: 'Increase Local state' }).click()
   await expect.poll(() => counterValue(card), { timeout: 10_000 }).toBe(before + 1)
+}
+
+/**
+ * Quem entra em /entrar está logado no Live, sem token nenhum. Sair numa aba vale na outra sem recarregar, e
+ * entrar de novo também.
+ */
+export async function assertFollowsSiteLogin(context: BrowserContext): Promise<void> {
+  const [site, live] = [await context.newPage(), await context.newPage()]
+  const status = (text: string) =>
+    expect(live.getByText(text, { exact: true }).first()).toBeVisible({ timeout: 30_000 })
+  const email = `live-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@x.com`
+
+  await live.goto('/auth')
+  await status('Anonymous')
+
+  await site.goto('/entrar')
+  const account = site.getByRole('form', { name: 'Criar conta' })
+  await account.getByLabel('Nome').fill('Lia')
+  await account.getByLabel('E-mail').fill(email)
+  await account.getByLabel('Senha').fill('segredo123')
+  await account.getByRole('button', { name: 'Criar conta' }).click()
+  await expect(site).toHaveURL(/\/blog$/, { timeout: 30_000 })
+  await status('Authenticated')
+  await expect(live.getByRole('link', { name: 'Olá, Lia' })).toBeVisible()
+
+  await site.goto('/entrar')
+  await site.getByRole('button', { name: 'Sair da conta' }).click()
+  await expect(site).toHaveURL(/\/$/)
+  await status('Anonymous')
+  await expect(live.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible()
 }

@@ -18,6 +18,7 @@
 | `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login                                                                 |
 | `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password                                                          |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
+| `GET`  | `/api/auth/live-ticket` | Pública | Bilhete de uso único que leva o login à conexão Live; as páginas pedem sozinhas ([Live Auth](./live-auth.md)) |
 | `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado                                                              |
 | `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token                                                            |
 
@@ -178,6 +179,12 @@ Authorization: Bearer <token>
 # 200 OK → token revogado no cache
 ```
 
+## Marca de login no navegador
+
+Ao lado do cookie de sessão, httpOnly, vai o `fluxstack_login`, que o JavaScript lê: outro valor a cada entrada, apagado ao
+sair. Não prova nada e o servidor nunca o lê. `onLoginChange(fn)` (`app/client/src/lib/login-cookie.ts`) avisa que alguém entrou ou
+saiu, também em outra aba.
+
 ## Rate Limiting
 
 Login é protegido automaticamente contra brute force:
@@ -293,6 +300,7 @@ servidor de desenvolvimento com `CSRF_ENABLED=false`.
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
+| `AUTH_LIVE_CHECK_SECONDS`       | number  | `60`                | De quantos em quantos segundos o login das conexões Live abertas é conferido |
 | `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
 | `SESSION_LIFETIME`              | number  | `7200`              | Segundos sem uso até a sessão vencer |
 | `SESSION_MAX_LIFETIME`          | number  | `604800`            | Segundos do login até ela vencer, mesmo em uso |

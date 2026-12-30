@@ -3,7 +3,7 @@ import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { getAuthManager, getSessionManager, initAuth } from '@server/auth'
 import { currentUser, login, register } from '@server/auth/action'
 import { db } from '@server/db'
-import { SqliteUserProvider } from '@server/db/accounts'
+import { changePassword, setRole, SqliteUserProvider } from '@server/db/accounts'
 import { SqliteSessionStore } from '@server/db/sessions'
 
 const sessionStore = new SqliteSessionStore()
@@ -44,8 +44,17 @@ if (phase === 'antes') {
   report.vencida = await sessionStore.get('curta')
   await sessionStore.gc()
   report.sobrou = [await sessionStore.get('eterna'), db().query("SELECT 1 FROM sessions WHERE key = 'curta'").get()]
-  await getSessionManager().endAll(user?.getAuthId() ?? 0)
-  report.depoisDeEncerrar = await nameWith(cookie)
+  const id = user?.getAuthId() ?? 0
+  await setRole(id, 'admin')
+  report.papelNovo = (await act(cookie, currentUser)).result?.getRoles?.()
+  await changePassword(id, 'segredo2')
+  report.senhaTrocada = [
+    await nameWith(cookie),
+    (await act('', () => login({ ...ana, password: 'segredo2' }))).result.ok,
+  ]
+  const again = (await act('', () => login({ ...ana, password: 'segredo2' }))).cookie
+  await getSessionManager().endAll(id)
+  report.depoisDeEncerrar = await nameWith(again)
   console.log(JSON.stringify(report))
 }
 process.exit(0)

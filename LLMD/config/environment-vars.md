@@ -151,6 +151,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour (attempts: 10x). Set `TRUST_PROXY` behind a proxy | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only). `0` = never expires | auth.config.ts |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number | `20`        | Open sessions or tokens per user; above it, the oldest one ends. `0` = no limit | auth.config.ts |
+| `AUTH_LIVE_CHECK_SECONDS` | number | `60` | Seconds between checks of the login of open Live connections, 1 or more | auth.config.ts |
 
 A number outside its range stops the server from starting.
 

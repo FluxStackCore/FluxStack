@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto'
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import { Hash } from '../HashManager'
 import type { SessionManager } from '../sessions/SessionManager'
+import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 
 /** Muda quando a senha muda. Não é a senha nem o hash dela, que não precisam ir para o storage das sessões. */
 const passwordMark = (user: Authenticatable) =>
@@ -74,6 +75,11 @@ export class SessionGuard implements Guard {
     return this.resolvedUser
   }
 
+  /** O id da sessão de quem está logado. É o valor do cookie: nunca o devolva ao navegador. */
+  async sessionId(): Promise<string | null> {
+    return (await this.user()) ? this.activeSessionId() : null
+  }
+
   async id(): Promise<string | number | null> {
     const user = await this.user()
     return user?.getAuthId() ?? null
@@ -128,15 +134,11 @@ export class SessionGuard implements Guard {
     // 2. Salvar userId na sessão
     await this.sessions.assignTo(user.getAuthId(), sessionId, { _password: passwordMark(user) })
 
-    // 3. Setar cookie
-    this.request.setCookie(config.cookieName, sessionId, {
-      maxAge: config.maxLifetime,
-      httpOnly: config.httpOnly,
-      secure: config.secure,
-      sameSite: config.sameSite,
-      path: config.path,
-      domain: config.domain,
-    })
+    // 3. Setar cookies
+    const { secure, sameSite, path, domain } = config
+    const options = { maxAge: config.maxLifetime, secure, sameSite, path, domain }
+    this.request.setCookie(config.cookieName, sessionId, { ...options, httpOnly: config.httpOnly })
+    this.request.setCookie(LOGIN_COOKIE, crypto.randomUUID().slice(0, 8), { ...options, httpOnly: false })
 
     // 4. Cache do usuário para esta request
     this.resolvedUser = user
@@ -152,6 +154,8 @@ export class SessionGuard implements Guard {
 
     // 2. Remover cookie
     this.request.removeCookie(config.cookieName)
+    const { secure, sameSite, path, domain } = config
+    this.request.setCookie(LOGIN_COOKIE, '', { maxAge: 0, httpOnly: false, secure, sameSite, path, domain })
 
     // 3. Limpar cache
     this.resolvedUser = null

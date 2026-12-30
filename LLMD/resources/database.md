@@ -24,7 +24,7 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | Arquivo       | O que tem                                                                   |
 | ------------- | --------------------------------------------------------------------------- |
 | `index.ts`    | `db()` e as tabelas (`SCHEMA`); acrescente as suas ali                      |
-| `accounts.ts` | `SqliteUserProvider`: contas, com o papel na coluna `role`                  |
+| `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)`   |
 | `sessions.ts` | `SqliteSessionStore`: sessões; apaga as vencidas a cada minuto              |
 
 Num projeto que já existe, copie essa pasta do repositório do FluxStack, com `core/utils/process-singleton.ts` e a linha
@@ -51,7 +51,8 @@ const tasks = db().query<Task, [number]>('SELECT * FROM tasks WHERE project_id =
 
 - `createUser` recusa e-mail repetido com `AuthValidationError`, conferido pelo banco (índice único), porque dois cadastros podem
   chegar juntos;
-- `getRoles()` da conta alimenta `static auth = { roles: ['admin'] }` dos Live Components;
+- `getRoles()` da conta alimenta `static auth = { roles: ['admin'] }` dos Live Components; depois de mudar papel, nome ou senha,
+  chame `await accountChanged(userId)` (`@server/auth/live`);
 - `toJSON()` vai para o navegador da própria pessoa: nunca inclua o hash da senha.
 
 A conexão deve ser uma por processo. Páginas e Server Actions rodam numa cópia própria do código do servidor, então uma variável no

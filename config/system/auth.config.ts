@@ -44,6 +44,8 @@ const tokenSchema = {
 const sessionsSchema = {
   /** Por usuário; ao passar, o mais antigo dele deixa de valer. 0 = sem teto. */
   maxPerUser: integerBetween('AUTH_MAX_SESSIONS_PER_USER', 20, 0),
+  /** De quantos em quantos segundos o login das conexões Live abertas é conferido de novo. */
+  liveCheckSeconds: integerBetween('AUTH_LIVE_CHECK_SECONDS', 60, 1),
 } as const
 
 export const authConfig = defineNestedConfig({

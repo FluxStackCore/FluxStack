@@ -13,9 +13,37 @@
 - Auto re-mount when authentication changes
 - `$auth` available on frontend with session data from server
 
-## Auth Approaches
+## The Login of the Site
 
-Two ways to handle auth — use either or both:
+Whoever signs in at `/entrar`, `/api/auth/login` or with `login()` is signed in to the Live Components too, in every transport.
+There is nothing to write:
+
+```typescript
+export class TaskBoard extends LiveComponent<State> {
+  static auth = { required: true } // or { roles: ['admin'] }
+
+  add(payload: { title: string }) {
+    const { id, name } = this.$auth.session! // the account: toJSON() + id (text), roles, permissions
+  }
+}
+```
+
+- **Roles and permissions** come from `getRoles()` and `getPermissions()` of the account (`Authenticatable`). With `--db sqlite`,
+  the role is the `role` column and `setRole(userId, 'admin')` changes it.
+- **What happens to the session reaches the open screens**, in all tabs: signing out, `endAll(userId)` and a new password unmount what
+  needs a login. After changing a role, name or password in your own code, call `await accountChanged(userId)`
+  (`@server/auth/live`). Without the call, and when a session expires, it takes up to `AUTH_LIVE_CHECK_SECONDS` (60).
+- Signing in or out in one tab signs the Live connection of the other tabs in or out.
+- A rule kept in your database, such as being a member of a project, is yours to check: in `authorize`, in `onJoin` of the
+  room and in the actions.
+
+How it works (`app/server/auth/live.ts`): the page exchanges the session cookie for a single-use ticket
+(`GET /api/auth/live-ticket`) and sends it when it connects. The connection itself never reads cookies, so another site that opens the
+WebSocket gets an anonymous connection. It uses the session cookie: an application that only has bearer tokens needs a provider.
+
+## Other Ways to Authenticate
+
+For API keys, devices or another login system, use either or both:
 
 ### 1. Provider + `authenticate()` (framework-managed)
 
@@ -410,7 +438,7 @@ await authenticate({ token: 'user-token' }) // regular user
 await authenticate({ token: 'mod-token' }) // moderator
 ```
 
-> **WARNING:** DevAuthProvider is for development only. In production no provider is registered: add your own, or every protected component is denied.
+> **WARNING:** DevAuthProvider is for development only. In production the only login is the one of the site, unless you register another provider.
 
 ### Creating a Custom Provider
 
@@ -481,6 +509,8 @@ return new AuthenticatedContext({
 ```
 
 ### Registering Providers
+
+`authorizeRoom` and `authorizeAction` are read only from the **first** provider registered: register yours before `SessionLiveAuth`.
 
 ```typescript
 // app/server/index.ts

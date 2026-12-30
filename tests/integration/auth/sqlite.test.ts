@@ -27,6 +27,8 @@ it('a conta e o login continuam depois de reiniciar', () => {
     contagem: 5,
     vencida: null,
     sobrou: [{ a: 1 }, null],
+    papelNovo: ['admin'],
+    senhaTrocada: [null, true],
     depoisDeEncerrar: null,
   })
 }, 60_000)

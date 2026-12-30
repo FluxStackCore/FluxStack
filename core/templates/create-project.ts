@@ -542,6 +542,8 @@ export class Counter extends LiveComponent<{ count: number }> {
 }
 // client: const counter = Live.use(Counter); counter.$state.count; counter.increment()
 \`\`\`
+- Quem entrou no site está em \`this.$auth.session\` (\`id\`, \`name\`, \`roles\`); proteja com \`static auth = { required: true }\` ou \`{ roles: ['admin'] }\`.
+  Mudou papel, nome ou senha de alguém? \`await accountChanged(userId)\` (\`@server/auth/live\`) atualiza as telas abertas.
 - \`this.state\` sincroniza com o client; \`this.$private\` nunca sai do server; \`this.$auth\` é read-only.
 - Só métodos listados em \`publicActions\` podem ser chamados pelo client.
 

@@ -75,6 +75,7 @@ interface AuthInstances {
   authManager: AuthManager
   rateLimiter: RateLimiter
   sessionManager: SessionManager
+  liveTickets: CacheDriver
 }
 
 /** Um por processo: as Server Actions rodam em outra cópia deste módulo. */
@@ -124,6 +125,9 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
   // Também à parte: uma enxurrada de tentativas encheria o cache e apagaria as sessões.
   const rateLimiter = new RateLimiter(inMemory ? new MemoryCacheDriver() : cache)
 
+  // Idem: pedir bilhetes sem parar não pode apagar sessões.
+  const liveTickets = inMemory ? new MemoryCacheDriver() : cache
+
   // 4. Criar Auth Manager
   const authManager = new AuthManager(
     {
@@ -162,7 +166,7 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
       `🔐 Auth system initialized (guard: ${authConfig.defaults.guard}, hash: ${authConfig.passwords.hashAlgorithm})`,
     )
 
-  return Object.assign(instances, { authManager, rateLimiter, sessionManager })
+  return Object.assign(instances, { authManager, rateLimiter, sessionManager, liveTickets })
 }
 
 function initialized<T>(instance: T | undefined): T {
@@ -183,6 +187,11 @@ export function getRateLimiter(): RateLimiter {
 /** Retorna o SessionManager (deve ser chamado após initAuth) */
 export function getSessionManager(): SessionManager {
   return initialized(instances.sessionManager)
+}
+
+/** Bilhetes da conexão Live (ver ./live.ts). */
+export function getLiveTickets(): CacheDriver {
+  return initialized(instances.liveTickets)
 }
 
 export { buildRequestContext }

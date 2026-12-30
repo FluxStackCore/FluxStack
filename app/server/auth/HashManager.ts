@@ -11,6 +11,8 @@
  * ```
  */
 
+import { processSingleton } from '@core/utils/process-singleton'
+
 export type HashAlgorithm = 'bcrypt' | 'argon2id'
 
 export interface HashOptions {
@@ -103,18 +105,15 @@ export class HashManager {
   }
 }
 
-/** Instância global do hash manager (configurada no boot) */
-let hashInstance: HashManager | null = null
+/** Configurado no boot; o mesmo nas Server Actions, que rodam em outra cópia deste módulo. */
+const current = processSingleton<{ manager?: HashManager }>('hash', () => ({}))
 
 export function getHashManager(): HashManager {
-  if (!hashInstance) {
-    hashInstance = new HashManager()
-  }
-  return hashInstance
+  return (current.manager ??= new HashManager())
 }
 
 export function setHashManager(manager: HashManager): void {
-  hashInstance = manager
+  current.manager = manager
 }
 
 /** Atalho para uso direto */
