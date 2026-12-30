@@ -83,9 +83,10 @@ Um nó DOM oculto (`data-ws-keepalive`) monta o `LiveComponentsProvider` num **r
 React dedicado**, **nunca tocado pela navegação** (a raiz do documento é separada).
 → **uma única conexão** (SSE, WebSocket ou HTTP; `liveTransport.ts`) sobrevive a todas as transições de página SPA.
 
-### 1.6 CSRF — `core/utils/csrf.ts`, `core/plugins/built-in/rsc/serve.ts`
+### 1.6 CSRF — `core/utils/csrf-cookie.ts`, `core/plugins/built-in/rsc/serve.ts`
 
-Quem abre uma página sem o cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. O token **não** vai no HTML,
+Quem abre uma página sem um token válido no cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. `csrf-cookie.ts`
+decide nome, `Secure`, `SameSite` e assinatura; `serve.ts` acrescenta o cookie a páginas e ações, nunca ao que vai para o cache. O token **não** vai no HTML,
 que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cookie e manda o header; sem cookie, busca em
 `GET /api/__csrf`.
 
@@ -199,5 +200,5 @@ Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle
 ## 5. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
-`framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,csrf,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
+`framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).

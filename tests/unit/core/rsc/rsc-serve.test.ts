@@ -154,7 +154,7 @@ describe('inversão de dependência core → app', () => {
       'core/plugins/built-in/rsc/index.ts',
       'core/plugins/built-in/rsc/cache.ts',
       'core/plugins/built-in/rsc/serve.ts',
-      'core/utils/csrf.ts',
+      'core/utils/csrf-cookie.ts',
     ]) {
       const src = readFileSync(f, 'utf8')
       expect(src, f).not.toMatch(/from ['"]@server\//)

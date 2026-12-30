@@ -17,6 +17,7 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
+- O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
 
 ### Segurança e estabilidade
 
@@ -28,6 +29,8 @@ All notable changes to FluxStack will be documented in this file.
 - HEAD responde o mesmo status e headers do GET; antes era sempre 200.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`). `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - Erros vão para o log com a pilha e a causa.
+- `CSRF_SIGNED=true` funciona: as páginas emitiam um token sem assinatura, e todo envio feito com ele era recusado. Não é preciso mudar nada no app.
+- O cookie do CSRF sai com `Secure` atrás de proxy TLS; nas páginas, ignorava `TRUST_PROXY` e `CSRF_SECURE`.
 
 ### Desempenho
 

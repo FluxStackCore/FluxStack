@@ -14,7 +14,7 @@
  */
 import { isPageRoute } from '@core/utils/page-route'
 import { ACTION_HEADER } from '@core/utils/rsc-action'
-import { toPrivateResponse } from './serve'
+import { serveDynamic } from './serve'
 
 export interface ActionGateOptions {
   maxBodyBytes: number
@@ -97,7 +97,7 @@ export async function serveAction(request: Request, run: ActionRunner, options: 
     const body = await readBody(request, options.maxBodyBytes)
     if (!body) return refuse(413, 'O envio passou do tamanho permitido.')
     const { url, headers } = request
-    return toPrivateResponse(await run(new Request(url, { method: 'POST', headers, body })))
+    return serveDynamic(request, await run(new Request(url, { method: 'POST', headers, body })))
   } catch (error) {
     console.error('[RSC] falha ao atender uma ação:', error)
     return refuse(500, 'Erro interno do servidor')

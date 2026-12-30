@@ -1,5 +1,4 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
-import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
 import { REDIRECT_HEADER, RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
 import { resolvePage, routes, type ResolvedPage } from './routes'
@@ -49,11 +48,6 @@ export default async function handler(request: Request): Promise<Response> {
     'Content-Type': isRscNav ? RSC_CONTENT_TYPE : 'text/html; charset=utf-8',
     ...cacheHeaders(page),
   })
-  // CSRF via SSR (model Next): o token vai SÓ no cookie XSRF-TOKEN (não no HTML),
-  // então o HTML é user-agnostic e cacheável. O client lê o token do cookie.
-  if (!isRscNav && !hasCsrfCookie(request.headers.get('cookie'))) {
-    headers.set('Set-Cookie', buildCsrfCookie(generateCsrfToken(), url.protocol === 'https:'))
-  }
   return new Response(result.body, { status: result.status, headers })
 }
 

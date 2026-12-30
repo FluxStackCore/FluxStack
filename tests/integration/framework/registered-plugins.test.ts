@@ -137,6 +137,12 @@ describe('Registered plugins — hook injection', () => {
       expect(setCookieHeader).toContain('XSRF-TOKEN=')
     })
 
+    it('o cookie da rota segue as regras do cookie das páginas', async () => {
+      const cookie = async (url: string) => (await framework.getApp().handle(new Request(url))).headers.get('set-cookie')
+      expect(await cookie('https://localhost/api/__csrf')).toContain('Secure')
+      expect(await cookie('http://localhost/api/__csrf')).not.toContain('Secure')
+    })
+
     it('POST without X-CSRF-Token is rejected (proves onRequestValidation ran)', async () => {
       const app = framework.getApp()
 

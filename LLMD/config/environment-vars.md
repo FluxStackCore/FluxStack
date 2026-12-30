@@ -201,10 +201,13 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                                               | Methods that need no token |
 | `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token   |
 | `CSRF_SAME_SITE`     | enum    | `'strict'`                                                                 | Cookie SameSite            |
-| `CSRF_SECURE`        | boolean | `false` (dev) / `true` (prod)                                              | Cookie only over HTTPS     |
+| `CSRF_SECURE`        | boolean | On when the visit comes over HTTPS                                         | Cookie only over HTTPS     |
 | `CSRF_PATH`          | string  | `'/'`                                                                      | Cookie path                |
 | `CSRF_SIGNED`        | boolean | `false`                                                                    | Sign the token             |
 | `CSRF_SECRET`        | string  | `''`                                                                       | Signing secret             |
+
+Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`). Behind a TLS proxy, set
+`TRUST_PROXY=true`: `X-Forwarded-Proto: https` then turns `Secure` on. The signed mode needs nothing else in the app.
 
 ## Swagger
 

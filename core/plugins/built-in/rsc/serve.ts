@@ -38,7 +38,7 @@ import {
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope } from './scope'
-import { buildCsrfCookie, generateCsrfToken, hasCsrfCookie } from '@core/utils/csrf'
+import { newCsrfCookie } from '@core/utils/csrf-cookie'
 
 export type RscHandler = (request: Request) => Promise<Response>
 
@@ -102,26 +102,26 @@ export function toPrivateResponse(response: Response): Response {
 
 /** Cookie CSRF para quem ainda não tem. Só no documento HTML; `.rsc` é navegação de
  *  quem já carregou um. */
-function newCsrfCookie(request: Request, isRscNav: boolean): string | null {
-  if (isRscNav || hasCsrfCookie(request.headers.get('cookie'))) return null
-  return buildCsrfCookie(generateCsrfToken(), new URL(request.url).protocol === 'https:')
+const pageCookie = (request: Request): string | null =>
+  new URL(request.url).pathname.endsWith('.rsc') ? null : newCsrfCookie(request)
+
+/** Resposta feita só para este visitante, com o cookie CSRF se faltar. */
+export function serveDynamic(request: Request, response: Response): Response {
+  const result = toPrivateResponse(response)
+  const cookie = pageCookie(request)
+  if (cookie) result.headers.append('Set-Cookie', cookie)
+  return result
 }
 
 /** Página ainda em render: cada pedaço sai assim que fica pronto. */
-function serveBroadcast(request: Request, broadcast: PageBroadcast, isRscNav: boolean): Response {
-  const cookie = newCsrfCookie(request, isRscNav)
-  return toPrivateResponse(
-    new Response(broadcast.stream(), {
-      headers: { 'Content-Type': broadcast.contentType, ...(cookie ? { 'Set-Cookie': cookie } : {}) },
-    }),
-  )
+function serveBroadcast(request: Request, broadcast: PageBroadcast): Response {
+  return serveDynamic(request, new Response(broadcast.stream(), { headers: { 'Content-Type': broadcast.contentType } }))
 }
 
 /** Serve uma página a partir do valor cacheado (user-agnostic). */
 export function serveCachedPage(
   request: Request,
   entry: CachedPage,
-  isRscNav: boolean,
   opts: Pick<ServePageOptions, 'swr' | 'browserMaxAge'> & { ttl: number },
 ): Response {
   const headers = new Headers({
@@ -131,7 +131,7 @@ export function serveCachedPage(
   })
 
   // Com Set-Cookie: private, nunca public.
-  const cookie = newCsrfCookie(request, isRscNav)
+  const cookie = pageCookie(request)
   if (cookie) {
     headers.set('Cache-Control', NO_STORE)
     headers.set('Set-Cookie', cookie)
@@ -255,15 +255,15 @@ async function openPage(
 export async function servePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
   // Auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
   if (!isRequestCacheable(request, opts)) {
-    return toPrivateResponse(await callHandler(request, handler, opts))
+    return serveDynamic(request, await callHandler(request, handler, opts))
   }
 
   const registry = opts.registry ?? new PageCacheRegistry()
-  const { key, isRscNav } = normalizeCacheKey(new URL(request.url).pathname)
+  const { key } = normalizeCacheKey(new URL(request.url).pathname)
   const page = (await registry.read(opts.store, key)) ?? (await openPage(request, key, handler, { ...opts, registry }))
-  if (page instanceof Response) return page
-  if (page instanceof PageBroadcast) return serveBroadcast(request, page, isRscNav)
-  return serveCachedPage(request, page, isRscNav, {
+  if (page instanceof Response) return serveDynamic(request, page)
+  if (page instanceof PageBroadcast) return serveBroadcast(request, page)
+  return serveCachedPage(request, page, {
     ...opts,
     ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity),
   })
