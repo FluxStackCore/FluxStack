@@ -157,6 +157,7 @@ const MODE_CHOICES = [
  *   - sem nome        → pergunta nome (+ modo, se `--mode` não veio)
  *   - com nome, sem modo → pergunta só o modo
  *   - nome + modo     → não pergunta nada
+ *   - sem terminal (CI, Docker, agente de IA) → não pergunta: SSR, e o nome é obrigatório
  * Ctrl+C cancela (exit 0). SSR é o padrão.
  */
 export async function promptCreateOptions(
@@ -166,6 +167,11 @@ export async function promptCreateOptions(
   const hasName = typeof input.projectName === 'string' && input.projectName.trim().length > 0
   if (hasName && input.mode) {
     return { projectName: input.projectName as string, mode: input.mode }
+  }
+
+  if (!process.stdin.isTTY) {
+    if (!hasName) throw new CreateProjectError('Falta o nome do projeto. Exemplo: bunx create-fluxstack my-app')
+    return { projectName: input.projectName as string, mode: input.mode ?? 'ssr' }
   }
 
   const { default: prompts } = await import('prompts')

@@ -10,6 +10,7 @@
  *   create-fluxstack               → modo interativo (pergunta nome + modo)
  *   create-fluxstack my-app        → pergunta só o modo
  *   create-fluxstack . --mode ssr  → pasta atual, sem perguntas
+ *   sem terminal (CI, agente)      → não pergunta: SSR; sem nome, sai com 1
  *   --no-install / --no-git        → pula `bun install` / `git init`
  */
 
@@ -73,18 +74,21 @@ program
     console.clear()
     console.log(chalk.magenta(logo))
 
-    const { projectName, mode } = await promptCreateOptions(
-      { projectName: projectNameArg, mode: isRenderMode(options.mode) ? options.mode : undefined },
-      () => {
-        console.log(chalk.gray('\nCancelado.'))
-        process.exit(0)
-      },
-    )
-
-    console.log(chalk.cyan(`\n🚀 Creating FluxStack project: ${chalk.bold(projectName)}`))
-    console.log(chalk.gray(`🎨 Render mode: ${chalk.bold(mode === 'ssr' ? 'SSR (RSC)' : 'SPA')}`))
-
     try {
+      if (options.mode !== undefined && !isRenderMode(options.mode)) {
+        throw new CreateProjectError('--mode must be "ssr" or "spa"')
+      }
+      const { projectName, mode } = await promptCreateOptions(
+        { projectName: projectNameArg, mode: options.mode },
+        () => {
+          console.log(chalk.gray('\nCancelado.'))
+          process.exit(0)
+        },
+      )
+
+      console.log(chalk.cyan(`\n🚀 Creating FluxStack project: ${chalk.bold(projectName)}`))
+      console.log(chalk.gray(`🎨 Render mode: ${chalk.bold(mode === 'ssr' ? 'SSR (RSC)' : 'SPA')}`))
+
       const result = await createProject({
         projectName,
         mode,

@@ -49,17 +49,13 @@ export const createCommand: CLICommand = {
   handler: async (args, options) => {
     const nameArg = typeof args[0] === 'string' ? args[0] : undefined
     const modeOption = options.mode
-    if (modeOption !== undefined && !isRenderMode(modeOption)) {
-      buildLogger.error('❌ --mode must be "ssr" or "spa"')
-      return
-    }
-
-    const { projectName, mode } = await promptCreateOptions({
-      projectName: nameArg,
-      mode: isRenderMode(modeOption) ? modeOption : undefined,
-    })
 
     try {
+      if (modeOption !== undefined && !isRenderMode(modeOption)) {
+        throw new CreateProjectError('--mode must be "ssr" or "spa"')
+      }
+      const { projectName, mode } = await promptCreateOptions({ projectName: nameArg, mode: modeOption })
+
       const result = await createProject({
         projectName,
         mode,
@@ -78,6 +74,7 @@ export const createCommand: CLICommand = {
     } catch (error) {
       if (error instanceof CreateProjectError) {
         buildLogger.error(`❌ ${error.message}`)
+        process.exitCode = 1
         return
       }
       buildLogger.error('❌ Failed to create project:', error instanceof Error ? error.message : String(error))

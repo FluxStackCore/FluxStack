@@ -31,7 +31,7 @@ bun run dev
 | <http://localhost:3000/swagger>    | Every API route, documented, with a button to try it    |
 | <http://localhost:3000/api/health> | The endpoint your monitoring will call                  |
 
-The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
+The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
 ## A live poll in three files
 
