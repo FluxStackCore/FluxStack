@@ -14,6 +14,15 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components (`@fluxstack/live` 0.11.2): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
 
+- Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
+
+### Formulários e demos
+
+- O texto digitado chega ao servidor antes da action chamada em seguida, ao sair da página e depois de uma queda. Antes sumia, ou ia para a sala aberta depois.
+- Demo de login: o botão Logout desloga. Ele só reconectava, e a conexão entrava de novo com o mesmo token.
+- Demo de chat: o que se digita enquanto a mensagem anterior é enviada não some mais, a mensagem que falhou volta ao campo e os erros do servidor aparecem na tela.
+- Demo de formulário: "Clear" esvazia também o campo que acabou de ser editado.
+
 ### Segurança e estabilidade
 
 - Sair ou trocar de usuário vale na hora para os Live Components já abertos: quem não passa mais em `static auth` é desmontado.
