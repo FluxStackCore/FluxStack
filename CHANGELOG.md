@@ -26,7 +26,7 @@ All notable changes to FluxStack will be documented in this file.
 - No SIGTERM, os pedidos em andamento terminam antes de o processo sair (até `SHUTDOWN_TIMEOUT_MS`, 8 s), e as conexões do Live são encerradas. Antes, cada deploy cortava tudo no meio.
 - `bun dist/index.js` roda sempre em produção. Sem `NODE_ENV`, ligava os tokens de demonstração.
 - Se um plugin quebra em `onRequestValidation`, o pedido é recusado com 500; antes passava sem conferência.
-- HEAD responde o mesmo status e headers do GET; antes era sempre 200.
+- HEAD responde o mesmo status e headers do GET, com o tamanho do corpo quando ele é conhecido; antes era sempre 200.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - O erro 500 vai para o log com a pilha.
 

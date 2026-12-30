@@ -5,6 +5,15 @@ import { FluxStackFramework } from '@core/server'
 const framework = new FluxStackFramework()
 framework.use({
   name: 'observador',
+  // Como as páginas e os arquivos do build: só GET, respondido antes das rotas.
+  onBeforeRoute: async (context) => {
+    if (context.method !== 'GET') return
+    if (context.path === '/pagina') context.response = new Response('<p>olá</p>')
+    else if (context.path === '/aos-poucos') {
+      context.response = new Response(new ReadableStream({ cancel: () => console.log('ENVIO CANCELADO') }))
+    } else return
+    context.handled = true
+  },
   onServerStop: async () => void console.log('PLUGIN PAROU'),
 })
 framework.routes(
