@@ -13,6 +13,10 @@ All notable changes to FluxStack will be documented in this file.
 
 - Grupos de rotas: a pasta `(nome)` organiza as páginas e dá a elas um `_layout` (e `_loading`, `_error`, `_not-found`) próprio, sem mudar o endereço.
 
+### Build
+
+- Módulo do Node (`fs`, `crypto`...) importado por uma tela falha também no build de produção, com o caminho até ele. Só o dev avisava; em produção a tela quebrava ao abrir.
+
 ## [1.24.0]
 
 ### Mudanças que pedem atenção ao atualizar
