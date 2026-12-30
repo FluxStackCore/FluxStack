@@ -82,7 +82,8 @@ Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar 
 - `PingRoom` — usado pelo LivePingPong.
 - `ProtectedChatRoom` — mensagens e presença do LiveProtectedChat.
 
-Sala nova entra em `rooms/index.ts` (`liveRoomClasses`): em produção só essa lista vale.
+Sala nova: basta criar o arquivo em `rooms/`. O dev e o build geram `core/server/live/auto-generated-rooms.ts`
+com todas (`core/build/live-rooms-file.ts`); não há lista para manter.
 
 Padrão `$room`: `this.$room(ChatRoom, roomId).join()`; `room.on(event, cb)` retorna
 unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `destroy()`.

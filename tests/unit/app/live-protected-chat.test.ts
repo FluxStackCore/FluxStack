@@ -1,13 +1,13 @@
 /** LiveProtectedChat com LiveRoomManager e sala reais. */
 import { beforeEach, describe, expect, it } from 'vitest'
 import { LiveProtectedChat } from '@server/live/LiveProtectedChat'
-import { liveRoomClasses } from '@server/live/rooms'
+import { ProtectedChatRoom } from '@server/live/rooms/ProtectedChatRoom'
 import { AuthenticatedContext } from '@fluxstack/live'
 import { createMockLiveWs, setupLiveRoomContext } from '../../utils/live-room-context'
 
 let rooms: ReturnType<typeof setupLiveRoomContext>['roomManager']
 beforeEach(() => {
-  rooms = setupLiveRoomContext(liveRoomClasses).roomManager
+  rooms = setupLiveRoomContext([ProtectedChatRoom]).roomManager
 })
 
 function newChat(id: string, roles: string[] = []) {

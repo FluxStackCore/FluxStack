@@ -1151,8 +1151,7 @@ app/server/live/
 │   ├── CounterRoom.ts
 │   ├── DirectoryRoom.ts
 │   ├── PingRoom.ts
-│   ├── ProtectedChatRoom.ts
-│   └── index.ts                # liveRoomClasses: list every room here (used in production)
+│   └── ProtectedChatRoom.ts    # a new file here is all it takes, in dev and in production
 
 app/client/src/live/
 ├── AuthDemo.tsx

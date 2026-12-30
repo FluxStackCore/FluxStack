@@ -28,6 +28,10 @@ All notable changes to FluxStack will be documented in this file.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
 - Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
 
+### Salas
+
+- Sala nova funciona em produção só com o arquivo em `app/server/live/rooms/`. Antes ela funcionava no dev e, sem ser posta à mão em `rooms/index.ts`, faltava em produção sem aviso. A lista antiga pode ser apagada; se ficar, continua valendo.
+
 ### Formulários e demos
 
 - O texto digitado chega ao servidor antes da action chamada em seguida, ao sair da página e depois de uma queda. Antes sumia, ou ia para a sala aberta depois.

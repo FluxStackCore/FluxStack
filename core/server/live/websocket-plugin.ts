@@ -1,6 +1,6 @@
 // FluxStack Live Components Plugin — delegates to @fluxstack/live
 
-import { LiveServer, RoomRegistry } from '@fluxstack/live'
+import { LiveServer } from '@fluxstack/live'
 import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
 import { ElysiaTransport } from '@fluxstack/live-elysia'
 import type { Plugin, PluginContext } from '@core/plugins/types'
@@ -10,7 +10,8 @@ import { pluginsConfig } from '@config'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
-import { readdirSync, existsSync } from 'fs'
+import { writeLiveRoomsFile } from '@core/build/live-rooms-file'
+import { findRoomClasses } from './room-classes'
 
 // Expose the LiveServer instance so other parts of FluxStack can access it
 export let liveServer: LiveServer | null = null
@@ -37,7 +38,7 @@ export const liveComponentsPlugin: Plugin = {
     const isProd = process.env.NODE_ENV === 'production'
     const componentsPath = path.join(process.cwd(), 'app', 'server', 'live')
 
-    // Em DEV: (re)gera o auto-generated-components.ts varrendo o disco.
+    // Em DEV: (re)gera as listas de componentes e de salas varrendo o disco.
     // Em PROD: o app/server/live não existe no dist — o registro estático já
     // foi gerado no build e bundlado. Pular a geração (evita erro de FS).
     if (!isProd) {
@@ -46,20 +47,17 @@ export const liveComponentsPlugin: Plugin = {
         outFile: path.join(__dirname, 'auto-generated-components.ts'),
         importPrefix: '@app/server/live',
       })
+      writeLiveRoomsFile({
+        roomsDir: path.join(componentsPath, 'rooms'),
+        outFile: path.join(__dirname, 'auto-generated-rooms.ts'),
+        importPrefix: '@app/server/live/rooms',
+      })
     }
     const { liveComponentClasses } = await import('./auto-generated-components')
+    const { liveRoomModules } = await import('./auto-generated-rooms')
 
     // Duas cópias físicas de elysia (FluxStack e fluxstack-live/node_modules): tipos nominalmente distintos, mesma API.
     const transport = new ElysiaTransport(getElysiaApp(context) as never)
-
-    // Rooms: em DEV, auto-descobre varrendo rooms/ (import do disco). Em PROD,
-    // usa o registro ESTÁTICO (@app/server/live/rooms) — import do disco em prod
-    // carregaria uma instância separada do @fluxstack/live (context null). O
-    // registro estático entra no bundle com o context único do LiveServer.
-    const roomsPath = path.join(componentsPath, 'rooms')
-    const discoveredRooms = isProd
-      ? ((await import('@app/server/live/rooms')).liveRoomClasses as LiveRoomClass[])
-      : await discoverRoomClasses(roomsPath)
 
     liveServer = new LiveServer({
       transport,
@@ -78,7 +76,7 @@ export const liveComponentsPlugin: Plugin = {
       http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http', getRemoteAddress } : false,
       // Onde o staticFilesPlugin serve os arquivos recebidos
       fileUpload: { publicPath: '/api/uploads' },
-      rooms: [...discoveredRooms, ...pendingRoomClasses],
+      rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
     })
 
@@ -101,30 +99,4 @@ export const liveComponentsPlugin: Plugin = {
   onBeforeServerStop: async () => {
     await liveServer?.shutdown()
   },
-}
-
-/**
- * Auto-discover LiveRoom classes from a directory.
- * Scans all .ts files, imports them, and checks for LiveRoom subclasses.
- */
-async function discoverRoomClasses(dir: string): Promise<LiveRoomClass[]> {
-  if (!existsSync(dir)) return []
-
-  const rooms: LiveRoomClass[] = []
-  const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts'))
-
-  for (const file of files) {
-    try {
-      const mod = await import(path.join(dir, file))
-      for (const exported of Object.values(mod)) {
-        if (RoomRegistry.isLiveRoomClass(exported)) {
-          rooms.push(exported as LiveRoomClass)
-        }
-      }
-    } catch {
-      // Skip files that fail to import
-    }
-  }
-
-  return rooms
 }

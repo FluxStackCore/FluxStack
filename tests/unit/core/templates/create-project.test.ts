@@ -24,6 +24,7 @@ describe('.gitignore do projeto', () => {
     'app/client/dist/client/assets/index.js',
     'app/client/.live-stubs/LiveCounter.js',
     'core/server/live/auto-generated-components.ts',
+    'core/server/live/auto-generated-rooms.ts',
     'app/server/live/auto-generated-components.ts',
   ])('ignora %s, gerado pelo dev ou pelo build', (path) => {
     const repo = mkdtempSync(join(tmpRoot, 'git-'))
