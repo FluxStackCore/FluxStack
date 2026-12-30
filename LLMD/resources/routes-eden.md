@@ -109,6 +109,25 @@ Use `status()`: TypeScript checks each body against the schema of that status.
 
 A body that does not match the schema never reaches the handler: Elysia answers 422 by itself.
 
+## Compression
+
+In production, objects, arrays and text of 1 KB or more leave compressed (`br` or `gzip`). Nothing to configure, but know what is left alone:
+
+- a `Response` you build yourself, generators, files and anything with an `ETag`
+- `/api/auth/*`, `/api/__csrf` and answers that set a cookie
+- requests that start on another site
+
+**Does your route return a secret next to text the visitor controls** (an API key beside a search term)? Compressed together, the size of the answer helps to guess the secret (BREACH). Send `Cache-Control: no-store`, which a secret needs anyway, and it is not compressed:
+
+```typescript
+.get('/keys', ({ set }) => {
+  set.headers['Cache-Control'] = 'no-store'
+  return listKeys()
+})
+```
+
+`HTTP_COMPRESSION=false` turns off pages and API, to leave it to the proxy.
+
 ## Route Parameters
 
 ```typescript

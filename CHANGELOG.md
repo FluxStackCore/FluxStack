@@ -2,6 +2,12 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+### API
+
+- Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
+
 ## [1.24.0]
 
 ### Mudanças que pedem atenção ao atualizar

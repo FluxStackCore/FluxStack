@@ -1,5 +1,5 @@
 /**
- * Compactação das respostas de página (HTML e `.rsc`). Os arquivos do build são compactados
+ * Compactação das respostas de página (HTML e `.rsc`). As da API: ./api-compression.ts. Os arquivos do build são compactados
  * uma vez, no próprio build: ver ./assets.ts.
  *
  * Com um proxy na frente não há compactação dupla: quem vê `Content-Encoding` repassa como veio.
@@ -14,6 +14,8 @@ const ENCODINGS: readonly Encoding[] = ['br', 'gzip']
 /** Abaixo disso o ganho não paga o trabalho. */
 export const MIN_BYTES = 1024
 const TEXT = /^(text\/(?!event-stream)|application\/(json|javascript|manifest\+json|xml|wasm)|image\/svg\+xml)/
+
+export const isText = (contentType: string | null) => TEXT.test(contentType ?? '')
 
 /** O melhor formato que o cliente aceita (`Accept-Encoding`, com os pesos `q`), entre os disponíveis. */
 export function pickEncoding(accept: string | null, available: readonly Encoding[] = ENCODINGS): Encoding | null {
@@ -70,7 +72,7 @@ function compressOnce(etag: string, encoding: Encoding, body: Uint8Array): Promi
 }
 
 /** Compacta sem segurar: o que o render acabou de mandar sai na hora. */
-function compressStream(source: ReadableStream<Uint8Array>, encoding: Encoding): ReadableStream<Uint8Array> {
+export function compressStream(source: ReadableStream<Uint8Array>, encoding: Encoding): ReadableStream<Uint8Array> {
   const zip =
     encoding === 'gzip' ? createGzip() : createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
   const reader = source.getReader()
@@ -117,7 +119,7 @@ export async function compressResponse(request: Request, response: Response): Pr
     varyOn(headers, 'Accept-Encoding')
     return new Response(null, { status: 304, headers })
   }
-  if (!response.body || !TEXT.test(response.headers.get('content-type') ?? '')) return response
+  if (!response.body || !isText(response.headers.get('content-type'))) return response
 
   const headers = new Headers(response.headers)
   varyOn(headers, 'Accept-Encoding')
