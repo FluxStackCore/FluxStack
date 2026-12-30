@@ -10,8 +10,8 @@
  * `bun.lock`, `tsconfig.json`, `vite.config.ts` e `bunfig.toml` REAIS do repo
  * (versões testadas), em vez de gerar um package.json sintético.
  *
- * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (defasados, v1.19 — ver
- * `specs/README.md`). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
+ * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (falam deste
+ * repositório). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
  *
  * Módulo sem UI: quem chama injeta um `CreateProjectReporter` (spinner no bin,
  * buildLogger no comando `create`). Os prompts interativos ficam em

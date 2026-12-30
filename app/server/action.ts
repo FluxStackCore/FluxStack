@@ -1,6 +1,6 @@
 /**
  * Server Actions: o que usar dentro de uma função `'use server'`.
- * Guia: LLMD/resources/server-actions.md
+ * Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/server-actions.md
  */
 export { actionRequest } from '@core/plugins/built-in/rsc/action-context'
 export type { ActionCookieOptions, ActionRequest } from '@core/plugins/built-in/rsc/action-context'

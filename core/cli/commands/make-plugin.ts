@@ -52,8 +52,12 @@ export const makePluginCommand: CLICommand = {
   handler: async (args, options, context) => {
     const name = args[0] as string
 
-    if (!/^[a-zA-Z0-9-_]+$/.test(name)) {
-      buildLogger.error('❌ Plugin name can only contain letters, numbers, hyphens, and underscores')
+    // O nome vira o de uma variável no código gerado: não pode começar com número.
+    if (!/^[a-zA-Z][a-zA-Z0-9-_]*$/.test(name)) {
+      buildLogger.error(
+        '❌ Plugin name must start with a letter and only contain letters, numbers, hyphens, and underscores',
+      )
+      process.exitCode = 1
       return
     }
 

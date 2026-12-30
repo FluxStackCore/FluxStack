@@ -31,7 +31,8 @@ export const buildCommand: CLICommand = {
   ],
   handler: async (_args, options) => {
     // Hooks de build de plugins não rodam aqui: os plugins só são registrados em app/server/index.ts,
-    // e importá-lo inicia o servidor. Ver "Build Hooks" em LLMD/core/build-system.md.
+    // e importá-lo inicia o servidor. Ver "Build Hooks" em
+    // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/core/build-system.md
     const builder = new FluxStackBuilder(fluxStackConfig)
 
     const result = options['frontend-only']

@@ -1,7 +1,7 @@
 /**
  * RSC page serving + cache — lógica pura (sem Vite/Elysia), testável.
  *
- * Regras de segurança (auditoria 2026-09-26, ver .ai-notes/decisions):
+ * Regras de segurança:
  *
  * 1. Cache COMPARTILHADO só para requests públicas (`isRequestCacheable`): sem
  *    `Authorization`, sem cookie de sessão, sem query, sem `no-store`. Requests

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -32,6 +32,19 @@ describe('flux plugin:*', () => {
     expect(info).toHaveProperty('whitelisted')
     // Biblioteca para escrever plugins, não um plugin a liberar
     expect(info.installed).not.toContain('@fluxstack/plugin-kit')
+  }, 60_000)
+
+  it('make:plugin recusa nome que não serve para uma variável', () => {
+    expect(flux('make:plugin', '2fa')).toMatchObject({
+      code: 1,
+      output: expect.stringContaining('start with a letter'),
+    })
+    expect(existsSync('plugins/2fa')).toBe(false)
+  }, 60_000)
+
+  it('plugin:deps só oferece o que faz', () => {
+    expect(flux('plugin:deps').output).not.toContain('clean')
+    expect(flux('plugin:deps', 'clean').code).toBe(1)
   }, 60_000)
 
   it('plugin:deps list aceita --plugin', () => {

@@ -41,6 +41,8 @@ All notable changes to FluxStack will be documented in this file.
 
 - `plugin:remove` não quebra mais o projeto: enquanto algum arquivo importa o plugin, diz quais e não remove nada. Antes, remover o crypto-auth, que vinha instalado, derrubava dev, build e a própria CLI.
 - `create-fluxstack` sem terminal (CI, Docker, agente de IA) cria o projeto com SSR em vez de sair com 0 sem criar nada. Sem nome, com `--mode` errado ou com a pasta já existente, sai com 1 e diz o motivo.
+- `make:plugin` recusa nome que começa com número (gerava código inválido) e sai com 1. `plugin:deps clean`, que não fazia nada, saiu.
+- Os guias citados nos arquivos do projeto novo são links: apontavam para pastas que ele não tem.
 
 ## [1.23.2]
 

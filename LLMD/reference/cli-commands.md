@@ -190,9 +190,8 @@ bun run cli plugin:deps <subcommand> [options]
 bun run cli plugin:deps install           # Install all plugin deps
 bun run cli plugin:deps install --dry-run # Preview installation
 bun run cli plugin:deps list              # List plugin dependencies
-bun run cli plugin:deps list --plugin crypto-auth  # Specific plugin
+bun run cli plugin:deps list --plugin my-plugin  # Specific plugin
 bun run cli plugin:deps check             # Check for conflicts
-bun run cli plugin:deps clean             # Remove unused deps
 ```
 
 | Subcommand | Description                 |
@@ -200,7 +199,6 @@ bun run cli plugin:deps clean             # Remove unused deps
 | `install`  | Install plugin dependencies |
 | `list`     | Show plugin dependencies    |
 | `check`    | Detect dependency conflicts |
-| `clean`    | Remove unused dependencies  |
 
 ## Project Commands
 

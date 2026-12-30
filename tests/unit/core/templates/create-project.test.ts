@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import {
@@ -137,6 +137,14 @@ describe('createProject', () => {
     }
 
     expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
+
+    // Os guias ficam no repositório do framework: o projeto só pode citá-los por link.
+    const cited = readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => /\.(tsx?|json|md|example)$/.test(file))
+      .flatMap(
+        (file) => readFileSync(join(dir, file), 'utf-8').match(/(?<![\w/-])(LLMD|specs|\.ai-notes)\/[\w./-]+/g) ?? [],
+      )
+    expect(cited).toEqual([])
 
     // DevAuthProvider continua protegido por shouldEnableDevAuth no projeto gerado
     const serverIndex = readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')

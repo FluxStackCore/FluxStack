@@ -13,7 +13,6 @@ export function createPluginDepsCommand(): Command {
     .addCommand(createInstallCommand())
     .addCommand(createListCommand())
     .addCommand(createCheckCommand())
-    .addCommand(createCleanCommand())
 
   return command
 }
@@ -206,23 +205,6 @@ function createCheckCommand(): Command {
       process.exit(1)
     }
   })
-}
-
-function createCleanCommand(): Command {
-  return new Command('clean')
-    .description('Limpar dependências não utilizadas')
-    .option('--dry-run', 'Mostrar o que seria removido sem executar')
-    .action(async (options) => {
-      buildLogger.info('🧹 Limpando dependências não utilizadas...')
-      buildLogger.info('')
-
-      if (options.dryRun) {
-        buildLogger.info('📋 Dry run: mostrando dependências que seriam removidas')
-      }
-
-      // TODO: Implementar lógica de limpeza
-      buildLogger.warn('⚠️  Funcionalidade ainda não implementada')
-    })
 }
 
 function findPluginDirectory(pluginName: string): string | null {
