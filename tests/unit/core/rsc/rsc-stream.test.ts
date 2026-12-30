@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX } from '@core/plugins/built-in/rsc/cache'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, reportRenderError, runInScope } from '@core/plugins/built-in/rsc/scope'
-import { servePage, type RscHandler, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
+import {
+  producePage,
+  servePage,
+  type RscHandler,
+  type ServePageOptions,
+} from '@core/plugins/built-in/rsc/serve'
+import { WHOLE_HEADER } from '@core/utils/rsc-action'
 import { CSRF_COOKIE } from '@core/utils/csrf'
 
 const encoder = new TextEncoder()
@@ -90,6 +96,31 @@ describe('envio aos poucos', () => {
     const response = await pending
     expect(response.headers.get('etag')).toBeTruthy()
     expect(response.headers.get('cache-control')).toMatch(/^public/)
+  })
+})
+
+describe('HTML com partes que só o JavaScript mostra', () => {
+  it('serve a quem chega e é trocada por uma cópia com tudo no lugar', async () => {
+    const wholes: boolean[] = []
+    const asking: RscHandler = (request) => {
+      wholes.push(request.headers.has(WHOLE_HEADER))
+      return handler(request)
+    }
+    const url = new Request('http://localhost/blog')
+    registry.configure({
+      store: () => store,
+      rebuild: () => producePage(url, asking, options({ whole: true })),
+    })
+    const first = await servePage(url, asking, options())
+    renders[0].finish('<template id="B:0"></template><div hidden id="S:0">tarde</div>')
+    await first.text()
+
+    await vi.waitFor(() => expect(renders).toHaveLength(2))
+    expect(await stored()).toMatchObject({ provisional: true })
+    renders[1].finish('<p>no lugar</p>')
+    await registry.idle()
+    expect(await stored()).toMatchObject({ html: '<p>v1</p><p>no lugar</p>', provisional: false })
+    expect(wholes).toEqual([false, true])
   })
 })
 

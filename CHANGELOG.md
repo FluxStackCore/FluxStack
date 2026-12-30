@@ -88,6 +88,8 @@ All notable changes to FluxStack will be documented in this file.
 - Leitores de tela são avisados da troca de página, e o link da página atual no menu tem `aria-current`. `RscLink` aceita atributos `aria-*`.
 - Modo SPA: um link abre a página nova no topo, e o `index.html` do modelo está em `pt-BR`.
 
+- Página lenta ou formulário dentro de `<LivePage>` aparece sem JavaScript: a página gerada no build e a que fica no cache têm tudo no lugar. Antes ficavam para sempre em "Conectando ao Live…" para quem estava sem ele, buscadores inclusive. Quem chega antes de haver cópia guardada continua recebendo a página aos poucos.
+
 ### Desempenho
 
 - Cada página baixa só os seus client components; antes baixava os de todas. Nas páginas do modelo sem Live, 114 KB viraram 91 KB.

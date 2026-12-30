@@ -170,6 +170,13 @@ test.describe('sem JavaScript', () => {
     await expect(page.getByTestId('estado-simples')).toHaveText('Pelo menos 2 letras')
   })
 
+  test('formulário dentro de <LivePage> aparece e funciona', async ({ page }) => {
+    await page.goto('/acoes/ao-vivo')
+    await expect(page.getByText('Conectando ao Live')).toBeHidden()
+    await fill(page, 'simples', unique('live'))
+    await expect(page.getByTestId('estado-simples')).toHaveText('adicionados: 1')
+  })
+
   test('redirect sai com 303 e cookie; valor capturado e erro também funcionam', async ({ page }) => {
     await page.goto('/acoes')
     const answer = page.waitForResponse((r) => r.request().method() === 'POST')
@@ -285,7 +292,8 @@ test.describe('segurança', () => {
   test('redirect() só vai para http(s)', async ({ page }) => {
     await open(page)
     await page.getByLabel('destino').fill('javascript:document.body.dataset.xss="sim"')
-    const answer = page.waitForResponse((r) => r.request().method() === 'POST')
+    // O Live também manda POST, em segundo plano.
+    const answer = page.waitForResponse((r) => r.request().method() === 'POST' && !r.url().includes('/api/'))
     await page.getByRole('button', { name: 'redirecionar' }).click()
     expect((await answer).status()).toBe(500)
     await expect(page.getByTestId('erro-raiz')).toBeVisible()

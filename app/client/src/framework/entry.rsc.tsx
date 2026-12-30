@@ -1,5 +1,5 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
-import { REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { REDIRECT_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
 import { matchRoute, resolvePage, routes, type ResolvedPage } from './routes'
@@ -43,6 +43,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   const result = await renderRoute(page, {
     variant: isRscNav ? 'rsc' : 'html',
+    whole: request.headers.has(WHOLE_HEADER),
     // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
     // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
     pluginHooksHash: request.headers.get('x-plugin-hooks-hash') ?? undefined,

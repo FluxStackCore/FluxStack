@@ -155,7 +155,7 @@ export class PageCacheRegistry {
     const page = await this.readFresh<CachedPage>(store, key, PATH_MARK_PREFIX + pathOf(key))
     // Página gravada antes de um restart (driver em disco/Redis): passa a ser conhecida.
     if (page && !this.tracked.has(key)) this.track(key, page.tags ?? [])
-    if (page?.fromBuild) this.schedule([key])
+    if (page?.provisional) this.schedule([key])
     return page
   }
 
@@ -186,6 +186,7 @@ export class PageCacheRegistry {
       )
       if (outcome instanceof Response) return outcome
       if (outcome.stored) this.track(key, outcome.entry.tags ?? [])
+      if (outcome.stored && outcome.entry.provisional) this.schedule([key])
       return outcome.entry
     })
     return flight.promise
@@ -366,11 +367,11 @@ export class PageCacheRegistry {
     const worker = async () => {
       for (let key = keys.shift(); key !== undefined; key = keys.shift()) {
         try {
-          // Um visitante pode ter montado a página antes de nós. A do build é só provisória.
+          // Um visitante pode ter montado a página antes de nós. A provisória não conta.
           const current = await this.store.get<CachedPage>(key)
-          if (!current?.fromBuild && (await this.read(this.store, key))) continue
+          if (!current?.provisional && (await this.read(this.store, key))) continue
           const result = await this.options?.rebuild?.(key)
-          // Deixou de existir ou de ser cacheável (404, `cache = false`): a do build não vale mais.
+          // Deixou de existir ou de ser cacheável (404, `cache = false`): a provisória não vale mais.
           if (current && result instanceof Response && result.status < 500) await this.store.delete(key)
         } catch (err) {
           // A cópia velha já saiu: a próxima visita tenta de novo.

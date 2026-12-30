@@ -11,6 +11,8 @@ export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
   variant: 'html' | 'rsc'
   pluginHooksHash?: string
+  /** Espera tudo ficar pronto: a página vai para o cache, não para alguém. */
+  whole?: boolean
   /** Vem de uma Server Action: vai junto com a página. */
   extra?: Omit<RscPayload, 'root'>
   /** Já começa pela tela deste erro (ou notFound()), em vez da página. */
@@ -88,7 +90,7 @@ async function attempt(
 
   if (options.variant === 'html') {
     try {
-      return embedPayload(await ssr.renderHtml(forSsr, onSsrError), flight, () => abort.abort())
+      return embedPayload(await ssr.renderHtml(forSsr, onSsrError, options.whole), flight, () => abort.abort())
     } catch (error) {
       abort.abort()
       throw error

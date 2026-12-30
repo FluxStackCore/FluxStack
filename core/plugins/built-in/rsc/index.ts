@@ -276,7 +276,9 @@ async function rebuildPage(key: string): Promise<unknown> {
   const path = rest.join(':')
   const url = `http://localhost${path}${variant === 'rsc' ? '.rsc' : ''}`
   const scope = newScope()
-  const result = await runInScope(scope, () => producePage(new Request(url), handler, pageOptions()))
+  const result = await runInScope(scope, () =>
+    producePage(new Request(url), handler, { ...pageOptions(), whole: true }),
+  )
   // Falhou agora: a cópia do build, se houver, continua valendo.
   if (scope.errors.length > 0) throw scope.errors[0]
   return result

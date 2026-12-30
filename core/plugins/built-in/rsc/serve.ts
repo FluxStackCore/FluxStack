@@ -25,6 +25,10 @@
  * 6. Sem cópia guardada, a página sai aos poucos, conforme o render avança, e é
  *    guardada no fim (ver ./broadcast.ts). Enquanto não terminou não se sabe se vai
  *    dar certo: a resposta sai `private, no-store`, e render com erro não é guardado.
+ *
+ * 7. O que saiu aos poucos chega escondido no fim do HTML, e só o JavaScript o põe no
+ *    lugar. Essa cópia é provisória: a que fica no cache (e a do build) é montada sem
+ *    ninguém esperando, com tudo no lugar (`whole`).
  */
 import {
   normalizeCacheKey,
@@ -39,6 +43,7 @@ import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope } from './scope'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
+import { WHOLE_HEADER } from '@core/utils/rsc-action'
 
 export type RscHandler = (request: Request) => Promise<Response>
 
@@ -59,11 +64,15 @@ export interface ServePageOptions {
   sessionCookie: string
   /** Headers extras repassados ao handler (ex.: x-plugin-hooks-hash). */
   handlerHeaders?: Record<string, string>
+  /** Ninguém está esperando (build, remontagem): HTML completo de uma vez, que se lê sem JavaScript. */
+  whole?: boolean
   /** Tentativas de render (dev: 2 cobre cold-start). */
   attempts?: number
 }
 
 export const PAGE_VARY = 'Cookie, Authorization'
+/** Lugar que o React guarda para uma parte que vem depois, no fim do HTML. */
+const LATE_PART = '<template id="B:'
 const NO_STORE = 'private, no-store'
 
 /** Páginas sem parte lenta terminam nesse tempo e saem inteiras, com ETag e cacheáveis no CDN. */
@@ -157,6 +166,7 @@ async function callHandler(request: Request, handler: RscHandler, opts: ServePag
     try {
       const headers = new Headers(request.headers)
       for (const [k, v] of Object.entries(opts.handlerHeaders ?? {})) headers.set(k, v)
+      if (opts.whole) headers.set(WHOLE_HEADER, '1')
       response = await handler(new Request(request.url, { method: request.method, headers }))
       break
     } catch (e) {
@@ -215,7 +225,8 @@ export function producePage(
     // Só quem pediu recebe a página com erro; quem esperava junto tenta um render próprio.
     if (text === null)
       return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
-    const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl }
+    const provisional = !opts.whole && !isRscNav && text.includes(LATE_PART)
+    const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl, provisional }
     return {
       page,
       // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.

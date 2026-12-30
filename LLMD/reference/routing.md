@@ -90,7 +90,11 @@ O que está pronto sai na hora; a parte lenta chega depois, na mesma resposta. B
 ```
 
 Vale também na primeira visita de uma página cacheável, que é enviada e guardada ao mesmo tempo. Página cujo
-render teve erro não é guardada. Com proxy na frente, desligue o buffer dele (o nginx já é avisado por header).
+render teve erro não é guardada.
+
+A parte que chega depois vem escondida no fim do HTML, e só o JavaScript a mostra. Isso vale para quem recebeu aos
+poucos: a página do build e a do cache são montadas por inteiro e se leem sem JavaScript. Página que nunca vai para o
+cache (`cache = false`, pessoa logada) só fica legível sem JavaScript se a parte lenta estiver fora de `<Suspense>`. Com proxy na frente, desligue o buffer dele (o nginx já é avisado por header).
 
 ## Navegação
 

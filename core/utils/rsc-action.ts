@@ -5,6 +5,9 @@ export const REDIRECT_HEADER = 'x-rsc-redirect'
 /** Arquivo de entrada do JavaScript deste build, em toda resposta `.rsc` de produção (ver framework/version.ts). */
 export const BUILD_HEADER = 'x-rsc-build'
 
+/** Ninguém está esperando (build, remontagem do cache): só responder com a página inteira pronta. */
+export const WHOLE_HEADER = 'x-rsc-whole'
+
 /** Id da ação chamada pelo JavaScript. Sem ele, o envio é um formulário comum. */
 export const ACTION_HEADER = 'x-rsc-action'
 /** Endereço da página que veio na resposta, quando a ação fez redirect(). */

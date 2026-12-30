@@ -90,6 +90,7 @@ export async function prerenderPages(
           store,
           registry: pageCacheRegistry,
           cacheEnabled: true,
+          whole: true,
           ttl,
           swr: 0,
           browserMaxAge: 0,

@@ -78,7 +78,7 @@ export function createBuildStore(
     if (text === null) return null
     const { contentType, tags, createdAt, ttl, dataTtl } = page
     const body = text.replaceAll(HOOKS_HASH_PLACEHOLDER, hooksHash())
-    return { ...makeCachedPage(body, contentType), tags, createdAt, ttl, dataTtl, fromBuild: true }
+    return { ...makeCachedPage(body, contentType), tags, createdAt, ttl, dataTtl, provisional: true }
   }
 
   return {

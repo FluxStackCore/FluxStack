@@ -14,6 +14,7 @@ import {
 import { PageCacheRegistry, pageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
+import { WHOLE_HEADER } from '@core/utils/rsc-action'
 import { notFoundError } from '@core/utils/control-flow'
 import { cached } from '@server/cache'
 
@@ -81,6 +82,17 @@ describe('build', () => {
     )
     expect(manifest.pages[0]).toMatchObject({ tags: ['posts'], maxAge: 60 })
     expect(readdirSync(join(prerenderDir(rscDir), manifest.buildId))).toHaveLength(4)
+  })
+
+  it('pede o HTML completo, que se lê sem JavaScript', async () => {
+    const asked: (string | null)[] = []
+    await build({
+      default: (request) => {
+        asked.push(request.headers.get(WHOLE_HEADER))
+        return handler(request)
+      },
+    })
+    expect(asked).toEqual(['1', '1', '1', '1'])
   })
 
   it('falha aponta cada página e o motivo, e não deixa nada gravado', async () => {
