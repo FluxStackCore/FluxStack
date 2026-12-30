@@ -12,7 +12,6 @@
         "@fluxstack/live-client": "^0.11.0",
         "@fluxstack/live-elysia": "^0.11.0",
         "@fluxstack/live-react": "^0.11.0",
-        "@fluxstack/plugin-crypto-auth": "^1.1.0",
         "@fluxstack/plugin-csrf-protection": "^1.3.0",
         "@fluxstack/plugin-kit": "^0.5.0",
         "@sinclair/typebox": "^0.34.41",
@@ -38,8 +37,6 @@
       },
       "devDependencies": {
         "@biomejs/biome": "2.6.12",
-        "@noble/curves": "1.2.0",
-        "@noble/hashes": "1.3.2",
         "@playwright/test": "^1.66.1",
         "@tailwindcss/vite": "^4.3.5",
         "@testing-library/jest-dom": "^8.0.0",
@@ -126,8 +123,6 @@
 
     "@fluxstack/live-react": ["@fluxstack/live-react@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0", "@fluxstack/live-client": "^0.11.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-hTiIzf9If8Ld5n7M/xyWgb9q+X+jrw5pRyNB0NzwfVaG86D7TId7zPiHFYEgjVyvSu+Q7iSHWtmRd0hXBFvSFg=="],
 
-    "@fluxstack/plugin-crypto-auth": ["@fluxstack/plugin-crypto-auth@1.1.0", "", { "peerDependencies": { "@fluxstack/config": "^1.0.0", "@fluxstack/live": "^0.10.0 || ^0.11.0", "@noble/curves": "^1.2.0", "@noble/hashes": "^1.3.0", "elysia": "^1.4.0", "react": ">=18" }, "optionalPeers": ["react"] }, "sha512-aewgKewm0BG3tz7pQjlh/2SDiCh4C6vGhUR0EhLDS83BRzs5EY38o2TPYM3HINTSUnjkWwwmAlOoDLE/vJMeFw=="],
-
     "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.3.0", "", { "peerDependencies": { "@fluxstack/config": ">=1.0.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-xjDh4yligYgX04tp7fOs9wkfWEWADyin7tYMIo0m4r8ZmPXRYy81p3UnGtWiIWUSAnIvEGu9nzidBfwu6A5tyw=="],
 
     "@fluxstack/plugin-kit": ["@fluxstack/plugin-kit@0.5.0", "", {}, "sha512-jWoGRtTZIlx2wsloNCBIK7nb0ylbd735YZQPagTHUEC5ndgIn0YwH1lXTKkgW0urZhd8445MocimlYYLSOSLOg=="],
@@ -143,10 +138,6 @@
     "@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.6.0", "", {}, "sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw=="],
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
-
-    "@noble/curves": ["@noble/curves@1.2.0", "", { "dependencies": { "@noble/hashes": "1.3.2" } }, "sha512-oYclrNgRaM9SsBUBVbb8M6DTV7ZHRTKugureoYEncY5c65HOmRzvSiTE3y5CYaPYJA/GVkrhXEoF0M3Ya9PMnw=="],
-
-    "@noble/hashes": ["@noble/hashes@1.3.2", "", {}, "sha512-MVC8EAQp7MvEcm30KWENFjgR+Mkmf+D189XJTkFIlwohU5hcBbn1ZkKq7KVTi2Hme3PMGF390DaL52beVrIihQ=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.164.0", "", {}, "sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g=="],
 

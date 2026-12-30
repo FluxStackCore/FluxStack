@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const root = process.cwd()
-/** Lidas por plugins do npm: crypto-auth e csrf-protection. */
-const PLUGIN_VARIABLE = /^(CRYPTO_AUTH|CSRF)_/
+/** Lidas pelo plugin csrf-protection, do npm. */
+const PLUGIN_VARIABLE = /^CSRF_/
 const sources = ['config', 'core', 'app', '../fluxstack-live/packages']
   .flatMap((dir) => {
     try {

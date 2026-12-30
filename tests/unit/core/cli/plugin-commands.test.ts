@@ -1,6 +1,10 @@
 import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { devEnv } from '@core/cli/commands/dev'
+import { filesUsing } from '@core/cli/commands/plugin-usage'
 
 /** Roda o CLI de verdade: o defeito estava entre o registro de comandos e o Commander. */
 function flux(...args: string[]) {
@@ -50,5 +54,32 @@ describe('flux dev', () => {
 describe('flux', () => {
   it('comando inexistente sai com código 1', () => {
     expect(flux('nao-existe').code).toBe(1)
+  }, 60_000)
+})
+
+describe('plugin fora do modelo', () => {
+  it('config/ e core/ não dependem de plugin opcional: sem ele, a CLI, o dev e o build param', () => {
+    for (const dir of ['config', 'core', 'app']) expect(filesUsing('@fluxstack/plugin-crypto-auth', dir)).toEqual([])
+  })
+
+  it('filesUsing acha imports do pacote e dos subcaminhos dele, e só isso', () => {
+    const root = mkdtempSync(join(tmpdir(), 'fluxstack-uso-'))
+    try {
+      mkdirSync(join(root, 'app/node_modules'), { recursive: true })
+      writeFileSync(join(root, 'app/a.ts'), `import { p } from '@acme/fplugin-x'`)
+      writeFileSync(join(root, 'app/b.tsx'), `export * from "@acme/fplugin-x/client"`)
+      writeFileSync(join(root, 'app/c.ts'), `// @acme/fplugin-x\nimport '@acme/fplugin-xyz'`)
+      writeFileSync(join(root, 'app/node_modules/d.ts'), `import '@acme/fplugin-x'`)
+      expect(filesUsing('@acme/fplugin-x', join(root, 'app')).map((file) => basename(file))).toEqual(['a.ts', 'b.tsx'])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('plugin:remove recusa um plugin ainda importado, e diz onde', () => {
+    const { code, output } = flux('plugin:remove', '@fluxstack/plugin-csrf-protection', '--skip-confirmation')
+    expect(code).toBe(1)
+    expect(output.replaceAll('\\', '/')).toContain('app/server/index.ts')
+    expect(readFileSync('package.json', 'utf-8')).toContain('@fluxstack/plugin-csrf-protection')
   }, 60_000)
 })
