@@ -39,6 +39,11 @@ describe('build com Server Actions', () => {
     for (const text of PRIVATE) expect(code).not.toContain(text)
   })
 
+  it('cada client component tem o próprio arquivo', () => {
+    const files = readdirSync(join(out, 'client', 'assets'))
+    expect(files.some((file) => file.startsWith('_forms-'))).toBe(true)
+  })
+
   it('a chave que cifra fica só no servidor e aceita RSC_ACTIONS_KEY', () => {
     const key = readFileSync(join(out, 'rsc', '__vite_rsc_encryption_key.js'), 'utf8')
     expect(key).toContain('process.env.RSC_ACTIONS_KEY')

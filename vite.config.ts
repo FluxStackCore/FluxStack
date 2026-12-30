@@ -44,6 +44,9 @@ export default defineConfig({
       ? [
           (await import('@vitejs/plugin-rsc')).default({
             serverHandler: false,
+            // Um arquivo por client component, para cada página baixar só os seus. Os do framework estão em todas.
+            clientChunks: ({ normalizedId }) =>
+              normalizedId.startsWith('src/framework/') ? 'framework' : normalizedId,
             // Cifra o que uma Server Action captura de um server component.
             defineEncryptionKey: actionKeyExpression(),
             entries: {
