@@ -180,8 +180,6 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `LOG_COLORS`       | boolean | `true`                  | Enable colored output                       | logger.config.ts |
 | `LOG_STACK_TRACE`  | boolean | `true`                  | Show stack traces                           | logger.config.ts |
 
-`ENABLE_NOT_FOUND_LOGS` and `ENABLE_RATE_LIMIT_LOGS` control the log of 404 and 429 errors in the error handler.
-
 ## Plugins
 
 Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-discovery.
