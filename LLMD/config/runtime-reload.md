@@ -1,6 +1,6 @@
 # Runtime Configuration Reload
 
-**Version:** 1.23.2 | **Updated:** 2026-12-27
+**Version:** 1.24.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 

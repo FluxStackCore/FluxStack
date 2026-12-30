@@ -1,6 +1,6 @@
 # Binary Delta (High-Frequency State Sync)
 
-**Version:** 1.23.2 | **Updated:** 2026-12-27
+**Version:** 1.24.0 | **Updated:** 2026-12-27
 
 > **Nota:** Este recurso (`sendBinaryDelta`) está disponível no `@fluxstack/live`, mas não é usado nos componentes de exemplo do FluxStack app.
 
