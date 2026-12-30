@@ -13,9 +13,6 @@ export * from './server'
 // Client components
 export * from './client'
 
-// Testing utilities
-export * from './testing'
-
 // Build system
 export * from './build'
 

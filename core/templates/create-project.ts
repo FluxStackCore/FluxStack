@@ -248,8 +248,6 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
         filter: (src) => !COPY_EXCLUDES.has(basename(src)),
       })
     }
-    // Usa o Vitest, que o projeto não tem.
-    rmSync(join(projectPath, 'core', 'testing'), { recursive: true, force: true })
 
     if (options.db === 'sqlite') connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
     else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
