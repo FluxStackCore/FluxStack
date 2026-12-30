@@ -522,7 +522,7 @@ git rm -rq .
 bunx create-fluxstack@latest . --mode ${input.mode} --no-install --no-git
 git add -A
 git commit -m "FluxStack novo"
-cd -                    # de volta ao projeto
+cd ../../${input.packageName}
 git merge fluxstack
 bun install && bun run build && bunx tsc --noEmit
 git worktree remove --force ../update/${input.packageName}
