@@ -8,7 +8,6 @@
 import type { CLICommand } from '../command-registry'
 import {
   createProject,
-  CreateProjectError,
   isRenderMode,
   promptCreateOptions,
   type CreateProjectReporter,
@@ -49,39 +48,27 @@ export const createCommand: CLICommand = {
   handler: async (args, options) => {
     const nameArg = typeof args[0] === 'string' ? args[0] : undefined
     const modeOption = options.mode
-    if (modeOption !== undefined && !isRenderMode(modeOption)) {
-      buildLogger.error('❌ --mode must be "ssr" or "spa"')
-      return
-    }
+    if (modeOption !== undefined && !isRenderMode(modeOption)) throw new Error('--mode must be "ssr" or "spa"')
 
     const { projectName, mode } = await promptCreateOptions({
       projectName: nameArg,
       mode: isRenderMode(modeOption) ? modeOption : undefined,
     })
 
-    try {
-      const result = await createProject({
-        projectName,
-        mode,
-        install: options['no-install'] !== true,
-        git: options['no-git'] !== true,
-        reporter: loggerReporter,
-      })
+    const result = await createProject({
+      projectName,
+      mode,
+      install: options['no-install'] !== true,
+      git: options['no-git'] !== true,
+      reporter: loggerReporter,
+    })
 
-      buildLogger.info('')
-      buildLogger.success('🎉 Project created successfully!')
-      buildLogger.info(`📁 ${result.projectPath}`)
-      buildLogger.info('Next steps:')
-      if (!result.isCurrentDir) buildLogger.info(`  cd ${projectName}`)
-      if (!result.installed) buildLogger.info('  bun install')
-      buildLogger.info('  bun run dev')
-    } catch (error) {
-      if (error instanceof CreateProjectError) {
-        buildLogger.error(`❌ ${error.message}`)
-        return
-      }
-      buildLogger.error('❌ Failed to create project:', error instanceof Error ? error.message : String(error))
-      throw error
-    }
+    buildLogger.info('')
+    buildLogger.success('🎉 Project created successfully!')
+    buildLogger.info(`📁 ${result.projectPath}`)
+    buildLogger.info('Next steps:')
+    if (!result.isCurrentDir) buildLogger.info(`  cd ${projectName}`)
+    if (!result.installed) buildLogger.info('  bun install')
+    buildLogger.info('  bun run dev')
   },
 }

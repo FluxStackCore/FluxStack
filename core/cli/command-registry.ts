@@ -6,8 +6,40 @@ import { createTimer, formatBytes, isProduction, isDevelopment } from '../utils/
 import { createHash } from 'crypto'
 import { createPluginUtils } from '@fluxstack/plugin-kit'
 
+/** `passOptions`: o próprio comando lê as opções da linha de comando; as que não conhecemos não são erro. */
+export type CLICommand = CliCommand & { passOptions?: boolean }
+
+const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
+const FALSE_WORDS = new Set(['false', '0', 'no', 'off'])
+
+function parseBoolean(text: string): boolean | undefined {
+  const word = text.toLowerCase()
+  return TRUE_WORDS.has(word) ? true : FALSE_WORDS.has(word) ? false : undefined
+}
+
+/** Quantas letras trocar, pôr ou tirar para ir de uma palavra à outra. */
+function distance(from: string, to: string): number {
+  let row = Array.from({ length: to.length + 1 }, (_, i) => i)
+  for (const [i, letter] of [...from].entries()) {
+    const next = [i + 1]
+    for (const [j, other] of [...to].entries()) {
+      next.push(Math.min((row[j] ?? 0) + (letter === other ? 0 : 1), (row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1))
+    }
+    row = next
+  }
+  return row.at(-1) ?? 0
+}
+
+function unknownOption(command: CLICommand, flag: string): string {
+  const close = (command.options ?? [])
+    .map(({ name }) => ({ name, changes: distance(flag.replace(/^-+/, ''), name) }))
+    .sort((a, b) => a.changes - b.changes)[0]
+  const hint = close && close.changes <= 2 ? `Did you mean --${close.name}?` : `See 'flux help ${command.name}'`
+  return `Unknown option: ${flag}. ${hint}`
+}
+
 export class CliCommandRegistry {
-  private commands = new Map<string, CliCommand>()
+  private commands = new Map<string, CLICommand>()
   private aliases = new Map<string, string>()
   private context: CliContext
 
@@ -52,7 +84,7 @@ export class CliCommandRegistry {
     }
   }
 
-  register(command: CliCommand): void {
+  register(command: CLICommand): void {
     // Register main command
     this.commands.set(command.name, command)
 
@@ -64,7 +96,7 @@ export class CliCommandRegistry {
     }
   }
 
-  get(name: string): CliCommand | undefined {
+  get(name: string): CLICommand | undefined {
     // Check direct command
     const command = this.commands.get(name)
     if (command) return command
@@ -82,12 +114,12 @@ export class CliCommandRegistry {
     return this.commands.has(name) || this.aliases.has(name)
   }
 
-  getAll(): CliCommand[] {
+  getAll(): CLICommand[] {
     return Array.from(this.commands.values())
   }
 
-  getAllByCategory(): Map<string, CliCommand[]> {
-    const categories = new Map<string, CliCommand[]>()
+  getAllByCategory(): Map<string, CLICommand[]> {
+    const categories = new Map<string, CLICommand[]>()
 
     for (const command of this.commands.values()) {
       if (command.hidden) continue
@@ -109,6 +141,13 @@ export class CliCommandRegistry {
       buildLogger.error(`❌ Unknown command: ${commandName}`)
       this.showHelp()
       return 1
+    }
+
+    // Um comando que lê as próprias opções e não declara nenhuma tem a sua ajuda.
+    const ownHelp = command.passOptions && !command.options
+    if (!ownHelp && args.some((arg) => arg === '--help' || arg === '-h')) {
+      this.showCommandHelp(command)
+      return 0
     }
 
     try {
@@ -147,72 +186,46 @@ export class CliCommandRegistry {
   }
 
   private parseArgs(
-    command: CliCommand,
+    command: CLICommand,
     args: string[],
   ): { parsedArgs: unknown[]; parsedOptions: Record<string, unknown> } {
     const parsedArgs: unknown[] = []
     const parsedOptions: Record<string, unknown> = {}
+    const rest = [...args]
 
-    let i = 0
-    while (i < args.length) {
-      const arg = args[i]
-      if (arg === undefined) {
-        i++
+    for (let arg = rest.shift(); arg !== undefined; arg = rest.shift()) {
+      if (!/^--?[a-z]/i.test(arg)) {
+        parsedArgs.push(this.convertType(arg, command.arguments?.[parsedArgs.length]?.type))
         continue
       }
-      const next = args[i + 1]
 
-      // Handle options (--name or -n)
-      if (arg.startsWith('--')) {
-        const optionName = arg.slice(2)
-        const option = command.options?.find((o) => o.name === optionName)
-
-        if (option) {
-          if (option.type === 'boolean') {
-            parsedOptions[optionName] = true
-          } else if (option.type === 'array') {
-            parsedOptions[optionName] = parsedOptions[optionName] || []
-            if (next !== undefined && !next.startsWith('-')) {
-              ;(parsedOptions[optionName] as unknown[]).push(next)
-              i++
-            }
-          } else {
-            if (next !== undefined && !next.startsWith('-')) {
-              parsedOptions[optionName] = this.convertType(next, option.type)
-              i++
-            }
-          }
-        }
-      }
-      // Handle short options (-n)
-      else if (arg.startsWith('-') && arg.length === 2) {
-        const shortName = arg.slice(1)
-        const option = command.options?.find((o) => o.short === shortName)
-
-        if (option) {
-          if (option.type === 'boolean') {
-            parsedOptions[option.name] = true
-          } else {
-            if (next !== undefined && !next.startsWith('-')) {
-              parsedOptions[option.name] = this.convertType(next, option.type)
-              i++
-            }
-          }
-        }
-      }
-      // Handle positional arguments
-      else {
-        const argIndex = parsedArgs.length
-        const argDef = command.arguments?.[argIndex]
-
-        if (argDef) {
-          parsedArgs.push(this.convertType(arg, argDef.type))
-        } else {
-          parsedArgs.push(arg)
-        }
+      // --nome valor, --nome=valor, -n valor ou -n=valor
+      const [flag = '', ...afterEquals] = arg.split('=')
+      const inline = afterEquals.length > 0 ? afterEquals.join('=') : undefined
+      const option = command.options?.find((o) => flag === `--${o.name}` || (o.short && flag === `-${o.short}`))
+      if (!option) {
+        if (command.passOptions) continue
+        throw new Error(unknownOption(command, flag))
       }
 
-      i++
+      if (option.type === 'boolean') {
+        const value = parseBoolean(inline ?? 'true')
+        if (value === undefined) throw new Error(`--${option.name} is on or off: use --${option.name} or =false`)
+        parsedOptions[option.name] = value
+        continue
+      }
+      const followed = rest[0] !== undefined && !/^-(?!\d)/.test(rest[0])
+      const text = inline ?? (followed ? rest.shift() : undefined)
+      if (text === undefined) throw new Error(`--${option.name} needs a value`)
+      if (option.type === 'array') {
+        parsedOptions[option.name] = [...((parsedOptions[option.name] as unknown[] | undefined) ?? []), text]
+      } else {
+        const value = this.convertType(text, option.type)
+        if (Number.isNaN(value) || (option.type === 'number' && text.trim() === '')) {
+          throw new Error(`--${option.name} needs a number, not '${text}'`)
+        }
+        parsedOptions[option.name] = value
+      }
     }
 
     // Apply defaults
@@ -269,14 +282,14 @@ Built-in Commands:`)
     buildLogger.info(`
 Examples:
   flux dev                    # Start development server
-  flux build --production    # Build for production
+  flux build                  # Build for production
   flux create my-app          # Create new project
   flux help <command>         # Show help for specific command
 
 Use "flux help <command>" for more information about a specific command.`)
   }
 
-  showCommandHelp(command: CliCommand): void {
+  showCommandHelp(command: CLICommand): void {
     buildLogger.info(`\n${command.description}`)
 
     if (command.usage) {
@@ -335,5 +348,3 @@ Use "flux help <command>" for more information about a specific command.`)
 
 // Global registry instance
 export const cliRegistry = new CliCommandRegistry()
-
-export type CLICommand = CliCommand

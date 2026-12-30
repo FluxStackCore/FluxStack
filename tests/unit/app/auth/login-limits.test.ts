@@ -5,7 +5,7 @@ import { getAuthManager, getRateLimiter, getSessionManager, initAuth } from '@se
 import { ACCOUNT_LIMITS, attemptLogin, registerUser } from '@server/auth/accounts'
 import type { InMemoryUserProvider } from '@server/auth/providers/InMemoryProvider'
 import { cacheManager } from '@server/cache'
-import { TokenGuard } from '@server/auth/guards/TokenGuard'
+import type { TokenGuard } from '@server/auth/guards/TokenGuard'
 
 const context = () => ({ headers: {}, cookie: {}, ip: '10.0.0.1' }) as never
 const ana = { name: 'Ana', email: 'ana@exemplo.com', password: 'segredo123' }

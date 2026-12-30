@@ -14,7 +14,7 @@ import { buildLogger } from '@core/utils/build-logger'
 import { builtInCommands } from './commands'
 
 const command = process.argv[2]
-// Os comandos plugin:* são do Commander e leem daqui: o registro descarta opções que não conhece.
+// Os comandos plugin:* são do Commander e leem as opções daqui (`passOptions`).
 const args = process.argv.slice(3)
 
 // Register built-in commands
@@ -33,6 +33,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:add',
     description: 'Install and whitelist an NPM plugin securely',
     category: 'Plugins',
+    passOptions: true,
     arguments: [
       {
         name: 'plugin-name',
@@ -63,6 +64,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:remove',
     description: 'Remove plugin from whitelist and optionally uninstall',
     category: 'Plugins',
+    passOptions: true,
     aliases: ['plugin:rm'],
     arguments: [
       {
@@ -94,6 +96,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:list',
     description: 'List all plugins (installed, whitelisted, and discovered)',
     category: 'Plugins',
+    passOptions: true,
     aliases: ['plugin:ls'],
     options: [
       {
@@ -123,6 +126,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:deps',
     description: 'Gerenciar dependências de plugins',
     category: 'Plugins',
+    passOptions: true,
     handler: async () => {
       if (args.length === 0) {
         buildLogger.info(`

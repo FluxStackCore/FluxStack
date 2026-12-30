@@ -33,6 +33,12 @@ All notable changes to FluxStack will be documented in this file.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - O erro 500 vai para o log com a pilha.
 
+### Linha de comando
+
+- `--opcao=valor` funciona (`--port=4000`, `--type=counter`); era ignorado, e `--dry-run=true` gravava os arquivos.
+- Opção desconhecida ou valor inválido é erro, com sugestão, e `--help` mostra a ajuda de qualquer comando. Todo erro sai com código 1.
+- `generate` e `make:plugin` recusam nome com `/` ou `..`, que gravava fora do projeto.
+
 ### Arquivos
 
 - Arquivo público com espaço ou acento no nome abre em produção; dava 404 em `/api/static`, `/api/uploads` e no que vem de `app/client/public`.
