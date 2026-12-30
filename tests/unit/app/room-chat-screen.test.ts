@@ -2,7 +2,7 @@
 // Tela REAL do chat (RoomChatDemo) contra um LiveServer real em memória.
 import { StrictMode, createElement } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ChatApp, startChatServer } from '../../utils/room-chat-app'
 import { sleep, until } from '../../utils/live-server'
 
@@ -89,5 +89,40 @@ describe('chat: entrar em sala', () => {
     await dropAndReturn()
     await click('General')
     await shown('na general')
+  })
+})
+
+describe('chat: envio e erros', () => {
+  it('o que se digita durante o envio da mensagem continua no campo', async () => {
+    await open()
+    await click('General')
+    await until(inRoom, 'abrir a sala')
+    const field = screen.getByPlaceholderText<HTMLInputElement>('Write a message...')
+    fireEvent.change(field, { target: { value: 'primeira' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    fireEvent.change(field, { target: { value: 'segunda' } })
+    await shown('primeira')
+    await sleep(100)
+    expect(field.value).toBe('segunda')
+  })
+
+  it('mensagem que não foi enviada volta ao campo, com o motivo na tela', async () => {
+    await open()
+    await click('General')
+    await until(inRoom, 'abrir a sala')
+    const field = screen.getByPlaceholderText<HTMLInputElement>('Write a message...')
+    fireEvent.change(field, { target: { value: 'sem rede' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    ctx.net.drop()
+    await until(() => field.value === 'sem rede', 'devolver o texto')
+    await until(() => /connection lost/i.test(document.body.textContent ?? ''), 'mostrar o motivo')
+  })
+
+  it('nome de sala longo demais mostra o erro do servidor', async () => {
+    await open()
+    await click('Create room')
+    fireEvent.change(screen.getByPlaceholderText('Product team'), { target: { value: 'a'.repeat(40) } })
+    fireEvent.keyDown(screen.getByPlaceholderText('Product team'), { key: 'Enter' })
+    await shown('Room ID/name too long')
   })
 })

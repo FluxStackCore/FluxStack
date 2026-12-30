@@ -206,7 +206,7 @@ function AdminPanel() {
 }
 
 function AuthControls() {
-  const { authenticated, authenticate, reconnect } = useLiveComponents()
+  const { authenticated, authenticate } = useLiveComponents()
   const [token, setToken] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
 
@@ -219,7 +219,8 @@ function AuthControls() {
 
   const handleLogout = () => {
     setToken('')
-    reconnect()
+    // Credenciais vazias = logout. Reconectar não serve: a conexão entra de novo com o último token aceito.
+    void authenticate({})
   }
 
   return (
