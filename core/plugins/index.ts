@@ -2,7 +2,7 @@
  * Thin shim barrel over @fluxstack/plugin-kit.
  *
  * All plugin system types and runtime live in @fluxstack/plugin-kit
- * now (see .ai-notes/plans/2026-04-11-plugin-kit-extraction.md).
+ * now.
  * This barrel just re-exports them. The FluxStack-specialized type
  * aliases (Plugin = Plugin<FluxStackConfig>, PluginContext =
  * PluginContext<FluxStackConfig>, etc.) come from the local

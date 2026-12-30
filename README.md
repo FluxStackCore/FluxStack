@@ -31,7 +31,7 @@ bun run dev
 | <http://localhost:3000/swagger>    | Every API route, documented, with a button to try it    |
 | <http://localhost:3000/api/health> | The endpoint your monitoring will call                  |
 
-The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
+The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
 ## A live poll in three files
 
@@ -246,6 +246,30 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 | `bun run cli help`            | Everything else: routes, controllers, plugins             |
 | `bun run lint`                | Biome (`bun run format` writes the formatting)            |
 | `bunx tsc --noEmit`           | Type check                                                |
+
+## Updating an existing project
+
+The framework lives in your project, so an update is a Git merge: the first commit, made by the generator, tells Git what you changed since. With everything committed:
+
+```bash
+git worktree add -b fluxstack ../update/my-app $(git rev-list --max-parents=0 HEAD)
+cd ../update/my-app      # same folder name as your project: it becomes the project name
+git rm -rq .
+bunx create-fluxstack@latest . --mode ssr --no-install --no-git
+git add -A
+git commit -m "FluxStack update"
+
+cd ../../my-app
+git merge fluxstack      # your code stays; conflicts, if any, are where both sides changed
+bun install
+bun run build
+bunx tsc --noEmit
+git worktree remove --force ../update/my-app
+```
+
+- Read the [changelog](./CHANGELOG.md) before merging, and compare your `.env`, which is not touched, with the new `.env.example`.
+- Conflict in `bun.lock`: `git checkout --theirs bun.lock`, then `bun install`.
+- Keep the `fluxstack` branch. Next time, the first line is `git worktree add ../update/my-app fluxstack`.
 
 ## Production
 

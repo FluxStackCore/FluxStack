@@ -28,9 +28,7 @@ import { existsSync } from 'fs'
 import { createHash } from 'crypto'
 import type { Elysia } from 'elysia'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
-// Contrato + helpers do cache de página e o gerador do cookie CSRF moram no CORE
-// (antes vinham de @server/cache e @client/src/framework/csrf — dependência
-// invertida core→app). O app injeta o storage via setRscCacheDriver().
+// O contrato do cache de página mora no core; o app injeta o storage via setRscCacheDriver().
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
 import { actionKeyId, assertActionKey } from './action-key'

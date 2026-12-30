@@ -18,6 +18,8 @@ All notable changes to FluxStack will be documented in this file.
 
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
+- `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
+- O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
 
 ### Segurança e estabilidade
 
@@ -34,6 +36,8 @@ All notable changes to FluxStack will be documented in this file.
 - HEAD responde o mesmo status e headers do GET, com o tamanho do corpo quando ele é conhecido; antes era sempre 200.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - Erros vão para o log com a pilha e a causa.
+- `CSRF_SIGNED=true` funciona: as páginas emitiam um token sem assinatura, e todo envio feito com ele era recusado. Não é preciso mudar nada no app.
+- O cookie do CSRF sai com `Secure` atrás de proxy TLS; nas páginas, ignorava `TRUST_PROXY` e `CSRF_SECURE`.
 
 ### Linha de comando
 
@@ -51,6 +55,13 @@ All notable changes to FluxStack will be documented in this file.
 
 - Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/` que o build gera com um código do conteúdo no nome (os que você põe em `app/client/public/assets/`, por uma hora). No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.
 - `If-None-Match` reconhece o ETag que o nginx enfraquece ao compactar: a página que não mudou volta a responder 304.
+
+### Linha de comando
+
+- `plugin:remove` não quebra mais o projeto: enquanto algum arquivo importa o plugin, diz quais e não remove nada. Antes, remover o crypto-auth, que vinha instalado, derrubava dev, build e a própria CLI.
+- `create-fluxstack` sem terminal (CI, Docker, agente de IA) cria o projeto com SSR em vez de sair com 0 sem criar nada. Sem nome, com `--mode` errado ou com a pasta já existente, sai com 1 e diz o motivo.
+- `make:plugin` recusa nome que começa com número (gerava código inválido) e sai com 1. `plugin:deps clean`, que não fazia nada, saiu.
+- Os guias citados nos arquivos do projeto novo são links: apontavam para pastas que ele não tem.
 
 ## [1.23.2]
 

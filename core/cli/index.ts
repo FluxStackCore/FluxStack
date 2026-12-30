@@ -136,11 +136,10 @@ Usage:
   flux plugin:deps install     Install plugin dependencies
   flux plugin:deps list        List plugin dependencies
   flux plugin:deps check       Check for dependency conflicts
-  flux plugin:deps clean       Clean unused dependencies
 
 Examples:
   flux plugin:deps install --dry-run    # Show what would be installed
-  flux plugin:deps list --plugin crypto-auth  # Show specific plugin deps
+  flux plugin:deps list --plugin my-plugin  # Show specific plugin deps
   flux plugin:deps check                # Check for conflicts
         `)
         return
@@ -174,16 +173,9 @@ Examples:
           }
           break
         }
-        case 'clean': {
-          const cleanCmd = cmd.commands.find((c) => c.name() === 'clean')
-          if (cleanCmd) {
-            await cleanCmd.parseAsync(subArgs, { from: 'user' })
-          }
-          break
-        }
         default:
           buildLogger.error(`❌ Unknown subcommand: ${subcommand}`)
-          buildLogger.error('Available subcommands: install, list, check, clean')
+          buildLogger.error('Available subcommands: install, list, check')
           process.exitCode = 1
       }
     },

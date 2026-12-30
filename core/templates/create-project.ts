@@ -10,8 +10,8 @@
  * `bun.lock`, `tsconfig.json`, `vite.config.ts` e `bunfig.toml` REAIS do repo
  * (versões testadas), em vez de gerar um package.json sintético.
  *
- * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (defasados, v1.19 — ver
- * `specs/README.md`). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
+ * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (falam deste
+ * repositório). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
  *
  * Módulo sem UI: quem chama injeta um `CreateProjectReporter` (spinner no bin,
  * buildLogger no comando `create`). Os prompts interativos ficam em
@@ -157,6 +157,7 @@ const MODE_CHOICES = [
  *   - sem nome        → pergunta nome (+ modo, se `--mode` não veio)
  *   - com nome, sem modo → pergunta só o modo
  *   - nome + modo     → não pergunta nada
+ *   - sem terminal (CI, Docker, agente de IA) → não pergunta: SSR, e o nome é obrigatório
  * Ctrl+C cancela (exit 0). SSR é o padrão.
  */
 export async function promptCreateOptions(
@@ -166,6 +167,11 @@ export async function promptCreateOptions(
   const hasName = typeof input.projectName === 'string' && input.projectName.trim().length > 0
   if (hasName && input.mode) {
     return { projectName: input.projectName as string, mode: input.mode }
+  }
+
+  if (!process.stdin.isTTY) {
+    if (!hasName) throw new CreateProjectError('Falta o nome do projeto. Exemplo: bunx create-fluxstack my-app')
+    return { projectName: input.projectName as string, mode: input.mode ?? 'ssr' }
   }
 
   const { default: prompts } = await import('prompts')
@@ -504,7 +510,26 @@ export class Counter extends LiveComponent<{ count: number }> {
 ## Segurança (já configurada)
 - Produção (\`NODE_ENV=production\`) exige \`JWT_SECRET\` e \`APP_SESSION_SECRET\` no \`.env\` — o boot falha sem eles.
 - \`DevAuthProvider\` (tokens de demo) nunca é registrado em produção; em dev, \`DEV_AUTH_ENABLED=false\` desliga.
-- CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`; \`TRUST_PROXY=true\` só atrás de proxy confiável.
+- CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`. Atrás de um proxy seu, com HTTPS, use \`TRUST_PROXY=true\`.
+
+## Atualizar o FluxStack
+O framework está copiado aqui, então atualizar é um merge: o primeiro commit diz ao Git o que mudou desde a criação.
+Com tudo commitado:
+\`\`\`bash
+git worktree add -b fluxstack ../update/${input.packageName} $(git rev-list --max-parents=0 HEAD)
+cd ../update/${input.packageName}    # o nome da pasta vira o nome do projeto
+git rm -rq .
+bunx create-fluxstack@latest . --mode ${input.mode} --no-install --no-git
+git add -A
+git commit -m "FluxStack novo"
+cd ../../${input.packageName}
+git merge fluxstack
+bun install && bun run build && bunx tsc --noEmit
+git worktree remove --force ../update/${input.packageName}
+\`\`\`
+- O \`.env\` não muda: compare com o \`.env.example\`. Leia antes o CHANGELOG do FluxStack.
+- Conflito no \`bun.lock\`: \`git checkout --theirs bun.lock\` e \`bun install\`.
+- Da próxima vez a branch já existe: \`git worktree add ../update/${input.packageName} fluxstack\`.
 
 ## Documentação
 - Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
