@@ -103,6 +103,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)             | plugins.config.ts |
 | `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
 | `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
+| `CACHE_MAX_BYTES`             | number  | `33554432` | Estimated bytes each in-memory cache keeps (pages, `cached()`, `@server/cache`); the least recently used leaves. `0` = no limit | cache.config.ts |
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS and CSS compressed (production only). `false` leaves it to the proxy | server.config.ts |
 | `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413. 1 or more | server.config.ts |
 | `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress (`0` = does not wait). Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |

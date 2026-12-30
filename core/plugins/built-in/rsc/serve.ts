@@ -241,10 +241,12 @@ async function openPage(
   const first = await boardOf(opts.registry).next(key, accepts, whole)
   if (!(first instanceof PageBroadcast)) return first
 
+  let timer: ReturnType<typeof setTimeout> | undefined
   const slow = new Promise<true>((resolve) => {
-    setTimeout(() => resolve(true), WHOLE_PAGE_WAIT_MS)
+    timer = setTimeout(() => resolve(true), WHOLE_PAGE_WAIT_MS)
   })
   served = (await Promise.race([first.done, slow])) === true
+  clearTimeout(timer) // enquanto vivo, segura a página inteira na memória
   return served ? first : whole
 }
 

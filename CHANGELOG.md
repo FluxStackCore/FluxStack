@@ -19,6 +19,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Segurança e estabilidade
 
 - Nome, e-mail e senha têm tamanho máximo (80, 200 e 72) nas rotas de conta e em `login()`/`register()`, como já era em `/entrar`. Um e-mail de megabytes ficava na memória a cada tentativa de login.
+- O cache em memória tem teto de 32 MB (`CACHE_MAX_BYTES`), além do de 10.000 entradas: endereços inventados numa página dinâmica levavam o processo a gigabytes.
 - Sessões e tokens em memória saíram do cache das páginas, que ao encher deslogava as pessoas. Cada usuário fica com até 20 sessões ou tokens abertos (`AUTH_MAX_SESSIONS_PER_USER`; 0 = sem teto): ao passar, o mais antigo dele sai. Antes, uma conta entrando sem parar derrubava a sessão de todos.
 - `revokeAllTokens()` alcança também os tokens de logins simultâneos, e quem sai enquanto a sessão está sendo gravada não volta a ficar logado.
 - `cache.increment()` conta chamadas simultâneas e mantém o prazo da chave; antes, cem juntas somavam 1 e o prazo se esticava ou sumia.

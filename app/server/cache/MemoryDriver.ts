@@ -7,7 +7,9 @@
  * Para produção, troque por Redis, Memcached, etc.
  */
 
+import { cacheConfig } from '@config/system/cache.config'
 import type { CacheDriver } from './contracts'
+import { LruMap } from './LruMap'
 
 interface CacheEntry<T = unknown> {
   value: T
@@ -19,17 +21,18 @@ export interface MemoryCacheOptions {
   gcIntervalMs?: number
   /** Cap de entradas (anti-DoS de memória). 0 = ilimitado. Default: 10000. */
   maxEntries?: number
+  /** Cap de bytes estimados. 0 = ilimitado. Default: CACHE_MAX_BYTES (32 MB). */
+  maxBytes?: number
 }
 
 export class MemoryCacheDriver implements CacheDriver {
-  private store = new Map<string, CacheEntry>()
+  private store: LruMap<CacheEntry>
   private gcInterval: ReturnType<typeof setInterval> | null = null
-  private maxEntries: number
 
   constructor(opts: MemoryCacheOptions | number = {}) {
     // Compat: aceita number (gcIntervalMs) ou um objeto de opções.
     const o = typeof opts === 'number' ? { gcIntervalMs: opts } : opts
-    this.maxEntries = o.maxEntries ?? 10_000
+    this.store = new LruMap(o.maxEntries ?? 10_000, o.maxBytes ?? cacheConfig.maxBytes)
     // GC periódico para limpar entradas expiradas
     this.gcInterval = setInterval(() => this.gc(), o.gcIntervalMs ?? 60_000)
     if (this.gcInterval.unref) {
@@ -47,37 +50,18 @@ export class MemoryCacheDriver implements CacheDriver {
       return null
     }
 
-    // LRU: marca como recém-usada (reinsere no fim da ordem de iteração).
-    this.store.delete(key)
-    this.store.set(key, entry)
     return entry.value as T
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
     const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
 
-    this.write(key, { value, expiresAt })
-  }
-
-  private write(key: string, entry: CacheEntry): void {
-    this.store.delete(key) // garante reordenação (chave vira a mais recente)
-    this.store.set(key, entry)
-    this.evictIfNeeded()
-  }
-
-  /** Evicta as entradas menos-recentemente-usadas quando passa do cap. */
-  private evictIfNeeded(): void {
-    if (this.maxEntries <= 0 || this.store.size <= this.maxEntries) return
-    while (this.store.size > this.maxEntries) {
-      const oldest = this.store.keys().next().value as string | undefined
-      if (oldest === undefined) break
-      this.store.delete(oldest)
-    }
+    this.store.set(key, { value, expiresAt })
   }
 
   async has(key: string): Promise<boolean> {
     // Sem materializar o valor nem reordenar: só checa existência + expiração.
-    const entry = this.store.get(key)
+    const entry = this.store.peek(key)
     if (!entry) return false
     if (entry.expiresAt !== null && Date.now() > entry.expiresAt) {
       this.store.delete(key)
@@ -99,7 +83,7 @@ export class MemoryCacheDriver implements CacheDriver {
     const found = this.store.get(key)
     const entry = found && (found.expiresAt === null || Date.now() <= found.expiresAt) ? found : undefined
     const value = ((entry?.value as number | undefined) ?? 0) + amount
-    this.write(key, { value, expiresAt: entry?.expiresAt ?? null })
+    this.store.set(key, { value, expiresAt: entry?.expiresAt ?? null })
     return value
   }
 
@@ -118,10 +102,9 @@ export class MemoryCacheDriver implements CacheDriver {
 
   async gc(): Promise<void> {
     const now = Date.now()
-    for (const [key, entry] of this.store) {
-      if (entry.expiresAt !== null && now > entry.expiresAt) {
-        this.store.delete(key)
-      }
+    for (const key of this.store.keys()) {
+      const expiresAt = this.store.peek(key)?.expiresAt
+      if (expiresAt && now > expiresAt) this.store.delete(key)
     }
   }
 

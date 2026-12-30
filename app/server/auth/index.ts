@@ -96,7 +96,7 @@ export function initAuth(): AuthInstances {
   // Um driver externo (Redis) serve a todos: é ele que as várias instâncias compartilham.
   const cache = cacheManager.driver()
   const inMemory = cache instanceof MemoryCacheDriver
-  const authCache = inMemory ? new MemoryCacheDriver({ maxEntries: 100_000 }) : cache
+  const authCache = inMemory ? new MemoryCacheDriver({ maxEntries: 100_000, maxBytes: 100_000_000 }) : cache
   const { maxPerUser } = authConfig.sessions
   const sessionManager = new SessionManager(authCache, {
     lifetime: sessionConfig.lifetime,

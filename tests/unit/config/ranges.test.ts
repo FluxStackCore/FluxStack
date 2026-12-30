@@ -5,6 +5,7 @@ const load = {
   session: () => import('@config/system/session.config'),
   auth: () => import('@config/system/auth.config'),
   server: () => import('@config/system/server.config'),
+  cache: () => import('@config/system/cache.config'),
 }
 
 afterEach(() => {
@@ -31,6 +32,7 @@ describe('valores recusados', () => {
     ['auth', 'AUTH_REGISTRATIONS_PER_HOUR', '-1'],
     ['auth', 'AUTH_MAX_SESSIONS_PER_USER', '-1'],
     ['server', 'MAX_REQUEST_BODY_BYTES', '0'],
+    ['cache', 'CACHE_MAX_BYTES', '-1'],
     ['server', 'SHUTDOWN_TIMEOUT_MS', '-1'],
     ['server', 'SHUTDOWN_TIMEOUT_MS', '3000000000'],
   ] as const)('%s: %s=%s', async (file, variable, value) => {
@@ -47,6 +49,7 @@ describe('valores que têm sentido', () => {
     ['auth', 'AUTH_REGISTRATIONS_PER_HOUR', '0'],
     ['auth', 'AUTH_MAX_SESSIONS_PER_USER', '0'],
     ['server', 'SHUTDOWN_TIMEOUT_MS', '0'],
+    ['cache', 'CACHE_MAX_BYTES', '0'],
   ] as const)('%s: %s=%s', async (file, variable, value) => {
     await expect(start(file, variable, value)).resolves.toBeDefined()
   })
