@@ -14,7 +14,6 @@ import { refuse } from '@core/plugins/built-in/rsc/action-gate'
 import { isPageRoute } from '@core/utils/page-route'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { isControlFlow, parseRedirect } from './control-flow'
-import { buildCsrfCookie, generateCsrfToken, hasCsrfCookie } from './csrf'
 import { RSC_CONTENT_TYPE } from './navigation'
 import type { ActionFailure } from './payload'
 import { logError, publicError, renderRoute, resolveLocation, type RenderOptions } from './render-route'
@@ -180,7 +179,6 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
       return { thrown }
     }
   })
-  const cookies = action.setCookies()
 
   const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
   const base = new URL(page.pathname, url).href
@@ -189,9 +187,6 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
     ? await answerForm(settled, form, page, base, { variant: 'html', pluginHooksHash })
     : await answerCall(settled, page, base, { variant: 'rsc', pluginHooksHash, temporaryReferences })
 
-  if (form && !hasCsrfCookie(request.headers.get('cookie'))) {
-    cookies.push(buildCsrfCookie(generateCsrfToken(), url.protocol === 'https:'))
-  }
-  for (const cookie of cookies) response.headers.append('Set-Cookie', cookie)
+  for (const cookie of action.setCookies()) response.headers.append('Set-Cookie', cookie)
   return response
 }

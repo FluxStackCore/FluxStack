@@ -32,6 +32,7 @@ ${clientLink}
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
   static publicActions = ['increment', 'decrement', 'reset'] as const
+  static updatableFields = [] // o navegador só muda o estado pelas actions
   static defaultState = {
     count: 0
   }
@@ -63,7 +64,8 @@ ${clientLink}
 
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
-  static publicActions = ['submit', 'reset'] as const
+  static publicActions = ['submit', 'reset', 'setValue'] as const // setValue: usado pelo $field
+  static updatableFields = ['name', 'email', 'message']
   static defaultState = {
     name: '',
     email: '',
@@ -95,7 +97,8 @@ ${clientLink}
 
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
-  static publicActions = ['sendMessage', 'setUsername'] as const
+  static publicActions = ['sendMessage', 'setUsername', 'setValue'] as const // setValue: usado pelo $field
+  static updatableFields = ['username', 'currentMessage']
   static defaultState = {
     messages: [] as Array<{ id: string; text: string; username: string; timestamp: string }>,
     username: '',
@@ -133,6 +136,7 @@ ${clientLink}
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
   static publicActions = ['updateMessage', 'increment', 'reset'] as const
+  static updatableFields = [] // o navegador só muda o estado pelas actions
   static defaultState = {
     message: 'Hello from ${name}!',
     count: 0
@@ -167,7 +171,8 @@ ${constructorBlock}
 const getClientTemplate = (name: string, type: string) => {
   switch (type) {
     case 'counter':
-      return `// 🔥 ${name}
+      return `'use client'
+// 🔥 ${name}
 import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
@@ -193,7 +198,8 @@ export function ${name}Demo() {
 `
 
     case 'form':
-      return `// 🔥 ${name}
+      return `'use client'
+// 🔥 ${name}
 import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
@@ -232,7 +238,8 @@ export function ${name}Demo() {
 `
 
     case 'chat':
-      return `// 🔥 ${name}
+      return `'use client'
+// 🔥 ${name}
 import { useRef, useEffect } from 'react'
 import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
@@ -271,7 +278,7 @@ export function ${name}Demo() {
         ))}
         <div ref={messagesEndRef} />
       </div>
-      <form onSubmit={async (e) => { e.preventDefault(); if (chat.currentMessage.trim()) await chat.sendMessage({ text: chat.currentMessage }) }} className="p-4 border-t flex gap-2">
+      <form onSubmit={async (e) => { e.preventDefault(); await chat.$sync(); if (chat.currentMessage.trim()) await chat.sendMessage({ text: chat.currentMessage }) }} className="p-4 border-t flex gap-2">
         <input {...chat.$field('currentMessage', { syncOn: 'change', debounce: 100 })} placeholder="Mensagem..." className="flex-1 px-3 py-2 border rounded-lg" />
         <button type="submit" className="px-4 py-2 bg-blue-500 text-white rounded-lg">Enviar</button>
       </form>
@@ -281,7 +288,8 @@ export function ${name}Demo() {
 `
 
     default: // basic
-      return `// 🔥 ${name}
+      return `'use client'
+// 🔥 ${name}
 import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
@@ -345,57 +353,49 @@ export const createLiveComponentCommand: CliCommand = {
     const room = rawRoom as string | undefined
 
     if (!name || !/^[A-Z][a-zA-Z0-9]*$/.test(name)) {
-      context.logger.error('❌ Nome inválido. Use PascalCase (ex: MeuComponente)')
-      return
+      throw new Error('Nome inválido. Use PascalCase (ex: MeuComponente)')
     }
 
     const serverPath = path.join(context.workingDir, 'app', 'server', 'live', `${name}.ts`)
     const clientPath = path.join(context.workingDir, 'app', 'client', 'src', 'live', `${name}.tsx`)
 
-    try {
-      if (!force) {
-        const serverExists = await fs
-          .access(serverPath)
+    if (!force) {
+      const serverExists = await fs
+        .access(serverPath)
+        .then(() => true)
+        .catch(() => false)
+      const clientExists =
+        !noClient &&
+        (await fs
+          .access(clientPath)
           .then(() => true)
-          .catch(() => false)
-        const clientExists =
-          !noClient &&
-          (await fs
-            .access(clientPath)
-            .then(() => true)
-            .catch(() => false))
-        if (serverExists || clientExists) {
-          context.logger.error('❌ Arquivos existem. Use --force para sobrescrever.')
-          return
-        }
-      }
-
-      await fs.mkdir(path.dirname(serverPath), { recursive: true })
-      if (!noClient) await fs.mkdir(path.dirname(clientPath), { recursive: true })
-
-      context.logger.info(`🔥 Criando ${name}...`)
-
-      await fs.writeFile(serverPath, getServerTemplate(name, type, room, !noClient))
-      context.logger.info(`   ✅ Server: app/server/live/${name}.ts`)
-
-      if (!noClient) {
-        await fs.writeFile(clientPath, getClientTemplate(name, type))
-        context.logger.info(`   ✅ Client: app/client/src/live/${name}.tsx`)
-      }
-
-      context.logger.info('')
-      context.logger.info('🚀 Uso:')
-      context.logger.info(`   import { ${name}Demo } from './live/${name}'`)
-      context.logger.info(`   <${name}Demo />`)
-      context.logger.info('')
-      context.logger.info('📖 API:')
-      context.logger.info(`   const x = Live.use(${name})           // usa defaultState do backend`)
-      context.logger.info(`   const x = Live.use(${name}, { ... })  // com override parcial`)
-      context.logger.info(`   x.property    // estado`)
-      context.logger.info(`   x.action()    // ação`)
-      context.logger.info(`   x.$connected  // status`)
-    } catch (error) {
-      context.logger.error(`❌ Erro: ${error instanceof Error ? error.message : String(error)}`)
+          .catch(() => false))
+      if (serverExists || clientExists) throw new Error('Arquivos existem. Use --force para sobrescrever.')
     }
+
+    await fs.mkdir(path.dirname(serverPath), { recursive: true })
+    if (!noClient) await fs.mkdir(path.dirname(clientPath), { recursive: true })
+
+    context.logger.info(`🔥 Criando ${name}...`)
+
+    await fs.writeFile(serverPath, getServerTemplate(name, type, room, !noClient))
+    context.logger.info(`   ✅ Server: app/server/live/${name}.ts`)
+
+    if (!noClient) {
+      await fs.writeFile(clientPath, getClientTemplate(name, type))
+      context.logger.info(`   ✅ Client: app/client/src/live/${name}.tsx`)
+    }
+
+    context.logger.info('')
+    context.logger.info('🚀 Uso:')
+    context.logger.info(`   import { ${name}Demo } from './live/${name}'`)
+    context.logger.info(`   <${name}Demo />`)
+    context.logger.info('')
+    context.logger.info('📖 API:')
+    context.logger.info(`   const x = Live.use(${name})           // usa defaultState do backend`)
+    context.logger.info(`   const x = Live.use(${name}, { ... })  // com override parcial`)
+    context.logger.info(`   x.property    // estado`)
+    context.logger.info(`   x.action()    // ação`)
+    context.logger.info(`   x.$connected  // status`)
   },
 }

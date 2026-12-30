@@ -1,13 +1,16 @@
 # CLI Commands Reference
 
-**Version:** 1.23.2 | **Updated:** 2026-04-14
+**Version:** 1.24.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
 - CLI entry: `bun run cli <command>` or directly via npm scripts
 - Commands are modular, each in `core/cli/commands/`
 - Commands exported by plugins in `plugins/` (`commands: [...]`) appear in the CLI as `<plugin>:<command>`
-- An unknown command or a failure exits with code 1
+- Options accept `--name value` and `--name=value`; `--flag=false` turns a flag off
+- An unknown command or option, an invalid value or a failure exits with code 1
+- `--help` after any command shows its options
+- Names start with a letter and have only letters, numbers, `-` and `_`: no folders
 - Aliases supported (e.g., `g` for `generate`)
 
 ## Development Commands
@@ -129,7 +132,15 @@ bun run cli plugin:add @acme/fplugin-payments --skip-audit
 3. Installs plugin
 4. Adds to `PLUGINS_ALLOWED` in `.env`
 
-The plugin only starts working after you import it and call `.use()` in `app/server/index.ts`.
+The plugin only starts working after you import it and call `.use()` in `app/server/index.ts`:
+
+```typescript
+import { cryptoAuthPlugin } from '@fluxstack/plugin-crypto-auth'
+
+const framework = new FluxStackFramework()
+  .use(cryptoAuthPlugin)
+```
+
 Accepted names: `fluxstack-plugin-*`, `fplugin-*`, `@fluxstack/plugin-*`, `@fplugin/*`, `@org/fluxstack-plugin-*` and `@org/fplugin-*`.
 
 ### plugin:remove
@@ -148,6 +159,9 @@ bun run cli plugin:remove my-plugin --keep-installed
 | --------------------- | ---------------------------------------- |
 | `--skip-confirmation` | Skip confirmation prompt                 |
 | `--keep-installed`    | Only remove from whitelist, keep package |
+
+Delete the imports and the `.use()` first: while a file in `app/`, `config/`, `core/` or `plugins/` still imports the
+package, the command lists it and changes nothing.
 
 ### plugin:list
 
@@ -179,9 +193,8 @@ bun run cli plugin:deps <subcommand> [options]
 bun run cli plugin:deps install           # Install all plugin deps
 bun run cli plugin:deps install --dry-run # Preview installation
 bun run cli plugin:deps list              # List plugin dependencies
-bun run cli plugin:deps list --plugin crypto-auth  # Specific plugin
+bun run cli plugin:deps list --plugin my-plugin  # Specific plugin
 bun run cli plugin:deps check             # Check for conflicts
-bun run cli plugin:deps clean             # Remove unused deps
 ```
 
 | Subcommand | Description                 |
@@ -189,7 +202,6 @@ bun run cli plugin:deps clean             # Remove unused deps
 | `install`  | Install plugin dependencies |
 | `list`     | Show plugin dependencies    |
 | `check`    | Detect dependency conflicts |
-| `clean`    | Remove unused dependencies  |
 
 ## Project Commands
 

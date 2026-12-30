@@ -1,6 +1,6 @@
 # External Plugins
 
-**Version:** 1.23.2 | **Updated:** 2026-04-14
+**Version:** 1.24.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -534,7 +534,7 @@ describe('MyPlugin', () => {
 
 - [`core/plugins/built-in/swagger`](../../core/plugins/built-in/swagger): mounts routes from `setup`
 - `@fluxstack/plugin-csrf-protection`: request validation, cookie and client hook
-- `@fluxstack/plugin-crypto-auth`: Ed25519 signatures. Installed but not registered; to enable it, import and `.use()` it
+- `@fluxstack/plugin-crypto-auth`: login with Ed25519 signatures. Optional: `bun run cli plugin:add @fluxstack/plugin-crypto-auth`
 
 ## Plugin Registration
 

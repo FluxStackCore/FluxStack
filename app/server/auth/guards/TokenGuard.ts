@@ -15,6 +15,7 @@
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import { Hash } from '../HashManager'
 import type { CacheDriver } from '@server/cache/contracts'
+import { addToUserList, takeUserList } from '../userList'
 
 interface StoredToken {
   userId: string | number
@@ -28,6 +29,7 @@ export class TokenGuard implements Guard {
   private cache: CacheDriver
   private request: RequestContext | null = null
   private tokenTtl: number
+  private maxPerUser: number
 
   /** Cache do usuário para a request atual */
   private resolvedUser: Authenticatable | null | undefined = undefined
@@ -40,11 +42,13 @@ export class TokenGuard implements Guard {
     provider: UserProvider,
     cache: CacheDriver,
     tokenTtlSeconds: number = 86400, // 24h default
+    maxPerUser: number = 20, // 0 = sem teto
   ) {
     this.name = name
     this.provider = provider
     this.cache = cache
     this.tokenTtl = tokenTtlSeconds
+    this.maxPerUser = maxPerUser
   }
 
   setRequest(context: RequestContext): void {
@@ -130,11 +134,10 @@ export class TokenGuard implements Guard {
     }
     await this.cache.set(`auth_token:${hashedToken}`, tokenData, this.tokenTtl || undefined)
 
-    // Armazenar lista de tokens do user (para revogação em massa)
-    const userTokensKey = `user_tokens:${user.getAuthId()}`
-    const existingTokens = (await this.cache.get<string[]>(userTokensKey)) ?? []
-    existingTokens.push(hashedToken)
-    await this.cache.set(userTokensKey, existingTokens)
+    // Anotar na lista do usuário (para revogar todos) e revogar os mais antigos além do teto
+    const list = this.tokensOf(user.getAuthId())
+    const excess = await addToUserList(list, hashedToken, this.maxPerUser, this.tokenTtl || undefined)
+    for (const old of excess) await this.cache.delete(list.entryKey(old))
 
     // Cache do user
     this.resolvedUser = user
@@ -164,13 +167,12 @@ export class TokenGuard implements Guard {
    * Revoga todos os tokens de um usuário.
    */
   async revokeAllTokens(userId: string | number): Promise<void> {
-    const userTokensKey = `user_tokens:${userId}`
-    const tokens = (await this.cache.get<string[]>(userTokensKey)) ?? []
+    const list = this.tokensOf(userId)
+    for (const hashedToken of await takeUserList(list)) await this.cache.delete(list.entryKey(hashedToken))
+  }
 
-    for (const hashedToken of tokens) {
-      await this.cache.delete(`auth_token:${hashedToken}`)
-    }
-    await this.cache.delete(userTokensKey)
+  private tokensOf(userId: string | number) {
+    return { cache: this.cache, key: `user_tokens:${userId}`, entryKey: (hashed: string) => `auth_token:${hashed}` }
   }
 
   /**

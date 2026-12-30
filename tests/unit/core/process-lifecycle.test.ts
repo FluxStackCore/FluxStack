@@ -1,7 +1,7 @@
 // O processo de verdade, no Bun: erro solto não derruba, e o desligamento espera quem está no meio.
 import { spawn, type ChildProcess } from 'child_process'
 import { join } from 'path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const ROOT = join(__dirname, '../../..')
 let child: ChildProcess | undefined
@@ -98,4 +98,16 @@ it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
     }).then((response) => response.status, () => 413)
   expect(await send(100)).toBe(200)
   expect(await send(5000)).toBe(413)
+}, 60_000)
+
+it('HEAD diz o tamanho que o GET teria, e nenhum quando não se sabe', async () => {
+  await start()
+  const head = async (path: string) => {
+    const response = await fetch(`http://localhost:${port}${path}`, { method: 'HEAD' })
+    return [response.status, response.headers.get('content-length'), response.headers.get('x-content-type-options')]
+  }
+  expect(await head('/pagina')).toEqual([200, '11', 'nosniff'])
+  expect(await head('/aos-poucos')).toEqual([200, null, 'nosniff'])
+  expect((await head('/api/nada'))[0]).toBe(404)
+  await vi.waitFor(() => expect(output).toContain('ENVIO CANCELADO'))
 }, 60_000)

@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
+import { filesUsing } from './plugin-usage'
 
 interface PluginRemoveOptions {
   skipConfirmation?: boolean
@@ -40,6 +41,15 @@ export function createPluginRemoveCommand(): Command {
           buildLogger.warn(`⚠️  Plugin ${pluginName} is not installed`)
           buildLogger.warn('   Will only remove from whitelist')
           buildLogger.info('')
+        }
+
+        // Desinstalar com um import de pé derrubaria o servidor, e até esta CLI se ele estiver em config/.
+        const users = options.keepInstalled ? [] : SOURCE_DIRS.flatMap((dir) => filesUsing(pluginName, dir))
+        if (users.length > 0) {
+          buildLogger.error(`❌ ${pluginName} is still imported in:`)
+          for (const file of users) buildLogger.info(`   • ${file}`)
+          buildLogger.info('   Remove these imports (and its .use()), then run this command again.')
+          process.exit(1)
         }
 
         // 2. Confirmation prompt (unless skipped)
@@ -86,8 +96,8 @@ export function createPluginRemoveCommand(): Command {
 
         buildLogger.info('')
         buildLogger.info('🚀 Next steps:')
-        buildLogger.info('   1. Remove its import and .use() from app/server/index.ts')
-        buildLogger.info('   2. Restart your dev server: bun run dev')
+        if (options.keepInstalled) buildLogger.info('   Remove its import and .use() from app/server/index.ts')
+        buildLogger.info('   Restart your dev server: bun run dev')
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to remove plugin:')
@@ -98,6 +108,8 @@ export function createPluginRemoveCommand(): Command {
 
   return command
 }
+
+const SOURCE_DIRS = ['app', 'config', 'core', 'plugins']
 
 /**
  * Remove plugin from whitelist in .env file

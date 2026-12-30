@@ -30,10 +30,13 @@ const readCsrfToken = () =>
 
 /** O token vem num cookie junto com o HTML; se ele não estiver lá, pede um. */
 async function csrfToken(): Promise<string> {
-  const token = readCsrfToken()
-  if (token) return token
-  await fetch('/api/__csrf').catch(() => {})
-  return readCsrfToken() ?? ''
+  const saved = readCsrfToken()
+  if (saved) return saved
+  const { token = '' }: { token?: string } = await fetch('/api/__csrf').then(
+    (response) => response.json(),
+    () => ({}),
+  )
+  return token
 }
 
 export async function offerReload(message: string, signal?: AbortSignal): Promise<void> {

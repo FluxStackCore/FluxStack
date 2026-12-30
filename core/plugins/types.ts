@@ -2,7 +2,7 @@
  * FluxStack plugin types — thin re-export layer over @fluxstack/plugin-kit.
  *
  * Historically this file was the canonical source. As of the plugin-kit
- * extraction (see .ai-notes/plans/2026-04-11-plugin-kit-extraction.md),
+ * extraction,
  * the canonical source is `@fluxstack/plugin-kit`. This file exists to:
  *
  * 1. Preserve every existing `import ... from '@core/plugins/types'` call

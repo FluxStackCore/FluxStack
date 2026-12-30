@@ -14,7 +14,7 @@ import { buildLogger } from '@core/utils/build-logger'
 import { builtInCommands } from './commands'
 
 const command = process.argv[2]
-// Os comandos plugin:* são do Commander e leem daqui: o registro descarta opções que não conhece.
+// Os comandos plugin:* são do Commander e leem as opções daqui (`passOptions`).
 const args = process.argv.slice(3)
 
 // Register built-in commands
@@ -33,6 +33,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:add',
     description: 'Install and whitelist an NPM plugin securely',
     category: 'Plugins',
+    passOptions: true,
     arguments: [
       {
         name: 'plugin-name',
@@ -63,6 +64,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:remove',
     description: 'Remove plugin from whitelist and optionally uninstall',
     category: 'Plugins',
+    passOptions: true,
     aliases: ['plugin:rm'],
     arguments: [
       {
@@ -94,6 +96,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:list',
     description: 'List all plugins (installed, whitelisted, and discovered)',
     category: 'Plugins',
+    passOptions: true,
     aliases: ['plugin:ls'],
     options: [
       {
@@ -123,6 +126,7 @@ async function registerBuiltInCommands() {
     name: 'plugin:deps',
     description: 'Gerenciar dependências de plugins',
     category: 'Plugins',
+    passOptions: true,
     handler: async () => {
       if (args.length === 0) {
         buildLogger.info(`
@@ -132,11 +136,10 @@ Usage:
   flux plugin:deps install     Install plugin dependencies
   flux plugin:deps list        List plugin dependencies
   flux plugin:deps check       Check for dependency conflicts
-  flux plugin:deps clean       Clean unused dependencies
 
 Examples:
   flux plugin:deps install --dry-run    # Show what would be installed
-  flux plugin:deps list --plugin crypto-auth  # Show specific plugin deps
+  flux plugin:deps list --plugin my-plugin  # Show specific plugin deps
   flux plugin:deps check                # Check for conflicts
         `)
         return
@@ -170,16 +173,9 @@ Examples:
           }
           break
         }
-        case 'clean': {
-          const cleanCmd = cmd.commands.find((c) => c.name() === 'clean')
-          if (cleanCmd) {
-            await cleanCmd.parseAsync(subArgs, { from: 'user' })
-          }
-          break
-        }
         default:
           buildLogger.error(`❌ Unknown subcommand: ${subcommand}`)
-          buildLogger.error('Available subcommands: install, list, check, clean')
+          buildLogger.error('Available subcommands: install, list, check')
           process.exitCode = 1
       }
     },

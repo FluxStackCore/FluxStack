@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '@core/types'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { fluxStackConfig } from '@config'
+import { csrfConfig, fluxStackConfig } from '@config'
 import { getEnvironmentInfo } from '@core/config'
 import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
 import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
@@ -14,6 +14,7 @@ import { createPluginUtils } from '@fluxstack/plugin-kit'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
+import { csrfCookieOptions } from '@core/utils/csrf-cookie'
 import { describeError } from '@core/utils/describe-error'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { validationResponse } from './validation-error'
@@ -327,13 +328,13 @@ export class FluxStackFramework {
   }
 
   private setupHeadHandler() {
-    // HEAD é um GET sem o corpo: mesmo status e mesmos headers.
-    this.app.head('*', async ({ request }) => {
+    // HEAD é um GET sem o corpo: mesmo status e mesmos headers. Quem tira o corpo é o Bun, que assim
+    // informa o tamanho (se for conhecido) e cancela o que seria enviado aos poucos.
+    this.app.head('*', ({ request, set }) => {
       const probe = new Request(this.parseRequestURL(request), { headers: request.headers })
       this.headProbes.add(probe)
-      const response = await this.app.handle(probe)
-      void response.body?.cancel()
-      return new Response(null, { status: response.status, headers: response.headers })
+      set.headers = {} // a resposta do GET já traz os headers de todo pedido
+      return this.app.handle(probe)
     })
   }
 
@@ -505,6 +506,10 @@ export class FluxStackFramework {
     })
 
     this.app.onAfterHandle(async ({ request, response, set, path }) => {
+      // O cookie da rota do plugin CSRF sai com os mesmos atributos do cookie das páginas.
+      const csrfCookie = set.cookie?.[csrfConfig.cookieName]
+      if (csrfCookie) Object.assign(csrfCookie, csrfCookieOptions(request))
+
       const start = this.requestStarts.get(request)
       const duration = start === undefined ? 0 : Math.round(performance.now() - start)
 

@@ -7,8 +7,7 @@
  *
  * Frontend-only roda direto do core (core/client/standalone-entry.ts)
  *
- * Docs: specs/01-backend.md (backend), specs/03-plugin-system.md (plugins),
- *          specs/02-frontend-rsc.md (RSC/SSR)
+ * Docs (backend, plugins, páginas): https://github.com/FluxStackCore/FluxStack/tree/main/specs
  */
 
 import { FluxStackFramework, staticFilesPlugin } from '@core/server'
@@ -64,7 +63,7 @@ setRscCacheDriver(cacheManager.driver())
 
 // Vite + RSC apenas em full-stack. O rscPlugin (priority 860) intercepta rotas
 // de página antes do vite (800); só age se RSC_ENABLED=true. RSC é o modo SSR
-// oficial (o "Caminho A"/AppShell foi descontinuado — ver .ai-notes).
+// oficial.
 if (appConfig.mode !== 'backend-only') {
   framework.use(rscPlugin)
   framework.use(vitePlugin)

@@ -56,15 +56,6 @@ export function createStaticFallback(baseDir = clientDir()) {
       }
     }
 
-    // Decode percent-encoding only if needed
-    if (pathname.includes('%')) {
-      try {
-        pathname = decodeURIComponent(pathname)
-      } catch {
-        /* URI malformada: mantém o pathname cru */
-      }
-    }
-
     const file = serve(req, pathname)
     if (file) return file
     // O index.html é a resposta para endereços de página. Rota da API ou arquivo que não existe é 404.

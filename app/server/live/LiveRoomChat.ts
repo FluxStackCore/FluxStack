@@ -213,9 +213,10 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     return { success: true }
   }
 
+  /** Vazio volta para a lista de salas, no celular. */
   async switchRoom(payload: { roomId: string }) {
-    if (!this.roomListeners.has(payload.roomId)) throw new Error('Not in this room')
-    this.state.activeRoom = payload.roomId
+    if (payload.roomId && !this.roomListeners.has(payload.roomId)) throw new Error('Not in this room')
+    this.state.activeRoom = payload.roomId || null
     return { success: true }
   }
 

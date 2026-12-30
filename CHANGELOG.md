@@ -6,6 +6,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
+- Saíram `core/utils/errors/middleware.ts` e `handlers.ts` (`errorMiddleware`, `fullErrorHandlingMiddleware`, `EnhancedErrorHandler`...): nada os usava, e o middleware não tratava os erros das rotas. Quem responde aos erros é o framework, com o status e a mensagem de cada `FluxStackError`.
+- Número fora da faixa no `.env` impede o servidor de iniciar, com o nome da variável e o que ela aceita: `SESSION_LIFETIME`, `AUTH_BCRYPT_ROUNDS` (4 a 31), `AUTH_TOKEN_TTL`, `AUTH_RATE_LIMIT_*`, `AUTH_REGISTRATIONS_PER_HOUR`, `MAX_REQUEST_BODY_BYTES` e `SHUTDOWN_TIMEOUT_MS`. Antes ele iniciava e o login parava de funcionar.
 - `/swagger` fica desligado em produção; `SWAGGER_ENABLED=true` liga. Com `SWAGGER_AUTH_ENABLED=true` e sem senha o servidor não inicia: antes a página ficava aberta.
 - `TRUST_PROXY` conta os proxies a partir do fim do `X-Forwarded-For`. Antes valia o primeiro IP, que o visitante escreve como quiser, e isso burlava o limite de tentativas de login. Com dois proxies seguidos (Cloudflare e nginx), use `TRUST_PROXY=2`.
 - Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
@@ -22,17 +24,48 @@ All notable changes to FluxStack will be documented in this file.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
 
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
+- `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
+- O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
+- Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
+
+### Formulários e demos
+
+- O texto digitado chega ao servidor antes da action chamada em seguida, ao sair da página e depois de uma queda. Antes sumia, ou ia para a sala aberta depois.
+- Demo de login: o botão Logout desloga. Ele só reconectava, e a conexão entrava de novo com o mesmo token.
+- Demo de chat: o que se digita enquanto a mensagem anterior é enviada não some mais, a mensagem que falhou volta ao campo e os erros do servidor aparecem na tela.
+- `make:live`: os modelos `form` e `chat` aceitam o que se digita (o servidor recusava os campos), e as telas geradas vêm com `'use client'`.
+- Demo de chat: "voltar" no celular volta para a lista de salas.
+- Demo de formulário: "Clear" esvazia também o campo que acabou de ser editado.
 
 ### Segurança e estabilidade
 
+- Nome, e-mail e senha têm tamanho máximo (80, 200 e 72) nas rotas de conta e em `login()`/`register()`, como já era em `/entrar`. Um e-mail de megabytes ficava na memória a cada tentativa de login.
+- O cache em memória tem teto de 32 MB (`CACHE_MAX_BYTES`), além do de 10.000 entradas: endereços inventados numa página dinâmica levavam o processo a gigabytes.
+- Sessões e tokens em memória saíram do cache das páginas, que ao encher deslogava as pessoas. Cada usuário fica com até 20 sessões ou tokens abertos (`AUTH_MAX_SESSIONS_PER_USER`; 0 = sem teto): ao passar, o mais antigo dele sai. Antes, uma conta entrando sem parar derrubava a sessão de todos.
+- `revokeAllTokens()` alcança também os tokens de logins simultâneos, e quem sai enquanto a sessão está sendo gravada não volta a ficar logado.
+- `cache.increment()` conta chamadas simultâneas e mantém o prazo da chave; antes, cem juntas somavam 1 e o prazo se esticava ou sumia.
 - Sair ou trocar de usuário vale na hora para os Live Components já abertos: quem não passa mais em `static auth` é desmontado.
 - Uma promessa rejeitada sem `catch` não derruba mais o servidor: vai para o log com a pilha. Uma exceção solta desliga em ordem e sai com código 1.
 - No SIGTERM, os pedidos em andamento terminam antes de o processo sair (até `SHUTDOWN_TIMEOUT_MS`, 8 s), e as conexões do Live são encerradas. Antes, cada deploy cortava tudo no meio.
 - `bun dist/index.js` roda sempre em produção. Sem `NODE_ENV`, ligava os tokens de demonstração.
 - Se um plugin quebra em `onRequestValidation`, o pedido é recusado com 500; antes passava sem conferência.
-- HEAD responde o mesmo status e headers do GET; antes era sempre 200.
-- Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`). `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
+- HEAD responde o mesmo status e headers do GET, com o tamanho do corpo quando ele é conhecido; antes era sempre 200.
+- Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - Erros vão para o log com a pilha e a causa.
+- `CSRF_SIGNED=true` funciona: as páginas emitiam um token sem assinatura, e todo envio feito com ele era recusado. Não é preciso mudar nada no app.
+- O cookie do CSRF sai com `Secure` atrás de proxy TLS; nas páginas, ignorava `TRUST_PROXY` e `CSRF_SECURE`.
+
+### Linha de comando
+
+- `--opcao=valor` funciona (`--port=4000`, `--type=counter`); era ignorado, e `--dry-run=true` gravava os arquivos.
+- Opção desconhecida ou valor inválido é erro, com sugestão, e `--help` mostra a ajuda de qualquer comando. Todo erro sai com código 1.
+- `generate` e `make:plugin` recusam nome com `/` ou `..`, que gravava fora do projeto.
+
+### Arquivos
+
+- Arquivo público com espaço ou acento no nome abre em produção; dava 404 em `/api/static`, `/api/uploads` e no que vem de `app/client/public`.
+- No Windows, o nome curto de um arquivo (`ENV~1`) não alcança mais um `.env` que esteja em `public/`.
+- `If-Modified-Since` com a data que o servidor mandou responde 304 em `/api/static` e `/api/uploads`.
 
 ### Páginas
 
@@ -47,8 +80,15 @@ All notable changes to FluxStack will be documented in this file.
 ### Desempenho
 
 - Cada página baixa só os seus client components; antes baixava os de todas. Nas páginas do modelo sem Live, 114 KB viraram 91 KB.
-- Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/`. No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.
+- Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/` que o build gera com um código do conteúdo no nome (os que você põe em `app/client/public/assets/`, por uma hora). No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.
 - `If-None-Match` reconhece o ETag que o nginx enfraquece ao compactar: a página que não mudou volta a responder 304.
+
+### Linha de comando
+
+- `plugin:remove` não quebra mais o projeto: enquanto algum arquivo importa o plugin, diz quais e não remove nada. Antes, remover o crypto-auth, que vinha instalado, derrubava dev, build e a própria CLI.
+- `create-fluxstack` sem terminal (CI, Docker, agente de IA) cria o projeto com SSR em vez de sair com 0 sem criar nada. Sem nome, com `--mode` errado ou com a pasta já existente, sai com 1 e diz o motivo.
+- `make:plugin` recusa nome que começa com número (gerava código inválido) e sai com 1. `plugin:deps clean`, que não fazia nada, saiu.
+- Os guias citados nos arquivos do projeto novo são links: apontavam para pastas que ele não tem.
 
 ## [1.23.2]
 

@@ -17,7 +17,7 @@
 // mesma conexão aberta.
 //
 // O servidor precisa de LIVE_SSE_ENABLED / LIVE_HTTP_ENABLED (ambos padrão true).
-// Ver ../fluxstack-live/specs/07-transports.md
+// Ver https://github.com/FluxStackCore/fluxstack-live/blob/main/specs/07-transports.md
 
 export type LiveTransportMode = 'websocket' | 'sse' | 'http'
 

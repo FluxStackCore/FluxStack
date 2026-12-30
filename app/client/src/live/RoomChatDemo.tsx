@@ -15,6 +15,7 @@ interface ChatUIState {
 
 type ChatUIAction =
   | { type: 'SET_TEXT'; text: string }
+  | { type: 'RESTORE_TEXT'; text: string }
   | { type: 'SET_ERROR'; error: string }
   | { type: 'OPEN_CREATE_MODAL' }
   | { type: 'CLOSE_CREATE_MODAL' }
@@ -27,6 +28,9 @@ function chatUIReducer(state: ChatUIState, action: ChatUIAction): ChatUIState {
   switch (action.type) {
     case 'SET_TEXT':
       return { ...state, text: action.text }
+    case 'RESTORE_TEXT':
+      // A mensagem não foi: volta ao campo, sem apagar o que já foi digitado depois.
+      return { ...state, text: state.text || action.text }
     case 'SET_ERROR':
       return { ...state, error: action.error }
     case 'OPEN_CREATE_MODAL':
@@ -106,9 +110,19 @@ export function RoomChatDemo() {
     return () => clearTimeout(timeout)
   }, [ui.error])
 
+  /** Roda a action e mostra na tela o erro que o servidor devolver. */
+  const run = async <T,>(action: () => Promise<T>): Promise<T | undefined> => {
+    try {
+      return await action()
+    } catch (error) {
+      dispatch({ type: 'SET_ERROR', error: error instanceof Error ? error.message : String(error) })
+      return undefined
+    }
+  }
+
   const handleJoinRoom = async (roomId: string, roomName: string, isPrivate?: boolean) => {
     if (joinedRoomIds.includes(roomId)) {
-      await chat.switchRoom({ roomId })
+      await run(() => chat.switchRoom({ roomId }))
       return
     }
 
@@ -117,7 +131,7 @@ export function RoomChatDemo() {
       return
     }
 
-    const result = await chat.joinRoom({ roomId, roomName })
+    const result = await run(() => chat.joinRoom({ roomId, roomName }))
     if (result && !result.success) {
       dispatch({ type: 'OPEN_PASSWORD_PROMPT', roomId, roomName })
     }
@@ -125,12 +139,10 @@ export function RoomChatDemo() {
 
   const handlePasswordSubmit = async () => {
     if (!ui.passwordPrompt) return
-    const result = await chat.joinRoom({
-      roomId: ui.passwordPrompt.roomId,
-      roomName: ui.passwordPrompt.roomName,
-      password: ui.passwordPrompt.input,
-    })
-    if (result && !result.success) {
+    const { roomId, roomName, input } = ui.passwordPrompt
+    const result = await run(() => chat.joinRoom({ roomId, roomName, password: input }))
+    if (!result) return
+    if (!result.success) {
       dispatch({ type: 'SET_ERROR', error: result.error || 'Invalid password' })
     } else {
       dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })
@@ -146,12 +158,10 @@ export function RoomChatDemo() {
       .replace(/[^a-z0-9-]/g, '')
     if (!roomId) return
 
-    const result = await chat.createRoom({
-      roomId,
-      roomName: name,
-      password: ui.createModal.password || undefined,
-    })
-    if (result && !result.success) {
+    const password = ui.createModal.password || undefined
+    const result = await run(() => chat.createRoom({ roomId, roomName: name, password }))
+    if (!result) return
+    if (!result.success) {
       dispatch({ type: 'SET_ERROR', error: result.error || 'Could not create room' })
     } else {
       dispatch({ type: 'CLOSE_CREATE_MODAL' })
@@ -160,8 +170,11 @@ export function RoomChatDemo() {
 
   const handleSendMessage = async () => {
     if (!mounted || !ui.text.trim() || !activeRoom) return
-    await chat.sendMessage({ text: ui.text })
+    const { text } = ui
+    // Esvazia antes de enviar: o que for digitado durante o envio já é a próxima mensagem.
     dispatch({ type: 'SET_TEXT', text: '' })
+    const sent = await run(() => chat.sendMessage({ text }))
+    if (!sent) dispatch({ type: 'RESTORE_TEXT', text })
   }
 
   return (
@@ -233,7 +246,7 @@ export function RoomChatDemo() {
                     <span
                       onClick={(e) => {
                         e.stopPropagation()
-                        chat.leaveRoom({ roomId: room.id })
+                        void run(() => chat.leaveRoom({ roomId: room.id }))
                       }}
                       className="opacity-0 transition group-hover:opacity-100"
                     >
@@ -253,7 +266,7 @@ export function RoomChatDemo() {
             <header className="flex items-center justify-between gap-4 border-b border-white/10 px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
                 <button
-                  onClick={() => chat.switchRoom({ roomId: '' })}
+                  onClick={() => run(() => chat.switchRoom({ roomId: '' }))}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-300 md:hidden"
                   aria-label="Back to rooms"
                 >
@@ -268,7 +281,7 @@ export function RoomChatDemo() {
                 </div>
               </div>
               <button
-                onClick={() => chat.leaveRoom({ roomId: activeRoom })}
+                onClick={() => run(() => chat.leaveRoom({ roomId: activeRoom }))}
                 className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm font-medium text-red-200 transition hover:bg-red-400/15"
               >
                 Leave

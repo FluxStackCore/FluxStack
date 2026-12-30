@@ -1,6 +1,6 @@
 # Live Components Authentication
 
-**Version:** 1.23.2 | **Updated:** 2026-12-27
+**Version:** 1.24.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -43,6 +43,12 @@ registerAuthProvider(new JWTProvider())
 // Client: login
 const { authenticate } = useLiveComponents()
 await authenticate({ token: jwtToken })
+
+// Client: logout. `reconnect()` does not log out: the last accepted credentials are sent again.
+await authenticate({})
+
+// Single-use or expiring credentials: a function, called on every connection
+await authenticate(async () => ({ token: await getFreshToken() }))
 ```
 
 ### 2. Action + `$private` (component-managed)

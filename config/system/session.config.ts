@@ -5,13 +5,13 @@
  * Inspirado no config/session.php do Laravel.
  */
 
-import { defineConfig, config } from '../../core/config/define'
+import { defineConfig, config, integerBetween } from '../../core/config/define'
 
 const sessionConfigSchema = {
   /** Driver de sessão (memory = processo, extensível para redis, database) */
   driver: config.enum('SESSION_DRIVER', ['memory'] as const, 'memory'),
   /** Tempo de vida da sessão em segundos (default: 7200 = 2 horas) */
-  lifetime: config.number('SESSION_LIFETIME', 7200),
+  lifetime: integerBetween('SESSION_LIFETIME', 7200, 1),
   /** Nome do cookie de sessão */
   cookieName: config.string('SESSION_COOKIE', 'fluxstack_session'),
   /** Cookie httpOnly (default: true) */

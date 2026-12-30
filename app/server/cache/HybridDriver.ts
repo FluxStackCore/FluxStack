@@ -24,7 +24,10 @@ import { createHash, randomBytes } from 'crypto'
 import { join } from 'path'
 import { mkdirSync, readdirSync, readFileSync } from 'fs'
 import { readFile, writeFile, rename, unlink, rm } from 'fs/promises'
+import { cacheConfig } from '@config/system/cache.config'
 import type { CacheDriver } from './contracts'
+import { KeyedQueue } from './KeyedQueue'
+import { LruMap } from './LruMap'
 
 interface DiskEntry<T = unknown> {
   value: T
@@ -36,6 +39,8 @@ export interface HybridCacheOptions {
   dir?: string
   /** Tamanho da janela quente (itens mantidos em RAM após leitura). Default: 100. */
   hotSize?: number
+  /** Bytes estimados da janela quente. 0 = sem teto. Default: CACHE_MAX_BYTES (32 MB). */
+  hotMaxBytes?: number
   /** Intervalo do GC do índice/disco em ms. Default: 60000. */
   gcIntervalMs?: number
 }
@@ -46,12 +51,14 @@ export class HybridCacheDriver implements CacheDriver {
   /** Índice leve em RAM: keyHash → expiração (null = sem expiração). */
   private index = new Map<string, number | null>()
   /** Janela quente (LRU): keyHash → valor já lido do disco. */
-  private hot = new Map<string, unknown>()
+  private hot: LruMap<unknown>
   private gcTimer: ReturnType<typeof setInterval> | null = null
+  private increments = new KeyedQueue()
 
   constructor(opts: HybridCacheOptions = {}) {
     this.dir = opts.dir ?? join(process.cwd(), '.cache', 'hybrid')
     this.hotSize = opts.hotSize ?? 100
+    this.hot = new LruMap(this.hotSize, opts.hotMaxBytes ?? cacheConfig.maxBytes)
     mkdirSync(this.dir, { recursive: true })
     this.rebuildIndex() // recupera o índice de um cache em disco preexistente (sync, 1x no boot)
     this.gcTimer = setInterval(() => {
@@ -87,14 +94,9 @@ export class HybridCacheDriver implements CacheDriver {
     }
   }
 
-  /** Promove um valor à janela quente, evictando o mais antigo se cheia. */
+  /** Promove um valor à janela quente. */
   private touchHot(h: string, value: unknown): void {
-    this.hot.delete(h) // reinsere no fim (LRU)
-    this.hot.set(h, value)
-    if (this.hot.size > this.hotSize) {
-      const oldest = this.hot.keys().next().value as string | undefined
-      if (oldest !== undefined) this.hot.delete(oldest)
-    }
+    if (this.hotSize > 0) this.hot.set(h, value)
   }
 
   private isExpired(expiresAt: number | null): boolean {
@@ -142,9 +144,12 @@ export class HybridCacheDriver implements CacheDriver {
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
-    const h = this.hash(key)
     const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
-    const data = JSON.stringify({ value, expiresAt } as DiskEntry<T>)
+    await this.writeEntry(this.hash(key), { value, expiresAt })
+  }
+
+  private async writeEntry(h: string, { value, expiresAt }: DiskEntry): Promise<void> {
+    const data = JSON.stringify({ value, expiresAt })
     const file = this.pathForHash(h)
     const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
     try {
@@ -181,10 +186,15 @@ export class HybridCacheDriver implements CacheDriver {
     mkdirSync(this.dir, { recursive: true })
   }
 
-  async increment(key: string, amount = 1): Promise<number> {
-    const next = ((await this.get<number>(key)) ?? 0) + amount
-    await this.set(key, next)
-    return next
+  /** Um de cada vez por chave, e o prazo continua o de quem a criou. */
+  increment(key: string, amount = 1): Promise<number> {
+    return this.increments.run(key, async () => {
+      const h = this.hash(key)
+      const current = await this.get<number>(key)
+      const value = (current ?? 0) + amount
+      await this.writeEntry(h, { value, expiresAt: current === null ? null : (this.index.get(h) ?? null) })
+      return value
+    })
   }
 
   async decrement(key: string, amount = 1): Promise<number> {

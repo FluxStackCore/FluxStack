@@ -5,7 +5,6 @@
 
 import type { CLICommand } from '../command-registry'
 import { cliRegistry } from '../command-registry'
-import { buildLogger } from '@core/utils/build-logger'
 
 export const helpCommand: CLICommand = {
   name: 'help',
@@ -25,8 +24,8 @@ export const helpCommand: CLICommand = {
       if (targetCommand) {
         cliRegistry.showCommandHelp(targetCommand)
       } else {
-        buildLogger.error(`❌ Unknown command: ${args[0]}`)
         cliRegistry.showHelp()
+        throw new Error(`Unknown command: ${args[0]}`)
       }
     } else {
       cliRegistry.showHelp()

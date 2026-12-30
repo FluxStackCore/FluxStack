@@ -106,12 +106,8 @@ export const generateCommand: CliCommand = {
 
     const generator = generatorRegistry.get(type)
     if (!generator) {
-      buildLogger.error(`Unknown generator type: ${type}`)
-      buildLogger.info('\nAvailable generators:')
-      for (const gen of generatorRegistry.getAll()) {
-        buildLogger.info(`  ${gen.name.padEnd(12)} ${gen.description}`)
-      }
-      return
+      const types = generatorRegistry.getAll().map((gen) => gen.name)
+      throw new Error(`Unknown generator type: ${type}. Available: ${types.join(', ')}`)
     }
 
     const generatorContext: GeneratorContext = {
@@ -128,15 +124,7 @@ export const generateCommand: CliCommand = {
       dryRun: options['dry-run'] as boolean | undefined,
     }
 
-    try {
-      await generator.generate(generatorContext, generatorOptions)
-
-      if (!options['dry-run']) {
-        buildLogger.success(`Successfully generated ${type}: ${name}`)
-      }
-    } catch (error) {
-      buildLogger.error(`Failed to generate ${type}: ${error instanceof Error ? error.message : String(error)}`)
-      throw error
-    }
+    await generator.generate(generatorContext, generatorOptions)
+    if (!options['dry-run']) buildLogger.success(`Successfully generated ${type}: ${name}`)
   },
 }

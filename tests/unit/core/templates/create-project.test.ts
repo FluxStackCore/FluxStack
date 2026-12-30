@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
-import { execFileSync } from 'child_process'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { execFileSync, spawnSync } from 'child_process'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import {
@@ -138,10 +138,48 @@ describe('createProject', () => {
 
     expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).not.toContain('../fluxstack-live')
 
+    // Os guias ficam no repositório do framework: o projeto só pode citá-los por link.
+    const cited = readdirSync(dir, { recursive: true, encoding: 'utf-8' })
+      .filter((file) => /\.(tsx?|json|md|example)$/.test(file))
+      .flatMap(
+        (file) => readFileSync(join(dir, file), 'utf-8').match(/(?<![\w/-])(LLMD|specs|\.ai-notes)\/[\w./-]+/g) ?? [],
+      )
+    expect(cited).toEqual([])
+
     // DevAuthProvider continua protegido por shouldEnableDevAuth no projeto gerado
     const serverIndex = readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
     expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
   }, 60_000)
+
+  it.each([
+    ['create-fluxstack.ts', []],
+    ['core/cli/index.ts', ['create']],
+  ])(
+    '%s sem terminal: cria com SSR; sem nome ou com modo errado, diz o que faltou e sai com 1',
+    (script, command) => {
+      const run = (...args: string[]) => {
+        const flags = ['--no-install', '--no-git']
+        const { status, stdout, stderr } = spawnSync(
+          'bun',
+          [join(process.cwd(), script), ...command, ...args, ...flags],
+          {
+            cwd: tmpRoot,
+            encoding: 'utf-8',
+          },
+        )
+        return { status, output: stdout + stderr }
+      }
+      const name = `sem-terminal-${command.length}`
+      expect(run(name).status).toBe(0)
+      expect(readFileSync(join(tmpRoot, name, '.env'), 'utf-8')).toMatch(/^RSC_ENABLED=true$/m)
+
+      expect(run()).toMatchObject({ status: 1, output: expect.stringContaining('nome do projeto') })
+      expect(run('outro', '--mode', 'errado')).toMatchObject({ status: 1, output: expect.stringContaining('--mode') })
+      expect(existsSync(join(tmpRoot, 'outro'))).toBe(false)
+      expect(run(name).status).toBe(1) // já existe
+    },
+    60_000,
+  )
 
   it('recusa diretório existente', async () => {
     await expect(

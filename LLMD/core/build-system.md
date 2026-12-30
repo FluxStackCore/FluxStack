@@ -1,6 +1,6 @@
 # Build System
 
-**Version:** 1.23.2 | **Updated:** 2026-04-14
+**Version:** 1.24.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -558,6 +558,11 @@ bun run start   # NODE_ENV=production bun dist/index.js, from the project root
 
 - Disable source maps
 - Generate fewer pages (`staticParams`, `RSC_PRERENDER=false`)
+
+## Browser Cache
+
+The build writes the list of the files it named after their content next to the client folder (`client.hashed.json`).
+Those are kept by browsers for one year. Everything else, such as `app/client/public/`, for one hour.
 
 ## Related
 

@@ -25,7 +25,7 @@ import type { Guard, UserProvider, GuardConfig, GuardFactory, RequestContext } f
 import { SessionGuard } from './guards/SessionGuard'
 import { TokenGuard } from './guards/TokenGuard'
 import type { SessionManager } from './sessions/SessionManager'
-import { cacheManager } from '@server/cache'
+import { cacheManager, type CacheDriver } from '@server/cache'
 
 export interface AuthManagerConfig {
   defaults: {
@@ -50,10 +50,13 @@ export class AuthManager {
   private providerInstances = new Map<string, UserProvider>()
   private customProviderFactories = new Map<string, (config: ProviderConfig) => UserProvider>()
   private sessionManager: SessionManager
+  private tokenCache: CacheDriver | undefined
 
-  constructor(config: AuthManagerConfig, sessionManager: SessionManager) {
+  /** `tokenCache`: onde ficam os tokens; sem ele, no cache padrão. */
+  constructor(config: AuthManagerConfig, sessionManager: SessionManager, tokenCache?: CacheDriver) {
     this.config = config
     this.sessionManager = sessionManager
+    this.tokenCache = tokenCache
   }
 
   /**
@@ -184,7 +187,13 @@ export class AuthManager {
         return new SessionGuard(name, provider, this.sessionManager)
 
       case 'token':
-        return new TokenGuard(name, provider, cacheManager.driver(), guardConfig.tokenTtl as number | undefined)
+        return new TokenGuard(
+          name,
+          provider,
+          this.tokenCache ?? cacheManager.driver(),
+          guardConfig.tokenTtl as number | undefined,
+          guardConfig.maxPerUser as number | undefined,
+        )
 
       default:
         throw new Error(

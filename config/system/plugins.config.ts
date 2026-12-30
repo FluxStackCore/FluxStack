@@ -78,7 +78,8 @@ export const pluginsConfig = defineConfig({
 
   // Live Components: transporte SSE (Server-Sent Events + POST) em paralelo ao
   // WebSocket. Clientes com VITE_LIVE_TRANSPORT=sse|auto usam. Rotas:
-  // GET /api/live/sse e POST /api/live/sse/send. Ver fluxstack-live/specs/07.
+  // GET /api/live/sse e POST /api/live/sse/send. Ver
+  // https://github.com/FluxStackCore/fluxstack-live/blob/main/specs/07-transports.md
   liveSseEnabled: config.boolean('LIVE_SSE_ENABLED', true),
 
   // Live Components: transporte HTTP puro (long-polling + POST) — último recurso
@@ -107,7 +108,7 @@ export const pluginsConfig = defineConfig({
   rscCacheMaxEntryBytes: config.number('RSC_CACHE_MAX_ENTRY_BYTES', 1000000),
   rscCacheBrowserMaxAge: config.number('RSC_CACHE_BROWSER_MAX_AGE', 0), // 0 = browser revalida via ETag
 
-  // Server Actions ('use server'). Ver LLMD/resources/server-actions.md.
+  // Server Actions ('use server'). Ver https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/server-actions.md
   rscActionsMaxBodyBytes: config.number('RSC_ACTIONS_MAX_BODY_BYTES', 1_048_576),
   // Endereço público do site, se o proxy troca o Host e TRUST_PROXY não está ligado.
   rscActionsAllowedOrigins: config.array('RSC_ACTIONS_ALLOWED_ORIGINS', []),

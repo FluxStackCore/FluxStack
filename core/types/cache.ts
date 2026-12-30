@@ -30,7 +30,7 @@ export interface CacheDriver {
   /** Remove todas as chaves do cache. */
   flush(): Promise<void>
 
-  /** Incrementa um valor numérico. Retorna o novo valor. */
+  /** Incrementa um valor numérico, sem mudar o prazo dele, e retorna o novo. Chamadas simultâneas contam todas. */
   increment(key: string, amount?: number): Promise<number>
 
   /** Decrementa um valor numérico. Retorna o novo valor. */
