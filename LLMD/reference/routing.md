@@ -47,6 +47,9 @@ export default async function Post({ params }: PageProps) {
 ```
 
 `title` em texto fixo também é o nome no menu (`export const nav = 'Outro'` muda, `nav = false` esconde).
+A página é igual para todos e fica em cache. Para usar login, cookies ou a busca (`?q=`) no render, declare
+`export const cache = false`: ver [Página por pessoa](../resources/page-cache.md#página-por-pessoa).
+
 Não chame `notFound()`/`redirect()` dentro de um `try` que engula o erro.
 
 ## Telas especiais

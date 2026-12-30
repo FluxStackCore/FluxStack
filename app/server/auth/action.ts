@@ -4,16 +4,16 @@
  *   const user = await currentUser()
  *   if (!user) redirect('/entrar')
  */
-import { actionRequest } from '@core/plugins/built-in/rsc/action-context'
+import { currentRequest } from '@core/plugins/built-in/rsc/action-context'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
 
 export { ACCOUNT_LIMITS }
 
-/** A requisição da ação no formato que o auth usa (guards e `accounts.ts`). */
+/** A requisição da ação, ou da página por pessoa, no formato que o auth usa (guards e `accounts.ts`). */
 export function actionContext(): RequestContext {
-  const { cookies, headers, ip } = actionRequest()
+  const { cookies, headers, ip } = currentRequest()
   return {
     headers: Object.fromEntries(headers),
     cookie: new Proxy<RequestContext['cookie']>(
@@ -55,7 +55,10 @@ export function register(data: Parameters<typeof registerUser>[0]): Promise<Regi
   return registerUser(data, actionContext(), ACTION_GUARD)
 }
 
-/** Quem está logado, ou null. Confira em TODA ação que exige login: ela é um endpoint público. */
+/**
+ * Quem está logado, ou null. Confira em TODA ação que exige login: ela é um endpoint público.
+ * Vale também no render de uma página com `export const cache = false`; nas outras, lança.
+ */
 export function currentUser(): Promise<Authenticatable | null> {
   return actionGuard().user()
 }

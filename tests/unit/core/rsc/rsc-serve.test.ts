@@ -138,6 +138,29 @@ describe('servePage', () => {
     expect(res.headers.get('x-rsc-cache')).toBeNull()
   })
 
+  it('página por pessoa: cada pedido tem o seu render, mesmo sem cookie de sessão e mesmo com uma cópia guardada', async () => {
+    const store = new MemoryPageStore()
+    const o = opts({ store })
+    const session = { cookie: `${CSRF_COOKIE}=abc` }
+    await servePage(req('/conta', session), html(), o) // guardada quando a página ainda era igual para todos
+    const set = vi.spyOn(store, 'set')
+    const handler = vi.fn(async (r: Request) => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      return new Response(r.headers.get('x-quem'), { headers: { 'Content-Type': 'text/html' } })
+    })
+    const answers = await Promise.all(
+      ['ana', 'bia', 'ana'].map(async (who) => {
+        const response = await servePage(req('/conta', { ...session, 'x-quem': who }), handler, {
+          ...o,
+          personal: true,
+        })
+        return [await response.text(), response.headers.get('cache-control'), response.headers.get('etag')]
+      }),
+    )
+    expect(answers).toEqual(['ana', 'bia', 'ana'].map((who) => [who, 'private, no-store', null]))
+    expect(set).not.toHaveBeenCalled()
+  })
+
   it('304 com If-None-Match em HIT público', async () => {
     const o = opts()
     const cookie = `${CSRF_COOKIE}=a`

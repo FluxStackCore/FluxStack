@@ -122,6 +122,17 @@ server, cacheadas por page-load e executadas via `new Function()`. Duas defesas:
 
 O envio do token CSRF pelo Eden e por `fetch` vem de um desses hooks, registrado pelo plugin csrf-protection.
 
+### 1.8.1 Página por pessoa — `cache = false`
+
+`renderRoute` (`render-route.tsx`) é a única porta para a requisição: só a rota com `cache === false` roda dentro do `Visitor`
+(`action-context.ts`), e qualquer outra roda em `outsideAction`, mesmo depois de uma ação. `currentUser()` usa
+`currentRequest()`, que serve às duas; `actionRequest()` e `pageRequest()` recusam o contexto uma da outra.
+
+- O entry exporta `isPersonal`, e o `servePage` nem consulta o cache: sem leitura, gravação, render dividido ou remontagem.
+- O payload leva a marca do login de quem pediu (`payload.login`, do cookie `fluxstack_login`). O roteador busca a página de novo se
+  ela difere da atual: ao mudar o login, ao mostrar uma página que vinha a caminho e ao ligar, quando alguém saiu entre o HTML
+  e o JavaScript. Uma vez por navegação, para não haver laço.
+
 ### 1.9 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
 
 `cached(fn, { key, tags, revalidate })` (de `@server/cache`) e `cachedComponent` (de

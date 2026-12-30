@@ -85,6 +85,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas
 
+- **Página por pessoa:** com `export const cache = false`, o render enxerga `currentUser()`, cookies e a busca do endereço (`@server/page`), com `redirect()` e `notFound()`. Ela nunca é guardada, e sai da tela quando a pessoa sai, em qualquer aba. Sem essa linha, `currentUser()` no render continua sendo erro, agora com a mensagem do que fazer.
 - Deploy com o site aberto em outra aba: a página nova é aberta por inteiro, com o JavaScript novo. Antes aparecia "Algo deu errado" até a pessoa dar F5, ou o componente antigo rodava calado. Um formulário já aberto mostra a resposta da ação e um aviso para recarregar; se a ação não existe mais, o texto fica na tela.
 - Arquivo com acento em `pages/` (`preços.tsx`) e parâmetro com cara de arquivo (`/tags/next.js`, fora da raiz) abrem; antes davam 404.
 - `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.

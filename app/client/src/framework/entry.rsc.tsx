@@ -1,4 +1,5 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
+import { pageVisitor } from '@core/plugins/built-in/rsc/action-context'
 import { REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
@@ -9,6 +10,9 @@ export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false)
 
 /** Há uma página neste endereço? `/tags/next.js` parece arquivo; só a tabela de rotas sabe. */
 export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route.path ?? '')
+
+/** A página é montada para cada pessoa? O rscPlugin nem consulta o cache para ela. */
+export const isPersonal = (path: string) => matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.cache === false
 
 /** `/assets/index-CuVjIh3l.js`: identifica o JavaScript deste build. */
 export async function clientBuild(): Promise<string | undefined> {
@@ -43,6 +47,7 @@ export default async function handler(request: Request): Promise<Response> {
 
   const result = await renderRoute(page, {
     variant: isRscNav ? 'rsc' : 'html',
+    visitor: pageVisitor(request),
     // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
     // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
     pluginHooksHash: request.headers.get('x-plugin-hooks-hash') ?? undefined,

@@ -20,6 +20,8 @@ export interface RscRouter {
   navigate(url: URL, options?: NavigateOptions): void
   refresh(): void
   prefetch(url: URL): void
+  /** Alguém entrou ou saiu, nesta aba ou em outra: o que era de quem estava antes sai da tela. */
+  loginChanged(): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */
   act(send: SendAction): Promise<ActionResult>
 }

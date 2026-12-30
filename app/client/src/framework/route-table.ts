@@ -26,7 +26,7 @@ export interface ErrorPageProps {
 /**
  * Diretiva de cache de página (override estilo Next). Por padrão o FluxStack
  * cacheia rotas públicas GET; uma página pode ajustar/desligar isso:
- *   export const cache = false                  // nunca cacheia esta rota
+ *   export const cache = false                  // montada para cada pessoa: vê currentUser() e nunca é guardada
  *   export const cache = { revalidate: 120 }    // cacheia com TTL custom (s)
  *   export const cache = { tags: ['posts'] }    // sem prazo: sai com revalidateTag('posts')
  *   export const cache = { tags: ({ slug }) => ['posts', `post:${slug}`] }

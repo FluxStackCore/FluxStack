@@ -1,17 +1,19 @@
 /**
- * O que uma Server Action enxerga da requisição: cookies, headers, endereço e IP.
+ * Quem enxerga a requisição: cookies, headers, endereço e IP.
  *
- *   import { actionRequest } from '@server/action'
- *
+ *   import { actionRequest } from '@server/action' // numa Server Action
  *   const { cookies, ip } = actionRequest()
  *   cookies.set('tema', 'escuro', { maxAge: 31536000 })
  *
- * Só existe DURANTE a ação. Página é igual para todos e fica em cache; por isso o
- * render feito depois da ação, e tudo que o cache calcula (`cached()`, páginas
- * remontadas por `revalidateTag`), roda fora deste contexto: ali `actionRequest()`
- * lança em vez de misturar o dado de uma pessoa ao que todos recebem.
+ *   import { pageRequest } from '@server/page' // numa página com `export const cache = false`
+ *   const { cookies, searchParams } = pageRequest()
+ *
+ * As outras páginas são iguais para todos e ficam em cache. O render delas, e tudo que o cache calcula
+ * (`cached()`, páginas remontadas por `revalidateTag`), roda fora deste contexto: ali as duas funções e
+ * `currentUser()` lançam, em vez de misturar o dado de uma pessoa ao que todos recebem.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { processSingleton } from './scope'
 
 export interface ActionCookieOptions {
@@ -43,15 +45,47 @@ export interface ActionRequest {
   readonly cookies: ActionCookies
 }
 
-const storage = processSingleton('action-request', () => new AsyncLocalStorage<ActionRequest | undefined>())
+/** A requisição que uma página por pessoa enxerga. Só leitura: o render pode já ter começado a enviar. */
+export interface PageRequest extends Pick<ActionRequest, 'url' | 'headers' | 'ip'> {
+  readonly searchParams: URLSearchParams
+  readonly cookies: Pick<ActionCookies, 'get'>
+}
+
+type Current = { by: 'action' | 'page'; request: ActionRequest }
+
+const storage = processSingleton('action-request', () => new AsyncLocalStorage<Current | undefined>())
 
 /** A requisição da ação em andamento. Lança fora de uma. */
 export function actionRequest(): ActionRequest {
   const current = storage.getStore()
-  if (!current)
+  if (current?.by !== 'action')
     throw new Error('actionRequest() só funciona dentro de uma Server Action, não no render nem em cached().')
-  return current
+  return current.request
 }
+
+/** A requisição da página em render. Lança se ela não for por pessoa. */
+export function pageRequest(): PageRequest {
+  const current = storage.getStore()
+  if (current?.by !== 'page')
+    throw new Error('pageRequest() só funciona no render de uma página com `export const cache = false`.')
+  const { url, headers, ip, cookies } = current.request
+  return { url, headers, ip, cookies, searchParams: url.searchParams }
+}
+
+/** A requisição de quem está sendo atendido, na ação ou na página. */
+export function currentRequest(): ActionRequest {
+  const current = storage.getStore()
+  if (!current) {
+    throw new Error(
+      'Sem acesso à requisição: esta página (ou cached()) é igual para todos e fica em cache. ' +
+        'Para montar a página para cada pessoa, ponha nela `export const cache = false`.',
+    )
+  }
+  return current.request
+}
+
+/** Monta uma página enxergando a requisição. `url`: a da página, se não for a de quem pediu (redirect de uma ação). */
+export type Visitor = <T>(render: () => T, url?: URL) => T
 
 /** Roda sem acesso à requisição: tudo que pode ser guardado para outras pessoas. */
 export function outsideAction<T>(run: () => T): T {
@@ -107,6 +141,8 @@ function serializeCookie(name: string, value: string, options: ActionCookieOptio
 export interface OpenAction {
   /** Executa com `actionRequest()` disponível. */
   run<T>(task: () => T): T
+  /** Monta a página depois da ação, já com os cookies que ela gravou. */
+  visitor: Visitor
   /** Encerra a ação e devolve os `Set-Cookie`. Gravar depois disto é erro. */
   setCookies(): string[]
 }
@@ -138,11 +174,26 @@ export function openAction(request: Request, ip: string): OpenAction {
       },
     },
   }
+  const readOnly = (): never => {
+    throw new Error('O render não grava cookies: faça isso numa Server Action.')
+  }
   return {
-    run: (task) => storage.run(current, task),
+    run: (task) => storage.run({ by: 'action', request: current }, task),
+    visitor: (render, pageUrl = url) => {
+      const cookies = { get: current.cookies.get, set: readOnly, delete: readOnly }
+      return storage.run({ by: 'page', request: { ...current, url: pageUrl, cookies } }, render)
+    },
     setCookies() {
       answered = true
       return [...written.values()]
     },
   }
+}
+
+/** O visitante de um pedido de página. */
+export function pageVisitor(request: Request): Visitor {
+  const headers = new Headers(request.headers)
+  const ip = headers.get(VISITOR_IP_HEADER) ?? ''
+  headers.delete(VISITOR_IP_HEADER)
+  return openAction(new Request(request.url, { headers }), ip).visitor
 }

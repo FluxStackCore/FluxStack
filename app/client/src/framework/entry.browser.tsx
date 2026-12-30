@@ -14,6 +14,7 @@ import { FollowLogin, LiveConnection } from './LiveConnection'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
 import { isOutdated, mayReload } from './version'
+import { onLoginChange } from '../lib/login-cookie'
 
 interface View {
   payload: RscPayload
@@ -94,6 +95,7 @@ async function main() {
   })
 
   setServerCallback(callAction)
+  onLoginChange(() => window.__rscRouter?.loginChanged())
 
   hydrateRoot(document, <Screen initial={initial} />, {
     formState: initial.formState ?? null,

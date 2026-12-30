@@ -368,3 +368,49 @@ describe('Server Actions', () => {
     expect(signal?.aborted).toBe(true)
   })
 })
+
+describe('página por pessoa', () => {
+  const login = (mark: string) => {
+    document.cookie = `fluxstack_login=${mark}; path=/${mark ? '' : '; max-age=0'}`
+  }
+  const answer = async (url: string, root: string, mark?: string) => {
+    const request = requests.get(url)
+    requests.delete(url)
+    request?.answer({ payload: { root, ...(mark === undefined ? {} : { login: mark }) } })
+    await flush()
+  }
+  afterEach(() => login(''))
+
+  it('é buscada de novo quando alguém sai; a que é igual para todos, não', async () => {
+    login('ana')
+    navigate('/conta')
+    await answer('/conta.rsc', 'conta da Ana', 'ana')
+    login('')
+    window.__rscRouter?.loginChanged()
+    await answer('/conta.rsc', 'conta de ninguém', '')
+    expect(screen).toBe('conta de ninguém')
+
+    navigate('/blog')
+    await answer('/blog.rsc', 'blog')
+    login('bia')
+    window.__rscRouter?.loginChanged()
+    expect(requests.size).toBe(0)
+  })
+
+  it('a pessoa saiu enquanto a página vinha: ela não fica na tela', async () => {
+    login('ana')
+    navigate('/conta')
+    login('')
+    await answer('/conta.rsc', 'conta da Ana', 'ana')
+    await answer('/conta.rsc', 'conta de ninguém', '')
+    expect(screen).toBe('conta de ninguém')
+  })
+
+  it('sem acordo entre servidor e navegador, tenta uma vez e para', async () => {
+    login('ana')
+    navigate('/conta')
+    await answer('/conta.rsc', 'velha', 'outra')
+    await answer('/conta.rsc', 'velha', 'outra')
+    expect(requests.size).toBe(0)
+  })
+})
