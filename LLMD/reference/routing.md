@@ -86,6 +86,25 @@ addSitemapPaths(async () => (await listProducts()).map(({ id }) => `/produto/${i
 
 Um arquivo em `app/client/public/` ou uma rota sua no mesmo endereço tem preferência. `RSC_SITEMAP=false` desliga.
 
+## Fontes
+
+O modelo usa a fonte do sistema, que não pesa nada. Para outra, sirva-a pelo próprio site:
+
+```bash
+bun add @fontsource-variable/inter
+```
+
+```css
+/* app/client/src/index.css, logo depois de @import "tailwindcss" */
+@import "@fontsource-variable/inter";
+
+body {
+  font-family: "Inter Variable", ui-sans-serif, sans-serif;
+}
+```
+
+O navegador baixa só o conjunto de letras que a página usa. O pacote já traz a licença.
+
 ## Telas especiais
 
 Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.

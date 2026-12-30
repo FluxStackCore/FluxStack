@@ -96,6 +96,7 @@ All notable changes to FluxStack will be documented in this file.
 - `/sitemap.xml` e `/robots.txt` automáticos, com as páginas do menu e as de `staticParams`; `addSitemapPaths()` acrescenta outros endereços. `nav = false` e `robots: 'noindex'` ficam de fora. Arquivo em `public/` ou rota sua tem preferência; `RSC_SITEMAP=false` desliga.
 - Export com nome quase certo numa página (`titel`, `metdata`) gera aviso no dev e no build.
 - Dev: rota do Elysia fora de `/api` (`/webhook`, `/feed.xml`) responde, como em produção; antes dava 404 do Vite até entrar em `VITE_EXCLUDE_PATHS`.
+- O CSS do modelo não pede mais a fonte Inter, que nunca foi enviada: só a via quem a tinha instalada. Para usar uma fonte sua, veja "Fontes" em `LLMD/reference/routing.md`.
 
 ### Desempenho
 
