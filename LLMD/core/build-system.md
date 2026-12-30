@@ -117,10 +117,13 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
 4. Bundle the server with Bun
-5. Write `.br` and `.gz` versions of the client files (`BUILD_COMPRESS`)
-6. Write the Docker files, `package.json` and `.env` to `dist/`
+5. Meanwhile, `tsc` checks the types in its own process. A first check adds 10 to 20 s to the build and the next ones 1 to 2 s (the result is kept in `node_modules/.cache/fluxstack/`)
+6. Write `.br` and `.gz` versions of the client files (`BUILD_COMPRESS`)
+7. Write the Docker files, `package.json` and `.env` to `dist/`
 
-A failure in the client, in a generated page or in the server ends the command with exit code 1.
+A failure in the client, in a generated page or in the server, or a type error, ends the command with exit code 1.
+
+To build despite type errors: `bun run build --skip-type-check`, or `BUILD_TYPE_CHECK=false` in the environment (small CI machines, where `tsc` needs about 1 GB). `--frontend-only` and `--backend-only` do not check types.
 
 **Output Structure**:
 

@@ -86,6 +86,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | Variable                | Type    | Default                       | Description                                     | Config File     |
 | ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
 | `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write `.br` and `.gz` next to each client file  | build.config.ts |
+| `BUILD_TYPE_CHECK`      | boolean | `true`                        | `bun run build` fails on type errors | build.config.ts |
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
 

@@ -16,6 +16,7 @@ export const buildCommand: CLICommand = {
     'flux build                  # Build both frontend and backend',
     'flux build --frontend-only  # Build only frontend',
     'flux build --backend-only   # Build only backend',
+    'flux build --skip-type-check # Full build, even with type errors',
   ],
   options: [
     {
@@ -26,6 +27,11 @@ export const buildCommand: CLICommand = {
     {
       name: 'backend-only',
       description: 'Build only backend',
+      type: 'boolean',
+    },
+    {
+      name: 'skip-type-check',
+      description: 'Do not check the types (BUILD_TYPE_CHECK=false does the same)',
       type: 'boolean',
     },
   ],
@@ -39,7 +45,7 @@ export const buildCommand: CLICommand = {
       ? await builder.buildClient()
       : options['backend-only']
         ? await builder.buildServer()
-        : await builder.build()
+        : await builder.build(options['skip-type-check'] ? { typeCheck: false } : {})
     // Sem isto, um build quebrado sai com código 0 e o Docker/CI segue em frente.
     if (!result.success) process.exitCode = 1
   },

@@ -27,6 +27,7 @@ All notable changes to FluxStack will be documented in this file.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
 - Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
 
+- `bun run build` confere os tipos e falha com erro de tipo; antes ele passava. O tsc roda junto com o resto: o primeiro build leva de 10 a 20 s a mais, e os seguintes 1 a 2 s. Para gerar mesmo assim: `--skip-type-check` ou `BUILD_TYPE_CHECK=false`. Projeto antigo: rode `bunx tsc --noEmit` antes de atualizar.
 - O build falha se uma tela importa um valor de `app/server/`, `config/` ou de um módulo do Bun/Node. Antes ele passava, e o código ia para o navegador com o SQL e os segredos que tivesse. A mensagem diz quem importou e o que fazer. Live Components, `import type` e ações `'use server'` continuam valendo.
 
 ### Erros mais claros

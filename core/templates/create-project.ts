@@ -441,7 +441,7 @@ Projeto criado com FluxStack v${input.frameworkVersion}. Modo de renderização:
 bun run dev            # full-stack em http://localhost:3000
 bun run dev:backend    # só backend
 bun run dev:frontend   # só frontend (Vite)
-bun run build          # build de produção (dist/)
+bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bunx vitest run        # testes
 bunx tsc --noEmit      # type check

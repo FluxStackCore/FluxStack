@@ -15,6 +15,7 @@ import { pluginsConfig } from '@config'
 import { RESULT_MARK } from './prerender'
 import type { BuildResult, BundleResult } from '../types/build'
 import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
+import { startTypeCheck } from './type-check'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
 import { Optimizer } from './optimizer'
@@ -36,6 +37,7 @@ interface BuildConfigRuntime {
   mode: string
   external: string[]
   optimize: boolean
+  typeCheck: boolean
   optimization: {
     minify: boolean
     treeshake: boolean
@@ -161,6 +163,28 @@ export class FluxStackBuilder {
     const error = message || stderr.trim() || `geração de páginas terminou com código ${exitCode}`
     buildLogger.error(error)
     return error
+  }
+
+  /** Começa a conferir os tipos. O que ela devolve espera o fim e diz o motivo da falha, ou null. */
+  private startTypeCheck(enabled: boolean): () => Promise<string | null> {
+    const check = enabled ? startTypeCheck() : null
+    if (!check) {
+      buildLogger.step(enabled ? 'Tipos não conferidos: o TypeScript não está instalado' : 'Tipos não conferidos')
+      return async () => null
+    }
+    return async () => {
+      const waitingSince = Date.now()
+      const { errors, durationMs } = await check
+      const time = buildLogger.formatDuration(durationMs)
+      if (errors === null) {
+        const extra = buildLogger.formatDuration(Date.now() - waitingSince)
+        buildLogger.success(`Tipos conferidos em ${time}, junto com o resto (${extra} a mais no build)`)
+        return null
+      }
+      buildLogger.error(`Erro de tipo:\n${errors}`)
+      buildLogger.info('Para gerar mesmo assim: bun run build --skip-type-check, ou BUILD_TYPE_CHECK=false')
+      return 'Erro de tipo'
+    }
   }
 
   async buildServer() {
@@ -352,7 +376,7 @@ LOG_LEVEL=info
     buildLogger.success('Docker configuration completed')
   }
 
-  async build(): Promise<BuildResult> {
+  async build({ typeCheck = this.config.build.typeCheck ?? true } = {}): Promise<BuildResult> {
     buildLogger.header('⚡ FluxStack Build')
     buildLogger.startTimer()
 
@@ -383,13 +407,16 @@ LOG_LEVEL=info
       // Execute onBuild hooks
       await this.executePluginHooks('onBuild', buildContext)
 
+      const typeErrors = this.startTypeCheck(typeCheck)
+
       // Build client and server
       const clientResult = await this.buildClient()
       const serverResult = await this.buildServer()
+      const typeError = await typeErrors()
 
       // Check if builds were successful
-      if (!clientResult.success || !serverResult.success) {
-        const errorMessage = clientResult.error || serverResult.error || 'Build failed'
+      if (!clientResult.success || !serverResult.success || typeError) {
+        const errorMessage = clientResult.error || serverResult.error || typeError || 'Build failed'
 
         // Execute onBuildError hooks
         const buildErrorContext: BuildErrorContext = {

@@ -32,6 +32,8 @@ const buildSchema = {
   mode: config.enum('BUILD_MODE', ['development', 'production'] as const, isProduction ? 'production' : 'development'),
   external: config.array('BUILD_EXTERNAL', []),
   optimize: config.boolean('BUILD_OPTIMIZE', true),
+  /** `bun run build` falha com erro de tipo. */
+  typeCheck: config.boolean('BUILD_TYPE_CHECK', true),
 } as const
 
 /**
