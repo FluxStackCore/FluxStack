@@ -102,3 +102,6 @@ async function main() {
 }
 
 main()
+
+// Dev: um server component mudou, ou uma página foi criada ou apagada.
+import.meta.hot?.on('rsc:update', () => window.__rscRouter?.refresh())

@@ -9,7 +9,7 @@
  * PROD: importa o handler RSC BUILDADO (app/client/dist/rsc/index.js, default) e
  *   serve os assets buildados (app/client/dist/client/assets). Sem Vite em prod.
  *
- * Em erro NÃO trata (fallback pro Vite/SPA). Requer o Vite criado com
+ * Em erro responde 500: em dev com a mensagem, em produção sem detalhes. Requer o Vite criado com
  * rsc({serverHandler:false}) — ver vite.config.ts (condicionado a RSC_ENABLED).
  */
 
@@ -39,6 +39,7 @@ import { hasRoute } from './app-routes'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
+import { devErrorPage } from './dev-error'
 import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
@@ -380,15 +381,15 @@ export const rscPlugin: Plugin = {
       ctx.response = COMPRESS ? await compressResponse(request, response) : response
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      console.error(`[RSC] render failed for ${ctx.path}, falling back: ${msg}`)
-      // Em produção não há Vite para assumir: sem detalhes do erro para o visitante.
-      if (!IS_DEV) {
-        ctx.handled = true
-        ctx.response = new Response('Erro interno do servidor', {
-          status: 500,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
-        })
-      }
+      console.error(`[RSC] render failed for ${ctx.path}: ${msg}`)
+      ctx.handled = true
+      // Em produção, sem detalhes do erro para o visitante.
+      ctx.response = IS_DEV
+        ? devErrorPage(err)
+        : new Response('Erro interno do servidor', {
+            status: 500,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
+          })
     }
   },
 }

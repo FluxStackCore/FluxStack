@@ -30,10 +30,27 @@ function pagesDirPlugin(dir: string): Plugin {
   }
 }
 
+/** Dev: a aba aberta no endereço de uma página recém-criada (ou apagada) se atualiza. */
+function pageFilesPlugin(): Plugin {
+  return {
+    name: 'fluxstack:page-files',
+    apply: 'serve',
+    configureServer({ watcher, environments }) {
+      const notify = (file: string) => {
+        if (!/[\\/]pages[\\/].*\.tsx$/.test(file)) return
+        // Um instante para o Vite refazer a lista de páginas.
+        setTimeout(() => environments.client.hot.send({ type: 'custom', event: 'rsc:update', data: { file } }), 100)
+      }
+      watcher.on('add', notify).on('unlink', notify)
+    },
+  }
+}
+
 export function fluxstackVitePlugins(): PluginOption[] {
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
+    pageFilesPlugin(),
     liveStripPlugin({ verbose: false }),
     tsconfigPaths({
       projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')],

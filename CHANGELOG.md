@@ -35,6 +35,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Arquivo com acento em `pages/` (`preços.tsx`) e parâmetro com cara de arquivo (`/tags/next.js`, fora da raiz) abrem; antes davam 404.
 - `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.
+- Dev: salvar um server component, ou criar e apagar uma página, atualiza a aba aberta. Com erro de sintaxe a tela mostra a mensagem; antes todas as páginas respondiam "Cannot GET".
 - Uma rota `POST` do Elysia no mesmo endereço de uma página volta a ter preferência sobre o formulário sem JavaScript; com endereço fixo ela era ignorada.
 
 ### Desempenho
