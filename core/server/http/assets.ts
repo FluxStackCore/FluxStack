@@ -12,9 +12,25 @@ const SUFFIX: Record<Encoding, string> = { br: '.br', gzip: '.gz' }
 const TEXT_FILES = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt', '.xml', '.map', '.webmanifest', '.wasm'])
 const PACKED = /\.(br|gz)$/
 
-/** O Vite põe um código do conteúdo no nome do que vai para /assets/: mudou o conteúdo, mudou o nome. */
-const HASHED = /^\/assets\/.*[-.][\w-]{8,}\.\w+$/
+/** Nome com um código do conteúdo: mudou o conteúdo, mudou o nome. */
+const HASHED = /[-.][\w-]{8,}\.\w+$/
 const ONE_YEAR = 'public, max-age=31536000, immutable'
+
+/** Fica ao lado da pasta do cliente, e não dentro, para não ser servida. */
+const hashedList = (dir: string) => `${dir}.hashed.json`
+
+/**
+ * Usado no build. Só o Vite sabe quais nomes ele gerou: `foto-principal.jpg`, posta por alguém em
+ * public/assets, parece ter código no nome e pode ser trocada.
+ */
+export function saveHashedList(dir: string, generated: string[]): void {
+  writeFileSync(hashedList(dir), JSON.stringify(generated.filter((name) => HASHED.test(name))))
+}
+
+function readHashedList(dir: string): Set<string> {
+  const file = hashedList(dir)
+  return new Set(existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as string[]) : [])
+}
 
 /** Caminhos relativos, com `/`, de tudo que há na pasta. */
 function filesIn(dir: string): string[] {
@@ -59,6 +75,7 @@ export type AssetServer = (request: Request, pathname: string) => Response | und
 /** Lê a pasta uma vez, ao ligar. O que não estava nela não é servido, então não há como sair dela. */
 export function createAssetServer(dir: string, { compress = true }: { compress?: boolean } = {}): AssetServer {
   const names = new Set(filesIn(dir))
+  const hashed = readHashedList(dir)
   const assets = new Map<string, Asset>()
   for (const name of names) {
     if (PACKED.test(name) && names.has(name.replace(PACKED, ''))) continue
@@ -68,7 +85,7 @@ export function createAssetServer(dir: string, { compress = true }: { compress?:
     assets.set(url, {
       path,
       etag: `${size.toString(36)}-${Math.trunc(mtimeMs).toString(36)}`,
-      cacheControl: HASHED.test(url) ? ONE_YEAR : name.endsWith('.html') ? 'no-cache' : 'public, max-age=3600',
+      cacheControl: hashed.has(name) ? ONE_YEAR : name.endsWith('.html') ? 'no-cache' : 'public, max-age=3600',
       encodings: compress ? (['br', 'gzip'] as const).filter((encoding) => names.has(name + SUFFIX[encoding])) : [],
     })
   }

@@ -1,11 +1,11 @@
 // Compactação das respostas: páginas (inteiras e enviadas aos poucos) e arquivos do build.
 import { afterAll, describe, expect, it, vi } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { brotliDecompressSync, gunzipSync } from 'zlib'
 import { compressResponse, pickEncoding, plainEtag } from '@core/server/http/compression'
-import { compressFiles, createAssetServer } from '@core/server/http/assets'
+import { compressFiles, createAssetServer, saveHashedList } from '@core/server/http/assets'
 
 const req = (headers: Record<string, string> = {}) => new Request('http://localhost/', { headers })
 const PAGE = `<html>${'<p>olá, mundo</p>'.repeat(200)}</html>`
@@ -131,9 +131,13 @@ describe('arquivos do build', () => {
   writeFileSync(join(dir, 'favicon.svg'), `<svg>${' '.repeat(3000)}</svg>`)
   writeFileSync(join(dir, 'mini.css'), 'a{}')
   writeFileSync(join(dir, 'ação 100%.png'), 'x')
+  // Vindo de app/client/public/assets: o nome parece ter código, mas o arquivo pode ser trocado
+  writeFileSync(join(dir, 'assets', 'foto-principal.jpg'), 'x')
+  saveHashedList(dir, ['assets/index-BKtMKane.js', 'assets/foto-CxLItRd5.png', 'assets/sem-nome.js', 'index.html'])
   afterAll(() => {
     vi.unstubAllGlobals()
     rmSync(dir, { recursive: true, force: true })
+    rmSync(`${dir}.hashed.json`)
   })
 
   it('o build grava .br e .gz só do que é texto e encolhe', () => {
@@ -149,6 +153,14 @@ describe('arquivos do build', () => {
     expect(response.headers.get('vary')).toBe('Accept-Encoding')
     expect(brotliDecompressSync(await bytes(response)).toString()).toBe(JS)
     expect(await serve(req(), '/assets/index-BKtMKane.js')!.text()).toBe(JS)
+  })
+  it('um ano só para o que o build gerou; sem a lista dele, uma hora', () => {
+    const cacheOf = (path: string, from = dir) => createAssetServer(from)(req(), path)!.headers.get('cache-control')
+    expect(cacheOf('/assets/foto-principal.jpg')).toBe('public, max-age=3600')
+    const copy = `${dir}-sem-lista`
+    cpSync(dir, copy, { recursive: true })
+    expect(cacheOf('/assets/index-BKtMKane.js', copy)).toBe('public, max-age=3600')
+    rmSync(copy, { recursive: true })
   })
   it('sem código no nome: prazo curto, e 304 se não mudou', () => {
     const serve = createAssetServer(dir)
