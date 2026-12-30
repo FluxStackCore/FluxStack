@@ -1,6 +1,7 @@
 /**
  * O processo em produção: erros que ninguém tratou e o desligamento a cada deploy.
  */
+import { describeError } from '@core/utils/describe-error'
 import { logger } from '@core/utils/logger'
 
 export interface ProcessLifecycleOptions {
@@ -13,8 +14,6 @@ export interface ProcessLifecycleOptions {
   /** Prazo de tudo; vencido, sai assim mesmo. */
   timeoutMs: number
 }
-
-const describe = (error: unknown) => (error instanceof Error ? (error.stack ?? error.message) : String(error))
 
 export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
   let stopping = false
@@ -34,7 +33,7 @@ export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
       options.stopAccepting()
       await options.stop(drained)
     } catch (error) {
-      logger.error(`Shutdown failed: ${describe(error)}`)
+      logger.error(`Shutdown failed: ${describeError(error)}`)
     }
     clearTimeout(deadline)
     process.exit(code)
@@ -50,11 +49,11 @@ export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
 
   // Uma promessa esquecida estraga um pedido, não o servidor inteiro.
   process.on('unhandledRejection', (reason) => {
-    logger.error(`Unhandled promise rejection (missing await or catch?): ${describe(reason)}`)
+    logger.error(`Unhandled promise rejection (missing await or catch?): ${describeError(reason)}`)
   })
   // Aqui o estado do processo é incerto: sai em ordem, e o Docker ou o supervisor liga outro.
   process.on('uncaughtException', (error) => {
-    logger.error(`Uncaught exception, shutting down: ${describe(error)}`)
+    logger.error(`Uncaught exception, shutting down: ${describeError(error)}`)
     void shutdown(1)
   })
 }

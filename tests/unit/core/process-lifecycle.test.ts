@@ -42,6 +42,14 @@ describe('erros que ninguém tratou', () => {
     expect(output).toContain('lifecycle-server.ts')
   }, 60_000)
 
+  it('o log diz o motivo, também de um objeto e da causa', async () => {
+    await start()
+    await get('/rejeita-objeto')
+    await get('/erro')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    for (const text of ['PGRST116', 'linha ausente', 'pedido falhou', 'banco caiu']) expect(output).toContain(text)
+  }, 60_000)
+
   it('exceção fora de um pedido: registra, desliga em ordem e sai com 1, para o supervisor religar', async () => {
     const { exited } = await start()
     await get('/lanca')
@@ -58,6 +66,16 @@ describe('desligamento (SIGTERM)', () => {
     await get('/para')
     expect(await (await slow).text()).toBe('terminou')
     expect(await exited).toBe(0)
+    expect(output).toContain('PLUGIN PAROU')
+  }, 60_000)
+
+  it('um plugin que quebra não corta os pedidos nem os outros plugins', async () => {
+    const { exited } = await start({ PLUGIN_QUEBRA: '1' })
+    const slow = get('/lento')
+    await get('/para')
+    expect(await (await slow).text()).toBe('terminou')
+    expect(await exited).toBe(0)
+    expect(output).toContain('plugin-quebrado')
     expect(output).toContain('PLUGIN PAROU')
   }, 60_000)
 

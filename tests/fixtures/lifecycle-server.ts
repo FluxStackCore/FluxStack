@@ -7,12 +7,27 @@ framework.use({
   name: 'observador',
   onServerStop: async () => void console.log('PLUGIN PAROU'),
 })
+if (process.env.PLUGIN_QUEBRA) {
+  framework.use({
+    name: 'quebrado',
+    onBeforeServerStop: async () => {
+      throw new Error('plugin-quebrado')
+    },
+  })
+}
 framework.routes(
   new Elysia({ prefix: '/api' })
     .get('/ok', () => 'vivo')
     .get('/rejeita', () => {
       void Promise.reject(new Error('promessa-solta'))
       return 'ok'
+    })
+    .get('/rejeita-objeto', () => {
+      void Promise.reject({ code: 'PGRST116', message: 'linha ausente' })
+      return 'ok'
+    })
+    .get('/erro', () => {
+      throw new Error('pedido falhou', { cause: new Error('banco caiu') })
     })
     .get('/lanca', () => {
       setTimeout(() => {

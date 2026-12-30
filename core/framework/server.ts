@@ -14,6 +14,7 @@ import { createPluginUtils } from '@fluxstack/plugin-kit'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
+import { describeError } from '@core/utils/describe-error'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
@@ -624,7 +625,7 @@ export class FluxStackFramework {
       }
 
       // Log unexpected errors (actual 500s)
-      logger.error(`Unhandled error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`, {
+      logger.error(`Unhandled error: ${describeError(error)}`, {
         path: url.pathname,
         method: request.method,
       })
@@ -880,37 +881,24 @@ export class FluxStackFramework {
       return
     }
 
-    try {
-      // Call onBeforeServerStop hooks in reverse order
-      const loadOrder = this.pluginRegistry.getLoadOrder().reverse()
+    await this.runStopHook('onBeforeServerStop')
+    await drained?.()
+    await this.runStopHook('onServerStop')
 
-      for (const pluginName of loadOrder) {
-        const plugin = this.pluginRegistry.get(pluginName)!
+    this.isStarted = false
+    // Logs de requisição são gravados em lote: esvazia antes de encerrar.
+    await flushRequestLog()
+    logger.framework('Framework stopped successfully')
+  }
 
-        if (plugin.onBeforeServerStop) {
-          await plugin.onBeforeServerStop(this.pluginContext)
-        }
+  /** Na ordem inversa da carga. Um plugin que quebra não impede os outros de fechar o que abriram. */
+  private async runStopHook(hook: 'onBeforeServerStop' | 'onServerStop'): Promise<void> {
+    for (const name of this.pluginRegistry.getLoadOrder().reverse()) {
+      try {
+        await this.pluginRegistry.get(name)?.[hook]?.(this.pluginContext)
+      } catch (error) {
+        logger.error(`Plugin '${name}' ${hook} hook failed: ${describeError(error)}`)
       }
-
-      await drained?.()
-
-      // Call onServerStop hooks in reverse order
-      for (const pluginName of loadOrder) {
-        const plugin = this.pluginRegistry.get(pluginName)!
-
-        if (plugin.onServerStop) {
-          await plugin.onServerStop(this.pluginContext)
-          logger.framework(`Plugin '${pluginName}' server stop hook completed`)
-        }
-      }
-
-      this.isStarted = false
-      // Logs de requisição são gravados em lote: esvazia antes de encerrar.
-      await flushRequestLog()
-      logger.framework('Framework stopped successfully')
-    } catch (error) {
-      logger.error('Error during framework shutdown', { error: (error as Error).message })
-      throw error
     }
   }
 

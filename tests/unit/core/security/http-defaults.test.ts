@@ -17,6 +17,7 @@ async function boot(plugin?: Parameters<FluxStackFramework['use']>[0]) {
       .post('/entrar', () => 'ok', {
         body: t.Object({ email: t.String({ format: 'email' }), password: t.String({ minLength: 6 }) }),
       })
+      .post('/codigo', () => 'ok', { body: t.Object({ n: t.Number({ error: { codigo: 'X1' } }) }) })
       .post('/nome', () => 'ok', { body: t.Object({ nome: t.String({ minLength: 2, error: 'Informe o nome.' }) }) }),
   )
   await framework.start()
@@ -47,6 +48,13 @@ describe('422', () => {
     const body = await (await send('/api/nome', json({ nome: '' }))).json()
     expect(body).toMatchObject({ success: false, error: 'Informe o nome.', property: '/nome' })
   })
+})
+
+it('o erro em objeto escrito no schema chega inteiro', async () => {
+  const send = await boot()
+  const response = await send('/api/codigo', json({ n: 'a' }))
+  expect(response.status).toBe(422)
+  expect(await response.json()).toMatchObject({ codigo: 'X1', success: false, property: '/n' })
 })
 
 describe('HEAD', () => {

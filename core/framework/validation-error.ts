@@ -10,7 +10,9 @@ export function validationResponse(error: Pick<ValidationError, 'all' | 'customE
     return { property: path || 'root', message, summary: summary ?? message }
   })
   const [first] = problems
-  const custom = typeof error.customError === 'string' ? error.customError : undefined
+  // `error` do schema: um texto, ou um objeto do próprio app, que vai inteiro.
+  const own = error.customError as unknown
+  const custom = typeof own === 'string' ? own : undefined
   return {
     success: false as const,
     error: custom ?? first?.summary ?? 'Invalid data',
@@ -18,6 +20,7 @@ export function validationResponse(error: Pick<ValidationError, 'all' | 'customE
     on: error.type,
     ...first,
     ...(custom !== undefined && { message: custom }),
+    ...(typeof own === 'object' && own),
     errors: problems,
   }
 }
