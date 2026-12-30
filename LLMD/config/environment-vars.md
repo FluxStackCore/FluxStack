@@ -104,8 +104,8 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
 | `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS and CSS compressed (production only). `false` leaves it to the proxy | server.config.ts |
-| `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413 | server.config.ts |
-| `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress. Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
+| `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413. 1 or more | server.config.ts |
+| `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress (`0` = does not wait). Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
 | `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |
 | `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64) | env only          |
@@ -143,12 +143,14 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | ------------------------------- | ------ | ----------- | -------------------------------------------- | -------------- |
 | `AUTH_DEFAULT_GUARD`            | enum   | `'session'` | Auth guard: `session`, `token`               | auth.config.ts |
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
-| `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds                           | auth.config.ts |
+| `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour (attempts: 10x). Set `TRUST_PROXY` behind a proxy | auth.config.ts |
-| `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only) | auth.config.ts |
+| `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only). `0` = never expires | auth.config.ts |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number | `20`        | Open sessions or tokens per user; above it, the oldest one ends. `0` = no limit | auth.config.ts |
+
+A number outside its range stops the server from starting.
 
 `DEV_AUTH_ENABLED` (`true`) registers the demo tokens for Live Components. It never applies in production.
 
@@ -157,7 +159,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | Variable            | Type    | Default                       | Description                              | Config File       |
 | ------------------- | ------- | ----------------------------- | ---------------------------------------- | ----------------- |
 | `SESSION_COOKIE`    | string  | `'fluxstack_session'`         | Session cookie name                      | session.config.ts |
-| `SESSION_LIFETIME`  | number  | `7200`                        | Session duration (seconds)               | session.config.ts |
+| `SESSION_LIFETIME`  | number  | `7200`                        | Session duration (seconds), 1 or more    | session.config.ts |
 | `SESSION_HTTP_ONLY` | boolean | `true`                        | HttpOnly cookie flag                     | session.config.ts |
 | `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)          | session.config.ts |
 | `SESSION_SAME_SITE` | enum    | `'lax'`                       | SameSite policy: `lax`, `strict`, `none` | session.config.ts |

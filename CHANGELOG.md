@@ -7,6 +7,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Saíram `core/utils/errors/middleware.ts` e `handlers.ts` (`errorMiddleware`, `fullErrorHandlingMiddleware`, `EnhancedErrorHandler`...): nada os usava, e o middleware não tratava os erros das rotas. Quem responde aos erros é o framework, com o status e a mensagem de cada `FluxStackError`.
+- Número fora da faixa no `.env` impede o servidor de iniciar, com o nome da variável e o que ela aceita: `SESSION_LIFETIME`, `AUTH_BCRYPT_ROUNDS` (4 a 31), `AUTH_TOKEN_TTL`, `AUTH_RATE_LIMIT_*`, `AUTH_REGISTRATIONS_PER_HOUR`, `MAX_REQUEST_BODY_BYTES` e `SHUTDOWN_TIMEOUT_MS`. Antes ele iniciava e o login parava de funcionar.
 - `/swagger` fica desligado em produção; `SWAGGER_ENABLED=true` liga. Com `SWAGGER_AUTH_ENABLED=true` e sem senha o servidor não inicia: antes a página ficava aberta.
 - `TRUST_PROXY` conta os proxies a partir do fim do `X-Forwarded-For`. Antes valia o primeiro IP, que o visitante escreve como quiser, e isso burlava o limite de tentativas de login. Com dois proxies seguidos (Cloudflare e nginx), use `TRUST_PROXY=2`.
 - Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
