@@ -1,6 +1,6 @@
 // Rotas por arquivo: páginas, telas especiais e a mais próxima de um endereço sem página.
-import { describe, expect, it } from 'vitest'
-import { buildRouteTable } from '@client/src/framework/route-table'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { buildRouteTable, type RouteParams } from '@client/src/framework/route-table'
 
 const Page = () => null
 const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })
@@ -24,6 +24,11 @@ describe('páginas', () => {
       '_partes/menu',
     )
     expect(routes.map((r) => r.path)).toEqual(['/', '/blog', '/blog/:slug', '/docs/*', '/sobre'])
+  })
+
+  it('o caminho do arquivo diz os params que existem', () => {
+    expectTypeOf<RouteParams<'loja/[id]/[...resto]'>>().toEqualTypeOf<{ id: string; resto: string[] }>()
+    expectTypeOf<RouteParams>().toEqualTypeOf<Record<string, string | string[]>>()
   })
 
   it('extrai params, inclusive com hífen e catch-all', () => {

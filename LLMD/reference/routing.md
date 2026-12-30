@@ -35,10 +35,12 @@ A página pode ser `async` e buscar dados direto:
 import { notFound, redirect } from '../../framework/control-flow'
 import type { PageProps, RouteParams } from '../../framework/routes'
 
-export const title = async ({ slug }: RouteParams) => (await findPost(slug))?.title ?? 'Post'
+type Params = RouteParams<'posts/[slug]'> // caminho do arquivo em pages/: { slug: string }
+
+export const title = async ({ slug }: Params) => (await findPost(slug))?.title ?? 'Post'
 export const description = 'Texto fixo ou função dos params'
 
-export default async function Post({ params }: PageProps) {
+export default async function Post({ params }: PageProps<'posts/[slug]'>) {
   const post = await findPost(params.slug)
   if (!post) notFound() // 404 com o `_not-found.tsx` mais próximo
   if (post.movedTo) redirect(post.movedTo) // 307; permanente: redirect(url, 308)

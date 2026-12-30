@@ -8,12 +8,14 @@ import { CommentForm } from './CommentForm'
 import { getComments } from './comments'
 import { getPosts } from './posts'
 
-const findPost = async ({ slug }: RouteParams) => (await getPosts()).find((post) => post.slug === slug)
+type Params = RouteParams<'blog/[slug]'>
 
-export const title = async (params: RouteParams) => (await findPost(params))?.title ?? 'Blog'
+const findPost = async ({ slug }: Params) => (await getPosts()).find((post) => post.slug === slug)
+
+export const title = async (params: Params) => (await findPost(params))?.title ?? 'Blog'
 export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
 
-export default async function BlogPost({ params }: PageProps) {
+export default async function BlogPost({ params }: PageProps<'blog/[slug]'>) {
   const post = await findPost(params)
   if (!post) notFound()
   const comments = await getComments(post.slug)

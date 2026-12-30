@@ -86,6 +86,7 @@ All notable changes to FluxStack will be documented in this file.
 - `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.
 - Dev: salvar um server component, ou criar e apagar uma página, atualiza a aba aberta. Com erro de sintaxe a tela mostra a mensagem; antes todas as páginas respondiam "Cannot GET".
 - Uma rota `POST` do Elysia no mesmo endereço de uma página volta a ter preferência sobre o formulário sem JavaScript; com endereço fixo ela era ignorada.
+- `PageProps<'blog/[slug]'>` e `RouteParams<'blog/[slug]'>`: com o caminho do arquivo, só passam os params que existem. Sem ele, tudo como antes.
 - Leitores de tela são avisados da troca de página, e o link da página atual no menu tem `aria-current`. `RscLink` aceita atributos `aria-*`.
 - Modo SPA: um link abre a página nova no topo, e o `index.html` do modelo está em `pt-BR`.
 

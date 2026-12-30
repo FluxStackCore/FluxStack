@@ -3,11 +3,26 @@
 import type { ComponentType, ReactNode } from 'react'
 import { canonicalPath, encodeSegment, undisguisedPath } from '@core/utils/page-route'
 
-/** Já decodificados: `/tag/promo%C3%A7%C3%A3o` → `{ nome: 'promoção' }`. */
-export type RouteParams = Record<string, string | string[]>
+/** `'blog/[slug]'` → `'slug'`; `'docs/[...resto]'` → `'...resto'`. */
+type ParamNames<Path extends string> = Path extends `${string}[${infer Name}]${infer Rest}`
+  ? Name | ParamNames<Rest>
+  : never
 
-export interface PageProps {
-  params: RouteParams
+/**
+ * Já decodificados: `/tag/promo%C3%A7%C3%A3o` → `{ nome: 'promoção' }`.
+ * Com o caminho do arquivo em pages/, só os nomes que existem: `RouteParams<'blog/[slug]'>` → `{ slug: string }`.
+ */
+export type RouteParams<Path extends string = string> = string extends Path
+  ? Record<string, string | string[]>
+  : {
+      [Name in ParamNames<Path> as Name extends `...${infer Rest}` ? Rest : Name]: Name extends `...${string}`
+        ? string[]
+        : string
+    }
+
+/** `PageProps<'blog/[slug]'>` confere os nomes dos params. */
+export interface PageProps<Path extends string = string> {
+  params: RouteParams<Path>
 }
 
 /** Props de `_layout.tsx`. */
