@@ -16,6 +16,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Segurança e estabilidade
 
+- Nome, e-mail e senha têm tamanho máximo (80, 200 e 72) nas rotas de conta e em `login()`/`register()`, como já era em `/entrar`. Um e-mail de megabytes ficava na memória a cada tentativa de login.
 - Sessões e tokens em memória saíram do cache das páginas, que ao encher deslogava as pessoas. Cada usuário fica com até 20 sessões ou tokens abertos (`AUTH_MAX_SESSIONS_PER_USER`; 0 = sem teto): ao passar, o mais antigo dele sai. Antes, uma conta entrando sem parar derrubava a sessão de todos.
 - `revokeAllTokens()` alcança também os tokens de logins simultâneos, e quem sai enquanto a sessão está sendo gravada não volta a ficar logado.
 - `cache.increment()` conta chamadas simultâneas e mantém o prazo da chave; antes, cem juntas somavam 1 e o prazo se esticava ou sumia.
@@ -26,7 +27,7 @@ All notable changes to FluxStack will be documented in this file.
 - `bun dist/index.js` roda sempre em produção. Sem `NODE_ENV`, ligava os tokens de demonstração.
 - Se um plugin quebra em `onRequestValidation`, o pedido é recusado com 500; antes passava sem conferência.
 - HEAD responde o mesmo status e headers do GET; antes era sempre 200.
-- Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`). `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
+- Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - O erro 500 vai para o log com a pilha.
 
 ### Desempenho

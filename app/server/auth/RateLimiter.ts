@@ -64,6 +64,16 @@ export class RateLimiter {
     return 1
   }
 
+  /** Desfaz um `hit` do que acabou não acontecendo. */
+  release(key: string): Promise<void> {
+    return this.queue.run(key, async () => {
+      const cacheKey = `rate_limit:${key}`
+      const entry = await this.cache.get<RateLimitEntry>(cacheKey)
+      const remainingTtl = entry ? Math.ceil((entry.expiresAt - Date.now()) / 1000) : 0
+      if (entry && remainingTtl > 0) await this.cache.set(cacheKey, { ...entry, count: entry.count - 1 }, remainingTtl)
+    })
+  }
+
   /**
    * Verifica se a chave excedeu o limite de tentativas.
    */

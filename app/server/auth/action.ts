@@ -5,9 +5,11 @@
  *   if (!user) redirect('/entrar')
  */
 import { actionRequest } from '@core/plugins/built-in/rsc/action-context'
-import { attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
+import { ACCOUNT_LIMITS, attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
+
+export { ACCOUNT_LIMITS }
 
 /** A requisição da ação no formato que o auth usa (guards e `accounts.ts`). */
 export function actionContext(): RequestContext {

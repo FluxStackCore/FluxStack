@@ -187,7 +187,10 @@ então tentativas simultâneas também são limitadas; um login certo zera a con
 `error: "TooManyAttempts"` e header `Retry-After`. As Server Actions de login usam o mesmo limite. Atrás de um proxy,
 defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy (`TRUST_PROXY=2` com dois proxies seguidos).
 
-Cadastro: `AUTH_REGISTRATIONS_PER_HOUR` contas por hora de cada IP (padrão 20); depois, o mesmo `429`.
+Cadastro: `AUTH_REGISTRATIONS_PER_HOUR` contas por hora de cada IP (padrão 20) e dez vezes isso em tentativas; depois,
+o mesmo `429`. E-mail em uso conta só como tentativa. Sem `TRUST_PROXY` atrás de um proxy, o site inteiro divide a cota.
+
+Nome, e-mail e senha têm até 80, 200 e 72 caracteres (`ACCOUNT_LIMITS` em `app/server/auth/accounts.ts`).
 
 ## Password Hashing
 
@@ -227,15 +230,15 @@ import { t } from 'elysia'
 
 // Body do register
 const RegisterBodySchema = t.Object({
-  name: t.String({ minLength: 1 }),
-  email: t.String({ format: 'email' }),
-  password: t.String({ minLength: 6 }),
+  name: t.String({ minLength: 1, maxLength: 80 }),
+  email: t.String({ format: 'email', maxLength: 200 }),
+  password: t.String({ minLength: 6, maxLength: 72 }),
 })
 
 // Body do login
 const LoginBodySchema = t.Object({
-  email: t.String({ format: 'email' }),
-  password: t.String({ minLength: 1 }),
+  email: t.String({ format: 'email', maxLength: 200 }),
+  password: t.String({ minLength: 1, maxLength: 72 }),
 })
 
 // Response do login (token guard)

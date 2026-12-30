@@ -1,6 +1,6 @@
 'use server'
 import { parseInput, t } from '@server/action'
-import { actionGuard, login, register } from '@server/auth/action'
+import { ACCOUNT_LIMITS, actionGuard, login, register } from '@server/auth/action'
 import { redirect } from '../../framework/control-flow'
 
 export interface LoginState {
@@ -9,12 +9,12 @@ export interface LoginState {
 }
 
 const Login = t.Object({
-  email: t.String({ format: 'email', maxLength: 200, error: 'Informe um e-mail válido.' }),
-  password: t.String({ minLength: 6, maxLength: 72, error: 'A senha tem de 6 a 72 letras.' }),
+  email: t.String({ format: 'email', maxLength: ACCOUNT_LIMITS.email, error: 'Informe um e-mail válido.' }),
+  password: t.String({ minLength: 6, maxLength: ACCOUNT_LIMITS.password, error: 'A senha tem de 6 a 72 letras.' }),
 })
 const NewAccount = t.Object({
   ...Login.properties,
-  name: t.String({ pattern: '\\S', maxLength: 80, error: 'Informe seu nome para criar a conta.' }),
+  name: t.String({ pattern: '\\S', maxLength: ACCOUNT_LIMITS.name, error: 'Informe seu nome para criar a conta.' }),
 })
 
 const tooMany = (seconds: number) =>
