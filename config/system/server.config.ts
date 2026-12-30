@@ -48,6 +48,10 @@ const serverSchema = {
   showBanner: config.boolean('SHOW_SERVER_BANNER', true),
   // Páginas, JS e CSS saem compactados (br/gzip) em produção. Desligue para deixar isso com o nginx.
   compression: config.boolean('HTTP_COMPRESSION', true),
+  // Maior corpo aceito em qualquer rota (10 MB). Acima disso o servidor responde 413 sem ler.
+  maxRequestBodyBytes: config.number('MAX_REQUEST_BODY_BYTES', 10_485_760),
+  // Quanto o desligamento espera os pedidos em andamento. O Docker mata em 10 s se não for avisado.
+  shutdownTimeoutMs: config.number('SHUTDOWN_TIMEOUT_MS', 8000),
 } as const
 
 /**

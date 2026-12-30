@@ -1,0 +1,83 @@
+// O processo de verdade, no Bun: erro solto não derruba, e o desligamento espera quem está no meio.
+import { spawn, type ChildProcess } from 'child_process'
+import { join } from 'path'
+import { afterEach, describe, expect, it } from 'vitest'
+
+const ROOT = join(__dirname, '../../..')
+let child: ChildProcess | undefined
+let output = ''
+let port = 0
+
+async function start(env: Record<string, string> = {}) {
+  port = 20_000 + Math.floor(Math.random() * 20_000)
+  output = ''
+  const server = spawn('bun', ['tests/fixtures/lifecycle-server.ts'], {
+    cwd: ROOT,
+    env: { ...process.env, NODE_ENV: 'development', PORT: String(port), SHOW_SERVER_BANNER: 'false', ...env },
+  })
+  child = server
+  const exited = new Promise<number | null>((resolve) => server.once('exit', (code) => resolve(code)))
+  await new Promise<void>((resolve, reject) => {
+    const listen = (chunk: Buffer) => {
+      output += chunk
+      if (output.includes('PRONTO')) resolve()
+    }
+    server.stdout.on('data', listen)
+    server.stderr.on('data', listen)
+    void exited.then((code) => reject(new Error(`saiu com ${code}: ${output}`)))
+  })
+  return { exited }
+}
+const get = (path: string) => fetch(`http://localhost:${port}/api${path}`)
+
+afterEach(() => void child?.kill())
+
+describe('erros que ninguém tratou', () => {
+  it('promessa rejeitada: fica no registro, com a pilha, e o servidor continua', async () => {
+    await start()
+    expect(await (await get('/rejeita')).text()).toBe('ok')
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    expect(await (await get('/ok')).text()).toBe('vivo')
+    expect(output).toContain('promessa-solta')
+    expect(output).toContain('lifecycle-server.ts')
+  }, 60_000)
+
+  it('exceção fora de um pedido: registra, desliga em ordem e sai com 1, para o supervisor religar', async () => {
+    const { exited } = await start()
+    await get('/lanca')
+    expect(await exited).toBe(1)
+    expect(output).toContain('timer-solto')
+    expect(output).toContain('PLUGIN PAROU')
+  }, 60_000)
+})
+
+describe('desligamento (SIGTERM)', () => {
+  it('termina os pedidos em andamento, avisa os plugins e sai com 0', async () => {
+    const { exited } = await start()
+    const slow = get('/lento')
+    await get('/para')
+    expect(await (await slow).text()).toBe('terminou')
+    expect(await exited).toBe(0)
+    expect(output).toContain('PLUGIN PAROU')
+  }, 60_000)
+
+  it('não espera para sempre', async () => {
+    const { exited } = await start({ SHUTDOWN_TIMEOUT_MS: '500' })
+    const forever = get('/eterno').catch(() => 'cortado')
+    await get('/para')
+    expect(await exited).toBe(0)
+    expect(await forever).toBe('cortado')
+  }, 60_000)
+})
+
+it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
+  await start({ MAX_REQUEST_BODY_BYTES: '2000' })
+  const send = (size: number) =>
+    fetch(`http://localhost:${port}/api/corpo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ texto: 'x'.repeat(size) }),
+    }).then((response) => response.status, () => 413)
+  expect(await send(100)).toBe(200)
+  expect(await send(5000)).toBe(413)
+}, 60_000)

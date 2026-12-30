@@ -13,7 +13,9 @@ import { createHash } from 'crypto'
 import { createPluginUtils } from '@fluxstack/plugin-kit'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
-import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
+import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
+import { handleProcessLifecycle } from './process-lifecycle'
+import { validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
 import type { Plugin } from '@core/plugins'
@@ -91,6 +93,8 @@ export class FluxStackFramework {
    * chave interna como header `x-request-timing-key` na resposta.
    */
   private requestStarts = new WeakMap<Request, number>()
+  /** GETs que o próprio servidor faz para responder um HEAD: não vão para o log de pedidos. */
+  private headProbes = new WeakSet<Request>()
   /** Plugins que implementam cada hook, na ordem de carga. Recalculado ao registrar plugins. */
   private hookCache = new Map<PluginHook, HookEntry[]>()
   /** Algum plugin declarou `requestBody: true`? (null = recalcular) */
@@ -127,7 +131,7 @@ export class FluxStackFramework {
     } catch {
       socketAddress = undefined
     }
-    return resolveClientIP(request, { trustProxy: isTrustProxyEnabled(), socketAddress })
+    return resolveClientIP(request, { trustProxy: trustedProxyHops(), socketAddress })
   }
 
   constructor(config?: Partial<FluxStackConfig>) {
@@ -322,32 +326,13 @@ export class FluxStackFramework {
   }
 
   private setupHeadHandler() {
-    // Global HEAD handler to prevent Elysia's automatic HEAD conversion bug
-    this.app.head('*', ({ request, set }) => {
-      const url = this.parseRequestURL(request)
-
-      // Handle API routes
-      if (url.pathname.startsWith(this.cfg.server.apiPrefix)) {
-        set.status = 200
-        set.headers['Content-Type'] = 'application/json'
-        set.headers['Content-Length'] = '0'
-        return ''
-      }
-
-      // Handle static files (assume they're HTML if no extension)
-      const isStatic = url.pathname === '/' || !url.pathname.includes('.')
-      if (isStatic) {
-        set.status = 200
-        set.headers['Content-Type'] = 'text/html'
-        set.headers['Cache-Control'] = 'no-cache'
-        return ''
-      }
-
-      // Handle other file types
-      set.status = 200
-      set.headers['Content-Type'] = 'application/octet-stream'
-      set.headers['Content-Length'] = '0'
-      return ''
+    // HEAD é um GET sem o corpo: mesmo status e mesmos headers.
+    this.app.head('*', async ({ request }) => {
+      const probe = new Request(this.parseRequestURL(request), { headers: request.headers })
+      this.headProbes.add(probe)
+      const response = await this.app.handle(probe)
+      void response.body?.cancel()
+      return new Response(null, { status: response.status, headers: response.headers })
     })
   }
 
@@ -483,7 +468,11 @@ export class FluxStackFramework {
           errors: [] as Array<{ field: string; message: string; code: string }>,
           isValid: true,
         })
-        await this.runHooks(validationHooks, 'onRequestValidation', validationContext)
+        // Uma conferência que quebrou não conferiu nada: recusa.
+        if (!(await this.runHooks(validationHooks, 'onRequestValidation', validationContext))) {
+          this.logEarlyResponse(request, requestContext.path, 500)
+          return Response.json({ success: false, error: 'INTERNAL_SERVER_ERROR' }, { status: 500 })
+        }
         // Dispensam o token CSRF (as outras validações continuam valendo):
         // - formulário de Server Action sem JavaScript, cuja origem o rscPlugin já conferiu;
         // - envio dos Live Components por SSE/HTTP, que traz o token secreto da conexão num header.
@@ -522,7 +511,7 @@ export class FluxStackFramework {
       const beforeResponseHooks = this.hooksFor('onBeforeResponse')
       const transformHooks = this.hooksFor('onResponseTransform')
       const responseHooks = this.hooksFor('onResponse')
-      const logRequests = this.cfg.server.enableRequestLogging !== false
+      const logRequests = this.cfg.server.enableRequestLogging !== false && !this.headProbes.has(request)
       const hasHooks =
         afterRouteHooks.length + beforeResponseHooks.length + transformHooks.length + responseHooks.length > 0
 
@@ -586,7 +575,7 @@ export class FluxStackFramework {
 
   /** Log do que não passa pelo `onAfterHandle`: páginas, recusas e erros. */
   private logEarlyResponse(request: Request, path: string, status: number): void {
-    if (this.cfg.server.enableRequestLogging === false) return
+    if (this.cfg.server.enableRequestLogging === false || this.headProbes.has(request)) return
     const start = this.requestStarts.get(request)
     const duration = start === undefined ? 0 : Math.round(performance.now() - start)
     logger.request(request.method, path, status, duration, this.getClientIP(request))
@@ -611,9 +600,14 @@ export class FluxStackFramework {
         return handledResponse
       }
 
-      // For Elysia's own errors (validation, not found, parse), let them pass through
-      // Elysia sets proper status codes and messages natively
-      if (code === 'VALIDATION' || code === 'PARSE' || code === 'NOT_FOUND') {
+      if (code === 'VALIDATION') {
+        this.logEarlyResponse(request, url.pathname, error.status)
+        set.status = error.status
+        return validationResponse(error)
+      }
+
+      // Not found and parse: Elysia sets proper status codes and messages natively
+      if (code === 'PARSE' || code === 'NOT_FOUND') {
         this.logEarlyResponse(request, url.pathname, error.status)
         return
       }
@@ -630,7 +624,7 @@ export class FluxStackFramework {
       }
 
       // Log unexpected errors (actual 500s)
-      logger.error(`Unhandled error: ${error instanceof Error ? error.message : String(error)}`, {
+      logger.error(`Unhandled error: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`, {
         path: url.pathname,
         method: request.method,
       })
@@ -648,8 +642,9 @@ export class FluxStackFramework {
     })
   }
 
-  /** Executa os hooks em ordem; erro de um plugin é logado e não interrompe os demais. */
-  private async runHooks(entries: HookEntry[], hookName: PluginHook, context: unknown): Promise<void> {
+  /** Executa os hooks em ordem; erro de um plugin é logado e não interrompe os demais. `false` se algum falhou. */
+  private async runHooks(entries: HookEntry[], hookName: PluginHook, context: unknown): Promise<boolean> {
+    let ok = true
     for (const { name, plugin, fn } of entries) {
       try {
         await fn(context)
@@ -657,8 +652,10 @@ export class FluxStackFramework {
         const err = error instanceof Error ? error : new Error(String(error))
         logger.error(`Plugin '${name}' ${hookName} hook failed`, { error: err.message })
         await this.executePluginErrorHook(name, plugin.version, err)
+        ok = false
       }
     }
+    return ok
   }
 
   private async executePluginErrorHook(
@@ -877,7 +874,8 @@ export class FluxStackFramework {
     }
   }
 
-  async stop(): Promise<void> {
+  /** `drained`: espera os pedidos em andamento, que ainda podem precisar dos plugins. */
+  async stop(drained?: () => Promise<void>): Promise<void> {
     if (!this.isStarted) {
       return
     }
@@ -893,6 +891,8 @@ export class FluxStackFramework {
           await plugin.onBeforeServerStop(this.pluginContext)
         }
       }
+
+      await drained?.()
 
       // Call onServerStop hooks in reverse order
       for (const pluginName of loadOrder) {
@@ -942,7 +942,8 @@ export class FluxStackFramework {
     // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
     const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
 
-    this.app.listen(hostname ? { port, hostname } : port, () => {
+    const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
+    this.app.listen({ port, maxRequestBodySize, ...(hostname && { hostname }) }, () => {
       const showBanner = this.cfg.server.showBanner !== false // default: true
       const vitePluginActive = this.pluginRegistry.has('vite')
 
@@ -974,17 +975,11 @@ export class FluxStackFramework {
       callback?.()
     })
 
-    // Handle graceful shutdown
-    process.on('SIGTERM', async () => {
-      logger.framework('Received SIGTERM, shutting down gracefully')
-      await this.stop()
-      process.exit(0)
-    })
-
-    process.on('SIGINT', async () => {
-      logger.framework('Received SIGINT, shutting down gracefully')
-      await this.stop()
-      process.exit(0)
+    handleProcessLifecycle({
+      stopAccepting: () => void this.app.server?.stop(),
+      stop: (drained) => this.stop(drained),
+      pendingRequests: () => this.app.server?.pendingRequests ?? 0,
+      timeoutMs: this.cfg.server.shutdownTimeoutMs ?? 8000,
     })
   }
 }

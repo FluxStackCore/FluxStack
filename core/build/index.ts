@@ -238,6 +238,8 @@ services:
       - NODE_ENV=production
       - PORT=3000
     restart: unless-stopped
+    # Mais que SHUTDOWN_TIMEOUT_MS: tempo de terminar os pedidos em andamento
+    stop_grace_period: 15s
     healthcheck:
       test: ["CMD", "bun", "run", "-e", "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))"]
       interval: 30s

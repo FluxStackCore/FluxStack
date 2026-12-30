@@ -19,7 +19,7 @@
 | `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                                                   | app.config.ts |
 | `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`                                          | app.config.ts |
 | `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only`                               | app.config.ts |
-| `TRUST_PROXY`        | boolean | `false`                     | Read the client IP from proxy headers (`APP_TRUST_PROXY` is the old name and still works) | env only      |
+| `TRUST_PROXY`        | boolean | `false`                     | How many proxies of yours are in front (`true` = 1). The client IP is counted from the right of `X-Forwarded-For`, since the client can write the left side (`APP_TRUST_PROXY` is the old name and still works) | env only      |
 | `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                                                | app.config.ts |
 
 ## Server
@@ -104,6 +104,8 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
 | `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS and CSS compressed (production only). `false` leaves it to the proxy | server.config.ts |
+| `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413 | server.config.ts |
+| `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress. Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
 | `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |
 | `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64) | env only          |
@@ -144,6 +146,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds                           | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
+| `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour          | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only) | auth.config.ts |
 
 `DEV_AUTH_ENABLED` (`true`) registers the demo tokens for Live Components. It never applies in production.
@@ -207,7 +210,7 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 
 | Variable                   | Type    | Default           | Description                   | Config File       |
 | -------------------------- | ------- | ----------------- | ----------------------------- | ----------------- |
-| `SWAGGER_ENABLED`          | boolean | `true`            | Enable Swagger UI             | plugins.config.ts |
+| `SWAGGER_ENABLED`          | boolean | `true` in dev, `false` in production | Enable Swagger UI | plugins.config.ts |
 | `SWAGGER_TITLE`            | string  | `'FluxStack API'` | API documentation title       | plugins.config.ts |
 | `SWAGGER_VERSION`          | string  | FluxStack version | API version                   | plugins.config.ts |
 | `SWAGGER_DESCRIPTION`      | string  | `''`              | API description               | plugins.config.ts |
@@ -221,7 +224,7 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | `SWAGGER_TRY_IT_OUT`       | boolean | `true`            | Enable "Try it out"           | plugins.config.ts |
 | `SWAGGER_AUTH_ENABLED`     | boolean | `false`           | Enable basic auth for Swagger | plugins.config.ts |
 | `SWAGGER_AUTH_USERNAME`    | string  | `'admin'`         | Swagger auth username         | plugins.config.ts |
-| `SWAGGER_AUTH_PASSWORD`    | string  | `''`              | Swagger auth password         | plugins.config.ts |
+| `SWAGGER_AUTH_PASSWORD`    | string  | `''`              | Swagger auth password. The server does not start with auth enabled and no password | plugins.config.ts |
 
 ## Static Files
 

@@ -77,6 +77,7 @@ em cache. Leia o que precisar na ação e passe como argumento.
 
 Login: `login()`, `register()`, `currentUser()` e `actionGuard()` em `@server/auth/action`, com as mesmas contas e o mesmo
 limite de tentativas das rotas `/api/auth`. Usam sempre o guard `session` (cookie), mesmo com `AUTH_DEFAULT_GUARD=token`.
+`login()` e `register()` devolvem `{ ok: true, user }` ou `{ ok: false, retryAfter? }`; com `retryAfter`, passou do limite.
 Para mostrar na tela quem entrou, use `useSessionUser()`: a página é igual para todos e não pode trazer o nome no HTML.
 
 ## Atualizar a tela

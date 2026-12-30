@@ -34,7 +34,7 @@ vi.mock('@config/system/auth.config', () => ({
   authConfig: {
     defaults: { guard: 'session', provider: 'memory' },
     passwords: { hashAlgorithm: 'bcrypt', bcryptRounds: 4 },
-    rateLimit: { maxAttempts: 5, decaySeconds: 60 },
+    rateLimit: { maxAttempts: 5, decaySeconds: 60, registrationsPerHour: 3 },
     token: { ttl: 86400 },
   },
 }))
@@ -145,6 +145,15 @@ describe('Auth Routes - Integration', () => {
       expect(res.status).toBe(422)
       const data = (await res.json()) as any
       expect(data.success).toBe(false)
+    })
+
+    it('limita as contas criadas pelo mesmo endereço', async () => {
+      const create = (n: number) =>
+        req(app, 'POST', '/auth/register', { name: 'Ana', email: `ana${n}@x.com`, password: 'secret123' })
+      for (const n of [1, 2, 3]) expect((await create(n)).status).toBe(201)
+      const refused = await create(4)
+      expect(refused.status).toBe(429)
+      expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(3000)
     })
 
     it('should reject missing fields', async () => {

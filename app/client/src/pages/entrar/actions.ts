@@ -17,6 +17,8 @@ const NewAccount = t.Object({
   name: t.String({ pattern: '\\S', maxLength: 80, error: 'Informe seu nome para criar a conta.' }),
 })
 
+const tooMany = (seconds: number) =>
+  `Muitas tentativas. Tente de novo em ${seconds < 120 ? `${seconds} segundos` : `${Math.ceil(seconds / 60)} minutos`}.`
 const firstOf = (errors: Record<string, string>) => Object.values(errors)[0] ?? 'Dados inválidos.'
 
 export async function signIn(_state: LoginState, form: FormData): Promise<LoginState> {
@@ -26,19 +28,19 @@ export async function signIn(_state: LoginState, form: FormData): Promise<LoginS
   if (result.ok) redirect('/blog')
   return {
     email: input.data.email,
-    error:
-      result.retryAfter === undefined
-        ? 'E-mail ou senha incorretos.'
-        : `Muitas tentativas. Tente de novo em ${result.retryAfter} segundos.`,
+    error: result.retryAfter === undefined ? 'E-mail ou senha incorretos.' : tooMany(result.retryAfter),
   }
 }
 
 export async function signUp(_state: LoginState, form: FormData): Promise<LoginState> {
   const input = parseInput(NewAccount, form)
   if (!input.ok) return { error: firstOf(input.errors) }
-  const user = await register(input.data)
-  if (!user) return { error: 'Este e-mail já está em uso.', email: input.data.email }
-  redirect('/blog')
+  const result = await register(input.data)
+  if (result.ok) redirect('/blog')
+  return {
+    email: input.data.email,
+    error: result.retryAfter === undefined ? 'Este e-mail já está em uso.' : tooMany(result.retryAfter),
+  }
 }
 
 export async function signOut(): Promise<void> {

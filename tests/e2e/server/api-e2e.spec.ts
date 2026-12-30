@@ -14,12 +14,10 @@ test.describe('Server API E2E', () => {
     expect(body).toHaveProperty('version')
   })
 
-  test('GET /api/users lists users', async ({ request }) => {
+  test('GET /api/users exige login', async ({ request }) => {
     const listRes = await request.get(`${API_BASE}/api/users`)
-    expect(listRes.ok()).toBe(true)
-    const listBody = await listRes.json()
-    expect(listBody.success).toBe(true)
-    expect(Array.isArray(listBody.users)).toBe(true)
+    expect(listRes.status()).toBe(401)
+    expect((await listRes.json()).success).toBe(false)
   })
 
   test('POST /api/users sem token CSRF é rejeitado (proteção ativa)', async ({ request }) => {

@@ -82,7 +82,16 @@ export const authRoutes = new Elysia({
           { name: body.name, email: body.email, password: body.password },
           buildRequestContext(ctx),
         )
-        if (!account) {
+        if (!account.ok && account.retryAfter !== undefined) {
+          set.status = 429
+          set.headers['Retry-After'] = String(account.retryAfter)
+          return {
+            success: false as const,
+            error: 'TooManyAttempts',
+            message: `Too many accounts created from this address. Try again in ${account.retryAfter} seconds.`,
+          }
+        }
+        if (!account.ok) {
           set.status = 422
           return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
         }
@@ -108,12 +117,13 @@ export const authRoutes = new Elysia({
       response: {
         201: LoginResponseSchema,
         422: AuthErrorResponseSchema,
+        429: AuthErrorResponseSchema,
         500: AuthErrorResponseSchema,
       },
       detail: {
         summary: 'Criar conta',
         description:
-          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos.',
+          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos, e 429 depois de muitas contas criadas pelo mesmo endereço.',
       },
     },
   )

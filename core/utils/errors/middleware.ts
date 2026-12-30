@@ -6,7 +6,7 @@ import {
   type ErrorMetricsCollector,
 } from './handlers'
 import type { Logger } from '../logger/index'
-import { resolveClientIP, isTrustProxyEnabled } from '../client-ip'
+import { resolveClientIP, trustedProxyHops } from '../client-ip'
 
 export interface ErrorMiddlewareOptions extends ErrorHandlerOptions {
   logger?: Logger
@@ -30,7 +30,7 @@ export const errorMiddleware = (options: ErrorMiddlewareOptions = {}) => {
       userId: request.headers.get('x-user-id') || undefined,
       userAgent: request.headers.get('user-agent') || undefined,
       // Headers de proxy só com TRUST_PROXY=true (forjáveis pelo cliente)
-      ip: resolveClientIP(request, { trustProxy: isTrustProxyEnabled() }),
+      ip: resolveClientIP(request, { trustProxy: trustedProxyHops() }),
       metricsCollector: options.metricsCollector,
     }
 
@@ -108,7 +108,7 @@ export const requestContextMiddleware = () => {
     ({ request, server }): { requestContext: RequestContextInfo } => ({
       requestContext: {
         ip: resolveClientIP(request, {
-          trustProxy: isTrustProxyEnabled(),
+          trustProxy: trustedProxyHops(),
           socketAddress: server?.requestIP(request)?.address,
         }),
         userAgent: request.headers.get('user-agent') ?? undefined,

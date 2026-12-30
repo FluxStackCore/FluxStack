@@ -4,6 +4,25 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [Unreleased]
 
+### Mudanças que pedem atenção ao atualizar
+
+- `/swagger` fica desligado em produção; `SWAGGER_ENABLED=true` liga. Com `SWAGGER_AUTH_ENABLED=true` e sem senha o servidor não inicia: antes a página ficava aberta.
+- `TRUST_PROXY` conta os proxies a partir do fim do `X-Forwarded-For`. Antes valia o primeiro IP, que o visitante escreve como quiser, e isso burlava o limite de tentativas de login. Com dois proxies seguidos (Cloudflare e nginx), use `TRUST_PROXY=2`.
+- Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
+- O 422 traz `error`, `property`, `summary` e `errors`, em JSON também quando o schema tem mensagem própria. Em produção ele devolvia o corpo enviado, com a senha, e não dizia o campo.
+
+### Segurança e estabilidade
+
+- Uma promessa rejeitada sem `catch` não derruba mais o servidor: vai para o log com a pilha. Uma exceção solta desliga em ordem e sai com código 1.
+- No SIGTERM, os pedidos em andamento terminam antes de o processo sair (até `SHUTDOWN_TIMEOUT_MS`, 8 s), e as conexões do Live são encerradas. Antes, cada deploy cortava tudo no meio.
+- `bun dist/index.js` roda sempre em produção. Sem `NODE_ENV`, ligava os tokens de demonstração.
+- Se um plugin quebra em `onRequestValidation`, o pedido é recusado com 500; antes passava sem conferência.
+- HEAD responde o mesmo status e headers do GET; antes era sempre 200.
+- Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`). `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
+- O erro 500 vai para o log com a pilha.
+
+### Desempenho
+
 - Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/`. No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.
 - `If-None-Match` reconhece o ETag que o nginx enfraquece ao compactar: a página que não mudou volta a responder 304.
 

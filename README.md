@@ -277,7 +277,10 @@ Variables you are likely to touch:
 | --------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `PORT`                | `3000`                                          | Another port                                                                        |
 | `CORS_ORIGINS`        | `http://localhost:3000`,`http://localhost:5173` | Sites on other domains that call your API                                           |
-| `TRUST_PROXY`         | `false`                                         | `true` behind a proxy you control, to read the visitor's real IP                    |
+| `TRUST_PROXY`         | `false`                                         | `true` behind a proxy you control, to read the visitor's real IP; `2` with two in a row (Cloudflare and nginx) |
+| `SWAGGER_ENABLED`     | on in development                               | `true` publishes `/swagger` in production; add `SWAGGER_AUTH_ENABLED` and a password |
+| `MAX_REQUEST_BODY_BYTES` | `10485760`                                   | Larger uploads through your own routes                                              |
+| `SHUTDOWN_TIMEOUT_MS` | `8000`                                          | How long a deploy waits for requests in progress                                    |
 | `LIVE_API_TOKEN`      | empty                                           | Opens `/api/rooms/*` and `/api/live/stats` to your bots and webhooks                |
 | `VITE_LIVE_TRANSPORT` | `sse`                                           | `websocket` for the lowest latency                                                  |
 | `HTTP_COMPRESSION`    | `true`                                          | `false` when nginx or a CDN in front should compress. Leaving it on is safe: a proxy passes on what is already compressed |

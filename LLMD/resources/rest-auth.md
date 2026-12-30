@@ -185,7 +185,9 @@ Login é protegido automaticamente contra brute force:
 Chave de throttle: `email|ip`, com o email sem diferenciar maiúsculas. Cada tentativa conta antes de a senha ser conferida,
 então tentativas simultâneas também são limitadas; um login certo zera a contagem. Após exceder, retorna `429` com
 `error: "TooManyAttempts"` e header `Retry-After`. As Server Actions de login usam o mesmo limite. Atrás de um proxy,
-defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy.
+defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy (`TRUST_PROXY=2` com dois proxies seguidos).
+
+Cadastro: `AUTH_REGISTRATIONS_PER_HOUR` contas por hora de cada IP (padrão 20); depois, o mesmo `429`.
 
 ## Password Hashing
 

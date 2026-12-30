@@ -39,7 +39,7 @@ describe('limite de tentativas de login', () => {
 
   it('maiúsculas no e-mail são a mesma conta e a mesma contagem', async () => {
     expect((await login('  ANA@Exemplo.com ', ana.password)).ok).toBe(true)
-    expect(await registerUser({ ...ana, email: 'Ana@Exemplo.com' }, context(), 'token')).toBeNull()
+    expect(await registerUser({ ...ana, email: 'Ana@Exemplo.com' }, context(), 'token')).toEqual({ ok: false })
     for (let i = 0; i < maxAttempts; i++) await login(i % 2 ? 'ANA@exemplo.com' : ana.email, 'errada')
     expect(await login(ana.email, ana.password)).toMatchObject({ ok: false, retryAfter: expect.any(Number) })
   })
@@ -68,6 +68,6 @@ describe('contas', () => {
   it('dois cadastros simultâneos com o mesmo e-mail criam uma conta só', async () => {
     const bia = { name: 'Bia', email: 'bia@exemplo.com', password: 'segredo123' }
     const results = await Promise.all([registerUser(bia, context(), 'token'), registerUser(bia, context(), 'token')])
-    expect(results.filter(Boolean)).toHaveLength(1)
+    expect(results.filter(({ ok }) => ok)).toHaveLength(1)
   })
 })

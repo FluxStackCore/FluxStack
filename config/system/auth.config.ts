@@ -28,6 +28,8 @@ const passwordsSchema = {
 const rateLimitSchema = {
   maxAttempts: config.number('AUTH_RATE_LIMIT_MAX_ATTEMPTS', 5),
   decaySeconds: config.number('AUTH_RATE_LIMIT_DECAY_SECONDS', 60),
+  // Contas criadas por hora a partir do mesmo IP.
+  registrationsPerHour: config.number('AUTH_REGISTRATIONS_PER_HOUR', 20),
 } as const
 
 // ===== Token Guard =====

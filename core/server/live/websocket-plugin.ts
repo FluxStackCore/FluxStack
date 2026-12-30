@@ -89,6 +89,11 @@ export const liveComponentsPlugin: Plugin = {
   onServerStart: async (context: PluginContext) => {
     context.logger.debug('Live Components WebSocket ready on /api/live/ws')
   },
+
+  // Antes de esperar os pedidos em andamento: SSE e long-polling não terminam sozinhos.
+  onBeforeServerStop: async () => {
+    await liveServer?.shutdown()
+  },
 }
 
 /**

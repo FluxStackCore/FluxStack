@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia'
+import { auth } from '@app/server/auth/middleware'
 import { UsersController } from '@app/server/controllers/users.controller'
 
 const UserSchema = t.Object({
@@ -29,11 +30,18 @@ const email = t.String({
 const failure = (error: string) => ({ success: false as const, error })
 const invalidId = failure('Id inválido')
 
-/** CRUD de exemplo: os dados ficam em memória (ver `UsersController`). */
+const loggedOut = ErrorSchema('Precisa entrar')
+const security: Array<Record<string, string[]>> = [{ sessao: [] }, { bearer: [] }]
+
+/** CRUD de exemplo: os dados ficam em memória (ver `UsersController`). Só para quem entrou. */
 export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
+  .use(auth())
   .get('/', () => UsersController.getUsers(), {
-    detail: { summary: 'Listar usuários', description: 'Todos os usuários, na ordem em que foram criados.' },
-    response: t.Object({ success: t.Literal(true), users: t.Array(UserSchema), count: t.Number() }),
+    detail: { summary: 'Listar usuários', description: 'Todos os usuários, na ordem em que foram criados.', security },
+    response: {
+      200: t.Object({ success: t.Literal(true), users: t.Array(UserSchema), count: t.Number() }),
+      401: loggedOut,
+    },
   })
 
   .get(
@@ -45,11 +53,12 @@ export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
       return result.success ? result : status(404, failure(result.error))
     },
     {
-      detail: { summary: 'Buscar usuário', description: 'Um usuário pelo id.' },
+      detail: { summary: 'Buscar usuário', description: 'Um usuário pelo id.', security },
       params: UserParams,
       response: {
         200: t.Object({ success: t.Literal(true), user: UserSchema }),
         400: ErrorSchema('O id não é um número'),
+        401: loggedOut,
         404: ErrorSchema('Não há usuário com esse id'),
       },
     },
@@ -64,13 +73,14 @@ export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
         : status(409, failure(result.error))
     },
     {
-      detail: { summary: 'Criar usuário', description: 'Cria um usuário. O e-mail não pode estar em uso.' },
+      detail: { summary: 'Criar usuário', description: 'Cria um usuário. O e-mail não pode estar em uso.', security },
       body: t.Object({ name, email }),
       response: {
         201: t.Object(
           { success: t.Literal(true), user: UserSchema, message: t.String() },
           { description: 'Usuário criado' },
         ),
+        401: loggedOut,
         409: ErrorSchema('O e-mail já está em uso'),
       },
     },
@@ -91,12 +101,14 @@ export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
       detail: {
         summary: 'Alterar usuário',
         description: 'Troca o nome, o e-mail ou os dois; o que não vier fica como está.',
+        security,
       },
       params: UserParams,
       body: t.Object({ name: t.Optional(name), email: t.Optional(email) }, { minProperties: 1 }),
       response: {
         200: t.Object({ success: t.Literal(true), user: UserSchema }),
         400: ErrorSchema('O id não é um número'),
+        401: loggedOut,
         404: ErrorSchema('Não há usuário com esse id'),
         409: ErrorSchema('O e-mail já está em uso'),
       },
@@ -112,11 +124,12 @@ export const usersRoutes = new Elysia({ prefix: '/users', tags: ['Users'] })
       return result.success ? result : status(404, failure(result.error))
     },
     {
-      detail: { summary: 'Remover usuário', description: 'Remove o usuário. Não dá para desfazer.' },
+      detail: { summary: 'Remover usuário', description: 'Remove o usuário. Não dá para desfazer.', security },
       params: UserParams,
       response: {
         200: t.Object({ success: t.Literal(true), message: t.String() }),
         400: ErrorSchema('O id não é um número'),
+        401: loggedOut,
         404: ErrorSchema('Não há usuário com esse id'),
       },
     },

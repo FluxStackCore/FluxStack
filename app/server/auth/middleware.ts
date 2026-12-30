@@ -18,7 +18,7 @@
 import { Elysia } from 'elysia'
 import type { AuthManager } from './AuthManager'
 import type { Authenticatable, CookieOptions, RequestContext } from './contracts'
-import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
+import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 
 /** Referência ao AuthManager (setado no boot) */
 let authManagerRef: AuthManager | null = null
@@ -110,7 +110,7 @@ export function getRequestIP(ctx: Pick<AuthRequestInput, 'request' | 'server'>):
   } catch {
     socketAddress = undefined
   }
-  return resolveClientIP(request, { trustProxy: isTrustProxyEnabled(), socketAddress })
+  return resolveClientIP(request, { trustProxy: trustedProxyHops(), socketAddress })
 }
 
 /**

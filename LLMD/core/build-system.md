@@ -131,7 +131,8 @@ app/client/dist/         # Pages (RSC mode)
 └── ssr/                 # HTML render
 
 dist/
-├── index.js             # Bundled server
+├── index.js             # Entry: sets NODE_ENV=production and loads server.js
+├── server.js            # Bundled server
 ├── app/client/dist/     # Copy of the pages above
 ├── package.json         # Dependencies for Docker
 ├── .env                 # Copy of your .env with NODE_ENV=production
@@ -171,7 +172,7 @@ bun run build:backend
 **What Happens**:
 
 1. Runs Bun bundler only
-2. Bundles `app/server/index.ts` to `dist/index.js`
+2. Bundles `app/server/index.ts` to `dist/server.js`; `dist/index.js` loads it in production mode
 3. No frontend build and no Docker files
 
 **Use Cases**:

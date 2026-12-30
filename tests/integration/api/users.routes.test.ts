@@ -1,14 +1,47 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import '../../unit/app/auth/setup'
+import { describe, it, expect, beforeEach, beforeAll } from 'vitest'
 import { Elysia } from 'elysia'
 import { usersRoutes } from '@app/server/routes/users.routes'
 import { UsersController } from '@app/server/controllers/users.controller'
+import { initAuth } from '@app/server/auth'
+import { authRoutes } from '@app/server/routes/auth.routes'
 
 describe('Users API Routes', () => {
-  let app: Elysia
+  let app: { handle: (request: Request) => Promise<Response> }
+  let routes: { handle: (request: Request) => Promise<Response> }
+  let cookie: string
+
+  beforeAll(async () => {
+    initAuth()
+    routes = new Elysia().use(authRoutes).use(usersRoutes)
+    const account = await routes.handle(
+      new Request('http://localhost/auth/register', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: 'Ana', email: 'ana@exemplo.com', password: 'segredo1' }),
+      }),
+    )
+    cookie = account.headers.get('set-cookie')?.split(';')[0] ?? ''
+  })
 
   beforeEach(() => {
     UsersController.resetForTesting()
-    app = new Elysia().use(usersRoutes)
+    app = {
+      handle: (request) => {
+        request.headers.set('cookie', cookie)
+        return routes.handle(request)
+      },
+    }
+  })
+
+  it('sem entrar, nenhuma rota responde', async () => {
+    for (const [method, path] of [
+      ['GET', '/users'],
+      ['GET', '/users/1'],
+      ['DELETE', '/users/1'],
+    ] as const) {
+      expect((await routes.handle(new Request(`http://localhost${path}`, { method }))).status, path).toBe(401)
+    }
   })
 
   describe('GET /users', () => {

@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
+import { writeProductionEntry } from './production-entry'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 
 /** Ferramentas de build: fora do pacote do servidor e desnecessárias em produção. */
@@ -132,6 +133,7 @@ export class Bundler {
       const duration = Date.now() - startTime
 
       if (exitCode === 0) {
+        writeProductionEntry(this.config.outDir)
         buildLogger.success(`Server bundle completed in ${buildLogger.formatDuration(duration)}`)
 
         return {

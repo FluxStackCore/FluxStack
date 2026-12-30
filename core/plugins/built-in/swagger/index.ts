@@ -65,6 +65,10 @@ export const swaggerPlugin: Plugin = {
       return
     }
 
+    if (pluginsConfig.swaggerAuthEnabled && !pluginsConfig.swaggerAuthPassword) {
+      throw new Error('SWAGGER_AUTH_ENABLED=true needs SWAGGER_AUTH_PASSWORD: without it the docs would be open')
+    }
+
     // Build servers list
     const servers = parseServers((pluginsConfig.swaggerServers as string) ?? '')
     if (servers.length === 0) {
@@ -75,6 +79,8 @@ export const swaggerPlugin: Plugin = {
     // Swagger configuration
     const config = {
       path: (pluginsConfig.swaggerPath as string) ?? '/swagger',
+      // Sem versão fixa, a página roda no navegador o que o CDN publicar amanhã.
+      scalarVersion: '1.89.0',
       documentation: {
         info: {
           title: (pluginsConfig.swaggerTitle as string) ?? (appConfig.name as string) ?? 'FluxStack API',
@@ -96,7 +102,7 @@ export const swaggerPlugin: Plugin = {
     }
 
     // Add Basic Auth if enabled
-    if (pluginsConfig.swaggerAuthEnabled && pluginsConfig.swaggerAuthPassword) {
+    if (pluginsConfig.swaggerAuthEnabled) {
       getElysiaApp(context).onBeforeHandle({ as: 'global' }, ({ request, set, path }) => {
         if (!path.startsWith((pluginsConfig.swaggerPath as string) ?? '/swagger')) return undefined
 

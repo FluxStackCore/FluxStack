@@ -17,7 +17,7 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute } from '@core/utils/page-route'
-import { isTrustProxyEnabled, resolveClientIP } from '@core/utils/client-ip'
+import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
 import { createAssetServer, type AssetServer } from '@core/server/http/assets'
@@ -206,7 +206,7 @@ const getHandler = async (): Promise<RscHandler | null> => (await getEntry())?.d
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
   const ip = resolveClientIP(ctx.request, {
-    trustProxy: isTrustProxyEnabled(),
+    trustProxy: trustedProxyHops(),
     socketAddress: host?.server?.requestIP(ctx.request)?.address,
   })
   // O corpo ainda não foi lido: quem lê, com limite, é o serveAction.

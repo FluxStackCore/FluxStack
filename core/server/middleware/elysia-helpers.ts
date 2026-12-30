@@ -8,7 +8,7 @@
  */
 
 import { Elysia, type AnyElysia, type Context } from 'elysia'
-import { resolveClientIP, isTrustProxyEnabled } from '@core/utils/client-ip'
+import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 
 /**
  * Options for a blocking middleware (runs in onBeforeHandle)
@@ -166,7 +166,7 @@ export function createRateLimit(options: {
       server?: { requestIP?: (r: Request) => { address?: string } | null } | null
     }) =>
       resolveClientIP(request, {
-        trustProxy: isTrustProxyEnabled(),
+        trustProxy: trustedProxyHops(),
         socketAddress: server?.requestIP?.(request)?.address,
       }),
     message = 'Too many requests',

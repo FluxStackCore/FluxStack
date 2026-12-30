@@ -1,0 +1,103 @@
+// O que o framework responde sem ninguém configurar nada.
+import { Elysia, t } from 'elysia'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FluxStackFramework } from '@core/framework/server'
+import { swaggerPlugin } from '@core/plugins/built-in/swagger'
+import { pluginsConfig } from '@config'
+
+async function boot(plugin?: Parameters<FluxStackFramework['use']>[0]) {
+  const framework = new FluxStackFramework()
+  if (plugin) framework.use(plugin)
+  framework.routes(
+    new Elysia({ prefix: '/api' })
+      .get('/oi', ({ set }) => {
+        set.headers['x-rota'] = 'sim'
+        return { ok: true }
+      })
+      .post('/entrar', () => 'ok', {
+        body: t.Object({ email: t.String({ format: 'email' }), password: t.String({ minLength: 6 }) }),
+      })
+      .post('/nome', () => 'ok', { body: t.Object({ nome: t.String({ minLength: 2, error: 'Informe o nome.' }) }) }),
+  )
+  await framework.start()
+  const app = framework.getApp()
+  return (path: string, init?: RequestInit) => app.handle(new Request(`http://localhost${path}`, init))
+}
+const json = (body: unknown): RequestInit => ({
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify(body),
+})
+
+describe('422', () => {
+  it('diz o campo e o motivo, sem devolver o que a pessoa digitou', async () => {
+    const send = await boot()
+    const response = await send('/api/entrar', json({ email: 'errado', password: 'minha-senha' }))
+    const text = await response.text()
+    expect(response.status).toBe(422)
+    expect(text).not.toContain('minha-senha')
+    expect(text).not.toContain('errado')
+    expect(JSON.parse(text)).toMatchObject({ success: false, type: 'validation', on: 'body', property: '/email' })
+    expect(JSON.parse(text).error).toBeTruthy()
+    expect(JSON.parse(text).summary).toBeTruthy()
+  })
+
+  it('a mensagem escrita no schema aparece', async () => {
+    const send = await boot()
+    const body = await (await send('/api/nome', json({ nome: '' }))).json()
+    expect(body).toMatchObject({ success: false, error: 'Informe o nome.', property: '/nome' })
+  })
+})
+
+describe('HEAD', () => {
+  it('responde o mesmo que o GET, sem corpo', async () => {
+    const send = await boot()
+    const found = await send('/api/oi', { method: 'HEAD' })
+    expect(found.status).toBe(200)
+    expect(found.headers.get('x-rota')).toBe('sim')
+    expect(await found.text()).toBe('')
+    expect((await send('/api/nao-existe', { method: 'HEAD' })).status).toBe(404)
+  })
+})
+
+it('validação de plugin que quebra recusa o pedido, em vez de deixar passar', async () => {
+  const send = await boot({
+    name: 'conferente',
+    onRequestValidation: () => {
+      throw new Error('quebrou')
+    },
+  })
+  expect((await send('/api/oi')).status).toBe(500)
+})
+
+describe('Swagger', () => {
+  const original = { ...pluginsConfig }
+  afterEach(() => {
+    Object.assign(pluginsConfig, original)
+    vi.unstubAllEnvs()
+    vi.resetModules()
+  })
+
+  it('com login ligado e sem senha, não inicia', async () => {
+    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: true, swaggerAuthPassword: '' })
+    await expect(boot(swaggerPlugin)).rejects.toThrow('SWAGGER_AUTH_PASSWORD')
+  })
+
+  it('a página usa uma versão fixa do Scalar', async () => {
+    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: false })
+    const html = await (await (await boot(swaggerPlugin))('/swagger')).text()
+    expect(html).toMatch(/@scalar\/api-reference@\d+\.\d+\.\d+/)
+  })
+
+  it('em produção só aparece se for pedido', async () => {
+    const enabled = async (env: Record<string, string>) => {
+      vi.resetModules()
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+      return (await import('@config/system/plugins.config')).pluginsConfig.swaggerEnabled
+    }
+    vi.stubEnv('SWAGGER_ENABLED', undefined)
+    expect(await enabled({ NODE_ENV: 'production' })).toBe(false)
+    expect(await enabled({ NODE_ENV: 'development' })).toBe(true)
+    expect(await enabled({ NODE_ENV: 'production', SWAGGER_ENABLED: 'true' })).toBe(true)
+  })
+})

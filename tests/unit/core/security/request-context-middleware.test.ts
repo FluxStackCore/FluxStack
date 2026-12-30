@@ -23,7 +23,7 @@ describe('requestContextMiddleware', () => {
     process.env.TRUST_PROXY = 'true'
     const app = new Elysia().use(requestContextMiddleware()).get('/', ({ requestContext }) => requestContext)
     const res = await app.handle(
-      new Request('http://localhost/', { headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1', 'user-agent': 'ua' } }),
+      new Request('http://localhost/', { headers: { 'x-forwarded-for': '10.0.0.1, 203.0.113.7', 'user-agent': 'ua' } }),
     )
 
     expect(await res.json()).toEqual({ ip: '203.0.113.7', userAgent: 'ua' })

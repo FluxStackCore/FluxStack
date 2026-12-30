@@ -1,0 +1,60 @@
+/**
+ * O processo em produção: erros que ninguém tratou e o desligamento a cada deploy.
+ */
+import { logger } from '@core/utils/logger'
+
+export interface ProcessLifecycleOptions {
+  /** Para de aceitar conexões novas; as abertas continuam. */
+  stopAccepting: () => void
+  /** Encerra os plugins. Chama `drained` quando as conexões longas já foram fechadas. */
+  stop: (drained: () => Promise<void>) => Promise<void>
+  /** Pedidos ainda sendo respondidos. */
+  pendingRequests: () => number
+  /** Prazo de tudo; vencido, sai assim mesmo. */
+  timeoutMs: number
+}
+
+const describe = (error: unknown) => (error instanceof Error ? (error.stack ?? error.message) : String(error))
+
+export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
+  let stopping = false
+
+  const drained = async () => {
+    while (options.pendingRequests() > 0) await Bun.sleep(25)
+  }
+
+  const shutdown = async (code: number): Promise<void> => {
+    if (stopping) return
+    stopping = true
+    const deadline = setTimeout(() => {
+      logger.warn(`Shutdown took more than ${options.timeoutMs} ms, leaving ${options.pendingRequests()} request(s)`)
+      process.exit(code)
+    }, options.timeoutMs)
+    try {
+      options.stopAccepting()
+      await options.stop(drained)
+    } catch (error) {
+      logger.error(`Shutdown failed: ${describe(error)}`)
+    }
+    clearTimeout(deadline)
+    process.exit(code)
+  }
+
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.on(signal, () => {
+      if (stopping) process.exit(1) // segundo Ctrl+C: não quer esperar
+      logger.framework(`Received ${signal}, finishing the requests in progress`)
+      void shutdown(0)
+    })
+  }
+
+  // Uma promessa esquecida estraga um pedido, não o servidor inteiro.
+  process.on('unhandledRejection', (reason) => {
+    logger.error(`Unhandled promise rejection (missing await or catch?): ${describe(reason)}`)
+  })
+  // Aqui o estado do processo é incerto: sai em ordem, e o Docker ou o supervisor liga outro.
+  process.on('uncaughtException', (error) => {
+    logger.error(`Uncaught exception, shutting down: ${describe(error)}`)
+    void shutdown(1)
+  })
+}

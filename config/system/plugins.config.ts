@@ -37,7 +37,8 @@ export const pluginsConfig = defineConfig({
 
   loggerEnabled: config.boolean('LOGGER_PLUGIN_ENABLED', true),
 
-  swaggerEnabled: config.boolean('SWAGGER_ENABLED', true),
+  // Em produção a lista das rotas só fica pública se for pedido.
+  swaggerEnabled: config.boolean('SWAGGER_ENABLED', process.env.NODE_ENV !== 'production'),
   swaggerTitle: config.string('SWAGGER_TITLE', 'FluxStack API'),
   swaggerVersion: config.string('SWAGGER_VERSION', FLUXSTACK_VERSION),
   swaggerDescription: config.string('SWAGGER_DESCRIPTION', ''),

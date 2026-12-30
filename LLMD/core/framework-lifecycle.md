@@ -236,8 +236,14 @@ sequenceDiagram
 
 **Shutdown Hooks:**
 
-1. **onBeforeServerStop**: Prepare for shutdown (stop accepting requests)
-2. **onServerStop**: Cleanup resources (close connections, save state)
+1. The port closes: no new connections.
+2. **onBeforeServerStop**: end what never ends by itself (the Live Components close SSE and long polling here).
+3. Requests in progress finish.
+4. **onServerStop**: Cleanup resources (close connections, save state)
+
+After `SHUTDOWN_TIMEOUT_MS` (8 s) the process leaves anyway.
+
+An unhandled promise rejection is logged with its stack and the server keeps running. An uncaught exception goes through the same shutdown and exits with code 1, for Docker or your supervisor to start another.
 
 **Reverse Order**: Plugins shut down in reverse of load order to respect dependencies
 

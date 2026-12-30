@@ -12,6 +12,11 @@ export type LoginResult =
   /** `retryAfter`: segundos até poder tentar de novo, se passou do limite. */
   | { ok: false; retryAfter?: number }
 
+export type RegisterResult =
+  | { ok: true; user: Authenticatable; guard: Guard }
+  /** Sem `retryAfter`: o e-mail está em uso. */
+  | { ok: false; retryAfter?: number }
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 export async function attemptLogin(
@@ -35,26 +40,33 @@ export async function attemptLogin(
   return { ok: true, user, guard }
 }
 
-/** Cria a conta e já entra nela; `null` se o e-mail está em uso. `guard` é o que fez o login. */
+/** Cria a conta e já entra nela. `guard` é o que fez o login. */
 export async function registerUser(
   data: { name: string; email: string; password: string },
   context: RequestContext,
   guardName?: string,
-): Promise<{ user: Authenticatable; guard: Guard } | null> {
+): Promise<RegisterResult> {
+  // Antes de tudo: cada cadastro custa um hash de senha e ocupa espaço para sempre.
+  const rateLimiter = getRateLimiter()
+  const throttleKey = `register|${context.ip}`
+  if ((await rateLimiter.hit(throttleKey, 3600)) > authConfig.rateLimit.registrationsPerHour) {
+    return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
+  }
+
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()
   const provider = authManager.getProvider(guards[defaults.guard]?.provider ?? defaults.provider)
   if (!provider) throw new AuthServerError('Auth provider not available')
 
   const email = normalizeEmail(data.email)
-  if (await provider.retrieveByCredentials({ email })) return null
+  if (await provider.retrieveByCredentials({ email })) return { ok: false }
   const user = await provider.createUser({ ...data, email }).catch((error: unknown) => {
     // Outro cadastro com o mesmo e-mail terminou enquanto este gerava o hash da senha.
     if (error instanceof AuthValidationError) return null
     throw error
   })
-  if (!user) return null
+  if (!user) return { ok: false }
   const guard = authManager.freshGuard(guardName, context)
   await guard.login(user)
-  return { user, guard }
+  return { ok: true, user, guard }
 }

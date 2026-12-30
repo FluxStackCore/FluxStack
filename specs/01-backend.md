@@ -13,9 +13,9 @@
 | Método             | Rota                                          | Notas                                                             |
 | ------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
 | GET                | `/api` · `/api/health`                        | início e saúde                                                    |
-| GET · POST         | `/api/users`                                  | listar; criar (201; 409 e-mail em uso)                            |
-| GET · PUT · DELETE | `/api/users/:id`                              | buscar, alterar, remover (400 id inválido, 404)                   |
-| POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso)                        |
+| GET · POST         | `/api/users`                                  | listar; criar (201; 409 e-mail em uso); requer login              |
+| GET · PUT · DELETE | `/api/users/:id`                              | buscar, alterar, remover (400 id inválido, 404); requer login     |
+| POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso; 429, 20/h por IP)      |
 | POST               | `/api/auth/login`                             | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)       |
 | POST               | `/api/auth/logout`                            | requer login                                                      |
 | GET                | `/api/auth/me` · `/api/auth/session`          | usuário (401 sem login); `{ user: { name } \| null }` para a tela |

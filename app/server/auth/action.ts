@@ -5,7 +5,7 @@
  *   if (!user) redirect('/entrar')
  */
 import { actionRequest } from '@core/plugins/built-in/rsc/action-context'
-import { attemptLogin, registerUser, type LoginResult } from './accounts'
+import { attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
 
@@ -48,9 +48,9 @@ export function login(credentials: Parameters<typeof attemptLogin>[0]): Promise<
   return attemptLogin(credentials, actionContext(), ACTION_GUARD)
 }
 
-/** Cria a conta e já entra nela; `null` se o e-mail está em uso. */
-export async function register(data: Parameters<typeof registerUser>[0]): Promise<Authenticatable | null> {
-  return (await registerUser(data, actionContext(), ACTION_GUARD))?.user ?? null
+/** Cria a conta e já entra nela, com limite de contas por endereço. */
+export function register(data: Parameters<typeof registerUser>[0]): Promise<RegisterResult> {
+  return registerUser(data, actionContext(), ACTION_GUARD)
 }
 
 /** Quem está logado, ou null. Confira em TODA ação que exige login: ela é um endpoint público. */

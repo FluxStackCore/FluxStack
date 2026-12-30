@@ -40,13 +40,12 @@ test.describe('API Test Page (modo RSC)', () => {
     expect(res?.status()).toBe(404)
   })
 
-  test('a API que a página testava responde (health + listar usuários)', async ({ request }) => {
+  test('a API que a página testava responde (health + usuários, que pedem login)', async ({ request }) => {
     const health = await request.get('/api/health')
     expect(health.ok()).toBe(true)
     expect(await health.json()).toHaveProperty('status')
 
     const users = await request.get('/api/users')
-    expect(users.ok()).toBe(true)
-    expect((await users.json()).success).toBe(true)
+    expect(users.status()).toBe(401)
   })
 })
