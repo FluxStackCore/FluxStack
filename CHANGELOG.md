@@ -30,6 +30,12 @@ All notable changes to FluxStack will be documented in this file.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`), com até dez tentativas para cada uma; e-mail em uso não gasta a cota. Atrás de um proxy, defina `TRUST_PROXY`: sem ele todos os visitantes têm o IP do proxy e dividem os limites de cadastro. `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - O erro 500 vai para o log com a pilha.
 
+### Arquivos
+
+- Arquivo público com espaço ou acento no nome abre em produção; dava 404 em `/api/static`, `/api/uploads` e no que vem de `app/client/public`.
+- No Windows, o nome curto de um arquivo (`ENV~1`) não alcança mais um `.env` que esteja em `public/`.
+- `If-Modified-Since` com a data que o servidor mandou responde 304 em `/api/static` e `/api/uploads`.
+
 ### Desempenho
 
 - Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/`. No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.

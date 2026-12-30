@@ -130,6 +130,7 @@ describe('arquivos do build', () => {
   writeFileSync(join(dir, 'assets', 'foto-CxLItRd5.png'), Buffer.alloc(3000))
   writeFileSync(join(dir, 'favicon.svg'), `<svg>${' '.repeat(3000)}</svg>`)
   writeFileSync(join(dir, 'mini.css'), 'a{}')
+  writeFileSync(join(dir, 'ação 100%.png'), 'x')
   afterAll(() => {
     vi.unstubAllGlobals()
     rmSync(dir, { recursive: true, force: true })
@@ -168,6 +169,12 @@ describe('arquivos do build', () => {
     const off = createAssetServer(dir, { compress: false })(req({ 'accept-encoding': 'br' }), '/assets/index-BKtMKane.js')!
     expect(off.headers.get('content-encoding')).toBeNull()
     expect(off.headers.get('cache-control')).toContain('immutable')
+  })
+  it('nome com espaço, acento ou %', () => {
+    const serve = createAssetServer(dir)
+    expect(serve(req(), `/${encodeURIComponent('ação 100%.png')}`)?.status).toBe(200)
+    for (const path of ['/a%C3%A7%C3%A3o%20100%.png', '/a%25C3%25A7.png', '/%2e%2e/package.json', '/mini.css%00'])
+      expect(serve(req(), path), path).toBeUndefined()
   })
   it('só entrega o que está na pasta', () => {
     const serve = createAssetServer(dir)

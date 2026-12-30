@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from '
 import { extname, join, relative } from 'path'
 import { brotliCompressSync, constants, gzipSync } from 'zlib'
 import { MIN_BYTES, pickEncoding, plainEtag, type Encoding } from './compression'
+import { decodePath } from './path'
 
 const SUFFIX: Record<Encoding, string> = { br: '.br', gzip: '.gz' }
 const TEXT_FILES = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt', '.xml', '.map', '.webmanifest', '.wasm'])
@@ -52,6 +53,7 @@ interface Asset {
   encodings: Encoding[]
 }
 
+/** `pathname` como veio no pedido, ainda codificado. */
 export type AssetServer = (request: Request, pathname: string) => Response | undefined
 
 /** Lê a pasta uma vez, ao ligar. O que não estava nela não é servido, então não há como sair dela. */
@@ -72,7 +74,7 @@ export function createAssetServer(dir: string, { compress = true }: { compress?:
   }
 
   return (request, pathname) => {
-    const asset = assets.get(pathname)
+    const asset = assets.get(decodePath(pathname) ?? '')
     if (!asset) return undefined
     // Pedido de um trecho (vídeo, retomada de download) vale para o arquivo como ele é.
     const encoding = request.headers.has('range')

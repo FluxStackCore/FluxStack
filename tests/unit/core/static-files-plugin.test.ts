@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -17,9 +17,9 @@ vi.mock('@config', () => ({
 }))
 
 const routes = new Map<string, (context: unknown) => Promise<unknown>>()
-const get = async (route: string, path: string) => {
+const get = async (route: string, path: string, headers: Record<string, string> = {}) => {
   const set = { status: 200, headers: {} as Record<string, string> }
-  await routes.get(route)!({ params: { '*': path }, set, request: new Request('http://localhost/') })
+  await routes.get(route)!({ params: { '*': path }, set, request: new Request('http://localhost/', { headers }) })
   return set
 }
 
@@ -33,14 +33,20 @@ beforeAll(async () => {
     ['uploads/pagina.html', '<script>'],
     ['uploads/pagina.xhtml', '<script>'],
     ['public/pagina.html', 'ok'],
+    ['public/foto nova.png', 'x'],
+    ['public/ação 100%.png', 'x'],
+    ['uploads/relatório.png', 'x'],
+    ['fora/foto.png', 'x'],
+    ['fora/.env', 'SEGREDO=1'],
   ] as const) {
     mkdirSync(join(dir, path, '..'), { recursive: true })
     writeFileSync(join(dir, path), text)
   }
+  symlinkSync(join(dir, 'fora'), join(dir, 'public', 'midia'), 'junction')
   const { stat } = await import('fs/promises')
   vi.stubGlobal('Bun', {
     ...globalThis.Bun,
-    file: (path: string) => ({ stat: () => stat(path), lastModified: 1, type: '' }),
+    file: (path: string) => ({ stat: () => stat(path), lastModified: 1_700_000_000_500, type: '' }),
   })
   const { staticFilesPlugin } = await import('@core/server/plugins/static-files-plugin')
   await staticFilesPlugin.setup!({
@@ -66,4 +72,47 @@ it('página enviada por usuário é baixada, nunca aberta no endereço do site',
   }
   expect((await get('/api/uploads/*', 'foto.png')).headers['content-disposition']).toBeUndefined()
   expect((await get('/api/static/*', 'pagina.html')).headers['content-disposition']).toBeUndefined()
+})
+
+it('nome com espaço, acento ou % é encontrado pelo endereço codificado', async () => {
+  for (const name of ['foto nova.png', 'ação 100%.png']) {
+    expect((await get('/api/static/*', encodeURIComponent(name))).status, name).toBe(200)
+  }
+  expect((await get('/api/uploads/*', encodeURIComponent('relatório.png'))).status).toBe(200)
+})
+
+it('decodificar não abre caminho para fora nem para ocultos', async () => {
+  for (const path of [
+    '%2eenv',
+    '%252eenv',
+    '%2e%2e/uploads/foto.png',
+    '..%2fuploads%2ffoto.png',
+    '%252e%252e%252fuploads%252ffoto.png',
+    '..%5cuploads%5cfoto.png',
+    'logo.txt%00',
+    'logo%',
+    'midia/%2eenv',
+    'midia/..%2f..%2f.env',
+  ]) {
+    expect((await get('/api/static/*', path)).status, path).toBeGreaterThanOrEqual(400)
+  }
+})
+
+it('pasta pública que é um link continua servida', async () => {
+  expect((await get('/api/static/*', 'midia/foto.png')).status).toBe(200)
+})
+
+// O Windows dá um segundo nome, curto, a cada arquivo (quando o disco tem isso ligado).
+it.runIf(process.platform === 'win32')('nome curto do Windows não alcança arquivo oculto', async (test) => {
+  if (!existsSync(join(dir, 'public', 'ENV~1'))) test.skip()
+  for (const path of ['ENV~1', 'GIT~1/config', 'env%7E1', 'midia/ENV~1']) {
+    expect((await get('/api/static/*', path)).status, path).toBe(404)
+  }
+})
+
+it('If-Modified-Since com a data que o servidor mandou responde 304', async () => {
+  const date = (await get('/api/static/*', 'logo.txt')).headers['last-modified']!
+  expect((await get('/api/static/*', 'logo.txt', { 'if-modified-since': date })).status).toBe(304)
+  const before = new Date(Date.parse(date) - 1000).toUTCString()
+  expect((await get('/api/static/*', 'logo.txt', { 'if-modified-since': before })).status).toBe(200)
 })

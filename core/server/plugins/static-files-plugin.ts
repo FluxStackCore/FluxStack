@@ -1,9 +1,10 @@
 // FluxStack Static Files Plugin - Serve Public Files & Uploads
 
 import type { Context } from 'elysia'
-import { mkdir } from 'fs/promises'
-import { resolve, extname, basename, sep } from 'path'
+import { lstat, mkdir, realpath } from 'fs/promises'
+import { resolve, extname, basename, join, sep } from 'path'
 import type { Plugin, PluginContext } from '../../plugins/types'
+import { decodePath } from '../http/path'
 import { pluginsConfig } from '@config'
 
 /** MIME types that should force a download instead of rendering inline */
@@ -81,6 +82,27 @@ function shouldForceDownload(filePath: string, mimeType: string | undefined, isU
   return false
 }
 
+/**
+ * No Windows, `ENV~1` abre o `.env`: vale o nome de verdade, que o `realpath` devolve. De um link ele
+ * daria o destino, então link pedido pelo nome curto conta como oculto; pelo nome normal, funciona.
+ */
+async function realName(parent: string, part: string): Promise<string> {
+  if (process.platform !== 'win32' || !/~\d/.test(part)) return part
+  const path = join(parent, part)
+  return (await lstat(path)).isSymbolicLink() ? '.' : basename(await realpath(path))
+}
+
+/** `.env`, `.git/`... nunca são públicos; `.well-known` é, por definição. */
+async function isHidden(baseDir: string, filePath: string): Promise<boolean> {
+  let parent = baseDir
+  for (const part of filePath.slice(baseDir.length + 1).split(sep)) {
+    const name = await realName(parent, part)
+    if (name.startsWith('.') && name !== '.well-known') return true
+    parent = join(parent, part)
+  }
+  return false
+}
+
 export const staticFilesPlugin: Plugin = {
   name: 'static-files',
   description: 'Serve static files and uploads',
@@ -106,10 +128,8 @@ export const staticFilesPlugin: Plugin = {
     const serveFile =
       (baseDir: string, isUpload: boolean) =>
       async ({ params, set, request }: Context) => {
-        const requestedPath: string = params['*'] || ''
-
-        // Reject null bytes early — prevents filesystem confusion
-        if (requestedPath.includes('\0')) {
+        const requestedPath = decodePath(params['*'] || '')
+        if (requestedPath === null) {
           set.status = 400
           return { error: 'Invalid path' }
         }
@@ -122,22 +142,13 @@ export const staticFilesPlugin: Plugin = {
           return { error: 'Invalid path' }
         }
 
-        // `.env`, `.git/`... nunca são públicos; `.well-known` é, por definição.
-        const hidden = filePath
-          .slice(baseDir.length)
-          .split(sep)
-          .some((part) => part.startsWith('.') && part !== '.well-known')
-        if (hidden) {
-          set.status = 404
-          return { error: 'File not found' }
-        }
-
         const file = Bun.file(filePath)
 
         // Bun.file().stat() — single async call, no Node fs import needed.
         // Returns size, isFile(), ctime etc. without reading file contents.
         let stat: Awaited<ReturnType<typeof file.stat>>
         try {
+          if (await isHidden(baseDir, filePath)) throw new Error('hidden')
           stat = await file.stat()
           if (!stat.isFile()) {
             set.status = 404
@@ -162,7 +173,8 @@ export const staticFilesPlugin: Plugin = {
         const ifModifiedSince = request?.headers?.get?.('if-modified-since')
         if (!ifNoneMatch && ifModifiedSince) {
           const clientDate = new Date(ifModifiedSince).getTime()
-          if (!Number.isNaN(clientDate) && file.lastModified <= clientDate) {
+          // O header não tem milissegundos; o arquivo tem.
+          if (Math.floor(file.lastModified / 1000) * 1000 <= clientDate) {
             set.status = 304
             return null
           }
