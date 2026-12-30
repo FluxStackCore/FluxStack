@@ -1,6 +1,12 @@
 // Rotas por arquivo: páginas, telas especiais e a mais próxima de um endereço sem página.
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { buildRouteTable, type RouteParams } from '@client/src/framework/route-table'
+import {
+  buildRouteTable,
+  withDefaultScreens,
+  type PageFiles,
+  type PageProps,
+  type RouteParams,
+} from '@client/src/framework/route-table'
 
 const Page = () => null
 const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })
@@ -102,5 +108,65 @@ describe('telas especiais', () => {
 
   it('_error sem "use client" falha com mensagem clara', () => {
     expect(() => buildRouteTable({ '../pages/_error.tsx': { default: Page } })).toThrow(/use client/)
+  })
+})
+
+describe('grupos: pasta (nome)', () => {
+  it('organiza sem aparecer no endereço, nos params nem no menu', () => {
+    const { routes, matchRoute } = table('(site)/index', '(site)/sobre', '(loja)/produto/[id]', 'blog/(antigo)/arquivo')
+    expect(routes.map((r) => [r.path, r.navLabel])).toEqual([
+      ['/', 'Home'],
+      ['/blog/arquivo', 'Arquivo'],
+      ['/produto/:id', '[id]'],
+      ['/sobre', 'Sobre'],
+    ])
+    expect(matchRoute('/produto/7')?.params).toEqual({ id: '7' })
+    expect(matchRoute('/(site)/sobre')).toBeUndefined()
+    expectTypeOf<PageProps<'(loja)/produto/[id]'>['params']>().toEqualTypeOf<{ id: string }>()
+  })
+
+  it('cada grupo tem a própria moldura, dentro da que vale para todos', () => {
+    const { resolvePage } = table('_layout', '(site)/_layout', '(site)/sobre', '(loja)/_layout', '(loja)/carrinho')
+    const folders = (path: string) => resolvePage(path).segments.map((s) => [s.folder, s.depth])
+    expect(folders('/sobre')).toEqual([
+      ['', 0],
+      ['(site)', 0],
+    ])
+    expect(folders('/carrinho')).toEqual([
+      ['', 0],
+      ['(loja)', 0],
+    ])
+  })
+
+  it('endereço sem página: a tela de uma pasta de verdade vale; a de um grupo, não', () => {
+    const { resolvePage } = table('_not-found', '(loja)/_not-found', '(loja)/produto/_not-found', '(loja)/index')
+    expect(resolvePage('/nada').segments.map((s) => s.folder)).toEqual([''])
+    expect(resolvePage('/produto/x').segments.map((s) => s.folder)).toEqual(['', '(loja)', '(loja)/produto'])
+  })
+
+  it('a tela padrão não passa na frente da que o site definiu na raiz', () => {
+    const files: PageFiles = {
+      '../pages/_not-found.tsx': { default: Client },
+      '../pages/(loja)/_layout.tsx': { default: Page },
+      '../pages/(loja)/carrinho.tsx': { default: Page },
+    }
+    const chain = withDefaultScreens(buildRouteTable(files).resolvePage('/carrinho').segments, { NotFound: Page })
+    expect(chain.map((s) => s.NotFound)).toEqual([Page, Client, undefined])
+  })
+})
+
+describe('duas páginas no mesmo endereço', () => {
+  it.each([
+    [['(site)/sobre', '(loja)/sobre'], '/sobre'],
+    [['(site)/index', 'index'], '/'],
+    [['blog', 'blog/index'], '/blog'],
+    [['(a)/blog/[slug]', '(b)/blog/[id]'], '/blog/[id]'],
+  ])('%j é erro, com os dois arquivos', (files, address) => {
+    const error = `pages/${files[0]}.tsx e pages/${files[1]}.tsx têm o mesmo endereço: ${address}`
+    expect(() => table(...files)).toThrow(error)
+  })
+
+  it('params e catch-all na mesma pasta não são o mesmo endereço', () => {
+    expect(table('blog/[slug]', 'blog/[...resto]', 'blog/novo').routes).toHaveLength(3)
   })
 })

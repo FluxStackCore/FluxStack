@@ -490,7 +490,7 @@ bun run make:component # scaffold de Live Component
 ## Onde fica cada coisa
 | O quê | Onde |
 |---|---|
-| Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
+| Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\`, \`(grupo)/x.tsx\` → \`/x\` |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
 | Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |

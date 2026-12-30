@@ -10,6 +10,7 @@
 //   blog/[slug].tsx    -> /blog/:slug        (dinâmica — params.slug)
 //   user/[id].tsx      -> /user/:id          (dinâmica — params.id)
 //   docs/[...rest].tsx -> /docs/*            (catch-all — params.rest = array)
+//   (loja)/carrinho.tsx -> /carrinho         (grupo: organiza e tem telas próprias, sem aparecer no endereço)
 //
 // A página recebe `{ params }` como prop (funciona em server E client component)
 // e pode ser `async`. No client, também pode usar useParams() (ver ParamsContext).

@@ -2,6 +2,17 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Duas páginas no mesmo endereço (`blog.tsx` e `blog/index.tsx`, ou `[id].tsx` e `[slug].tsx` na mesma pasta) impedem o build e aparecem como erro no dev. Antes uma delas nunca abria, sem aviso.
+- Pasta de páginas com nome entre parênteses deixa de aparecer no endereço: `pages/(loja)/carrinho.tsx` é `/carrinho`.
+
+### Páginas
+
+- Grupos de rotas: a pasta `(nome)` organiza as páginas e dá a elas um `_layout` (e `_loading`, `_error`, `_not-found`) próprio, sem mudar o endereço.
+
 ## [1.24.0]
 
 ### Mudanças que pedem atenção ao atualizar

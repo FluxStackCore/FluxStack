@@ -18,6 +18,8 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 - `params` vem decodificado (`promoção`, não `promo%C3%A7%C3%A3o`); não use `decodeURIComponent` nele. Nome de arquivo com acento funciona.
 - `/tags/next.js` abre `tags/[nome].tsx`, se não houver um arquivo com esse nome. Direto na raiz (`[nome].tsx`), não.
 - A rota mais específica vence (fixa, depois `[param]`, depois `[...resto]`); o server component recebe `{ params }`.
+- `(loja)/carrinho.tsx` → `/carrinho`: pasta entre parênteses é um [grupo](#grupos-de-páginas).
+- Duas páginas no mesmo endereço são erro, no dev e no build, com o nome dos dois arquivos.
 - Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
 - Navbar (`RscNav.tsx`) é gerada automaticamente das rotas descobertas.
 - Navegação sem recarregar via `RscLink` (ver "Navegação").
@@ -137,6 +139,26 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
 - Em produção `error.message` é genérica. O erro completo vai para o log do servidor com o mesmo `digest`.
 - **Status HTTP:** 404, 500 e 307 saem corretos quando acontecem antes do envio. Com `_loading.tsx` (ou dentro
   de um `<Suspense>`), o envio começa antes: o status fica 200 e o navegador mostra a tela ou segue o redirect.
+
+## Grupos de páginas
+
+Uma pasta entre parênteses organiza as páginas e tem telas próprias, sem aparecer no endereço:
+
+```
+pages/
+  _layout.tsx             todas as páginas
+  _not-found.tsx
+  (site)/_layout.tsx      moldura do site
+  (site)/index.tsx        /
+  (site)/sobre.tsx        /sobre
+  (loja)/_layout.tsx      moldura da loja
+  (loja)/produto/[id].tsx /produto/7 — PageProps<'(loja)/produto/[id]'> ou PageProps<'produto/[id]'>
+```
+
+- Links, `revalidatePath`, `staticParams` e o sitemap usam o endereço, sem o grupo.
+- Um endereço que não existe mostra o `_not-found.tsx` da raiz: não há como saber de que grupo ele seria. O do grupo vale
+  para o `notFound()` chamado nas páginas dele.
+- A navbar padrão aparece em todos os grupos (`framework/RscRoot.tsx`).
 
 ## Envio aos poucos
 

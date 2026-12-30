@@ -33,7 +33,9 @@ layout > erro > loading > 404 > conteúdo.
 ### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
 
 `routes.ts` só faz o `import.meta.glob`; a lógica pura está em `route-table.ts` (testada sem Vite).
-`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Telas especiais:
+`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Pasta `(nome)` é um grupo:
+tem telas próprias e não entra no endereço (`core/utils/page-files.ts`, que também recusa duas páginas no mesmo endereço; o build confere
+antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas). Telas especiais:
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
 
 `notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um
