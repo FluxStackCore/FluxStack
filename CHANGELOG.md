@@ -4,6 +4,15 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [Unreleased]
 
+### Mudanças que pedem atenção ao atualizar
+
+- `<FollowLogin>` saiu: `<LiveConnection>` já acompanha o login. Tire-o de `App.tsx` (modo SPA) e do seu `entry.browser.tsx`.
+- `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
+
+### Páginas
+
+- O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
+
 ### API
 
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.

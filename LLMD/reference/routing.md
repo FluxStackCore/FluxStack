@@ -224,7 +224,9 @@ export function Placar({ inicial }: { inicial: number }) {
   `<LivePage>`), a primeira visita após ligar o servidor pode mandar o placeholder antes do
   conteúdo; com JavaScript a tela se completa sozinha.
 
-A conexão é mantida viva por um keep-alive root separado da navegação.
+A conexão abre na primeira página com `<LivePage>` e continua a mesma dali em diante, também ao passar por páginas sem
+Live. Quem só visita páginas sem Live não baixa o cliente (cerca de 10 KB) nem conecta. Para usar `Live.use()` fora de um
+`<LivePage>`, envolva com `<LiveConnection>`, de `framework/LiveConnection.tsx`.
 
 ## Modo SPA (sem RSC)
 

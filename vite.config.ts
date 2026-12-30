@@ -44,9 +44,10 @@ export default defineConfig({
       ? [
           (await import('@vitejs/plugin-rsc')).default({
             serverHandler: false,
-            // Um arquivo por client component, para cada página baixar só os seus. Os do framework estão em todas.
+            // Um arquivo por client component, para cada página baixar só os seus. Os do framework estão em todas,
+            // menos o do Live: ele traz o cliente da conexão.
             clientChunks: ({ normalizedId }) =>
-              normalizedId.startsWith('src/framework/') ? 'framework' : normalizedId,
+              /^src\/framework\/(?!Live)/.test(normalizedId) ? 'framework' : normalizedId,
             // Cifra o que uma Server Action captura de um server component.
             defineEncryptionKey: actionKeyExpression(),
             entries: {
@@ -74,8 +75,10 @@ export default defineConfig({
     alias: liveAliases,
   },
 
-  // Exclude linked packages from dep optimization when aliased to source
   optimizeDeps: {
+    // Dev: lidas ao ligar, para a primeira página com Live não recarregar ao descobrir uma biblioteca.
+    entries: [RSC_ENABLED ? 'src/framework/entry.browser.tsx' : 'index.html', 'src/live/**/*.tsx'],
+    // Exclude linked packages from dep optimization when aliased to source
     exclude: hasLocalLiveMonorepo ? ['@fluxstack/live', '@fluxstack/live-client', '@fluxstack/live-react'] : [],
   },
 

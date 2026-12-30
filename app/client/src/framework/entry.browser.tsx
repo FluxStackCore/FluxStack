@@ -3,14 +3,12 @@
 //  1. Hidratar o documento com o payload que veio no HTML.
 //  2. Ligar o roteador (./router.ts): busca o .rsc da rota e re-renderiza só o
 //     conteúdo, mantendo o processo client vivo.
-//  3. Manter um keep-alive da conexão WebSocket fora da árvore RSC, num root
-//     próprio que nunca é tocado pela navegação → 1 conexão para a sessão toda.
+// A conexão Live não passa por aqui: só as páginas que a usam a carregam (./LiveConnection.tsx).
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
-import { hydrateRoot, createRoot } from 'react-dom/client'
-import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { startTransition, useLayoutEffect, useState } from 'react'
 import { REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { callAction, offerReload, pageCacheMode } from './call-action'
-import { FollowLogin, LiveConnection } from './LiveConnection'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
 import { isOutdated, mayReload } from './version'
@@ -107,18 +105,7 @@ async function main() {
     },
   })
 
-  // Keep-alive da conexão WS — root separado, nunca tocado pela navegação.
-  const keepAliveEl = document.createElement('div')
-  keepAliveEl.style.display = 'none'
-  keepAliveEl.setAttribute('data-ws-keepalive', '')
-  document.body.append(keepAliveEl, announcer)
-  createRoot(keepAliveEl).render(
-    <StrictMode>
-      <LiveConnection>
-        <FollowLogin />
-      </LiveConnection>
-    </StrictMode>,
-  )
+  document.body.append(announcer)
 }
 
 main()

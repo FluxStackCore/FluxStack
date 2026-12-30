@@ -1,5 +1,5 @@
 // Transporte dos Live Components no cliente — valor ÚNICO para todos os
-// Providers (App, LivePage, keep-alive do entry.browser). Eles compartilham a
+// Providers (todos vêm de ./LiveConnection.tsx). Eles compartilham a
 // conexão pelo pool, cuja chave inclui o transporte: valores diferentes abririam
 // duas conexões.
 //

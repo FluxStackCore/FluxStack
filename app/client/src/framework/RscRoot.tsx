@@ -101,7 +101,7 @@ export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcom
 
 const FALLBACK_TITLE = { 200: 'FluxStack', 404: 'Página não encontrada', 500: 'Erro' }
 
-/** Documento completo. Controle client (navegação + keep-alive WS) vive no
+/** Documento completo. Controle client (navegação) vive no
  *  entry.browser; o body renderiza o RscPage direto. */
 export async function RscDocument({
   page,
