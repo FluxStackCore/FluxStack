@@ -62,6 +62,12 @@ describe('o que chega ao navegador', () => {
     await expect(bundle({ 'app/client/src/main.ts': code })).rejects.toThrow('Código do servidor no navegador')
   })
 
+  it('recusa módulo do Node também no build de produção, em que o Vite usa outro nome para o módulo vazio', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const code = `import { readFileSync } from 'node:fs'\nconsole.log(readFileSync)`
+    await expect(bundle({ 'app/client/src/main.ts': code })).rejects.toThrow('Código do servidor no navegador')
+  })
+
   it('diz quem importou, o caminho até lá e o que fazer', async () => {
     const files = {
       'app/client/src/main.ts': `import './Busca'\n`,

@@ -84,7 +84,7 @@ export function boundaryPlugin(root: string): Plugin {
 
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
       // O Vite troca `fs`, `node:crypto`... por um módulo vazio, que só quebra quando a tela abre.
-      const builtin = /^bun(?::|$)/.test(source) || resolved?.id.includes('__vite-browser-external:')
+      const builtin = /^bun(?::|$)/.test(source) || resolved?.id.startsWith('__vite-browser-external')
       if (builtin && environment === 'client') this.error(leak(source, environment, from))
       const path = resolved ? pathOf(resolved.id) : ''
       const known = importers.get(environment) ?? new Map<string, string>()
