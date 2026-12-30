@@ -11,6 +11,13 @@ export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false)
 /** Há uma página neste endereço? `/tags/next.js` parece arquivo; só a tabela de rotas sabe. */
 export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route.path ?? '')
 
+/** `/assets/index-CuVjIh3l.js`: identifica o JavaScript deste build. */
+export async function clientBuild(): Promise<string | undefined> {
+  const script = await import.meta.viteRsc.loadBootstrapScriptContent('index')
+  const file = /import\("([^"]+)"\)/.exec(script)?.[1]
+  return file && new URL(file, 'http://localhost').pathname
+}
+
 /** Usado pelo build para gerar as páginas. */
 export { prerenderPaths } from './prerender'
 

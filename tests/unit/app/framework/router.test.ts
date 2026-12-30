@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, type ActionReply, type Loaded } from '@client/src/framework/router'
 import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
+const onOutdated = vi.fn()
 const requests = new Map<
   string,
   { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }
@@ -28,6 +29,7 @@ let listeners: [string, EventListenerOrEventListenerObject][]
 
 beforeEach(() => {
   requests.clear()
+  onOutdated.mockClear()
   ahead = []
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
@@ -48,6 +50,7 @@ beforeEach(() => {
   })
   window.__rscRouter = createRouter({
     initial: { root: 'inicial' },
+    onOutdated,
     load: (url, signal) =>
       new Promise((answer, reject) => {
         requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
@@ -219,7 +222,7 @@ describe('Server Actions', () => {
   function call() {
     let settle!: { answer: (reply: ActionReply) => void; fail: (error: Error) => void }
     const sent = vi.fn(
-      (_url: string) =>
+      (_url: string, _signal: AbortSignal) =>
         new Promise<ActionReply>((answer, fail) => {
           settle = { answer, fail }
         }),
@@ -248,7 +251,7 @@ describe('Server Actions', () => {
     const { length } = window.history
     const action = call()
     await flush()
-    expect(action.sent).toHaveBeenCalledWith('/inicio.rsc')
+    expect(action.sent.mock.calls[0]?.[0]).toBe('/inicio.rsc')
     await action.answer(updated('depois', 42))
     expect(await action.result).toEqual({ value: 42 })
     expect([screen, here(), requests.size, window.history.length]).toEqual(['depois', '/inicio', 0, length])
@@ -300,7 +303,7 @@ describe('Server Actions', () => {
     navigate('/a')
     const action = call()
     await flush()
-    expect(action.sent).toHaveBeenCalledWith('/a.rsc')
+    expect(action.sent.mock.calls[0]?.[0]).toBe('/a.rsc')
     await action.answer(updated('a atualizada'))
     await reply('/a.rsc', page('a velha'))
     expect([screen, here()]).toEqual(['a atualizada', '/a'])
@@ -330,5 +333,38 @@ describe('Server Actions', () => {
     navigate('/a')
     await flush()
     expect(requests.has('/a.rsc')).toBe(true)
+  })
+
+  describe('página de um build mais novo que o desta aba', () => {
+    it('a ação devolveu algo: a tela fica, com o resultado, e a pessoa é avisada', async () => {
+      const action = call()
+      await flush()
+      await action.answer({ ...updated('nova', { error: 'Entre na sua conta' }), outdated: true })
+      expect(await action.result).toEqual({ value: { error: 'Entre na sua conta' } })
+      expect([screen, onOutdated.mock.calls.length]).toEqual(['inicial', 1])
+      expect(browserLoad.reload).not.toHaveBeenCalled()
+    })
+
+    it('sem nada para mostrar, ou com redirect(): abre a página por inteiro', async () => {
+      const first = call()
+      await flush()
+      await first.answer({ ...updated('nova'), outdated: true })
+      expect(browserLoad.reload).toHaveBeenCalledOnce()
+      const second = call()
+      await flush()
+      await second.answer({ ...updated('destino'), location: '/destino', outdated: true })
+      expect(browserLoad.assign).toHaveBeenCalledWith('http://localhost:3000/destino')
+      expect(screen).toBe('inicial')
+    })
+  })
+
+  it('avisa o envio quando a pessoa sai da página', async () => {
+    const action = call()
+    await flush()
+    const signal = action.sent.mock.calls[0]?.[1]
+    refresh()
+    expect(signal?.aborted).toBe(false)
+    navigate('/outra')
+    expect(signal?.aborted).toBe(true)
   })
 })

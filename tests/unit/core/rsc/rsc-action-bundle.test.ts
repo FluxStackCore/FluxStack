@@ -39,6 +39,13 @@ describe('build com Server Actions', () => {
     for (const text of PRIVATE) expect(code).not.toContain(text)
   })
 
+  it('a aba sabe o nome do próprio arquivo de entrada, que é o que o servidor informa', () => {
+    const manifest = readFileSync(join(out, 'rsc', '__vite_rsc_assets_manifest.js'), 'utf8')
+    const entry = /assets\/(index-[\w-]+\.js)/.exec(manifest)?.[1] ?? ''
+    // De framework/version.ts, que compara os dois.
+    expect(readFileSync(join(out, 'client', 'assets', entry), 'utf8')).toContain('fluxstack:reloaded')
+  })
+
   it('cada client component tem o próprio arquivo', () => {
     const files = readdirSync(join(out, 'client', 'assets'))
     expect(files.some((file) => file.startsWith('_forms-'))).toBe(true)

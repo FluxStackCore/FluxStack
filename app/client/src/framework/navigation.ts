@@ -5,7 +5,7 @@
 // o entry.browser é o grafo client). window é o único estado compartilhado
 // garantido entre eles no browser. O roteador em si está em ./router.ts.
 import { isPageRoute } from '@core/utils/page-route'
-import type { ActionReply, ActionResult } from './router'
+import type { ActionResult, SendAction } from './router'
 
 export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
 
@@ -21,7 +21,7 @@ export interface RscRouter {
   refresh(): void
   prefetch(url: URL): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */
-  act(send: (rscUrl: string) => Promise<ActionReply>): Promise<ActionResult>
+  act(send: SendAction): Promise<ActionResult>
 }
 
 declare global {

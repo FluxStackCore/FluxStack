@@ -2,6 +2,8 @@
 
 /** Resposta de uma navegação `.rsc` que deve ir para outro endereço: o fetch seguiria um 307 sozinho e receberia HTML. */
 export const REDIRECT_HEADER = 'x-rsc-redirect'
+/** Arquivo de entrada do JavaScript deste build, em toda resposta `.rsc` de produção (ver framework/version.ts). */
+export const BUILD_HEADER = 'x-rsc-build'
 
 /** Id da ação chamada pelo JavaScript. Sem ele, o envio é um formulário comum. */
 export const ACTION_HEADER = 'x-rsc-action'

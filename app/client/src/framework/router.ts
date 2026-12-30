@@ -14,6 +14,8 @@ export type ActionReply = Loaded & {
   location?: string | undefined
   /** O que a ação devolveu; ausente se ela terminou em redirect() ou notFound(). */
   value?: Promise<unknown> | undefined
+  /** A página é de um build mais novo que o JavaScript desta aba: não dá para montá-la aqui. */
+  outdated?: boolean
 }
 
 /** `null` quando a ação não devolveu nada: redirect() ou notFound(). */
@@ -29,9 +31,14 @@ export interface RouterDeps {
    * uma Server Action em andamento, a que o React prenderia a troca.
    */
   show(payload: RscPayload, onCommit: () => void, now?: boolean): void
+  /** A ação devolveu algo para a tela atual, mas a página nova só abre recarregando. */
+  onOutdated(): void
   /** Página que veio no HTML. */
   initial: RscPayload
 }
+
+/** Envia a ação. `signal`: a pessoa saiu da página. `null`: saiu sem que o envio fosse feito. */
+export type SendAction = (rscUrl: string, signal: AbortSignal) => Promise<ActionReply | null>
 
 type Mode = 'push' | 'replace' | 'pop' | 'refresh'
 
@@ -53,15 +60,15 @@ function readKey(): string | undefined {
   return typeof state.rscKey === 'string' ? state.rscKey : undefined
 }
 
-export function createRouter({ load, loadAhead, show, initial }: RouterDeps): RscRouter {
+export function createRouter({ load, loadAhead, show, onOutdated, initial }: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
   const ahead = new PrefetchCache(loadAhead)
   /** Só a navegação mais recente mexe na tela e no histórico. */
   let current: Navigation | null = null
   let shown = { payload: initial, path: pathOf(window.location) }
   let redirects = 0
-  /** Quantas vezes o usuário (ou um redirect) mudou de página. */
-  let visits = 0
+  /** Cancelado quando o usuário (ou um redirect) muda de página. */
+  let visit = new AbortController()
   /** Server Actions rodam uma de cada vez, na ordem em que foram chamadas. */
   let queue: Promise<unknown> = Promise.resolve()
   let acting = 0
@@ -125,7 +132,10 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
   }
 
   async function go(url: URL, mode: Mode): Promise<void> {
-    if (mode !== 'refresh') visits++
+    if (mode !== 'refresh') {
+      visit.abort()
+      visit = new AbortController()
+    }
     const navigation = begin(url, mode)
 
     const rscUrl = toRscUrl(url)
@@ -161,17 +171,18 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
   }
 
   /** Executa uma Server Action e mostra a página que veio junto com o resultado. */
-  async function act(send: (rscUrl: string) => Promise<ActionReply>): Promise<ActionResult> {
+  async function act(send: SendAction): Promise<ActionResult> {
     // A página que está (ou vai entrar) na tela é a que o servidor devolve atualizada.
     const page = current?.url ?? new URL(window.location.href)
-    const visit = visits
-    let reply: ActionReply
+    const { signal } = visit
+    let reply: ActionReply | null
     try {
-      reply = await send(toRscUrl(page))
+      reply = await send(toRscUrl(page), signal)
     } finally {
       ahead.clear() // mesmo se falhou: a ação pode ter mudado algo antes
     }
-    if (visits !== visit) {
+    if (!reply) return null
+    if (signal.aborted) {
       // O usuário já foi para outra página, talvez lida antes de a ação terminar.
       refresh()
     } else if ('redirect' in reply) {
@@ -181,7 +192,12 @@ export function createRouter({ load, loadAhead, show, initial }: RouterDeps): Rs
       else hardLoad(target, 'push')
     } else if (reply.location !== undefined) {
       const target = new URL(reply.location, page)
-      present(begin(target, target.href === window.location.href ? 'replace' : 'push'), reply.payload, false)
+      if (reply.outdated) hardLoad(target, 'push')
+      else present(begin(target, target.href === window.location.href ? 'replace' : 'push'), reply.payload, false)
+    } else if (reply.outdated) {
+      const value = await reply.value
+      if (value === undefined) hardLoad(page, 'refresh')
+      else onOutdated()
     } else {
       present(begin(page, current?.mode ?? 'refresh'), reply.payload, false)
     }

@@ -51,6 +51,10 @@ tratados no navegador por `boundaries.tsx`.
 - `scroll.ts`: posição por entrada do histórico (`history.state.rscKey`), guardada em `sessionStorage`.
 - `prefetch.ts`: páginas buscadas por `RscLink` antes do clique (30 s, 20 entradas, uso único). `refresh()` esvazia;
   resposta 5xx não é guardada.
+- `version.ts`: toda resposta `.rsc` de produção leva `x-rsc-build`, o arquivo de entrada do JavaScript do build. O nome dele muda
+  com qualquer código do navegador. Diferente do da aba: carregamento normal, uma vez por endereço e troca de versão (`sessionStorage`),
+  para não haver laço com CDN antiga ou builds misturados. O header é posto depois do cache de página.
+- `notice.ts`: aviso fora do React para o formulário sem resposta ou de outro build. A ação fica pendente, então o texto não se perde.
 - `.rsc` + `redirect()`: **204 com `x-rsc-redirect`** (o fetch seguiria um 307 sozinho e receberia HTML).
 - Quais endereços são páginas: `core/utils/page-route.ts`, usado pelo servidor e pelo navegador. `canonicalPath` dá a escrita única
   (chaves de cache, rotas, `revalidatePath`); `undisguisedPath` redireciona `/%61dmin`, que nunca casa com uma rota.
@@ -200,5 +204,5 @@ Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle
 ## 5. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
-`framework/{routes,route-table,control-flow,navigation,router,prefetch,scroll,payload,csrf,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
+`framework/{routes,route-table,control-flow,navigation,router,version,notice,prefetch,scroll,payload,csrf,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).

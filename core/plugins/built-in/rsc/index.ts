@@ -17,7 +17,7 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
-import { REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { BUILD_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
@@ -155,6 +155,7 @@ interface RscEntry {
   default: RscHandler
   staticPaths?: string[]
   hasPage?: (path: string) => boolean
+  clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
 }
 
@@ -220,6 +221,13 @@ function redirectTo(path: string, search: string): Response {
         headers: { ...headers, [REDIRECT_HEADER]: (path.slice(0, -4) || '/') + search },
       })
     : new Response(null, { status: 308, headers: { ...headers, Location: path + search } })
+}
+
+/** Diz qual é o JavaScript deste build. Fora do cache de página: vale também para cópia guardada e 304. */
+async function withBuild(path: string, response: Response): Promise<Response> {
+  const build = !IS_DEV && path.endsWith('.rsc') && (await (await getEntry())?.clientBuild?.())
+  if (build) response.headers.set(BUILD_HEADER, build)
+  return response
 }
 
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
@@ -344,7 +352,7 @@ export const rscPlugin: Plugin = {
     if (!(pluginsConfig as Record<string, unknown>).rscEnabled) return
     if (ctx.method === 'POST' && claimsAction(ctx.request, ctx.path, hasPostRoute, await isPage(ctx.path))) {
       ctx.handled = true
-      ctx.response = await respondToAction(ctx)
+      ctx.response = await withBuild(ctx.path, await respondToAction(ctx))
       return
     }
     if (ctx.method !== 'GET') return
@@ -378,7 +386,7 @@ export const rscPlugin: Plugin = {
       const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
       const response = await runInScope(newScope(), () => servePage(request, handler, pageOptions()))
       ctx.handled = true
-      ctx.response = COMPRESS ? await compressResponse(request, response) : response
+      ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.error(`[RSC] render failed for ${ctx.path}: ${msg}`)

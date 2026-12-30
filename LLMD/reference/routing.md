@@ -95,7 +95,7 @@ render teve erro não é guardada. Com proxy na frente, desligue o buffer dele (
 ## Navegação
 
 `RscLink` busca `<caminho>.rsc` e troca só o conteúdo. Cuida de query, hash, voltar/avançar e rolagem.
-Uma navegação nova cancela a anterior. Se a busca falhar, a página abre pelo carregamento normal.
+Uma navegação nova cancela a anterior. Se a busca falhar, ou se o servidor já for de outro build, a página abre pelo carregamento normal.
 
 `RscLink` busca a página antes do clique: mouse parado no link, foco ou toque. A cópia vale 30 s e uma navegação,
 com até 20 guardadas. Não busca links externos, endereços que não são páginas nem com economia de dados ligada.

@@ -10,10 +10,11 @@ import { hydrateRoot, createRoot } from 'react-dom/client'
 import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
 import { REDIRECT_HEADER } from '@core/utils/rsc-action'
-import { callAction, pageCacheMode } from './call-action'
+import { callAction, offerReload, pageCacheMode } from './call-action'
 import { LIVE_TRANSPORT } from './liveTransport'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
+import { isOutdated, mayReload } from './version'
 
 interface View {
   payload: RscPayload
@@ -65,7 +66,8 @@ async function load(rscUrl: string, signal?: AbortSignal): Promise<Loaded> {
 
 async function loadAhead(rscUrl: string): Promise<Loaded> {
   const response = await fetch(rscUrl, { priority: 'low', cache: pageCacheMode() })
-  if (response.status >= 500) throw new Error(`${rscUrl}: ${response.status}`)
+  // De outro build, vira carregamento normal no clique.
+  if (response.status >= 500 || isOutdated(response)) throw new Error(`${rscUrl}: ${response.status}`)
   return readPage(rscUrl, response)
 }
 
@@ -76,6 +78,7 @@ async function readPage(rscUrl: string, response: Response): Promise<Loaded> {
   if (!response.headers.get('content-type')?.startsWith('text/x-component')) {
     throw new Error(`Resposta inesperada de ${rscUrl}: ${response.status}`)
   }
+  if (isOutdated(response) && mayReload(rscUrl, response)) throw new Error('O site foi atualizado')
   return { payload: await createFromFetch<RscPayload>(Promise.resolve(response)) }
 }
 
@@ -87,6 +90,7 @@ async function main() {
     load,
     loadAhead,
     initial,
+    onOutdated: () => void offerReload('O site foi atualizado. Recarregue para ver a página nova.'),
     show: (payload, onCommit, now) => showView({ payload, onCommit }, now),
   })
 

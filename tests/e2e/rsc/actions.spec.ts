@@ -114,6 +114,22 @@ test.describe('com JavaScript', () => {
     await expect(page.getByTestId('erro-raiz')).toBeVisible()
   })
 
+  test('sem rede: o texto fica, e o envio só se repete quando a pessoa manda', async ({ page, context }) => {
+    await open(page)
+    const seen = traffic(page)
+    const item = unique('sem rede')
+    await context.setOffline(true)
+    await fill(page, 'simples', item)
+    await expect(page.getByRole('alert')).toContainText('o servidor não respondeu')
+    await expect(page.getByLabel('item simples')).toHaveValue(item)
+    await context.setOffline(false)
+    expect(seen.filter((request) => request.startsWith('POST'))).toEqual(['POST /acoes.rsc'])
+    await page.getByRole('button', { name: 'Enviar de novo' }).click()
+    await expect(fromServer(page)).toContainText(item)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await stayed(page)
+  })
+
   test('navegar durante uma ação lenta não espera por ela, e a página nova recebe o dado', async ({ page }) => {
     await open(page)
     const item = unique('lento')

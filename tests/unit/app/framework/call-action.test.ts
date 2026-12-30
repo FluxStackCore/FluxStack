@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+// Envio de um formulário quando o servidor não responde ou já é de outro build.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { callAction } from '@client/src/framework/call-action'
+import { browserLoad } from '@client/src/framework/navigation'
+import type { SendAction } from '@client/src/framework/router'
+
+vi.mock('@vitejs/plugin-rsc/browser', () => ({
+  createTemporaryReferenceSet: () => new Map(),
+  encodeReply: async () => 'corpo',
+  createFromFetch: async () => ({ root: null, action: Promise.resolve('gravado') }),
+}))
+
+const request = vi.fn<typeof fetch>()
+const flush = () => new Promise((resolve) => setTimeout(resolve, 5))
+const notice = () => document.querySelector('[role=alert]')
+const accept = () => notice()!.querySelector('button')!.click()
+const ok = () => new Response('', { headers: { 'content-type': 'text/x-component' } })
+let leave: AbortController
+
+beforeEach(() => {
+  leave = new AbortController()
+  vi.spyOn(document, 'cookie', 'get').mockReturnValue('XSRF-TOKEN=t')
+  request.mockReset()
+  vi.stubGlobal('fetch', request)
+  vi.spyOn(browserLoad, 'reload').mockImplementation(() => {})
+  const act = async (send: SendAction) => {
+    const reply = await send('/blog.rsc', leave.signal)
+    return reply && 'value' in reply ? { value: await reply.value } : null
+  }
+  window.__rscRouter = { act, navigate() {}, refresh() {}, prefetch() {} }
+})
+afterEach(() => {
+  leave.abort()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('formulário', () => {
+  it('sem resposta: espera a pessoa mandar de novo, e só então repete', async () => {
+    request.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(ok())
+    const result = callAction('id', ['antes', new FormData()])
+    await flush()
+    expect(notice()?.textContent).toContain('o servidor não respondeu')
+    expect(request).toHaveBeenCalledOnce()
+    accept()
+    expect(await result).toBe('gravado')
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(notice()).toBeNull()
+  })
+
+  it('proxy com o servidor fora do ar (502) também não perde o formulário', async () => {
+    request.mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+    void callAction('id', [new FormData()])
+    await flush()
+    expect(notice()).not.toBeNull()
+  })
+
+  it('sair da página desiste do envio e tira o aviso', async () => {
+    request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    const result = callAction('id', ['antes', new FormData()])
+    await flush()
+    leave.abort()
+    expect(await result).toBe('antes')
+    expect([notice(), request.mock.calls.length]).toEqual([null, 1])
+  })
+
+  it('ação que não existe mais no servidor: avisa e só recarrega se a pessoa quiser', async () => {
+    request.mockResolvedValueOnce(
+      new Response('desatualizada', { status: 404, headers: { 'content-type': 'text/plain' } }),
+    )
+    void callAction('id', ['antes', new FormData()])
+    await flush()
+    expect(notice()?.textContent).toContain('o envio não foi feito')
+    expect(browserLoad.reload).not.toHaveBeenCalled()
+    accept()
+    await flush()
+    expect(browserLoad.reload).toHaveBeenCalledOnce()
+  })
+})
+
+it('chamada direta (sem formulário) rejeita, para quem chamou tratar', async () => {
+  request.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  await expect(callAction('id', [1])).rejects.toThrow('o servidor não respondeu')
+  expect(notice()).toBeNull()
+})

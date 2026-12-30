@@ -88,6 +88,8 @@ Para mostrar na tela quem entrou, use `useSessionUser()`: a página é igual par
 - As ações rodam uma por vez, na ordem em que foram chamadas. Se a pessoa mudar de página durante uma ação, ela
   fica na página nova, que é buscada de novo quando a ação termina.
 - No fim da ação o React limpa os campos não controlados do formulário, inclusive o que foi digitado enquanto ela rodava. Se a pessoa pode enviar várias seguidas, guarde o texto em `useState` e limpe-o no envio, ou desabilite os campos com `pending`.
+- Servidor sem resposta: o formulário fica como está e um aviso oferece enviar de novo. O envio pode ter chegado, então ação que não pode repetir (pagamento) precisa reconhecer a repetição.
+- Deploy com o formulário aberto: a ação roda, a tela recebe o que ela devolveu e um aviso pede para recarregar. Se ela não devolve nada, a página nova abre sozinha.
 - Erro lançado num `<form action>` abre o `_error.tsx` da pasta. Para erro esperado, devolva um estado.
 
 ## Sem JavaScript

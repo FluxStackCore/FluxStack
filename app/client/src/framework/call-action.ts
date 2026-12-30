@@ -5,7 +5,14 @@ import { CSRF_COOKIE } from '@core/utils/csrf'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
+import { showNotice } from './notice'
 import type { ActionReply } from './router'
+import { isOutdated } from './version'
+
+const NO_ANSWER = 'Não deu para confirmar o envio: o servidor não respondeu. Confira sua conexão.'
+const NOT_SENT = 'O site foi atualizado e o envio não foi feito. Copie o que escreveu e recarregue a página.'
+/** Respostas do proxy enquanto o servidor não atende. */
+const UNAVAILABLE = new Set([502, 503, 504])
 
 let acted = false
 
@@ -29,18 +36,38 @@ async function csrfToken(): Promise<string> {
   return readCsrfToken() ?? ''
 }
 
-async function send(rscUrl: string, id: string, body: BodyInit, temporaryReferences: unknown): Promise<ActionReply> {
+export async function offerReload(message: string, signal?: AbortSignal): Promise<void> {
+  if (await showNotice(message, 'Recarregar', signal)) browserLoad.reload()
+}
+
+interface Call {
+  id: string
+  body: BodyInit
+  temporaryReferences: unknown
+  /** Veio de um formulário: enquanto a ação não termina, o React mantém o que foi digitado. */
+  isForm: boolean
+}
+
+async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<ActionReply | null> {
+  const { id, body, temporaryReferences, isForm } = call
   acted = true
-  const response = await fetch(rscUrl, {
-    method: 'POST',
-    body,
-    headers: { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() },
-  })
+  const headers = { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() }
+  const response = await fetch(rscUrl, { method: 'POST', body, headers }).catch(() => null)
+  if (!response || (isForm && UNAVAILABLE.has(response.status))) {
+    if (!isForm) throw new Error(NO_ANSWER)
+    // Pode ter chegado ao servidor: só a pessoa decide enviar de novo.
+    return (await showNotice(NO_ANSWER, 'Enviar de novo', signal)) ? send(rscUrl, call, signal) : null
+  }
   const redirect = response.headers.get(REDIRECT_HEADER)
   if (redirect) return { redirect }
 
   const type = response.headers.get('content-type') ?? ''
   if (!type.startsWith('text/x-component')) {
+    if (isForm && response.status === 404) {
+      // A ação não existe neste build. Recarregar já apagaria o texto.
+      await offerReload(NOT_SENT, signal)
+      return null
+    }
     // As recusas do servidor são texto simples, feito para ser mostrado.
     const reason = type.startsWith('text/plain') ? await response.text() : ''
     throw new Error(reason || `Não foi possível concluir a ação (${response.status}).`)
@@ -50,7 +77,12 @@ async function send(rscUrl: string, id: string, body: BodyInit, temporaryReferen
     const { message, digest } = payload.error
     throw Object.assign(new Error(message), { digest })
   }
-  return { payload, value: payload.action, location: response.headers.get(LOCATION_HEADER) ?? undefined }
+  return {
+    payload,
+    value: payload.action,
+    location: response.headers.get(LOCATION_HEADER) ?? undefined,
+    outdated: isOutdated(response),
+  }
 }
 
 /**
@@ -67,6 +99,7 @@ export async function callAction(id: string, args: unknown[]): Promise<unknown> 
   const body = await encodeReply(args, { temporaryReferences })
   const router = window.__rscRouter
   if (!router) return browserLoad.reload()
-  const result = await router.act((rscUrl) => send(rscUrl, id, body, temporaryReferences))
+  const isForm = args.at(-1) instanceof FormData
+  const result = await router.act((rscUrl, signal) => send(rscUrl, { id, body, temporaryReferences, isForm }, signal))
   return result ? result.value : previousState(args)
 }

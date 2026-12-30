@@ -17,6 +17,7 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
 - Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
 - Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
+- Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
 
@@ -35,6 +36,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas
 
+- Deploy com o site aberto em outra aba: a página nova é aberta por inteiro, com o JavaScript novo. Antes aparecia "Algo deu errado" até a pessoa dar F5, ou o componente antigo rodava calado. Um formulário já aberto mostra a resposta da ação e um aviso para recarregar; se a ação não existe mais, o texto fica na tela.
 - Arquivo com acento em `pages/` (`preços.tsx`) e parâmetro com cara de arquivo (`/tags/next.js`, fora da raiz) abrem; antes davam 404.
 - `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.
 - Dev: salvar um server component, ou criar e apagar uma página, atualiza a aba aberta. Com erro de sintaxe a tela mostra a mensagem; antes todas as páginas respondiam "Cannot GET".
