@@ -14,6 +14,7 @@
  */
 
 import type { CacheDriver } from '@server/cache/contracts'
+import { KeyedQueue } from '@server/cache/KeyedQueue'
 
 interface RateLimitEntry {
   count: number
@@ -22,8 +23,7 @@ interface RateLimitEntry {
 
 export class RateLimiter {
   private cache: CacheDriver
-  /** Última contagem em andamento por chave: as seguintes esperam por ela. */
-  private pending = new Map<string, Promise<unknown>>()
+  private queue = new KeyedQueue()
 
   constructor(cache: CacheDriver) {
     this.cache = cache
@@ -36,14 +36,7 @@ export class RateLimiter {
    * @param decaySeconds Tempo em segundos até o contador resetar
    */
   hit(key: string, decaySeconds: number = 60): Promise<number> {
-    const result = (this.pending.get(key) ?? Promise.resolve()).then(() => this.count(key, decaySeconds))
-    const settled = result
-      .catch(() => {})
-      .then(() => {
-        if (this.pending.get(key) === settled) this.pending.delete(key)
-      })
-    this.pending.set(key, settled)
-    return result
+    return this.queue.run(key, () => this.count(key, decaySeconds))
   }
 
   private async count(key: string, decaySeconds: number): Promise<number> {

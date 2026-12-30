@@ -25,6 +25,7 @@ import { join } from 'path'
 import { mkdirSync, readdirSync, readFileSync } from 'fs'
 import { readFile, writeFile, rename, unlink, rm } from 'fs/promises'
 import type { CacheDriver } from './contracts'
+import { KeyedQueue } from './KeyedQueue'
 
 interface DiskEntry<T = unknown> {
   value: T
@@ -48,6 +49,7 @@ export class HybridCacheDriver implements CacheDriver {
   /** Janela quente (LRU): keyHash → valor já lido do disco. */
   private hot = new Map<string, unknown>()
   private gcTimer: ReturnType<typeof setInterval> | null = null
+  private increments = new KeyedQueue()
 
   constructor(opts: HybridCacheOptions = {}) {
     this.dir = opts.dir ?? join(process.cwd(), '.cache', 'hybrid')
@@ -142,9 +144,12 @@ export class HybridCacheDriver implements CacheDriver {
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
-    const h = this.hash(key)
     const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
-    const data = JSON.stringify({ value, expiresAt } as DiskEntry<T>)
+    await this.writeEntry(this.hash(key), { value, expiresAt })
+  }
+
+  private async writeEntry(h: string, { value, expiresAt }: DiskEntry): Promise<void> {
+    const data = JSON.stringify({ value, expiresAt })
     const file = this.pathForHash(h)
     const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
     try {
@@ -181,10 +186,15 @@ export class HybridCacheDriver implements CacheDriver {
     mkdirSync(this.dir, { recursive: true })
   }
 
-  async increment(key: string, amount = 1): Promise<number> {
-    const next = ((await this.get<number>(key)) ?? 0) + amount
-    await this.set(key, next)
-    return next
+  /** Um de cada vez por chave, e o prazo continua o de quem a criou. */
+  increment(key: string, amount = 1): Promise<number> {
+    return this.increments.run(key, async () => {
+      const h = this.hash(key)
+      const current = await this.get<number>(key)
+      const value = (current ?? 0) + amount
+      await this.writeEntry(h, { value, expiresAt: current === null ? null : (this.index.get(h) ?? null) })
+      return value
+    })
   }
 
   async decrement(key: string, amount = 1): Promise<number> {

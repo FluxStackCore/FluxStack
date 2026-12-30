@@ -62,6 +62,26 @@ function contractSuite(name: string, make: () => CacheDriver) {
       expect(await d.increment('n', 4)).toBe(5)
       expect(await d.decrement('n', 2)).toBe(3)
     })
+    it('increments simultâneos contam todos', async () => {
+      const values = await Promise.all(Array.from({ length: 50 }, () => d.increment('juntos')))
+      expect(new Set(values).size).toBe(50)
+      expect(await d.get('juntos')).toBe(50)
+    })
+    it('increment não estica nem apaga o prazo da chave', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      try {
+        await d.set('janela', 0, 10)
+        for (let i = 1; i <= 9; i++) {
+          vi.advanceTimersByTime(1100)
+          expect(await d.increment('janela')).toBe(i)
+        }
+        vi.advanceTimersByTime(200)
+        expect(await d.get('janela')).toBeNull()
+        expect(await d.increment('janela')).toBe(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
     it('remember computes once then caches', async () => {
       const cb = vi.fn(async () => 'computed')
       expect(await d.remember('r', 60, cb)).toBe('computed')

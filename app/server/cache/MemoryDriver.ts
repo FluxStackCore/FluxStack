@@ -56,8 +56,12 @@ export class MemoryCacheDriver implements CacheDriver {
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
     const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
 
+    this.write(key, { value, expiresAt })
+  }
+
+  private write(key: string, entry: CacheEntry): void {
     this.store.delete(key) // garante reordenação (chave vira a mais recente)
-    this.store.set(key, { value, expiresAt })
+    this.store.set(key, entry)
     this.evictIfNeeded()
   }
 
@@ -91,15 +95,12 @@ export class MemoryCacheDriver implements CacheDriver {
   }
 
   async increment(key: string, amount: number = 1): Promise<number> {
-    const current = await this.get<number>(key)
-    const newValue = (current ?? 0) + amount
-
-    // Preservar TTL original se existir
-    const entry = this.store.get(key)
-    const remainingTtl = entry?.expiresAt ? Math.max(0, Math.ceil((entry.expiresAt - Date.now()) / 1000)) : undefined
-
-    await this.set(key, newValue, remainingTtl)
-    return newValue
+    // Sem `await` no meio: chamadas simultâneas contam todas. O prazo continua o de quem criou a chave.
+    const found = this.store.get(key)
+    const entry = found && (found.expiresAt === null || Date.now() <= found.expiresAt) ? found : undefined
+    const value = ((entry?.value as number | undefined) ?? 0) + amount
+    this.write(key, { value, expiresAt: entry?.expiresAt ?? null })
+    return value
   }
 
   async decrement(key: string, amount: number = 1): Promise<number> {
