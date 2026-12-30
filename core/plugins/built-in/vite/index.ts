@@ -4,6 +4,8 @@ import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { clientConfig, pluginsConfig, serverConfig } from '@config'
 import { createAssetServer } from '@core/server/http/assets'
 import { isDevelopment } from '@core/utils/helpers'
+import { isPageRoute, mayBePage } from '@core/utils/page-route'
+import { NotFoundError } from 'elysia'
 import { existsSync } from 'fs'
 
 type Plugin = FluxStack.Plugin
@@ -14,13 +16,14 @@ const INDEX_FILE = 'index.html'
 /** Cached at module load — NODE_ENV does not change at runtime */
 const IS_DEV = isDevelopment()
 
-/** SPA em produção: os arquivos do build e, para qualquer outra rota, o index.html. */
-function createStaticFallback() {
-  const baseDir = existsSync('client')
-    ? 'client'
-    : existsSync('dist/client')
-      ? 'dist/client'
-      : ((clientConfig.build.outDir as string) ?? 'dist/client')
+function clientDir(): string {
+  if (existsSync('client')) return 'client'
+  if (existsSync('dist/client')) return 'dist/client'
+  return (clientConfig.build.outDir as string) ?? 'dist/client'
+}
+
+/** SPA em produção: os arquivos do build e, para endereço de página, o index.html. */
+export function createStaticFallback(baseDir = clientDir()) {
   if (!existsSync(baseDir)) {
     throw new Error(
       `Static file directory "${baseDir}" does not exist. Run the client build first or check your configuration.`,
@@ -62,7 +65,13 @@ function createStaticFallback() {
       }
     }
 
-    return serve(req, pathname) ?? serve(req, `/${INDEX_FILE}`)
+    const file = serve(req, pathname)
+    if (file) return file
+    // O index.html é a resposta para endereços de página. Rota da API ou arquivo que não existe é 404.
+    // `/tags/next.js` aberto pelo navegador pode ser rota do app; pedido por um <script>, não.
+    const opened = mayBePage(pathname) && req.headers.get('accept')?.includes('text/html')
+    if (!isPageRoute(pathname) && !opened) throw new NotFoundError()
+    return serve(req, `/${INDEX_FILE}`)
   }
 }
 

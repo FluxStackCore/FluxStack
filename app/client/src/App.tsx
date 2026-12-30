@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { Routes, Route, useLocation } from 'react-router'
+import { Routes, Route, useLocation, useNavigationType } from 'react-router'
 import { api } from './lib/eden-api'
 import { LiveComponentsProvider, useLiveComponents } from '@/core/client'
 import { LIVE_TRANSPORT } from './framework/liveTransport'
@@ -35,6 +35,27 @@ function NotFoundPage() {
       </a>
     </div>
   )
+}
+
+function decodeHash(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1))
+  } catch {
+    return hash.slice(1)
+  }
+}
+
+/** Um link abre a página no topo, ou no `#trecho`. Em voltar e avançar, o navegador devolve a posição. */
+function ScrollOnNavigate() {
+  const { pathname, hash } = useLocation()
+  const type = useNavigationType()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `pathname` diz que a página mudou
+  useEffect(() => {
+    if (type === 'POP') return
+    window.scrollTo(0, 0)
+    if (hash) document.getElementById(decodeHash(hash))?.scrollIntoView()
+  }, [pathname, hash, type])
+  return null
 }
 
 /**
@@ -238,6 +259,7 @@ function App() {
       debug={false}
     >
       <PluginHookExecutor />
+      <ScrollOnNavigate />
       <AppContent />
     </LiveComponentsProvider>
   )
