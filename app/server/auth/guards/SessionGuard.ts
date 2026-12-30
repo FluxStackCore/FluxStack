@@ -114,8 +114,7 @@ export class SessionGuard implements Guard {
     }
 
     // 2. Salvar userId na sessão
-    await this.sessions.put(sessionId, 'userId', user.getAuthId())
-    await this.sessions.put(sessionId, '_loginAt', Date.now())
+    await this.sessions.assignTo(user.getAuthId(), sessionId)
 
     // 3. Setar cookie
     this.request.setCookie(config.cookieName, sessionId, {

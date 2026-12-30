@@ -148,6 +148,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour          | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only) | auth.config.ts |
+| `AUTH_MAX_SESSIONS_PER_USER`    | number | `20`        | Open sessions or tokens per user; above it, the oldest one ends. `0` = no limit | auth.config.ts |
 
 `DEV_AUTH_ENABLED` (`true`) registers the demo tokens for Live Components. It never applies in production.
 

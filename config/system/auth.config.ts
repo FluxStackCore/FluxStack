@@ -38,11 +38,19 @@ const tokenSchema = {
   ttl: config.number('AUTH_TOKEN_TTL', 86400),
 } as const
 
+// ===== Sessões e tokens abertos =====
+
+const sessionsSchema = {
+  /** Por usuário; ao passar, o mais antigo dele deixa de valer. 0 = sem teto. */
+  maxPerUser: config.number('AUTH_MAX_SESSIONS_PER_USER', 20),
+} as const
+
 export const authConfig = defineNestedConfig({
   defaults: defaultsSchema,
   passwords: passwordsSchema,
   rateLimit: rateLimitSchema,
   token: tokenSchema,
+  sessions: sessionsSchema,
 })
 
 export type AuthConfig = typeof authConfig

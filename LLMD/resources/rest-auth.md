@@ -284,6 +284,7 @@ servidor de desenvolvimento com `CSRF_ENABLED=false`.
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
+| `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
 | `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
 | `SESSION_LIFETIME`              | number  | `7200`              | Duração da sessão (segundos)       |
 | `SESSION_HTTP_ONLY`             | boolean | `true`              | Cookie httpOnly                    |

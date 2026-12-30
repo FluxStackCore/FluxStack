@@ -13,6 +13,8 @@
 
 import type { CacheDriver } from '@server/cache/contracts'
 import { cacheManager } from '@server/cache'
+import { KeyedQueue } from '@server/cache/KeyedQueue'
+import { addToUserList } from '../userList'
 
 export interface SessionData {
   [key: string]: unknown
@@ -33,6 +35,8 @@ export interface SessionConfig {
   path: string
   /** Cookie domain (default: undefined = current domain) */
   domain?: string
+  /** Sessões abertas por usuário; ao passar, a mais antiga dele sai (default: 20; 0 = sem teto) */
+  maxPerUser: number
 }
 
 const DEFAULT_CONFIG: SessionConfig = {
@@ -42,11 +46,14 @@ const DEFAULT_CONFIG: SessionConfig = {
   secure: false,
   sameSite: 'lax',
   path: '/',
+  maxPerUser: 20,
 }
 
 export class SessionManager {
   private cache: CacheDriver
   private config: SessionConfig
+  /** Quem grava e quem encerra a mesma sessão esperam um pelo outro: a encerrada não volta. */
+  private writes = new KeyedQueue()
 
   constructor(cache?: CacheDriver, config?: Partial<SessionConfig>) {
     this.cache = cache ?? cacheManager.driver()
@@ -73,39 +80,43 @@ export class SessionManager {
    * Atualiza os dados de uma sessão (merge com dados existentes).
    */
   async update(sessionId: string, data: SessionData): Promise<void> {
-    const existing = await this.read(sessionId)
-    if (!existing) return
+    await this.change(sessionId, (existing) => ({ ...existing, ...data }))
+  }
 
-    await this.cache.set(this.cacheKey(sessionId), { ...existing, ...data }, this.config.lifetime)
+  private change(sessionId: string, apply: (existing: SessionData) => SessionData): Promise<void> {
+    return this.writes.run(sessionId, async () => {
+      const existing = await this.read(sessionId)
+      if (existing) await this.cache.set(this.cacheKey(sessionId), apply(existing), this.config.lifetime)
+    })
   }
 
   /**
    * Define um valor específico na sessão.
    */
   async put(sessionId: string, key: string, value: unknown): Promise<void> {
-    const existing = await this.read(sessionId)
-    if (!existing) return
-
-    existing[key] = value
-    await this.cache.set(this.cacheKey(sessionId), existing, this.config.lifetime)
+    await this.update(sessionId, { [key]: value })
   }
 
   /**
    * Remove um valor específico da sessão.
    */
   async forget(sessionId: string, key: string): Promise<void> {
-    const existing = await this.read(sessionId)
-    if (!existing) return
-
-    delete existing[key]
-    await this.cache.set(this.cacheKey(sessionId), existing, this.config.lifetime)
+    await this.change(sessionId, ({ [key]: _removed, ...rest }) => rest)
   }
 
   /**
    * Destroi uma sessão.
    */
   async destroy(sessionId: string): Promise<void> {
-    await this.cache.delete(this.cacheKey(sessionId))
+    await this.writes.run(sessionId, () => this.cache.delete(this.cacheKey(sessionId)))
+  }
+
+  /** Liga a sessão a quem entrou e encerra as mais antigas dessa pessoa além de `maxPerUser`. */
+  async assignTo(userId: string | number, sessionId: string): Promise<void> {
+    await this.update(sessionId, { userId, _loginAt: Date.now() })
+    const list = { cache: this.cache, key: `user_sessions:${userId}`, entryKey: (id: string) => this.cacheKey(id) }
+    const excess = await addToUserList(list, sessionId, this.config.maxPerUser, this.config.lifetime)
+    for (const old of excess) await this.destroy(old)
   }
 
   /**

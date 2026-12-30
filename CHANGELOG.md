@@ -16,6 +16,9 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Segurança e estabilidade
 
+- Sessões e tokens em memória saíram do cache das páginas, que ao encher deslogava as pessoas. Cada usuário fica com até 20 sessões ou tokens abertos (`AUTH_MAX_SESSIONS_PER_USER`; 0 = sem teto): ao passar, o mais antigo dele sai. Antes, uma conta entrando sem parar derrubava a sessão de todos.
+- `revokeAllTokens()` alcança também os tokens de logins simultâneos, e quem sai enquanto a sessão está sendo gravada não volta a ficar logado.
+- `cache.increment()` conta chamadas simultâneas e mantém o prazo da chave; antes, cem juntas somavam 1 e o prazo se esticava ou sumia.
 - Sair ou trocar de usuário vale na hora para os Live Components já abertos: quem não passa mais em `static auth` é desmontado.
 - O endereço do arquivo enviado já vem como `/api/uploads/...`, sem `fileUrlResolver`.
 - Uma promessa rejeitada sem `catch` não derruba mais o servidor: vai para o log com a pilha. Uma exceção solta desliga em ordem e sai com código 1.
