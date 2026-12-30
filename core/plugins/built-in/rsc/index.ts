@@ -33,7 +33,7 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
 import { actionKeyId, assertActionKey } from './action-key'
-import { hasRoute } from './app-routes'
+import { hasRoute, ownsPath } from './app-routes'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
@@ -367,8 +367,7 @@ export const rscPlugin: Plugin = {
     }
     // dev: o arquivo de public/ é do Vite
     if (IS_DEV && mayBePage(ctx.path) && existsSync(join(DEV_PUBLIC_DIR, ctx.path))) return
-    // Rota da API com nome parecido (`/api-v2`): é do Elysia.
-    if (ctx.path.startsWith('/api') && host && hasRoute(host, 'GET', ctx.path)) return
+    if (host && ownsPath(host, ctx.path)) return
 
     try {
       if (!(await isPage(ctx.path))) return // em dev, vai para o Vite

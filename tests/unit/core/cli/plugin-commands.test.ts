@@ -75,6 +75,12 @@ describe('plugin fora do modelo', () => {
     for (const dir of ['config', 'core', 'app']) expect(filesUsing('@fluxstack/plugin-crypto-auth', dir)).toEqual([])
   })
 
+  it('o plugin de CSRF, que vem no projeto, só é citado onde o projeto o registra', async () => {
+    const { SOURCE_DIRS } = await import('@core/cli/commands/plugin-usage')
+    const users = SOURCE_DIRS.flatMap((dir) => filesUsing('@fluxstack/plugin-csrf-protection', dir))
+    expect(users.map((file) => basename(file))).toEqual(['index.ts'])
+  })
+
   it('filesUsing acha imports do pacote e dos subcaminhos dele, e só isso', () => {
     const root = mkdtempSync(join(tmpdir(), 'fluxstack-uso-'))
     try {

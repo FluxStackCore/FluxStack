@@ -21,6 +21,7 @@ describe('opções', () => {
       { name: 'dry-run', description: 'ensaio', type: 'boolean', default: false },
       { name: 'tag', description: 'tags', type: 'array' },
       { name: 'template', short: 't', description: 'modelo' },
+      { name: 'type', description: 'tipo', choices: ['basic', 'form'] },
     ],
     handler,
   })
@@ -32,6 +33,13 @@ describe('opções', () => {
     vi.spyOn(buildLogger, 'error').mockImplementation((...parts: unknown[]) => void (errors += parts.join(' ')))
   })
   afterEach(() => vi.restoreAllMocks())
+
+  it('valor fora da lista é erro, com as opções que existem', async () => {
+    expect(await cli.execute('demo', ['x', '--type=formulario'])).toBe(1)
+    expect(errors).toContain('basic, form')
+    expect(handler).not.toHaveBeenCalled()
+    expect(await cli.execute('demo', ['x', '--type=form'])).toBe(0)
+  })
 
   it.each([
     [['--port', '4000'], { port: 4000 }],

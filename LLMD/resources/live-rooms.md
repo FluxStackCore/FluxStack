@@ -929,7 +929,7 @@ export function RoomChatDemo() {
 
 ## HTTP API Integration
 
-Send generic room events from external systems via REST API. These endpoints use `liveServer.roomManager.emitToRoom(roomId, event, data)` and therefore target the exact room id you pass.
+Send generic room events from external systems via REST API. These endpoints use `getLiveServer().roomManager.emitToRoom(roomId, event, data)` and therefore target the exact room id you pass.
 
 For typed rooms, use the compound id (`chat:general`, `counter:global-counter`, `ping:global`). Also make sure the emitted event name matches what components are listening for. The demo `LiveRoomChat` listens for `chat:message` through `ChatRoom.addMessage()`; the convenience `POST /api/rooms/:roomId/messages` endpoint emits `message:new`, so it is best treated as a generic/untyped-room example unless you add a bridge listener for that event.
 
@@ -959,9 +959,10 @@ curl http://localhost:3000/api/rooms/stats -H "Authorization: Bearer $LIVE_API_T
 Direct access for advanced use cases:
 
 ```typescript
-import { liveServer } from '@core/server/live'
+import { getLiveServer } from '@core/server/live'
 
-const roomManager = liveServer!.roomManager
+// Works in routes, Server Actions and background jobs; null before the server starts
+const roomManager = getLiveServer()!.roomManager
 
 // Membership
 roomManager.joinRoom(componentId, roomId, ws, initialState, options, joinContext)

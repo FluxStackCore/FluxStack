@@ -17,7 +17,7 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
 
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
-- Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
+- Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Ao montar um endereço com o valor (`revalidatePath`, `redirect`, links), use `encodeURIComponent`. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
 - Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
 - Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
@@ -43,6 +43,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Segurança e estabilidade
 
+- Porta ocupada impede o servidor de ligar, com `EADDRINUSE`. Antes ele subia junto com o outro, e o antigo podia continuar respondendo. Para dividir a porta de propósito (Linux), `SERVER_REUSE_PORT=true`.
+- `getLiveServer()` alcança o servidor dos Live Components também em Server Actions, onde `liveServer` é `null`.
 - Nome, e-mail e senha têm tamanho máximo (80, 200 e 72) nas rotas de conta e em `login()`/`register()`, como já era em `/entrar`. Um e-mail de megabytes ficava na memória a cada tentativa de login.
 - O cache em memória tem teto de 32 MB (`CACHE_MAX_BYTES`), além do de 10.000 entradas: endereços inventados numa página dinâmica levavam o processo a gigabytes.
 - Sessões e tokens em memória saíram do cache das páginas, que ao encher deslogava as pessoas. Cada usuário fica com até 20 sessões ou tokens abertos (`AUTH_MAX_SESSIONS_PER_USER`; 0 = sem teto): ao passar, o mais antigo dele sai. Antes, uma conta entrando sem parar derrubava a sessão de todos.

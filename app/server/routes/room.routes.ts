@@ -1,7 +1,7 @@
 // Falar com as salas dos Live Components a partir de outro sistema (webhook, bot).
 
 import { Elysia, t } from 'elysia'
-import { canUseLiveApi, liveServer } from '@core/server/live'
+import { canUseLiveApi, getLiveServer } from '@core/server/live'
 
 const RoomParams = t.Object({
   roomId: t.String({ description: 'Id da sala: `tipo:nome` nas salas tipadas', examples: ['chat:geral'] }),
@@ -22,7 +22,7 @@ export const roomRoutes = new Elysia({ prefix: '/rooms', tags: ['Rooms'] })
     if (!canUseLiveApi(headers.authorization)) {
       return status(403, { success: false, error: 'Envie Authorization: Bearer <LIVE_API_TOKEN>' })
     }
-    if (!liveServer) return status(503, { success: false, error: 'Live Components indisponíveis' })
+    if (!getLiveServer()) return status(503, { success: false, error: 'Live Components indisponíveis' })
     return undefined
   })
 
@@ -35,7 +35,7 @@ export const roomRoutes = new Elysia({ prefix: '/rooms', tags: ['Rooms'] })
         text: body.text,
         timestamp: Date.now(),
       }
-      const notified = liveServer!.roomManager.emitToRoom(roomId, 'message:new', message)
+      const notified = getLiveServer()!.roomManager.emitToRoom(roomId, 'message:new', message)
       return { success: true as const, message, notified, roomId }
     },
     {
@@ -72,7 +72,7 @@ export const roomRoutes = new Elysia({ prefix: '/rooms', tags: ['Rooms'] })
     ({ params: { roomId }, body: { event, data } }) => ({
       success: true as const,
       event,
-      notified: liveServer!.roomManager.emitToRoom(roomId, event, data),
+      notified: getLiveServer()!.roomManager.emitToRoom(roomId, event, data),
       roomId,
     }),
     {
@@ -98,8 +98,8 @@ export const roomRoutes = new Elysia({ prefix: '/rooms', tags: ['Rooms'] })
     '/stats',
     () => ({
       success: true as const,
-      rooms: liveServer!.roomManager.getStats(),
-      events: liveServer!.roomEvents.getStats(),
+      rooms: getLiveServer()!.roomManager.getStats(),
+      events: getLiveServer()!.roomEvents.getStats(),
     }),
     {
       response: {

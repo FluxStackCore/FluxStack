@@ -32,6 +32,7 @@ beforeAll(async () => {
     ['uploads/foto.png', 'x'],
     ['uploads/pagina.html', '<script>'],
     ['uploads/pagina.xhtml', '<script>'],
+    ['uploads/página 1.html', '<script>'],
     ['public/pagina.html', 'ok'],
     ['public/foto nova.png', 'x'],
     ['public/ação 100%.png', 'x'],
@@ -71,6 +72,10 @@ it('página enviada por usuário é baixada, nunca aberta no endereço do site',
     expect((await get('/api/uploads/*', path)).headers['content-disposition'], path).toContain('attachment')
   }
   expect((await get('/api/uploads/*', 'foto.png')).headers['content-disposition']).toBeUndefined()
+  // Header só aceita ASCII: com o acento cru, o servidor responderia 500.
+  const header = (await get('/api/uploads/*', 'página 1.html')).headers['content-disposition'] ?? ''
+  expect(new Headers({ x: header }).get('x')).toContain("filename*=UTF-8''p%C3%A1gina%201.html")
+  expect(header).toMatch(/^[\x20-\x7e]+$/)
   expect((await get('/api/static/*', 'pagina.html')).headers['content-disposition']).toBeUndefined()
 })
 

@@ -73,6 +73,16 @@ function sanitizeFilename(name: string): string {
   return name.replace(/[/\\:\0\x01-\x1f\x7f]/g, '_').replace(/"/g, '\\"')
 }
 
+/** O header só aceita ASCII: o nome de verdade vai em `filename*`, e `filename` fica para clientes antigos. */
+function attachment(name: string): string {
+  const safe = sanitizeFilename(name)
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+  return `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encoded}`
+}
+
 /** Check if a MIME type or extension should force download */
 function shouldForceDownload(filePath: string, mimeType: string | undefined, isUpload: boolean): boolean {
   const ext = extname(filePath).toLowerCase()
@@ -197,8 +207,7 @@ export const staticFilesPlugin: Plugin = {
         // Force download for dangerous MIME types
         // file.type is resolved from extension by Bun — no disk I/O
         if (shouldForceDownload(filePath, file.type, isUpload)) {
-          const fileName = sanitizeFilename(basename(requestedPath) || 'download')
-          set.headers['content-disposition'] = `attachment; filename="${fileName}"`
+          set.headers['content-disposition'] = attachment(basename(requestedPath) || 'download')
         }
 
         // Returning Bun.file() directly lets Bun use sendfile(2) for zero-copy transfer

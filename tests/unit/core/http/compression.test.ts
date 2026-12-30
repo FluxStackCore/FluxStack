@@ -10,7 +10,9 @@ import { compressFiles, createAssetServer, saveHashedList } from '@core/server/h
 const req = (headers: Record<string, string> = {}) => new Request('http://localhost/', { headers })
 const PAGE = `<html>${'<p>olá, mundo</p>'.repeat(200)}</html>`
 const page = (headers: Record<string, string> = {}) =>
-  new Response(PAGE, { headers: { 'Content-Type': 'text/html;charset=utf-8', ETag: '"abc"', Vary: 'Cookie', ...headers } })
+  new Response(PAGE, {
+    headers: { 'Content-Type': 'text/html;charset=utf-8', ETag: '"abc"', Vary: 'Cookie', ...headers },
+  })
 const bytes = async (response: Response) => Buffer.from(await response.arrayBuffer())
 
 describe('pickEncoding', () => {
@@ -33,7 +35,10 @@ describe('pickEncoding', () => {
 
 describe('compressResponse', () => {
   it('br e gzip voltam ao original, com ETag próprio e Vary', async () => {
-    for (const [accept, unpack] of [['br', brotliDecompressSync], ['gzip', gunzipSync]] as const) {
+    for (const [accept, unpack] of [
+      ['br', brotliDecompressSync],
+      ['gzip', gunzipSync],
+    ] as const) {
       const response = await compressResponse(req({ 'accept-encoding': accept }), page())
       expect(response.headers.get('content-encoding')).toBe(accept)
       expect(response.headers.get('etag')).toBe(`"abc-${accept}"`)
@@ -59,14 +64,20 @@ describe('compressResponse', () => {
     const unchanged = await compressResponse(accept, new Response(null, { status: 304, headers: { ETag: '"abc"' } }))
     expect(unchanged.status).toBe(304)
     expect(unchanged.headers.get('content-encoding')).toBeNull()
-    const small = await compressResponse(accept, new Response('oi', { headers: { 'Content-Type': 'text/html', ETag: '"x"' } }))
+    const small = await compressResponse(
+      accept,
+      new Response('oi', { headers: { 'Content-Type': 'text/html', ETag: '"x"' } }),
+    )
     expect(small.headers.get('content-encoding')).toBeNull()
     expect(await small.text()).toBe('oi')
   })
   it('guarda status, cookies e as regras de cache', async () => {
     const response = await compressResponse(
       req({ 'accept-encoding': 'gzip' }),
-      new Response(PAGE, { status: 404, headers: { 'Content-Type': 'text/html', 'Set-Cookie': 'a=1', 'Cache-Control': 'private, no-store' } }),
+      new Response(PAGE, {
+        status: 404,
+        headers: { 'Content-Type': 'text/html', 'Set-Cookie': 'a=1', 'Cache-Control': 'private, no-store' },
+      }),
     )
     expect(response.status).toBe(404)
     expect(response.headers.get('set-cookie')).toBe('a=1')
@@ -178,7 +189,10 @@ describe('arquivos do build', () => {
     const picture = createAssetServer(dir)(req({ 'accept-encoding': 'br' }), '/assets/foto-CxLItRd5.png')!
     expect(picture.headers.get('content-encoding')).toBeNull()
     expect(picture.headers.get('cache-control')).toContain('immutable')
-    const off = createAssetServer(dir, { compress: false })(req({ 'accept-encoding': 'br' }), '/assets/index-BKtMKane.js')!
+    const off = createAssetServer(dir, { compress: false })(
+      req({ 'accept-encoding': 'br' }),
+      '/assets/index-BKtMKane.js',
+    )!
     expect(off.headers.get('content-encoding')).toBeNull()
     expect(off.headers.get('cache-control')).toContain('immutable')
   })
@@ -190,7 +204,15 @@ describe('arquivos do build', () => {
   })
   it('só entrega o que está na pasta', () => {
     const serve = createAssetServer(dir)
-    for (const path of ['/', '/assets', '/nada.js', '/../package.json', '/..\\package.json', '/assets/index-BKtMKane.js.br', '/constructor'])
+    for (const path of [
+      '/',
+      '/assets',
+      '/nada.js',
+      '/../package.json',
+      '/..\\package.json',
+      '/assets/index-BKtMKane.js.br',
+      '/constructor',
+    ])
       expect(serve(req(), path)).toBeUndefined()
     expect(createAssetServer(join(dir, 'nao-existe'))(req(), '/x.js')).toBeUndefined()
   })

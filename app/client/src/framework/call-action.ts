@@ -49,6 +49,8 @@ interface Call {
   temporaryReferences: unknown
   /** Veio de um formulário: enquanto a ação não termina, o React mantém o que foi digitado. */
   isForm: boolean
+  /** O envio não teve resposta. Mostra o aviso e diz se é para mandar de novo. Fora da fila de ações. */
+  ask?: (() => Promise<boolean>) | undefined
 }
 
 async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<ActionReply | null> {
@@ -59,7 +61,8 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
   if (!response || (isForm && UNAVAILABLE.has(response.status))) {
     if (!isForm) throw new Error(NO_ANSWER)
     // Pode ter chegado ao servidor: só a pessoa decide enviar de novo.
-    return (await showNotice(NO_ANSWER, 'Enviar de novo', signal)) ? send(rscUrl, call, signal) : null
+    call.ask = () => showNotice(NO_ANSWER, 'Enviar de novo', signal)
+    return null
   }
   const redirect = response.headers.get(REDIRECT_HEADER)
   if (redirect) return { redirect }
@@ -68,7 +71,10 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
   if (!type.startsWith('text/x-component')) {
     if (isForm && response.status === 404) {
       // A ação não existe neste build. Recarregar já apagaria o texto.
-      await offerReload(NOT_SENT, signal)
+      call.ask = async () => {
+        await offerReload(NOT_SENT, signal)
+        return false
+      }
       return null
     }
     // As recusas do servidor são texto simples, feito para ser mostrado.
@@ -102,7 +108,13 @@ export async function callAction(id: string, args: unknown[]): Promise<unknown> 
   const body = await encodeReply(args, { temporaryReferences })
   const router = window.__rscRouter
   if (!router) return browserLoad.reload()
-  const isForm = args.at(-1) instanceof FormData
-  const result = await router.act((rscUrl, signal) => send(rscUrl, { id, body, temporaryReferences, isForm }, signal))
-  return result ? result.value : previousState(args)
+  const call: Call = { id, body, temporaryReferences, isForm: args.at(-1) instanceof FormData }
+  for (;;) {
+    call.ask = undefined
+    const result = await router.act((rscUrl, signal) => send(rscUrl, call, signal))
+    if (result) return result.value
+    // `send` pode ter mudado `ask`, o que o TypeScript não vê.
+    const { ask } = call as Call
+    if (!ask || !(await ask())) return previousState(args)
+  }
 }

@@ -26,8 +26,7 @@ export function pickEncoding(accept: string | null, available: readonly Encoding
   }
   const weightOf = (encoding: Encoding) => weights.get(encoding) ?? weights.get('*') ?? 0
   let best: Encoding | null = null
-  for (const encoding of available)
-    if (weightOf(encoding) > (best ? weightOf(best) : 0)) best = encoding
+  for (const encoding of available) if (weightOf(encoding) > (best ? weightOf(best) : 0)) best = encoding
   return best
 }
 
@@ -39,7 +38,12 @@ export function plainEtag(etag: string | null): string | null {
 export function varyOn(headers: Headers, name: string): void {
   const current = headers.get('vary')
   if (!current) headers.set('Vary', name)
-  else if (!current.toLowerCase().split(',').some((item) => item.trim() === name.toLowerCase()))
+  else if (
+    !current
+      .toLowerCase()
+      .split(',')
+      .some((item) => item.trim() === name.toLowerCase())
+  )
     headers.set('Vary', `${current}, ${name}`)
 }
 
@@ -68,9 +72,7 @@ function compressOnce(etag: string, encoding: Encoding, body: Uint8Array): Promi
 /** Compacta sem segurar: o que o render acabou de mandar sai na hora. */
 function compressStream(source: ReadableStream<Uint8Array>, encoding: Encoding): ReadableStream<Uint8Array> {
   const zip =
-    encoding === 'gzip'
-      ? createGzip()
-      : createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
+    encoding === 'gzip' ? createGzip() : createBrotliCompress({ params: { [constants.BROTLI_PARAM_QUALITY]: 4 } })
   const reader = source.getReader()
   let output: Uint8Array[] = []
   zip.on('data', (chunk: Uint8Array) => output.push(chunk))

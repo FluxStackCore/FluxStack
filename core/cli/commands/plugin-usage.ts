@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 
+/** Onde o projeto usa plugins. `core/` é do framework: lá os nomes só aparecem em textos de modelo. */
+export const SOURCE_DIRS = ['app', 'config', 'plugins']
+
 /** Arquivos de `dir` que importam o pacote, ou um subcaminho dele. */
 export function filesUsing(packageName: string, dir: string): string[] {
   if (!existsSync(dir)) return []

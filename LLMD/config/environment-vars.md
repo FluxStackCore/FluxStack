@@ -106,6 +106,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `CACHE_MAX_BYTES`             | number  | `33554432` | Estimated bytes each in-memory cache keeps (pages, `cached()`, `@server/cache`); the least recently used leaves. `0` = no limit | cache.config.ts |
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS and CSS compressed (production only). `false` leaves it to the proxy | server.config.ts |
 | `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413. 1 or more | server.config.ts |
+| `SERVER_REUSE_PORT`           | boolean | `false`   | Let several processes share the port (Linux). Off, a busy port stops the server from starting | server.config.ts |
 | `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress (`0` = does not wait). Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
 | `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |

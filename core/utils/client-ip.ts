@@ -31,10 +31,7 @@ export const isTrustProxyEnabled = (env?: Record<string, string | undefined>): b
 
 /** Só o que é mesmo um IP: o texto do header iria cru para o log e para as chaves de limite. */
 function ipFrom(entry: string | null | undefined): string | undefined {
-  const value =
-    entry
-      ?.trim()
-      .replace(/^\[(.+)\](:\d+)?$/, '$1') ?? ''
+  const value = entry?.trim().replace(/^\[(.+)\](:\d+)?$/, '$1') ?? ''
   const address = /^\d+(\.\d+){3}:\d+$/.test(value) ? value.slice(0, value.indexOf(':')) : value
   return isIP(address) ? address : undefined
 }

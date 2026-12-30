@@ -16,6 +16,7 @@ import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { csrfCookieOptions } from '@core/utils/csrf-cookie'
 import { describeError } from '@core/utils/describe-error'
+import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
@@ -935,38 +936,42 @@ export class FluxStackFramework {
     // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
     const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
 
+    if (hostname) await assertPortFree(port, hostname)
     const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
-    this.app.listen({ port, maxRequestBodySize, ...(hostname && { hostname }) }, () => {
-      const showBanner = this.cfg.server.showBanner !== false // default: true
-      const vitePluginActive = this.pluginRegistry.has('vite')
+    this.app.listen(
+      { port, maxRequestBodySize, reusePort: this.cfg.server.reusePort ?? false, ...(hostname && { hostname }) },
+      () => {
+        const showBanner = this.cfg.server.showBanner !== false // default: true
+        const vitePluginActive = this.pluginRegistry.has('vite')
 
-      // Prepare startup info for banner or callback.
-      // `plugins` is sourced from the PluginRegistry (the single source
-      // of truth after the plugin-kit migration) — this includes every
-      // plugin registered via `.use()`, regardless of whether it
-      // bothered to push itself to `globalThis.__fluxstackPlugins`.
-      const registeredPlugins = this.pluginRegistry.getAll()
-      const startupInfo: StartupInfo = {
-        port,
-        host: this.cfg.server.host || 'localhost',
-        apiPrefix,
-        environment: this.context.environment,
-        pluginCount: registeredPlugins.length,
-        vitePort: this.cfg.client?.port,
-        viteEmbedded: vitePluginActive, // Vite is embedded when plugin is active
-        swaggerPath: '/swagger', // TODO: Get from swagger plugin config
-        liveComponents: liveServer?.registry.getRegisteredComponentNames() ?? [],
-        plugins: registeredPlugins.map((p) => ({ name: p.name })),
-      }
+        // Prepare startup info for banner or callback.
+        // `plugins` is sourced from the PluginRegistry (the single source
+        // of truth after the plugin-kit migration) — this includes every
+        // plugin registered via `.use()`, regardless of whether it
+        // bothered to push itself to `globalThis.__fluxstackPlugins`.
+        const registeredPlugins = this.pluginRegistry.getAll()
+        const startupInfo: StartupInfo = {
+          port,
+          host: this.cfg.server.host || 'localhost',
+          apiPrefix,
+          environment: this.context.environment,
+          pluginCount: registeredPlugins.length,
+          vitePort: this.cfg.client?.port,
+          viteEmbedded: vitePluginActive, // Vite is embedded when plugin is active
+          swaggerPath: '/swagger', // TODO: Get from swagger plugin config
+          liveComponents: liveServer?.registry.getRegisteredComponentNames() ?? [],
+          plugins: registeredPlugins.map((p) => ({ name: p.name })),
+        }
 
-      // Display banner if enabled
-      if (showBanner) {
-        displayStartupBanner(startupInfo)
-      }
+        // Display banner if enabled
+        if (showBanner) {
+          displayStartupBanner(startupInfo)
+        }
 
-      // Call user callback with startup info
-      callback?.()
-    })
+        // Call user callback with startup info
+        callback?.()
+      },
+    )
 
     handleProcessLifecycle({
       stopAccepting: () => void this.app.server?.stop(),

@@ -15,10 +15,12 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-const write = () => writeLiveRoomsFile({ roomsDir: join(dir, 'rooms'), outFile, importPrefix: '@app/server/live/rooms' })
+const write = () =>
+  writeLiveRoomsFile({ roomsDir: join(dir, 'rooms'), outFile, importPrefix: '@app/server/live/rooms' })
 
 it('basta criar o arquivo da sala: ele entra na lista', () => {
-  for (const name of ['Vendas.ts', 'Chat.ts', 'Chat.test.ts', 'tipos.d.ts', 'notas.md']) writeFileSync(join(dir, 'rooms', name), '')
+  for (const name of ['Vendas.ts', 'Chat.ts', 'Chat.test.ts', 'tipos.d.ts', 'notas.md'])
+    writeFileSync(join(dir, 'rooms', name), '')
   expect(write()).toBe(2)
   const text = readFileSync(outFile, 'utf8')
   expect(text).toContain("from '@app/server/live/rooms/Chat'")
@@ -47,5 +49,8 @@ it('acha as salas do arquivo, e aceita a lista antiga escrita à mão sem repeti
   class Vendas extends LiveRoom {
     static roomName = 'vendas'
   }
-  expect(findRoomClasses([{ Chat, LIMITE: 10, util: () => 1 }, { liveRoomClasses: [Chat, Vendas] }])).toEqual([Chat, Vendas])
+  expect(findRoomClasses([{ Chat, LIMITE: 10, util: () => 1 }, { liveRoomClasses: [Chat, Vendas] }])).toEqual([
+    Chat,
+    Vendas,
+  ])
 })

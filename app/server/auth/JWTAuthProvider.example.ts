@@ -3,11 +3,11 @@
 // Este arquivo mostra como criar um provider de autenticação para Live Components.
 // Copie e adapte para o seu caso de uso.
 //
-// Registro:
-//   import { liveAuthManager } from '@core/server/live/auth'
+// Registro, em app/server/index.ts:
+//   import { registerAuthProvider } from '@core/server/live'
 //   import { JWTAuthProvider } from './auth/JWTAuthProvider'
 //
-//   liveAuthManager.register(new JWTAuthProvider('your-secret-key'))
+//   registerAuthProvider(new JWTAuthProvider('your-secret-key'))
 
 import type { LiveAuthProvider, LiveAuthCredentials, LiveAuthContext } from '@fluxstack/live'
 import { AuthenticatedContext } from '@fluxstack/live'

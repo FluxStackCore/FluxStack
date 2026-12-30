@@ -226,7 +226,7 @@ Each authenticated user has a daily upload quota (default: 500MB/day), managed b
 
 ```typescript
 // Check user's remaining quota (framework API)
-const usage = liveServer.fileUploadManager.getUserUploadUsage(userId)
+const usage = getLiveServer()!.fileUploadManager.getUserUploadUsage(userId)
 // { used: 104857600, limit: 524288000, remaining: 419430400 }
 ```
 

@@ -9,7 +9,19 @@ import { MIN_BYTES, pickEncoding, plainEtag, type Encoding } from './compression
 import { decodePath } from './path'
 
 const SUFFIX: Record<Encoding, string> = { br: '.br', gzip: '.gz' }
-const TEXT_FILES = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt', '.xml', '.map', '.webmanifest', '.wasm'])
+const TEXT_FILES = new Set([
+  '.js',
+  '.mjs',
+  '.css',
+  '.html',
+  '.json',
+  '.svg',
+  '.txt',
+  '.xml',
+  '.map',
+  '.webmanifest',
+  '.wasm',
+])
 const PACKED = /\.(br|gz)$/
 
 /** Nome com um código do conteúdo: mudou o conteúdo, mudou o nome. */
@@ -100,7 +112,8 @@ export function createAssetServer(dir: string, { compress = true }: { compress?:
     const etag = `"${asset.etag}${encoding ? `-${encoding}` : ''}"`
     const headers = new Headers({ 'Cache-Control': asset.cacheControl, ETag: etag })
     if (asset.encodings.length > 0) headers.set('Vary', 'Accept-Encoding')
-    if (plainEtag(request.headers.get('if-none-match')) === `"${asset.etag}"`) return new Response(null, { status: 304, headers })
+    if (plainEtag(request.headers.get('if-none-match')) === `"${asset.etag}"`)
+      return new Response(null, { status: 304, headers })
     headers.set('Content-Type', Bun.file(asset.path).type)
     if (encoding) headers.set('Content-Encoding', encoding)
     return new Response(Bun.file(encoding ? asset.path + SUFFIX[encoding] : asset.path), { headers })

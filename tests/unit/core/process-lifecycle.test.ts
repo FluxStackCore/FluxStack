@@ -88,6 +88,27 @@ describe('desligamento (SIGTERM)', () => {
   }, 60_000)
 })
 
+it('porta ocupada: o segundo servidor sai com erro, em vez de dividir a porta com o primeiro', async () => {
+  await start()
+  const first = child
+  const second = spawn('bun', ['tests/fixtures/lifecycle-server.ts'], {
+    cwd: ROOT,
+    env: { ...process.env, NODE_ENV: 'development', PORT: String(port), SHOW_SERVER_BANNER: 'false' },
+  })
+  let text = ''
+  second.stdout.on('data', (chunk) => (text += chunk))
+  second.stderr.on('data', (chunk) => (text += chunk))
+  const code = await Promise.race([
+    new Promise((resolve) => second.once('exit', resolve)),
+    new Promise((resolve) => setTimeout(() => resolve('continua no ar'), 15_000)),
+  ])
+  second.kill()
+  child = first
+  expect(code).toBe(1)
+  expect(text).toContain(`${port}`)
+  expect(text).toContain('EADDRINUSE')
+}, 60_000)
+
 it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
   await start({ MAX_REQUEST_BODY_BYTES: '2000' })
   const send = (size: number) =>
@@ -95,7 +116,10 @@ it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ texto: 'x'.repeat(size) }),
-    }).then((response) => response.status, () => 413)
+    }).then(
+      (response) => response.status,
+      () => 413,
+    )
   expect(await send(100)).toBe(200)
   expect(await send(5000)).toBe(413)
 }, 60_000)

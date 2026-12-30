@@ -49,6 +49,23 @@ describe('formulário', () => {
     expect(notice()).toBeNull()
   })
 
+  it('enquanto o aviso espera, as outras ações da tela continuam saindo', async () => {
+    let queue: Promise<unknown> = Promise.resolve()
+    const direct = window.__rscRouter!.act
+    window.__rscRouter!.act = (send) => {
+      const result = queue.then(() => direct(send))
+      queue = result.catch(() => {})
+      return result
+    }
+    request.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockImplementation(async () => ok())
+    const form = callAction('id', ['antes', new FormData()])
+    await flush()
+    expect(await callAction('outra', [1])).toBe('gravado')
+    expect(notice()).not.toBeNull()
+    accept()
+    expect(await form).toBe('gravado')
+  })
+
   it('proxy com o servidor fora do ar (502) também não perde o formulário', async () => {
     request.mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
     void callAction('id', [new FormData()])

@@ -12,8 +12,9 @@ import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
 import { writeLiveRoomsFile } from '@core/build/live-rooms-file'
 import { findRoomClasses } from './room-classes'
+import { setLiveServer } from './live-server'
 
-// Expose the LiveServer instance so other parts of FluxStack can access it
+/** Só neste módulo, no processo do servidor. No app, use `getLiveServer()`, que vale também em Server Actions. */
 export let liveServer: LiveServer | null = null
 
 // Queue for auth providers registered before LiveServer is created
@@ -79,6 +80,8 @@ export const liveComponentsPlugin: Plugin = {
       rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
     })
+
+    setLiveServer(liveServer)
 
     // Replay any auth providers that were registered before setup()
     for (const provider of pendingAuthProviders) {

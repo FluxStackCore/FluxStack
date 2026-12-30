@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
-import { filesUsing } from './plugin-usage'
+import { filesUsing, SOURCE_DIRS } from './plugin-usage'
 
 interface PluginRemoveOptions {
   skipConfirmation?: boolean
@@ -108,8 +108,6 @@ export function createPluginRemoveCommand(): Command {
 
   return command
 }
-
-const SOURCE_DIRS = ['app', 'config', 'core', 'plugins']
 
 /**
  * Remove plugin from whitelist in .env file

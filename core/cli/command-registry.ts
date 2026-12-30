@@ -224,6 +224,9 @@ export class CliCommandRegistry {
         if (Number.isNaN(value) || (option.type === 'number' && text.trim() === '')) {
           throw new Error(`--${option.name} needs a number, not '${text}'`)
         }
+        if (option.choices && !option.choices.includes(text)) {
+          throw new Error(`--${option.name} is one of: ${option.choices.join(', ')}`)
+        }
         parsedOptions[option.name] = value
       }
     }

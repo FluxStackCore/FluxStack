@@ -5,6 +5,7 @@ let dismiss = () => {}
 /** Resolve com `true` no clique do botão, e com `false` se `signal` cancelar ou outro aviso tomar o lugar. */
 export function showNotice(message: string, action: string, signal?: AbortSignal): Promise<boolean> {
   dismiss()
+  if (signal?.aborted) return Promise.resolve(false)
   return new Promise((resolve) => {
     const box = document.createElement('div')
     box.setAttribute('role', 'alert')

@@ -308,11 +308,11 @@ function LoginForm() {
   // Session data from the server
   console.log($auth.session?.name)
 
-  const handleLogout = () => reconnect() // reconnect without token = anonymous
+  const handleLogout = () => authenticate({}) // reconnect() would log in again
 }
 ```
 
-`authenticate()` is valid for the current connection only. After a dropped connection the client comes back anonymous, unless the credentials are in the provider's `auth` prop, which is sent again on every connection.
+The last accepted credentials are sent again on every connection, so the user stays logged in after a drop, until `authenticate({})`. They are not kept across page loads: pass them in the provider's `auth` prop for that.
 
 ### Auth in Component Proxy
 

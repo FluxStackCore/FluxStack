@@ -50,6 +50,8 @@ const serverSchema = {
   compression: config.boolean('HTTP_COMPRESSION', true),
   // Maior corpo aceito em qualquer rota (10 MB). Acima disso o servidor responde 413 sem ler.
   maxRequestBodyBytes: integerBetween('MAX_REQUEST_BODY_BYTES', 10_485_760, 1),
+  // Vários processos na mesma porta (só Linux). Desligado, uma porta ocupada impede o servidor de ligar.
+  reusePort: config.boolean('SERVER_REUSE_PORT', false),
   // Quanto o desligamento espera os pedidos em andamento. O Docker mata em 10 s se não for avisado.
   // 0 = não espera. O máximo é o de um temporizador: acima dele, dispararia na hora.
   shutdownTimeoutMs: integerBetween('SHUTDOWN_TIMEOUT_MS', 8000, 0, 2_147_483_647),
