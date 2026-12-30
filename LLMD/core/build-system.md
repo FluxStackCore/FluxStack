@@ -117,7 +117,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
 4. Bundle the server with Bun
-5. Write `.gz` files (`BUILD_COMPRESS`)
+5. Write `.br` and `.gz` versions of the client files (`BUILD_COMPRESS`)
 6. Write the Docker files, `package.json` and `.env` to `dist/`
 
 A failure in the client, in a generated page or in the server ends the command with exit code 1.
@@ -275,7 +275,7 @@ The output folders are listed in [Full Build](#full-build).
 
 ### Optimization Process
 
-When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes the `.gz` files (`BUILD_COMPRESS`) and, with
+When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes the `.br` and `.gz` versions of the client files (`BUILD_COMPRESS`) and, with
 `BUILD_BUNDLE_ANALYZER`, prints the total JS size. Minification and code splitting of the client are done by Vite.
 
 **Metrics Tracked**:

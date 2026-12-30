@@ -46,6 +46,8 @@ const serverSchema = {
   // Features
   enableRequestLogging: config.boolean('ENABLE_REQUEST_LOGGING', true),
   showBanner: config.boolean('SHOW_SERVER_BANNER', true),
+  // Páginas, JS e CSS saem compactados (br/gzip) em produção. Desligue para deixar isso com o nginx.
+  compression: config.boolean('HTTP_COMPRESSION', true),
 } as const
 
 /**

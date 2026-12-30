@@ -19,7 +19,9 @@ import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute } from '@core/utils/page-route'
 import { isTrustProxyEnabled, resolveClientIP } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
-import { clientConfig, pluginsConfig, sessionConfig } from '@config'
+import { clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
+import { createAssetServer, type AssetServer } from '@core/server/http/assets'
+import { compressResponse, withPlainEtag } from '@core/server/http/compression'
 import type { ViteDevServer } from 'vite'
 import { dirname, join } from 'path'
 import { existsSync } from 'fs'
@@ -150,6 +152,12 @@ interface RscEntry {
   staticPaths?: string[]
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
 }
+
+/** Compactar aqui ou deixar com o proxy (HTTP_COMPRESSION). Em dev, não: é tudo local. */
+const COMPRESS = !IS_DEV && serverConfig.server.compression
+
+/** Arquivos do build, lidos no primeiro pedido. */
+let assets: AssetServer | null = null
 
 /** App Elysia: IP do socket e rotas POST declaradas pelo app. */
 let host: Elysia | null = null
@@ -324,10 +332,11 @@ export const rscPlugin: Plugin = {
 
     // PROD: servir assets buildados (/assets/*, /favicon.svg) do dist/client.
     if (!IS_DEV && !isPageRoute(ctx.path)) {
-      const assetPath = join(PROD_CLIENT_DIR, ctx.path)
-      if (ctx.path !== '/' && existsSync(assetPath)) {
+      assets ??= createAssetServer(PROD_CLIENT_DIR, { compress: COMPRESS })
+      const response = assets(ctx.request, ctx.path)
+      if (response) {
         ctx.handled = true
-        ctx.response = new Response(Bun.file(assetPath))
+        ctx.response = response
       }
       return
     }
@@ -337,10 +346,10 @@ export const rscPlugin: Plugin = {
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 
-      const request = new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers })
+      const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
       const response = await runInScope(newScope(), () => servePage(request, handler, pageOptions()))
       ctx.handled = true
-      ctx.response = response
+      ctx.response = COMPRESS ? await compressResponse(request, response) : response
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
       console.error(`[RSC] render failed for ${ctx.path}, falling back: ${msg}`)

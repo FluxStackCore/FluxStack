@@ -280,6 +280,7 @@ Variables you are likely to touch:
 | `TRUST_PROXY`         | `false`                                         | `true` behind a proxy you control, to read the visitor's real IP                    |
 | `LIVE_API_TOKEN`      | empty                                           | Opens `/api/rooms/*` and `/api/live/stats` to your bots and webhooks                |
 | `VITE_LIVE_TRANSPORT` | `sse`                                           | `websocket` for the lowest latency                                                  |
+| `HTTP_COMPRESSION`    | `true`                                          | `false` when nginx or a CDN in front should compress. Leaving it on is safe: a proxy passes on what is already compressed |
 | `RSC_ENABLED`         | `true`                                          | `false` turns the app into an SPA                                                   |
 | `RSC_PRERENDER`       | `true`                                          | `false` when the build cannot reach your database                                   |
 | `RSC_CACHE_TTL`       | `60`                                            | Seconds a CDN in front may keep a page after you invalidate it                      |

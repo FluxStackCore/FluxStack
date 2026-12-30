@@ -2,6 +2,11 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+- Páginas, JS e CSS saem compactados (br ou gzip) em produção, e o navegador guarda por um ano os arquivos de `/assets/`. No modo SSR, que é o padrão, saíam inteiros e eram conferidos a cada visita; no SPA, o cache de um ano não reconhecia os nomes que o Vite gera. `HTTP_COMPRESSION=false` deixa a compactação com o proxy.
+- `If-None-Match` reconhece o ETag que o nginx enfraquece ao compactar: a página que não mudou volta a responder 304.
+
 ## [1.23.2]
 
 - `@fluxstack/live` 0.11.1: a conexão que cai logo depois de entrar numa sala volta dentro dela.

@@ -1,10 +1,9 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
-import { clientConfig } from '@config'
-import { pluginsConfig } from '@config'
+import { clientConfig, pluginsConfig, serverConfig } from '@config'
+import { createAssetServer } from '@core/server/http/assets'
 import { isDevelopment } from '@core/utils/helpers'
-import { join } from 'path'
 import { existsSync } from 'fs'
 
 type Plugin = FluxStack.Plugin
@@ -15,67 +14,19 @@ const INDEX_FILE = 'index.html'
 /** Cached at module load — NODE_ENV does not change at runtime */
 const IS_DEV = isDevelopment()
 
-/** One year in seconds — standard for hashed static assets */
-const STATIC_MAX_AGE = 31536000
-
-/** Extensions that carry a content hash in their filename (immutable) */
-const HASHED_EXT = /\.[0-9a-f]{8,}\.\w+$/
-
-/**
- * Collect all files under `dir` using Bun.Glob (native C++ implementation).
- * Returns a map of relative URL paths → absolute filesystem paths.
- *
- * Throws if the directory does not exist so callers get a clear signal
- * instead of silently serving nothing.
- */
-function collectFiles(dir: string): Map<string, string> {
-  if (!existsSync(dir)) {
-    throw new Error(
-      `Static file directory "${dir}" does not exist. ` + `Run the client build first or check your configuration.`,
-    )
-  }
-
-  const map = new Map<string, string>()
-  const glob = new Bun.Glob('**/*')
-
-  for (const relativePath of glob.scanSync({ cwd: dir, onlyFiles: true, dot: true })) {
-    // scanSync may return OS-native separators (backslashes on Windows)
-    // Normalize to forward slashes so URL lookups always match
-    const urlPath = '/' + relativePath.replaceAll('\\', '/')
-    map.set(urlPath, join(dir, relativePath))
-  }
-
-  return map
-}
-
-/** Create static file handler with full in-memory cache */
+/** SPA em produção: os arquivos do build e, para qualquer outra rota, o index.html. */
 function createStaticFallback() {
-  // Discover base directory once
   const baseDir = existsSync('client')
     ? 'client'
     : existsSync('dist/client')
       ? 'dist/client'
       : ((clientConfig.build.outDir as string) ?? 'dist/client')
-
-  // Pre-scan all files at startup — O(1) lookup per request
-  const fileMap = collectFiles(baseDir)
-
-  // Pre-resolve SPA fallback
-  const indexAbsolute = join(baseDir, INDEX_FILE)
-  const indexExists = existsSync(indexAbsolute)
-  const indexFile = indexExists ? Bun.file(indexAbsolute) : null
-
-  // Bun.file() handle cache — avoids re-creating handles on repeated requests
-  const fileCache = new Map<string, ReturnType<typeof Bun.file>>()
-
-  // Build a set of paths that have a pre-compressed .gz sibling
-  const gzSet = new Set<string>()
-  for (const [rel] of fileMap) {
-    if (rel.endsWith('.gz')) {
-      // "/assets/app.abc123.js.gz" → "/assets/app.abc123.js"
-      gzSet.add(rel.slice(0, -3))
-    }
+  if (!existsSync(baseDir)) {
+    throw new Error(
+      `Static file directory "${baseDir}" does not exist. Run the client build first or check your configuration.`,
+    )
   }
+  const serve = createAssetServer(baseDir, { compress: serverConfig.server.compression })
 
   return (c: { request?: Request }) => {
     const req = c.request
@@ -111,74 +62,7 @@ function createStaticFallback() {
       }
     }
 
-    if (pathname === '/' || pathname === '') {
-      pathname = `/${INDEX_FILE}`
-    }
-
-    // O(1) lookup in pre-scanned file map
-    const absolutePath = fileMap.get(pathname)
-    if (absolutePath) {
-      // Check for pre-compressed .gz variant
-      const acceptEncoding = req.headers.get('accept-encoding') || ''
-      if (gzSet.has(pathname) && acceptEncoding.includes('gzip')) {
-        const gzPath = pathname + '.gz'
-        const gzAbsolute = fileMap.get(gzPath)
-        if (gzAbsolute) {
-          let gzFile = fileCache.get(gzPath)
-          if (!gzFile) {
-            gzFile = Bun.file(gzAbsolute)
-            fileCache.set(gzPath, gzFile)
-          }
-
-          // Determine original content type from the uncompressed file
-          let origFile = fileCache.get(pathname)
-          if (!origFile) {
-            origFile = Bun.file(absolutePath)
-            fileCache.set(pathname, origFile)
-          }
-
-          const headers: Record<string, string> = {
-            'Content-Encoding': 'gzip',
-            'Content-Type': origFile.type || 'application/octet-stream',
-            Vary: 'Accept-Encoding',
-          }
-
-          if (HASHED_EXT.test(pathname)) {
-            headers['Cache-Control'] = `public, max-age=${STATIC_MAX_AGE}, immutable`
-          }
-
-          return new Response(gzFile, { headers })
-        }
-      }
-
-      let file = fileCache.get(pathname)
-      if (!file) {
-        file = Bun.file(absolutePath)
-        fileCache.set(pathname, file)
-      }
-
-      // Hashed filenames are immutable — cache aggressively
-      if (HASHED_EXT.test(pathname)) {
-        return new Response(file, {
-          headers: {
-            'Cache-Control': `public, max-age=${STATIC_MAX_AGE}, immutable`,
-          },
-        })
-      }
-
-      return file
-    }
-
-    // SPA fallback: serve index.html for unmatched routes with no-cache
-    // so the browser always checks for a newer version on deploy
-    if (indexFile) {
-      return new Response(indexFile, {
-        headers: {
-          'Cache-Control': 'no-cache',
-        },
-      })
-    }
-    return undefined
+    return serve(req, pathname) ?? serve(req, `/${INDEX_FILE}`)
   }
 }
 

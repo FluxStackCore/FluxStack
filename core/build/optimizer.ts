@@ -1,6 +1,6 @@
-import { readFileSync, writeFileSync, statSync, readdirSync } from 'fs'
+import { statSync, readdirSync } from 'fs'
 import { join, extname } from 'path'
-import { gzipSync } from 'zlib'
+import { compressFiles } from '../server/http/assets'
 import type { OptimizationResult } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
 
@@ -95,36 +95,22 @@ export class Optimizer {
 
   // Minification methods removed for compatibility with Bun bundler
 
+  /** Só o que o navegador baixa. O servidor escolhe a versão a mandar (core/server/http/assets.ts). */
   private async compressAssets(buildPath: string, results: OptimizationResult): Promise<void> {
     buildLogger.step('Compressing assets...')
-
-    const files = this.getFilesRecursively(buildPath)
-    let compressedCount = 0
-
-    for (const file of files) {
-      const ext = extname(file).toLowerCase()
-
-      if (['.js', '.css', '.html', '.json', '.svg'].includes(ext)) {
-        try {
-          const content = readFileSync(file)
-          const compressed = gzipSync(content)
-
-          // Only create .gz file if it's significantly smaller
-          if (compressed.length < content.length * 0.9) {
-            writeFileSync(file + '.gz', compressed)
-            compressedCount++
-          }
-        } catch {
-          // Silently skip files that can't be compressed
-        }
-      }
+    let files = 0
+    let saved = 0
+    // Páginas no servidor (o Vite escreve em app/client/dist) e SPA (na pasta do build).
+    for (const dir of [join('app', 'client', 'dist', 'client'), join(buildPath, 'client')]) {
+      const result = compressFiles(dir)
+      files += result.files
+      saved += result.before - result.after
     }
-
-    buildLogger.success(`Compressed ${compressedCount} files`)
+    buildLogger.success(`Compressed ${files} files (br, gzip)`)
     results.optimizations.push({
       type: 'compression',
-      description: `Created gzip versions for ${compressedCount} files`,
-      sizeSaved: 0,
+      description: `${files} files smaller to download`,
+      sizeSaved: saved,
     })
   }
 

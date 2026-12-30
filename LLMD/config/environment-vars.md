@@ -85,7 +85,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 
 | Variable                | Type    | Default                       | Description                                     | Config File     |
 | ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
-| `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write a `.gz` next to each text file            | build.config.ts |
+| `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write `.br` and `.gz` next to each client file  | build.config.ts |
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
 
@@ -103,6 +103,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)             | plugins.config.ts |
 | `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
 | `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
+| `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS and CSS compressed (production only). `false` leaves it to the proxy | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
 | `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |
 | `RSC_ACTIONS_KEY`             | string  | per build | Key for values captured by Server Actions (32 bytes in base64) | env only          |
