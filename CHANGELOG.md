@@ -22,6 +22,7 @@ All notable changes to FluxStack will be documented in this file.
 - Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
+- A sessão vence depois de `SESSION_LIFETIME` (2 h) **sem uso**, e não mais 2 h depois do login; `SESSION_MAX_LIFETIME` (7 dias) é o limite mesmo em uso. Para o comportamento antigo, ponha os dois com o mesmo valor. Sessões guardadas fora da memória por versões anteriores deixam de valer: as pessoas entram de novo.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
@@ -39,6 +40,10 @@ All notable changes to FluxStack will be documented in this file.
 - `make:live`: os modelos `form` e `chat` aceitam o que se digita (o servidor recusava os campos), e as telas geradas vêm com `'use client'`.
 - Demo de chat: "voltar" no celular volta para a lista de salas.
 - Demo de formulário: "Clear" esvazia também o campo que acabou de ser editado.
+
+### Contas
+
+- A sessão renova com o uso, e trocar a senha encerra as sessões da pessoa nos outros aparelhos, sem código no app. `getSessionManager().endAll(userId)` encerra todas.
 
 ### Segurança e estabilidade
 

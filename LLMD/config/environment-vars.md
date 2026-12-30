@@ -161,7 +161,8 @@ A number outside its range stops the server from starting.
 | Variable            | Type    | Default                       | Description                              | Config File       |
 | ------------------- | ------- | ----------------------------- | ---------------------------------------- | ----------------- |
 | `SESSION_COOKIE`    | string  | `'fluxstack_session'`         | Session cookie name                      | session.config.ts |
-| `SESSION_LIFETIME`  | number  | `7200`                        | Session duration (seconds), 1 or more    | session.config.ts |
+| `SESSION_LIFETIME`  | number  | `7200`                        | Seconds without using the site until the session ends; each use starts it again | session.config.ts |
+| `SESSION_MAX_LIFETIME` | number | `604800`                    | Seconds from the login until it ends even in use (7 days) | session.config.ts |
 | `SESSION_HTTP_ONLY` | boolean | `true`                        | HttpOnly cookie flag                     | session.config.ts |
 | `SESSION_SECURE`    | boolean | `false` (dev) / `true` (prod) | Secure cookie flag (HTTPS only)          | session.config.ts |
 | `SESSION_SAME_SITE` | enum    | `'lax'`                       | SameSite policy: `lax`, `strict`, `none` | session.config.ts |

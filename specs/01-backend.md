@@ -39,8 +39,10 @@
 - **`TokenGuard`** (`guards/TokenGuard.ts`) — Bearer token; gera 256-bit,
   **armazena só o SHA256** no cache com TTL; multi-token por usuário. O token em texto é lido uma vez
   (`getLastGeneratedToken()` devolve e apaga).
-- **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s,
-  httpOnly, `SESSION_SAME_SITE` **'lax'**). `create/read/put/regenerate/destroy`; `regenerate()` destrói a antiga;
+- **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s sem uso, `SESSION_MAX_LIFETIME` 7 dias do login,
+  httpOnly, `SESSION_SAME_SITE` **'lax'**). O cookie dura o máximo e o prazo é conferido no storage; renovar só grava depois de
+  10% do prazo. `sessionUser()` (em `SessionGuard.ts`) recusa a sessão cuja marca da senha mudou.
+  `create/read/renew/regenerate/destroy/endAll`; `regenerate()` destrói a antiga;
   `assignTo(userId, id)` liga ao usuário e encerra as mais antigas além de `AUTH_MAX_SESSIONS_PER_USER` (20).
 - **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
   `availableIn`, `clear`. Login usa max 5 / decay 60s.

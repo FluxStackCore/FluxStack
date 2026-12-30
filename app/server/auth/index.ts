@@ -100,6 +100,7 @@ export function initAuth(): AuthInstances {
   const { maxPerUser } = authConfig.sessions
   const sessionManager = new SessionManager(authCache, {
     lifetime: sessionConfig.lifetime,
+    maxLifetime: sessionConfig.maxLifetime,
     cookieName: sessionConfig.cookieName,
     httpOnly: sessionConfig.httpOnly,
     secure: sessionConfig.secure,

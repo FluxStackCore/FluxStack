@@ -53,7 +53,8 @@ Login → Servidor cria sessão → Cookie `fluxstack_session` → Browser envia
 ```bash
 AUTH_DEFAULT_GUARD=session
 SESSION_COOKIE=fluxstack_session
-SESSION_LIFETIME=7200        # 2 horas
+SESSION_LIFETIME=7200        # vence após 2 horas sem uso; usar o site recomeça a conta
+SESSION_MAX_LIFETIME=604800  # vence 7 dias depois do login, mesmo em uso
 SESSION_HTTP_ONLY=true
 # SESSION_SECURE: true em produção e false em desenvolvimento, se não for definida
 SESSION_SAME_SITE=lax
@@ -73,7 +74,11 @@ SESSION_SAME_SITE=lax
 }
 ```
 
-**Requests autenticados**: cookie enviado automaticamente pelo browser.
+**Requests autenticados**: cookie enviado automaticamente pelo browser. Ele dura `SESSION_MAX_LIFETIME`; quem decide se a
+sessão ainda vale é o servidor, e por isso o cookie não precisa ser regravado a cada uso.
+
+**Trocar a senha** encerra as sessões da pessoa em todos os aparelhos, sem código no app: a sessão guarda uma marca da senha
+com que foi aberta. Para quem trocou continuar no site, chame `actionGuard().login(user)` com a conta já atualizada.
 
 ### Token Guard (Bearer)
 
@@ -289,7 +294,8 @@ servidor de desenvolvimento com `CSRF_ENABLED=false`.
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
 | `SESSION_COOKIE`                | string  | `fluxstack_session` | Nome do cookie                     |
-| `SESSION_LIFETIME`              | number  | `7200`              | Duração da sessão (segundos)       |
+| `SESSION_LIFETIME`              | number  | `7200`              | Segundos sem uso até a sessão vencer |
+| `SESSION_MAX_LIFETIME`          | number  | `604800`            | Segundos do login até ela vencer, mesmo em uso |
 | `SESSION_HTTP_ONLY`             | boolean | `true`              | Cookie httpOnly                    |
 | `SESSION_SECURE`                | boolean | `true` em produção  | Cookie secure (HTTPS)              |
 | `SESSION_SAME_SITE`             | enum    | `lax`               | SameSite policy                    |
