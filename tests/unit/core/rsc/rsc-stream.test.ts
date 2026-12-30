@@ -3,12 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX } from '@core/plugins/built-in/rsc/cache'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, reportRenderError, runInScope } from '@core/plugins/built-in/rsc/scope'
-import {
-  producePage,
-  servePage,
-  type RscHandler,
-  type ServePageOptions,
-} from '@core/plugins/built-in/rsc/serve'
+import { producePage, servePage, type RscHandler, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { WHOLE_HEADER } from '@core/utils/rsc-action'
 import { CSRF_COOKIE } from '@core/utils/csrf'
 

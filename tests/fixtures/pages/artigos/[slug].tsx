@@ -1,9 +1,15 @@
 import { notFound, redirect } from '@client/src/framework/control-flow'
-import type { PageProps, RouteParams } from '@client/src/framework/routes'
+import type { Metadata, PageProps, RouteParams } from '@client/src/framework/routes'
 import { BreakOnClick, Counter } from '../_widgets'
 
 export const title = async ({ slug }: RouteParams) => `Artigo ${slug}`
 export const description = ({ slug }: RouteParams) => `Sobre ${slug}`
+export const metadata = ({ slug }: RouteParams): Metadata => ({
+  canonical: `/artigos/${slug}`,
+  lang: 'en',
+  openGraph: { type: 'article', image: '/capa.jpg' },
+})
+export const staticParams = [{ slug: 'a' }]
 
 export default async function Article({ params }: PageProps) {
   await Promise.resolve()

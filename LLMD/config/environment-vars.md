@@ -14,6 +14,8 @@
 
 | Variable             | Type    | Default                     | Description                                                                               | Config File   |
 | -------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
+| `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap | app.config.ts |
+| `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages                                                                | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
 | `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                                                       | app.config.ts |
 | `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                                                   | app.config.ts |
@@ -98,6 +100,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | Variable                      | Type    | Default   | Description                                                    | Config File       |
 | ----------------------------- | ------- | --------- | -------------------------------------------------------------- | ----------------- |
 | `RSC_ENABLED`                 | boolean | `true`    | Server-rendered pages. `false` = SPA                           | plugins.config.ts |
+| `RSC_SITEMAP`                 | boolean | `true`    | Automatic `/sitemap.xml` and `/robots.txt`                     | plugins.config.ts |
 | `RSC_PRERENDER`               | boolean | `true`    | Generate pages during `bun run build`                          | plugins.config.ts |
 | `RSC_CACHE_ENABLED`           | boolean | `true`    | Page cache (production only)                                   | plugins.config.ts |
 | `RSC_CACHE_TTL`               | number  | `60`      | Default cache time (seconds)                                   | plugins.config.ts |
@@ -249,7 +252,7 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | Variable              | Type    | Default                | Description                      | Config File       |
 | --------------------- | ------- | ---------------------- | -------------------------------- | ----------------- |
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
-| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy | plugins.config.ts |
+| `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy. Your Elysia routes are never sent to Vite | plugins.config.ts |
 
 ## Declared, Not Used by the Framework
 

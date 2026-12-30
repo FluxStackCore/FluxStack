@@ -45,6 +45,17 @@ test.describe('status HTTP no primeiro acesso', () => {
     const html = await (await request.get('/artigos/a')).text()
     expect(html).toContain('<title>Artigo a</title>')
     expect(html).toContain('<meta name="description" content="Sobre a"/>')
+    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('<link rel="canonical" href="/artigos/a"/>')
+    expect(html).toContain('<meta property="og:title" content="Artigo a"/>')
+  })
+
+  test('sitemap.xml e robots.txt', async ({ request, baseURL }) => {
+    const sitemap = await request.get('/sitemap.xml')
+    expect(sitemap.headers()['content-type']).toBe('application/xml')
+    const xml = await sitemap.text()
+    for (const path of ['/lento', '/artigos/a']) expect(xml).toContain(`<loc>${baseURL}${path}</loc>`)
+    expect(await (await request.get('/robots.txt')).text()).toContain(`Sitemap: ${baseURL}/sitemap.xml`)
   })
 })
 

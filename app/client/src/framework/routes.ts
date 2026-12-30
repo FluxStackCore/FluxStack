@@ -21,10 +21,12 @@
 //   _not-found.tsx  endereço inexistente ou notFound() (ver ./control-flow)
 // Qualquer outro nome com `_`, e arquivos em PascalCase, não viram rota.
 //
-// Metadata opcional: export const title = '...' ou ({ slug }) => `Post ${slug}`;
+// Metadata opcional: export const metadata = { title, description, canonical, openGraph, robots, lang },
+// fixo ou função dos params (ver ./metadata.tsx); ou só export const title = '...' ou ({ slug }) => `Post ${slug}`;
 // export const description = (idem); export const nav = false|'Label'.
 import { buildRouteTable, type PageFiles } from './route-table'
 
+export type { Metadata, PageMetadata } from './metadata'
 export type {
   ErrorPageProps,
   LayoutProps,
@@ -42,4 +44,6 @@ export type {
 
 const files = import.meta.glob<PageFiles[string]>('../pages/**/*.tsx', { eager: true })
 
-export const { routes, matchRoute, resolvePage } = buildRouteTable(files)
+export const { routes, matchRoute, resolvePage, warnings } = buildRouteTable(files)
+
+if (import.meta.env.DEV) for (const warning of warnings) console.warn(`[páginas] ${warning}`)

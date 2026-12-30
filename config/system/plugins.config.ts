@@ -103,6 +103,8 @@ export const pluginsConfig = defineConfig({
   rscCacheEnabled: config.boolean('RSC_CACHE_ENABLED', true),
   // Gera as páginas no `bun run build`. Desligue se o build não alcança o banco.
   rscPrerender: config.boolean('RSC_PRERENDER', true),
+  /** `/sitemap.xml` e `/robots.txt` automáticos. Um arquivo em app/client/public ou uma rota sua tem preferência. */
+  rscSitemap: config.boolean('RSC_SITEMAP', true),
   rscCacheTtl: config.number('RSC_CACHE_TTL', 60), // segundos (server + s-maxage CDN)
   rscCacheSwr: config.number('RSC_CACHE_SWR', 60), // stale-while-revalidate (CDN)
   rscCacheMaxEntryBytes: config.number('RSC_CACHE_MAX_ENTRY_BYTES', 1000000),

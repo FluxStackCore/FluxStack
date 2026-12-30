@@ -92,6 +92,11 @@ All notable changes to FluxStack will be documented in this file.
 
 - Página lenta ou formulário dentro de `<LivePage>` aparece sem JavaScript: a página gerada no build e a que fica no cache têm tudo no lugar. Antes ficavam para sempre em "Conectando ao Live…" para quem estava sem ele, buscadores inclusive. Quem chega antes de haver cópia guardada continua recebendo a página aos poucos.
 
+- `export const metadata`: título, descrição, canonical, prévia em redes sociais, robots e idioma da página, fixos ou calculados dos params. `title` e `description` soltos continuam valendo. `APP_URL` completa os endereços e `APP_LANG` muda o `<html lang>`, que era sempre `pt-BR`.
+- `/sitemap.xml` e `/robots.txt` automáticos, com as páginas do menu e as de `staticParams`; `addSitemapPaths()` acrescenta outros endereços. `nav = false` e `robots: 'noindex'` ficam de fora. Arquivo em `public/` ou rota sua tem preferência; `RSC_SITEMAP=false` desliga.
+- Export com nome quase certo numa página (`titel`, `metdata`) gera aviso no dev e no build.
+- Dev: rota do Elysia fora de `/api` (`/webhook`, `/feed.xml`) responde, como em produção; antes dava 404 do Vite até entrar em `VITE_EXCLUDE_PATHS`.
+
 ### Desempenho
 
 - Cada página baixa só os seus client components; antes baixava os de todas. Nas páginas do modelo sem Live, 114 KB viraram 91 KB.

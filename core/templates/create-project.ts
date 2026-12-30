@@ -453,6 +453,7 @@ bun run make:component # scaffold de Live Component
 |---|---|
 | Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\` |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
+| Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |

@@ -28,6 +28,7 @@ import {
 export interface RscBundle {
   default: RscHandler
   prerenderPaths?: () => Promise<string[]>
+  warnings?: string[]
 }
 
 export interface PrerenderOptions {
@@ -182,7 +183,8 @@ if (import.meta.main) {
       maxEntryBytes: pluginsConfig.rscCacheMaxEntryBytes,
     })
     const left = skipped.map(({ path, reason }) => `\n  ${path}: fica para a visita, ${reason}`)
-    console.log(`${RESULT_MARK}${manifest.pages.length / 2} página(s) gerada(s)${left.join('')}`)
+    const warnings = (bundle.warnings ?? []).map((warning) => `\n  Aviso: ${warning}`)
+    console.log(`${RESULT_MARK}${manifest.pages.length / 2} página(s) gerada(s)${left.join('')}${warnings.join('')}`)
     process.exit(0)
   } catch (error) {
     // Só a mensagem: a pilha é do bundle minificado.

@@ -5,9 +5,11 @@
 // (navbar + a página que casa com o pathname) a partir do mapa descoberto.
 import '../index.css' // Tailwind + temas
 import { Fragment, Suspense, type ReactNode } from 'react'
+import { appConfig } from '@config'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
+import { MetadataTags, readMetadata } from './metadata'
 import { RscNav } from './RscNav'
-import type { PageText, ResolvedPage, Segment } from './routes'
+import type { ResolvedPage, Segment } from './routes'
 
 /**
  * O que a página resultou. 404 e 500 são desenhados na barreira de índice
@@ -99,21 +101,9 @@ export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcom
 
 const FALLBACK_TITLE = { 200: 'FluxStack', 404: 'Página não encontrada', 500: 'Erro' }
 
-async function PageHead({ page, outcome }: { page: ResolvedPage; outcome: Outcome }) {
-  const read = (text?: PageText) =>
-    outcome.status !== 200 ? undefined : typeof text === 'function' ? text(page.params) : text
-  const [title, description] = await Promise.all([read(page.route?.title), read(page.route?.description)])
-  return (
-    <>
-      <title>{title ?? FALLBACK_TITLE[outcome.status]}</title>
-      {description && <meta name="description" content={description} />}
-    </>
-  )
-}
-
 /** Documento completo. Controle client (navegação + keep-alive WS) vive no
  *  entry.browser; o body renderiza o RscPage direto. */
-export function RscDocument({
+export async function RscDocument({
   page,
   outcome,
   pluginHooksHash,
@@ -122,8 +112,9 @@ export function RscDocument({
   outcome: Outcome
   pluginHooksHash?: string
 }) {
+  const metadata = outcome.status === 200 ? await readMetadata(page.route, page.params) : {}
   return (
-    <html lang="pt-BR">
+    <html lang={metadata.lang ?? appConfig.lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -133,7 +124,7 @@ export function RscDocument({
         {/* SRI-style integrity for plugin client-hooks — estável, pode cachear. */}
         {pluginHooksHash && <meta name="plugin-hooks-hash" content={pluginHooksHash} />}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <PageHead page={page} outcome={outcome} />
+        <MetadataTags {...metadata} title={metadata.title ?? FALLBACK_TITLE[outcome.status]} />
       </head>
       <body>
         <RscPage page={page} outcome={outcome} />

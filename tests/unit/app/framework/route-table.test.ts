@@ -26,6 +26,21 @@ describe('páginas', () => {
     expect(routes.map((r) => r.path)).toEqual(['/', '/blog', '/blog/:slug', '/docs/*', '/sobre'])
   })
 
+  it('export com nome quase certo gera aviso; auxiliar com outro nome, não', () => {
+    const module = { default: Page, titel: 'x', metdata: {}, staticParam: [], POSTS: [], formatDate: 1, title: 'ok' }
+    const { warnings } = buildRouteTable({ '../pages/blog/index.tsx': module })
+    expect(warnings).toEqual([
+      'pages/blog/index.tsx: exporta `titel`, que não faz nada. Seria `title`?',
+      'pages/blog/index.tsx: exporta `metdata`, que não faz nada. Seria `metadata`?',
+      'pages/blog/index.tsx: exporta `staticParam`, que não faz nada. Seria `staticParams`?',
+    ])
+  })
+
+  it('o menu usa o título de `metadata`', () => {
+    const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, metadata: { title: 'Quem somos' } } })
+    expect(routes[0]).toMatchObject({ navLabel: 'Quem somos' })
+  })
+
   it('o caminho do arquivo diz os params que existem', () => {
     expectTypeOf<RouteParams<'loja/[id]/[...resto]'>>().toEqualTypeOf<{ id: string; resto: string[] }>()
     expectTypeOf<RouteParams>().toEqualTypeOf<Record<string, string | string[]>>()

@@ -2,7 +2,7 @@
 import { REDIRECT_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
-import { matchRoute, resolvePage, routes, type ResolvedPage } from './routes'
+import { matchRoute, resolvePage, routes, warnings, type ResolvedPage } from './routes'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
@@ -17,8 +17,11 @@ export async function clientBuild(): Promise<string | undefined> {
   return file && new URL(file, 'http://localhost').pathname
 }
 
-/** Usado pelo build para gerar as páginas. */
-export { prerenderPaths } from './prerender'
+/** Avisos que o build mostra. */
+export { warnings }
+
+/** Endereços que o build gera e os do sitemap.xml. */
+export { prerenderPaths, sitemapPaths } from './prerender'
 
 /** Server Actions: o rscPlugin chama depois de conferir origem e tamanho. */
 export { handleAction } from './run-action'

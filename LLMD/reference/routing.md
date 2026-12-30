@@ -51,6 +51,41 @@ export default async function Post({ params }: PageProps<'posts/[slug]'>) {
 `title` em texto fixo também é o nome no menu (`export const nav = 'Outro'` muda, `nav = false` esconde).
 Não chame `notFound()`/`redirect()` dentro de um `try` que engula o erro.
 
+## Título, prévia em redes sociais e buscadores
+
+```tsx
+import type { Metadata } from '../framework/routes'
+
+export const metadata: Metadata = {
+  title: 'Quem somos',
+  description: 'A história da empresa',
+  canonical: '/sobre',
+  openGraph: { image: '/capa.jpg', type: 'article' }, // título, descrição e endereço vêm de cima
+  robots: 'noindex', // só se a página não deve aparecer em buscadores
+  lang: 'en', // só se for diferente do resto do site (APP_LANG, padrão pt-BR)
+}
+```
+
+- Página dinâmica: uma função, `export const metadata = async ({ slug }: Params): Promise<Metadata> => ({ ... })`.
+- `title` e `description` soltos continuam valendo; o que estiver em `metadata` vence.
+- Defina `APP_URL=https://site.com`: ele completa `canonical` e `og:image`, que só valem com o endereço inteiro. As
+  páginas geradas no build usam o valor que existir **no build**.
+- Anote o tipo `Metadata`: sem ele, um campo com nome errado passa. Um export com nome quase certo (`titel`,
+  `metdata`) gera um aviso no terminal do dev e no `bun run build`.
+
+### sitemap.xml e robots.txt
+
+Os dois já existem. O sitemap traz as páginas do menu e as de `staticParams`, lidas a cada pedido; ficam de fora
+`nav = false` e `robots: 'noindex'`. Para outros endereços, em `app/server/index.ts`:
+
+```ts
+import { addSitemapPaths } from '@core/plugins/built-in/rsc'
+
+addSitemapPaths(async () => (await listProducts()).map(({ id }) => `/produto/${id}`))
+```
+
+Um arquivo em `app/client/public/` ou uma rota sua no mesmo endereço tem preferência. `RSC_SITEMAP=false` desliga.
+
 ## Telas especiais
 
 Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.

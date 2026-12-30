@@ -2,7 +2,7 @@
 // Server component — recebe os params como PROP; só o formulário de comentário tem JS.
 // Os posts conhecidos saem prontos do build; notFound() responde 404 com a tela de ./_not-found.tsx.
 import { notFound } from '../../framework/control-flow'
-import type { PageProps, RouteParams } from '../../framework/routes'
+import type { Metadata, PageProps, RouteParams } from '../../framework/routes'
 import { RscLink } from '../../framework/RscLink'
 import { CommentForm } from './CommentForm'
 import { getComments } from './comments'
@@ -12,7 +12,11 @@ type Params = RouteParams<'blog/[slug]'>
 
 const findPost = async ({ slug }: Params) => (await getPosts()).find((post) => post.slug === slug)
 
-export const title = async (params: Params) => (await findPost(params))?.title ?? 'Blog'
+export const metadata = async (params: Params): Promise<Metadata> => ({
+  title: (await findPost(params))?.title ?? 'Blog',
+  canonical: `/blog/${params.slug}`,
+  openGraph: { type: 'article' },
+})
 export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
 
 export default async function BlogPost({ params }: PageProps<'blog/[slug]'>) {

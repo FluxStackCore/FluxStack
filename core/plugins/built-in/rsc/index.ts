@@ -20,7 +20,7 @@ import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
 import { BUILD_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
-import { clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
+import { appConfig, clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
 import { createAssetServer, type AssetServer } from '@core/server/http/assets'
 import { compressResponse, withPlainEtag } from '@core/server/http/compression'
 import type { ViteDevServer } from 'vite'
@@ -38,11 +38,13 @@ import { producePage, servePage, type RscHandler, type ServePageOptions } from '
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
 import { devErrorPage } from './dev-error'
+import { robotsTxt, sitemapXml } from './sitemap'
 import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
 export { revalidateTag, revalidatePath } from './revalidate'
 export { cached, type CachedOptions } from './data'
+export { addSitemapPaths } from './sitemap'
 export {
   normalizeCacheKey,
   computeEtag,
@@ -152,6 +154,7 @@ const PROD_CLIENT_DIR = join(process.cwd(), 'app', 'client', 'dist', 'client')
 interface RscEntry {
   default: RscHandler
   staticPaths?: string[]
+  sitemapPaths?: () => Promise<string[]>
   hasPage?: (path: string) => boolean
   clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
@@ -284,6 +287,22 @@ async function rebuildPage(key: string): Promise<unknown> {
   return result
 }
 
+/** `/sitemap.xml` ou `/robots.txt`. Sem APP_URL o endereço vem do pedido, e a resposta não pode ficar num CDN. */
+async function seoFile(ctx: RequestContext): Promise<Response> {
+  const base = appConfig.url || new URL(absoluteUrl(ctx)).origin
+  const headers = { 'Cache-Control': appConfig.url ? 'public, max-age=300' : 'private, no-store' }
+  if (ctx.path === '/robots.txt') {
+    return new Response(robotsTxt(base), { headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } })
+  }
+  try {
+    const pages = (await (await getEntry())?.sitemapPaths?.()) ?? []
+    return new Response(await sitemapXml(base, pages), { headers: { ...headers, 'Content-Type': 'application/xml' } })
+  } catch (error) {
+    console.error('[RSC] sitemap.xml:', error)
+    return new Response(null, { status: 500 })
+  }
+}
+
 export const rscPlugin: Plugin = {
   name: 'rsc',
   version: FLUXSTACK_VERSION,
@@ -370,6 +389,12 @@ export const rscPlugin: Plugin = {
     // dev: o arquivo de public/ é do Vite
     if (IS_DEV && mayBePage(ctx.path) && existsSync(join(DEV_PUBLIC_DIR, ctx.path))) return
     if (host && ownsPath(host, ctx.path)) return
+
+    if (pluginsConfig.rscSitemap && (ctx.path === '/sitemap.xml' || ctx.path === '/robots.txt')) {
+      ctx.handled = true
+      ctx.response = await seoFile(ctx)
+      return
+    }
 
     try {
       if (!(await isPage(ctx.path))) return // em dev, vai para o Vite

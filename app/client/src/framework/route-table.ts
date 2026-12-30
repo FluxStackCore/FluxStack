@@ -1,6 +1,7 @@
 // Transforma os arquivos de pages/ em rotas (lógica pura, testável sem o Vite).
 // As convenções de nome estão em ./routes.ts.
 import type { ComponentType, ReactNode } from 'react'
+import type { PageMetadata } from './metadata'
 import { canonicalPath, encodeSegment, undisguisedPath } from '@core/utils/page-route'
 
 /** `'blog/[slug]'` → `'slug'`; `'docs/[...resto]'` → `'...resto'`. */
@@ -60,6 +61,8 @@ export interface PageModule {
   title?: PageText
   /** `<meta name="description">` da página. */
   description?: PageText
+  /** `<head>` completo: canonical, prévia em redes sociais, robots, idioma (ver ./metadata.tsx). */
+  metadata?: PageMetadata
   nav?: boolean | string
   /** Override de cache por página (ver PageCacheDirective). */
   cache?: PageCacheDirective
@@ -77,6 +80,7 @@ export interface RouteEntry {
   Component: ComponentType<PageProps>
   title?: PageText
   description?: PageText
+  metadata?: PageMetadata
   inNav: boolean
   navLabel: string
   /** regex que casa o pathname; os grupos seguem a ordem de paramNames */
@@ -188,7 +192,41 @@ function deriveLabel(parts: string[]): string {
   return last.charAt(0).toUpperCase() + last.slice(1)
 }
 
+const PAGE_EXPORTS = ['title', 'description', 'metadata', 'nav', 'cache', 'staticParams', 'prerender']
+
+/** Quantas letras trocar, pôr ou tirar para `a` virar `b`. */
+function editDistance(a: string, b: string): number {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (const [i, x] of [...a].entries()) {
+    const next = [i + 1]
+    for (const [j, y] of [...b].entries()) {
+      next.push(Math.min((row[j] ?? 0) + (x === y ? 0 : 1), (row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1))
+    }
+    row = next
+  }
+  return row[b.length] ?? 0
+}
+
+/** `titel` e `title` têm as mesmas letras; `metdata` está a uma de `metadata`. */
+function looksLike(name: string, known: string): boolean {
+  const [a, b] = [name.toLowerCase(), known.toLowerCase()]
+  return [...a].sort().join('') === [...b].sort().join('') || editDistance(a, b) <= b.length / 3
+}
+
+/** `export const titel` não dá erro em lugar nenhum: a página só fica sem título. */
+function misspelledExports(file: string, module: object): string[] {
+  return Object.keys(module)
+    .filter((name) => name !== 'default' && !PAGE_EXPORTS.includes(name))
+    .flatMap((name) => {
+      const meant = PAGE_EXPORTS.find((known) => looksLike(name, known))
+      return meant
+        ? [`${file.replace(/^(?:\.\.\/)+/, '')}: exporta \`${name}\`, que não faz nada. Seria \`${meant}\`?`]
+        : []
+    })
+}
+
 export function buildRouteTable(files: PageFiles) {
+  const warnings: string[] = []
   const folders = new Map<string, Segment>()
   const pages: { parts: string[]; module: PageModule }[] = []
 
@@ -208,6 +246,7 @@ export function buildRouteTable(files: PageFiles) {
     }
     // PascalCase (HomePage.tsx) é componente auxiliar; `_` reserva o nome.
     if (/^[A-Z]/.test(base) || parts.some((part) => part.startsWith('_'))) continue
+    warnings.push(...misspelledExports(file, module))
     pages.push({ parts: base === 'index' ? folder : parts, module: module as PageModule })
   }
 
@@ -223,7 +262,8 @@ export function buildRouteTable(files: PageFiles) {
       const path = `/${parts.map((p) => (p.startsWith('[...') ? '*' : p.startsWith('[') ? `:${p.slice(1, -1)}` : encodeSegment(p))).join('/')}`
       const { matcher, paramNames } = compile(parts)
       const dynamic = paramNames.length > 0
-      const label = typeof module.title === 'string' ? module.title : deriveLabel(parts)
+      const { title = typeof module.metadata === 'object' ? module.metadata.title : undefined } = module
+      const label = typeof title === 'string' ? title : deriveLabel(parts)
       return {
         path,
         matcher,
@@ -232,6 +272,7 @@ export function buildRouteTable(files: PageFiles) {
         Component: module.default,
         title: module.title,
         description: module.description,
+        metadata: module.metadata,
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
         navLabel: typeof module.nav === 'string' ? module.nav : label,
         cache: module.cache,
@@ -270,5 +311,5 @@ export function buildRouteTable(files: PageFiles) {
     return { pathname, params: {}, segments: [] }
   }
 
-  return { routes, matchRoute, resolvePage }
+  return { routes, matchRoute, resolvePage, warnings }
 }
