@@ -6,23 +6,22 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
+- **Como atualizar:** siga [Updating an existing project](./README.md#updating-an-existing-project), que junta tudo pelo Git. Trocar só a pasta `core/` não basta: esta versão também muda `config/`, `vite.config.ts`, `package.json` e, em `app/`, `client/src/framework/`, `client/src/live/` e `server/{auth,cache,live,routes}/`.
+- Projeto criado antes de outubro de 2026 e nunca atualizado: confira se `react-server-dom-webpack` está na 19.3.1 ou mais nova. As anteriores têm falhas graves conhecidas do React. `bun update react react-dom react-server-dom-webpack @vitejs/plugin-rsc` e refaça o build.
 - Saíram `core/utils/errors/middleware.ts` e `handlers.ts` (`errorMiddleware`, `fullErrorHandlingMiddleware`, `EnhancedErrorHandler`...): nada os usava, e o middleware não tratava os erros das rotas. Quem responde aos erros é o framework, com o status e a mensagem de cada `FluxStackError`.
 - Número fora da faixa no `.env` impede o servidor de iniciar, com o nome da variável e o que ela aceita: `SESSION_LIFETIME`, `AUTH_BCRYPT_ROUNDS` (4 a 31), `AUTH_TOKEN_TTL`, `AUTH_RATE_LIMIT_*`, `AUTH_REGISTRATIONS_PER_HOUR`, `MAX_REQUEST_BODY_BYTES` e `SHUTDOWN_TIMEOUT_MS`. Antes ele iniciava e o login parava de funcionar.
-- `/swagger` fica desligado em produção; `SWAGGER_ENABLED=true` liga. Com `SWAGGER_AUTH_ENABLED=true` e sem senha o servidor não inicia: antes a página ficava aberta.
+- `/swagger` fica desligado em produção; `SWAGGER_ENABLED=true` liga. **O `.env` de projetos anteriores já traz essa linha:** apague-a para a página fechar em produção. Com `SWAGGER_AUTH_ENABLED=true` e sem senha o servidor não inicia: antes a página ficava aberta.
 - `TRUST_PROXY` conta os proxies a partir do fim do `X-Forwarded-For`. Antes valia o primeiro IP, que o visitante escreve como quiser, e isso burlava o limite de tentativas de login. Com dois proxies seguidos (Cloudflare e nginx), use `TRUST_PROXY=2`.
 - Corpo de pedido acima de 10 MB é recusado com 413; `MAX_REQUEST_BODY_BYTES` muda. O limite era 128 MB.
 - O 422 traz `error`, `property`, `summary` e `errors`, em JSON também quando o schema tem mensagem própria. Em produção ele devolvia o corpo enviado, com a senha, e não dizia o campo.
-
 - Live Components (`@fluxstack/live` 0.12.0): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
-
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
 - Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Ao montar um endereço com o valor (`revalidatePath`, `redirect`, links), use `encodeURIComponent`. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
 - Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
 - Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
-
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
