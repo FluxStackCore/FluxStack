@@ -8,11 +8,11 @@
         "@elysiajs/eden": "^1.4.9",
         "@elysiajs/swagger": "^1.3.1",
         "@fluxstack/config": "^1.1.0",
-        "@fluxstack/live": "^0.11.0",
-        "@fluxstack/live-client": "^0.11.0",
-        "@fluxstack/live-elysia": "^0.11.0",
-        "@fluxstack/live-react": "^0.11.0",
-        "@fluxstack/plugin-csrf-protection": "^1.3.0",
+        "@fluxstack/live": "^0.12.0",
+        "@fluxstack/live-client": "^0.12.0",
+        "@fluxstack/live-elysia": "^0.12.0",
+        "@fluxstack/live-react": "^0.12.0",
+        "@fluxstack/plugin-csrf-protection": "^1.3.1",
         "@fluxstack/plugin-kit": "^0.5.0",
         "@sinclair/typebox": "^0.34.41",
         "@types/prompts": "^2.4.9",
@@ -115,15 +115,15 @@
 
     "@fluxstack/config": ["@fluxstack/config@1.1.0", "", {}, "sha512-a8qssHluwnWEPRjS++VgQ3dwb49kJxWNWTqoFbbyHl+ThqhMbhXXNwkItt55femBnEGLW68gT57getKl73ug3g=="],
 
-    "@fluxstack/live": ["@fluxstack/live@0.11.0", "", { "peerDependencies": { "zod": "^4.3.6" } }, "sha512-Tk6i1fF4PuMWYBQMiOUQc0id2v+YyGfLJxpsAlofcUNm5G3w3LYo3U6MRSmY6MUeNzPw+9r8PzlmiYzQlFUnZA=="],
+    "@fluxstack/live": ["@fluxstack/live@0.12.0", "", { "peerDependencies": { "zod": "^4.3.6" } }, "sha512-Pw1D7/lG/nl1HFeBzUtHYkirSICcQx2alFwMBwdnP0M8zQzATtATyxYDlxSOsoNocjJdnaaMRW3ak/cetcIcPw=="],
 
-    "@fluxstack/live-client": ["@fluxstack/live-client@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0" } }, "sha512-0f16KVDAPh52xwwuQzsyE51MI8SJmXakopqWW/wrTqnngPS9EVTZ27klPC0vG6vhzgQD6Fkfi+q7muLTNP6OXQ=="],
+    "@fluxstack/live-client": ["@fluxstack/live-client@0.12.0", "", { "dependencies": { "@fluxstack/live": "^0.12.0" } }, "sha512-KZtxafMtpbXShh8ktk5fB67vVxSYVRwoYzEBncsSal2kuNIUlaIWQC4JcaTBqhENhtuoPLFPstQwswC4qaQn7w=="],
 
-    "@fluxstack/live-elysia": ["@fluxstack/live-elysia@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0" }, "peerDependencies": { "elysia": ">=1.0.0" } }, "sha512-zW9HzJmt7SWHIK1hvPtxY/gPbL3U70ggb7O43dxdLJbw2KEAYYq2Gux8/+qAI5RAAkGeBfUmW0TXpK0sorpGdA=="],
+    "@fluxstack/live-elysia": ["@fluxstack/live-elysia@0.12.0", "", { "dependencies": { "@fluxstack/live": "^0.12.0" }, "peerDependencies": { "elysia": ">=1.0.0" } }, "sha512-K4CZXKdvmi1gumiFrNOKc3Jmsoo5UEsQ5eHmxbAR8f/Rou1fy95zcApwr+p3BOoukHl/3ARX+9Y2clO/qmJ0vQ=="],
 
-    "@fluxstack/live-react": ["@fluxstack/live-react@0.11.0", "", { "dependencies": { "@fluxstack/live": "^0.11.0", "@fluxstack/live-client": "^0.11.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-hTiIzf9If8Ld5n7M/xyWgb9q+X+jrw5pRyNB0NzwfVaG86D7TId7zPiHFYEgjVyvSu+Q7iSHWtmRd0hXBFvSFg=="],
+    "@fluxstack/live-react": ["@fluxstack/live-react@0.12.0", "", { "dependencies": { "@fluxstack/live": "^0.12.0", "@fluxstack/live-client": "^0.12.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-s6/HOXPrrb0UJusebiIhp/hovb2/illAY1cpOGEO83rwoDfcdsUcISNAZMyODnvg8v24hxmJxpLeFFZwdWCYBQ=="],
 
-    "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.3.0", "", { "peerDependencies": { "@fluxstack/config": ">=1.0.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-xjDh4yligYgX04tp7fOs9wkfWEWADyin7tYMIo0m4r8ZmPXRYy81p3UnGtWiIWUSAnIvEGu9nzidBfwu6A5tyw=="],
+    "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.3.1", "", { "peerDependencies": { "@fluxstack/config": ">=1.0.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-O9EaJjwQtdV83pNBIIHURFTtqA+yumWqWBSy/WLBy2EU+8mwT1VSkqxBNYG3e4kVfgSs9jE7bz7g3wMmP7THTw=="],
 
     "@fluxstack/plugin-kit": ["@fluxstack/plugin-kit@0.5.0", "", {}, "sha512-jWoGRtTZIlx2wsloNCBIK7nb0ylbd735YZQPagTHUEC5ndgIn0YwH1lXTKkgW0urZhd8445MocimlYYLSOSLOg=="],
 
