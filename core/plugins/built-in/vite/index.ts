@@ -1,11 +1,12 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
+import { ownsPathInDev } from '@core/plugins/built-in/rsc/app-routes'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { clientConfig, pluginsConfig, serverConfig } from '@config'
 import { createAssetServer } from '@core/server/http/assets'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute, mayBePage } from '@core/utils/page-route'
-import { NotFoundError } from 'elysia'
+import { NotFoundError, type Elysia } from 'elysia'
 import { existsSync } from 'fs'
 
 type Plugin = FluxStack.Plugin
@@ -69,6 +70,8 @@ export function createStaticFallback(baseDir = clientDir()) {
 /** Onde o Vite abriu. Definido no setup; até lá, o endereço configurado. */
 let viteUrl = `http://${clientConfig.vite.host}:${clientConfig.vite.port}`
 let warnedUnreachable = false
+
+let host: Elysia | null = null
 
 /** Proxy request to Vite dev server — streams the response body */
 async function proxyToVite(ctx: RequestContext): Promise<void> {
@@ -134,6 +137,7 @@ export const vitePlugin: Plugin = {
       return
     }
 
+    host = getElysiaApp(context)
     const { setupViteDev } = await import('./vite-dev')
     viteUrl = (await setupViteDev(context)) ?? viteUrl
   },
@@ -156,7 +160,8 @@ export const vitePlugin: Plugin = {
       (prefix: string) => ctx.path === prefix || ctx.path.startsWith(prefix + '/'),
     )
 
-    if (!shouldSkip) {
+    // Rota do app fora de /api (`/webhook`, `/feed.xml`): responde ela, como em produção.
+    if (!shouldSkip && !(host && ownsPathInDev(host, ctx.method, ctx.path))) {
       await proxyToVite(ctx)
     }
   },
