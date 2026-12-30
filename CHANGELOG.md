@@ -15,6 +15,9 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
 
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
+- Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
+- Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
+
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 
 ### Segurança e estabilidade
@@ -27,6 +30,12 @@ All notable changes to FluxStack will be documented in this file.
 - HEAD responde o mesmo status e headers do GET; antes era sempre 200.
 - Modelo: `/api/users` pede login e cada IP cria até 20 contas por hora (`AUTH_REGISTRATIONS_PER_HOUR`). `register()` devolve `{ ok, user }` ou `{ ok: false, retryAfter? }`, como `login()`.
 - Erros vão para o log com a pilha e a causa.
+
+### Páginas
+
+- Arquivo com acento em `pages/` (`preços.tsx`) e parâmetro com cara de arquivo (`/tags/next.js`, fora da raiz) abrem; antes davam 404.
+- `/%61dmin` leva a `/admin` com 308: um endereço por página, sem outra escrita que escape da regra de um proxy.
+- Uma rota `POST` do Elysia no mesmo endereço de uma página volta a ter preferência sobre o formulário sem JavaScript; com endereço fixo ela era ignorada.
 
 ### Desempenho
 

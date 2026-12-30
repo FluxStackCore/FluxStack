@@ -152,6 +152,10 @@ describe('claimsAction', () => {
     expect(claimsAction(request('POST', { [ACTION_HEADER]: 'a#b' }), '/blog.rsc', free)).toBe('call')
     expect(claimsAction(request('POST', FORM), '/blog', free)).toBe('form')
   })
+  it('endereço com cara de arquivo, se houver página nele', () => {
+    expect(claimsAction(request('POST', FORM), '/tags/next.js', free)).toBeNull()
+    expect(claimsAction(request('POST', FORM), '/tags/next.js', free, true)).toBe('form')
+  })
   it('o resto segue para as rotas do app', () => {
     expect(claimsAction(request('GET', FORM), '/blog', free)).toBeNull()
     expect(claimsAction(request('POST', { 'content-type': 'application/json' }), '/blog', free)).toBeNull()

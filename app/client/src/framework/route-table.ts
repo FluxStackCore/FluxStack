@@ -1,7 +1,9 @@
 // Transforma os arquivos de pages/ em rotas (lógica pura, testável sem o Vite).
 // As convenções de nome estão em ./routes.ts.
 import type { ComponentType, ReactNode } from 'react'
+import { canonicalPath, encodeSegment, undisguisedPath } from '@core/utils/page-route'
 
+/** Já decodificados: `/tag/promo%C3%A7%C3%A3o` → `{ nome: 'promoção' }`. */
 export type RouteParams = Record<string, string | string[]>
 
 export interface PageProps {
@@ -55,7 +57,7 @@ export interface PageModule {
 export type StaticParams = RouteParams[] | (() => RouteParams[] | Promise<RouteParams[]>)
 
 export interface RouteEntry {
-  /** path estilo express (ex: /blog/:slug, /docs/*) — só p/ exibição/debug */
+  /** path estilo express, codificado como na URL (ex: /blog/:slug, /docs/*, /pre%C3%A7os) */
   path: string
   Component: ComponentType<PageProps>
   title?: PageText
@@ -122,6 +124,7 @@ function fileParts(file: string): string[] {
   return file
     .replace(/^.*?\/pages\//, '')
     .replace(/\.tsx$/, '')
+    .normalize() // o macOS pode gravar `ç` como `c` + cedilha
     .split('/')
 }
 
@@ -131,7 +134,7 @@ function compile(parts: string[], prefix = false): Pick<RouteEntry, 'matcher' | 
   const pattern = parts
     .map((part) => {
       const [, dots, name] = /^\[(\.\.\.)?(.+)\]$/.exec(part) ?? []
-      if (!name) return `/${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
+      if (!name) return `/${encodeSegment(part).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`
       paramNames.push({ name, catchAll: Boolean(dots) })
       return dots ? '/(.*?)' : '/([^/]+)'
     })
@@ -148,7 +151,7 @@ function readParams(
   return Object.fromEntries(
     paramNames.map(({ name, catchAll }, i) => {
       const raw = values[i] ?? ''
-      return [name, catchAll ? raw.split('/').filter(Boolean) : raw]
+      return [name, catchAll ? raw.split('/').filter(Boolean).map(decodeURIComponent) : decodeURIComponent(raw)]
     }),
   )
 }
@@ -164,9 +167,9 @@ function compareParts(a: string[], b: string[]): number {
   return a.length - b.length
 }
 
-function deriveLabel(path: string): string {
-  if (path === '/') return 'Home'
-  const last = (path.split('/').pop() ?? '').replace(/^[:*]/, '')
+function deriveLabel(parts: string[]): string {
+  const last = parts.at(-1)
+  if (last === undefined) return 'Home'
   return last.charAt(0).toUpperCase() + last.slice(1)
 }
 
@@ -202,10 +205,10 @@ export function buildRouteTable(files: PageFiles) {
   const routes: RouteEntry[] = pages
     .sort((a, b) => compareParts(a.parts, b.parts))
     .map(({ parts, module }) => {
-      const path = `/${parts.map((p) => p.replace(/^\[\.\.\..+\]$/, '*').replace(/^\[(.+)\]$/, ':$1')).join('/')}`
+      const path = `/${parts.map((p) => (p.startsWith('[...') ? '*' : p.startsWith('[') ? `:${p.slice(1, -1)}` : encodeSegment(p))).join('/')}`
       const { matcher, paramNames } = compile(parts)
       const dynamic = paramNames.length > 0
-      const label = typeof module.title === 'string' ? module.title : deriveLabel(path)
+      const label = typeof module.title === 'string' ? module.title : deriveLabel(parts)
       return {
         path,
         matcher,
@@ -230,7 +233,10 @@ export function buildRouteTable(files: PageFiles) {
     .map((parts) => ({ ...compile(parts, true), segments: segmentsOf(parts) }))
 
   /** Procura a rota que casa com um pathname, extraindo os params. */
-  function matchRoute(pathname: string): MatchResult | undefined {
+  function matchRoute(path: string): MatchResult | undefined {
+    // Codificação quebrada ou disfarçada (`/%61dmin`) não é página nenhuma.
+    const pathname = undisguisedPath(path) === null ? canonicalPath(path) : null
+    if (pathname === null) return undefined
     for (const route of routes) {
       const params = readParams(route, pathname)
       if (params) return { route, params }
@@ -238,8 +244,9 @@ export function buildRouteTable(files: PageFiles) {
     return undefined
   }
 
-  function resolvePage(pathname: string): ResolvedPage {
-    const match = matchRoute(pathname)
+  function resolvePage(path: string): ResolvedPage {
+    const match = matchRoute(path)
+    const pathname = canonicalPath(path) ?? '/'
     if (match) return { pathname, ...match, segments: match.route.segments }
     for (const folder of nearestFolders) {
       const params = readParams(folder, pathname)

@@ -73,6 +73,16 @@ test('layouts continuam montados; a página troca com os params', async ({ page 
   await stayed(page)
 })
 
+test('acento no endereço, e nome com cara de arquivo', async ({ page, request }) => {
+  await page.goto('/artigos/promoção')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Artigo promoção')
+  await page.goto('/artigos/next.js')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Artigo next.js')
+  expect((await request.get('/artigos/x%')).status()).toBe(404)
+  const disguised = await request.get('/%61rtigos/a', { maxRedirects: 0 })
+  expect([disguised.status(), disguised.headers().location]).toEqual([308, '/artigos/a'])
+})
+
 test('404, erro e redirect na navegação, sem recarregar', async ({ page }) => {
   await open(page)
   await go(page, '/artigos/sumiu')

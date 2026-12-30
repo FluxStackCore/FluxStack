@@ -16,7 +16,8 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
-import { isPageRoute } from '@core/utils/page-route'
+import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
+import { REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
@@ -34,6 +35,7 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
 import { actionKeyId, assertActionKey } from './action-key'
+import { hasRoute } from './app-routes'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
@@ -144,12 +146,14 @@ const IS_DEV = isDevelopment()
 const RSC_ENTRY_ID = '/src/framework/entry.rsc.tsx'
 /** caminho do handler RSC buildado (prod) e dos assets do client */
 const PROD_RSC_HANDLER = join(process.cwd(), 'app', 'client', 'dist', 'rsc', 'index.js')
+const DEV_PUBLIC_DIR = join(process.cwd(), 'app', 'client', 'public')
 const PROD_CLIENT_DIR = join(process.cwd(), 'app', 'client', 'dist', 'client')
 
 /** O que o entry RSC exporta. */
 interface RscEntry {
   default: RscHandler
   staticPaths?: string[]
+  hasPage?: (path: string) => boolean
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
 }
 
@@ -162,9 +166,7 @@ let assets: AssetServer | null = null
 /** App Elysia: IP do socket e rotas POST declaradas pelo app. */
 let host: Elysia | null = null
 
-function hasPostRoute(path: string): boolean {
-  return Boolean(host?.router.http.find('POST', path))
-}
+const hasPostRoute = (path: string) => host !== null && hasRoute(host, 'POST', path)
 
 /** Vite dev server (dev) — capturado do vitePlugin. */
 let viteServer: Pick<ViteDevServer, 'environments'> | null = null
@@ -202,6 +204,22 @@ async function getEntry(): Promise<RscEntry | null> {
 }
 
 const getHandler = async (): Promise<RscHandler | null> => (await getEntry())?.default ?? null
+
+async function isPage(path: string): Promise<boolean> {
+  if (isPageRoute(path)) return true
+  return mayBePage(path) && (await getEntry())?.hasPage?.(path) === true
+}
+
+/** `/%61dmin` → `/admin`: um endereço por página. */
+function redirectTo(path: string, search: string): Response {
+  const headers = { 'Cache-Control': 'private, no-store' }
+  return path.endsWith('.rsc')
+    ? new Response(null, {
+        status: 204,
+        headers: { ...headers, [REDIRECT_HEADER]: (path.slice(0, -4) || '/') + search },
+      })
+    : new Response(null, { status: 308, headers: { ...headers, Location: path + search } })
+}
 
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
@@ -317,13 +335,13 @@ export const rscPlugin: Plugin = {
   // origem do envio faz esse papel. O que é liberado aqui só pode virar uma ação.
   onRequest: async (ctx: RequestContext & { originVerified?: boolean }) => {
     if (ctx.method !== 'POST' || !pluginsConfig.rscEnabled) return
-    if (claimsAction(ctx.request, ctx.path, hasPostRoute) !== 'form') return
+    if (claimsAction(ctx.request, ctx.path, hasPostRoute, await isPage(ctx.path)) !== 'form') return
     ctx.originVerified = isSameOrigin(ctx.request, actionGate())
   },
 
   onBeforeRoute: async (ctx: RequestContext) => {
     if (!(pluginsConfig as Record<string, unknown>).rscEnabled) return
-    if (claimsAction(ctx.request, ctx.path, hasPostRoute)) {
+    if (ctx.method === 'POST' && claimsAction(ctx.request, ctx.path, hasPostRoute, await isPage(ctx.path))) {
       ctx.handled = true
       ctx.response = await respondToAction(ctx)
       return
@@ -337,12 +355,22 @@ export const rscPlugin: Plugin = {
       if (response) {
         ctx.handled = true
         ctx.response = response
+        return
       }
-      return
     }
-    if (!isPageRoute(ctx.path)) return // dev: assets vão pro Vite
+    // dev: o arquivo de public/ é do Vite
+    if (IS_DEV && mayBePage(ctx.path) && existsSync(join(DEV_PUBLIC_DIR, ctx.path))) return
+    // Rota da API com nome parecido (`/api-v2`): é do Elysia.
+    if (ctx.path.startsWith('/api') && host && hasRoute(host, 'GET', ctx.path)) return
 
     try {
+      if (!(await isPage(ctx.path))) return // em dev, vai para o Vite
+      const plain = undisguisedPath(ctx.path)
+      if (plain !== null) {
+        ctx.handled = true
+        ctx.response = redirectTo(plain, new URL(absoluteUrl(ctx)).search)
+        return
+      }
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
 

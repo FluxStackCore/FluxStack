@@ -8,8 +8,6 @@ import { isPageRoute } from '@core/utils/page-route'
 import type { ActionReply, ActionResult } from './router'
 
 export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
-/** Resposta de uma navegação `.rsc` que deve ir para outro endereço: o fetch seguiria um 307 sozinho e receberia HTML. */
-export const REDIRECT_HEADER = 'x-rsc-redirect'
 
 export interface NavigateOptions {
   /** Troca a entrada atual do histórico em vez de criar outra. */

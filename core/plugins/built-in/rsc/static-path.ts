@@ -1,3 +1,5 @@
+import { encodeSegment } from '@core/utils/page-route'
+
 /** Endereço de uma página dinâmica a partir de um item do `staticParams`. */
 export interface DynamicRoute {
   /** Estilo express: `/blog/:slug`, `/docs/*`. */
@@ -5,10 +7,6 @@ export interface DynamicRoute {
   /** Parâmetros, na ordem em que aparecem no endereço. */
   paramNames: { name: string; catchAll: boolean }[]
 }
-
-/** Codifica como o navegador faz num caminho, para a chave do cache ser a mesma. */
-const encodeSegment = (value: string) =>
-  encodeURIComponent(value).replace(/%(3A|40|24|2C|2B|3D|26|3B)/g, decodeURIComponent)
 
 /** Monta o endereço de uma rota dinâmica: `/blog/:slug` + `{ slug: 'ola' }` → `/blog/ola`. */
 export function staticPath(route: DynamicRoute, params: Record<string, string | string[]>): string {

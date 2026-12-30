@@ -52,7 +52,8 @@ tratados no navegador por `boundaries.tsx`.
 - `prefetch.ts`: páginas buscadas por `RscLink` antes do clique (30 s, 20 entradas, uso único). `refresh()` esvazia;
   resposta 5xx não é guardada.
 - `.rsc` + `redirect()`: **204 com `x-rsc-redirect`** (o fetch seguiria um 307 sozinho e receberia HTML).
-- Quais endereços são páginas: `core/utils/page-route.ts`, usado pelo servidor e pelo navegador.
+- Quais endereços são páginas: `core/utils/page-route.ts`, usado pelo servidor e pelo navegador. `canonicalPath` dá a escrita única
+  (chaves de cache, rotas, `revalidatePath`); `undisguisedPath` redireciona `/%61dmin`, que nunca casa com uma rota.
 
 ### 1.4 Live Components no HTML inicial — `LivePage.tsx`, `LiveShell.tsx`
 

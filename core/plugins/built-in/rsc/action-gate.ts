@@ -45,8 +45,9 @@ export function claimsAction(
   request: Request,
   path: string,
   hasPostRoute: (path: string) => boolean,
+  isPage = isPageRoute(path),
 ): 'call' | 'form' | null {
-  if (request.method !== 'POST' || !isPageRoute(path)) return null
+  if (request.method !== 'POST' || !isPage) return null
   if (request.headers.has(ACTION_HEADER)) return 'call'
   return mediaType(request) === 'multipart/form-data' && !hasPostRoute(path) ? 'form' : null
 }

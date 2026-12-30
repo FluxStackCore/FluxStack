@@ -1,11 +1,15 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
 import { generateCsrfToken, buildCsrfCookie, hasCsrfCookie } from './csrf'
-import { REDIRECT_HEADER, RSC_CONTENT_TYPE } from './navigation'
+import { REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
-import { resolvePage, routes, type ResolvedPage } from './routes'
+import { matchRoute, resolvePage, routes, type ResolvedPage } from './routes'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
+
+/** Há uma página neste endereço? `/tags/next.js` parece arquivo; só a tabela de rotas sabe. */
+export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route.path ?? '')
 
 /** Usado pelo build para gerar as páginas. */
 export { prerenderPaths } from './prerender'

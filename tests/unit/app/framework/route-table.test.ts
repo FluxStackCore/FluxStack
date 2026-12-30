@@ -40,6 +40,22 @@ describe('páginas', () => {
     expect(matchRoute('/outra/x')?.route.path).toBe('/*')
   })
 
+  it('acento no nome do arquivo e no parâmetro', () => {
+    const { resolvePage, routes } = table('preços', 'tag/[nome]', 'docs/[...rest]')
+    expect(routes.map((r) => [r.path, r.navLabel])).toContainEqual(['/pre%C3%A7os', 'Preços'])
+    for (const path of ['/pre%C3%A7os', '/pre%c3%a7os'])
+      expect(resolvePage(path)).toMatchObject({ pathname: '/pre%C3%A7os', route: { path: '/pre%C3%A7os' } })
+    expect(resolvePage('/tag/promo%C3%A7%C3%A3o').params).toEqual({ nome: 'promoção' })
+    expect(resolvePage('/tag/100%25').params).toEqual({ nome: '100%' })
+    expect(resolvePage('/docs/a%2Fb/c').params).toEqual({ rest: ['a/b', 'c'] })
+    expect(resolvePage('/tag/a%2Fb').params).toEqual({ nome: 'a/b' })
+  })
+
+  it('codificação quebrada ou disfarçada não chega a página nenhuma', () => {
+    const { resolvePage } = table('admin', 'tag/[nome]', 'tag/_not-found')
+    for (const path of ['/tag/x%', '/%61dmin', '/tag/%E0%A4%A']) expect(resolvePage(path).route).toBeUndefined()
+  })
+
   it('título em função não vira nome do menu', () => {
     const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, title: () => 'x' } })
     expect(routes[0].navLabel).toBe('Sobre')

@@ -2,8 +2,8 @@
 // (ou um <form action>) usa uma função 'use server'.
 import { createFromFetch, createTemporaryReferenceSet, encodeReply } from '@vitejs/plugin-rsc/browser'
 import { CSRF_COOKIE } from '@core/utils/csrf'
-import { ACTION_HEADER, LOCATION_HEADER } from '@core/utils/rsc-action'
-import { browserLoad, REDIRECT_HEADER } from './navigation'
+import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
 import type { ActionReply } from './router'
 

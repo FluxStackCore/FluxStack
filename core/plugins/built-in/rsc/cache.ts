@@ -11,6 +11,7 @@
  */
 import { createHash } from 'crypto'
 import type { CacheDriver } from '@core/types/cache'
+import { canonicalPath } from '@core/utils/page-route'
 
 export type { CacheDriver } from '@core/types/cache'
 
@@ -38,13 +39,14 @@ export interface CachedPage {
 export const PAGE_CACHE_PREFIX = 'rsc:page:'
 
 /** Chave de cache. As variantes `.rsc` e HTML diferem em corpo e content-type,
- *  então a variante faz parte da chave. Query strings NÃO são cacheadas. */
+ *  então a variante faz parte da chave. As formas codificada e decodificada de um
+ *  endereço dão a mesma chave. Query strings NÃO são cacheadas. */
 export function normalizeCacheKey(pathname: string): { key: string; isRscNav: boolean } {
   const isRscNav = pathname.endsWith('.rsc')
   let path = isRscNav ? pathname.slice(0, -4) : pathname
   if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1)
   if (path === '') path = '/'
-  return { key: `${PAGE_CACHE_PREFIX}${isRscNav ? 'rsc' : 'html'}:${path}`, isRscNav }
+  return { key: `${PAGE_CACHE_PREFIX}${isRscNav ? 'rsc' : 'html'}:${canonicalPath(path) ?? path}`, isRscNav }
 }
 
 /** Strong ETag sobre o HTML (user-agnostic). */

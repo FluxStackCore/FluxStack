@@ -15,6 +15,8 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
   - `about.tsx` → `/about`
   - `[slug].tsx` → `/:slug`
   - `[...rest].tsx` → `/*`
+- `params` vem decodificado (`promoção`, não `promo%C3%A7%C3%A3o`); não use `decodeURIComponent` nele. Nome de arquivo com acento funciona.
+- `/tags/next.js` abre `tags/[nome].tsx`, se não houver um arquivo com esse nome. Direto na raiz (`[nome].tsx`), não.
 - A rota mais específica vence (fixa, depois `[param]`, depois `[...resto]`); o server component recebe `{ params }`.
 - Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
 - Navbar (`RscNav.tsx`) é gerada automaticamente das rotas descobertas.

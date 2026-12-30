@@ -9,9 +9,9 @@ import { createFromFetch, createFromReadableStream, setServerCallback } from '@v
 import { hydrateRoot, createRoot } from 'react-dom/client'
 import { StrictMode, startTransition, useLayoutEffect, useState } from 'react'
 import { LiveComponentsProvider } from '@/core/client'
+import { REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { callAction, pageCacheMode } from './call-action'
 import { LIVE_TRANSPORT } from './liveTransport'
-import { REDIRECT_HEADER } from './navigation'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
 
