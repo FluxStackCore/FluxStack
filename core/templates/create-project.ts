@@ -510,7 +510,26 @@ export class Counter extends LiveComponent<{ count: number }> {
 ## Segurança (já configurada)
 - Produção (\`NODE_ENV=production\`) exige \`JWT_SECRET\` e \`APP_SESSION_SECRET\` no \`.env\` — o boot falha sem eles.
 - \`DevAuthProvider\` (tokens de demo) nunca é registrado em produção; em dev, \`DEV_AUTH_ENABLED=false\` desliga.
-- CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`; \`TRUST_PROXY=true\` só atrás de proxy confiável.
+- CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`. Atrás de um proxy seu, com HTTPS, use \`TRUST_PROXY=true\`.
+
+## Atualizar o FluxStack
+O framework está copiado aqui, então atualizar é um merge: o primeiro commit diz ao Git o que mudou desde a criação.
+Com tudo commitado:
+\`\`\`bash
+git worktree add -b fluxstack ../update/${input.packageName} $(git rev-list --max-parents=0 HEAD)
+cd ../update/${input.packageName}    # o nome da pasta vira o nome do projeto
+git rm -rq .
+bunx create-fluxstack@latest . --mode ${input.mode} --no-install --no-git
+git add -A
+git commit -m "FluxStack novo"
+cd -                    # de volta ao projeto
+git merge fluxstack
+bun install && bun run build && bunx tsc --noEmit
+git worktree remove --force ../update/${input.packageName}
+\`\`\`
+- O \`.env\` não muda: compare com o \`.env.example\`. Leia antes o CHANGELOG do FluxStack.
+- Conflito no \`bun.lock\`: \`git checkout --theirs bun.lock\` e \`bun install\`.
+- Da próxima vez a branch já existe: \`git worktree add ../update/${input.packageName} fluxstack\`.
 
 ## Documentação
 - Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
