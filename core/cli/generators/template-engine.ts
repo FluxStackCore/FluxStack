@@ -3,6 +3,7 @@ import { join, dirname } from 'path'
 import { mkdir, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { buildLogger } from '@core/utils/build-logger'
+import { GeneratorUtils } from './utils'
 
 export class TemplateEngine {
   private processor: TemplateProcessor
@@ -16,6 +17,9 @@ export class TemplateEngine {
     context: GeneratorContext,
     options: GeneratorOptions,
   ): Promise<GeneratedFile[]> {
+    // O nome vira pasta, arquivo e identificador no código: uma barra sairia do lugar ou não compilaria.
+    const { valid, error } = GeneratorUtils.validateName(options.name)
+    if (!valid) throw new Error(error)
     const variables = await this.collectVariables(template, context, options)
     const files: GeneratedFile[] = []
 

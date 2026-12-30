@@ -41,6 +41,7 @@ export { databaseConfig } from './system/database.config'
 export { servicesConfig } from './system/services.config'
 export { authConfig } from './system/auth.config'
 export { sessionConfig } from './system/session.config'
+export { cacheConfig } from './system/cache.config'
 
 // Main FluxStack config (composed)
 export { fluxStackConfig, config as fluxConfig, type FluxStackConfig } from './fluxstack.config'
@@ -82,6 +83,7 @@ export type { DatabaseConfig } from './system/database.config'
 export type { ServicesConfig } from './system/services.config'
 export type { AuthConfig } from './system/auth.config'
 export type { SessionConfig } from './system/session.config'
+export type { CacheConfig } from './system/cache.config'
 
 // Plugin types
 export type { CryptoAuthConfig } from '@fluxstack/plugin-crypto-auth/config'
@@ -102,6 +104,7 @@ import { databaseConfig } from './system/database.config'
 import { servicesConfig } from './system/services.config'
 import { authConfig } from './system/auth.config'
 import { sessionConfig } from './system/session.config'
+import { cacheConfig } from './system/cache.config'
 import { cryptoAuthConfig } from '@fluxstack/plugin-crypto-auth/config'
 
 /**
@@ -126,6 +129,7 @@ export const config = {
   services: servicesConfig,
   auth: authConfig,
   session: sessionConfig,
+  cache: cacheConfig,
 
   // Plugin configs
   cryptoAuth: cryptoAuthConfig,

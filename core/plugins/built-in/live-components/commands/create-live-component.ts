@@ -345,57 +345,49 @@ export const createLiveComponentCommand: CliCommand = {
     const room = rawRoom as string | undefined
 
     if (!name || !/^[A-Z][a-zA-Z0-9]*$/.test(name)) {
-      context.logger.error('❌ Nome inválido. Use PascalCase (ex: MeuComponente)')
-      return
+      throw new Error('Nome inválido. Use PascalCase (ex: MeuComponente)')
     }
 
     const serverPath = path.join(context.workingDir, 'app', 'server', 'live', `${name}.ts`)
     const clientPath = path.join(context.workingDir, 'app', 'client', 'src', 'live', `${name}.tsx`)
 
-    try {
-      if (!force) {
-        const serverExists = await fs
-          .access(serverPath)
+    if (!force) {
+      const serverExists = await fs
+        .access(serverPath)
+        .then(() => true)
+        .catch(() => false)
+      const clientExists =
+        !noClient &&
+        (await fs
+          .access(clientPath)
           .then(() => true)
-          .catch(() => false)
-        const clientExists =
-          !noClient &&
-          (await fs
-            .access(clientPath)
-            .then(() => true)
-            .catch(() => false))
-        if (serverExists || clientExists) {
-          context.logger.error('❌ Arquivos existem. Use --force para sobrescrever.')
-          return
-        }
-      }
-
-      await fs.mkdir(path.dirname(serverPath), { recursive: true })
-      if (!noClient) await fs.mkdir(path.dirname(clientPath), { recursive: true })
-
-      context.logger.info(`🔥 Criando ${name}...`)
-
-      await fs.writeFile(serverPath, getServerTemplate(name, type, room, !noClient))
-      context.logger.info(`   ✅ Server: app/server/live/${name}.ts`)
-
-      if (!noClient) {
-        await fs.writeFile(clientPath, getClientTemplate(name, type))
-        context.logger.info(`   ✅ Client: app/client/src/live/${name}.tsx`)
-      }
-
-      context.logger.info('')
-      context.logger.info('🚀 Uso:')
-      context.logger.info(`   import { ${name}Demo } from './live/${name}'`)
-      context.logger.info(`   <${name}Demo />`)
-      context.logger.info('')
-      context.logger.info('📖 API:')
-      context.logger.info(`   const x = Live.use(${name})           // usa defaultState do backend`)
-      context.logger.info(`   const x = Live.use(${name}, { ... })  // com override parcial`)
-      context.logger.info(`   x.property    // estado`)
-      context.logger.info(`   x.action()    // ação`)
-      context.logger.info(`   x.$connected  // status`)
-    } catch (error) {
-      context.logger.error(`❌ Erro: ${error instanceof Error ? error.message : String(error)}`)
+          .catch(() => false))
+      if (serverExists || clientExists) throw new Error('Arquivos existem. Use --force para sobrescrever.')
     }
+
+    await fs.mkdir(path.dirname(serverPath), { recursive: true })
+    if (!noClient) await fs.mkdir(path.dirname(clientPath), { recursive: true })
+
+    context.logger.info(`🔥 Criando ${name}...`)
+
+    await fs.writeFile(serverPath, getServerTemplate(name, type, room, !noClient))
+    context.logger.info(`   ✅ Server: app/server/live/${name}.ts`)
+
+    if (!noClient) {
+      await fs.writeFile(clientPath, getClientTemplate(name, type))
+      context.logger.info(`   ✅ Client: app/client/src/live/${name}.tsx`)
+    }
+
+    context.logger.info('')
+    context.logger.info('🚀 Uso:')
+    context.logger.info(`   import { ${name}Demo } from './live/${name}'`)
+    context.logger.info(`   <${name}Demo />`)
+    context.logger.info('')
+    context.logger.info('📖 API:')
+    context.logger.info(`   const x = Live.use(${name})           // usa defaultState do backend`)
+    context.logger.info(`   const x = Live.use(${name}, { ... })  // com override parcial`)
+    context.logger.info(`   x.property    // estado`)
+    context.logger.info(`   x.action()    // ação`)
+    context.logger.info(`   x.$connected  // status`)
   },
 }

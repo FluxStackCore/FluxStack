@@ -4,7 +4,6 @@
  */
 
 import type { CLICommand } from '../command-registry'
-import { buildLogger } from '@core/utils/build-logger'
 
 export const makePluginCommand: CLICommand = {
   name: 'make:plugin',
@@ -52,19 +51,11 @@ export const makePluginCommand: CLICommand = {
   handler: async (args, options, context) => {
     const name = args[0] as string
 
-    if (!/^[a-zA-Z0-9-_]+$/.test(name)) {
-      buildLogger.error('❌ Plugin name can only contain letters, numbers, hyphens, and underscores')
-      return
-    }
-
     // Use the plugin generator
     const { generatorRegistry } = await import('../generators/index')
     const pluginGenerator = generatorRegistry.get('plugin')
 
-    if (!pluginGenerator) {
-      buildLogger.error('❌ Plugin generator not found')
-      return
-    }
+    if (!pluginGenerator) throw new Error('Plugin generator not found')
 
     const generatorContext = {
       workingDir: context.workingDir,
@@ -81,11 +72,6 @@ export const makePluginCommand: CLICommand = {
       description: options.description as string | undefined,
     }
 
-    try {
-      await pluginGenerator.generate(generatorContext, generatorOptions)
-    } catch (error) {
-      buildLogger.error('❌ Failed to create plugin:', error instanceof Error ? error.message : String(error))
-      throw error
-    }
+    await pluginGenerator.generate(generatorContext, generatorOptions)
   },
 }

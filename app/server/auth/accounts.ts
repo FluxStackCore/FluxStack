@@ -17,6 +17,18 @@ export type RegisterResult =
   /** Sem `retryAfter`: o e-mail está em uso. */
   | { ok: false; retryAfter?: number }
 
+/**
+ * Maior texto aceito, aqui, nas rotas e nas Server Actions. Sem isso, um e-mail de megabytes ficaria
+ * na memória do limitador a cada tentativa de login.
+ */
+export const ACCOUNT_LIMITS = { name: 80, email: 200, password: 72 } as const
+
+/** Tentativas de cadastro aceitas para cada conta que o endereço pode criar. */
+const ATTEMPTS_PER_REGISTRATION = 10
+
+const tooLong = (data: { name?: string; email: string; password: string }) =>
+  (['name', 'email', 'password'] as const).find((field) => (data[field]?.length ?? 0) > ACCOUNT_LIMITS[field])
+
 const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
 export async function attemptLogin(
@@ -24,6 +36,7 @@ export async function attemptLogin(
   context: RequestContext,
   guardName?: string,
 ): Promise<LoginResult> {
+  if (tooLong(credentials)) return { ok: false }
   const { maxAttempts, decaySeconds } = authConfig.rateLimit
   const rateLimiter = getRateLimiter()
   const email = normalizeEmail(credentials.email)
@@ -46,11 +59,15 @@ export async function registerUser(
   context: RequestContext,
   guardName?: string,
 ): Promise<RegisterResult> {
-  // Antes de tudo: cada cadastro custa um hash de senha e ocupa espaço para sempre.
+  const field = tooLong(data)
+  if (field) throw new AuthValidationError(`${field}: at most ${ACCOUNT_LIMITS[field]} characters`, field)
+
+  // Dois limites por endereço: o de contas criadas e um maior de tentativas, que consultam o provider.
   const rateLimiter = getRateLimiter()
-  const throttleKey = `register|${context.ip}`
-  if ((await rateLimiter.hit(throttleKey, 3600)) > authConfig.rateLimit.registrationsPerHour) {
-    return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
+  const { registrationsPerHour } = authConfig.rateLimit
+  const attemptsKey = `register-attempts|${context.ip}`
+  if ((await rateLimiter.hit(attemptsKey, 3600)) > registrationsPerHour * ATTEMPTS_PER_REGISTRATION) {
+    return { ok: false, retryAfter: await rateLimiter.availableIn(attemptsKey) }
   }
 
   const authManager = getAuthManager()
@@ -60,12 +77,22 @@ export async function registerUser(
 
   const email = normalizeEmail(data.email)
   if (await provider.retrieveByCredentials({ email })) return { ok: false }
-  const user = await provider.createUser({ ...data, email }).catch((error: unknown) => {
+
+  // Reserva a vaga antes de criar, para cadastros simultâneos não passarem do limite, e devolve se não criou.
+  const createdKey = `register|${context.ip}`
+  let user: Authenticatable | null = null
+  try {
+    if ((await rateLimiter.hit(createdKey, 3600)) > registrationsPerHour) {
+      return { ok: false, retryAfter: await rateLimiter.availableIn(createdKey) }
+    }
+    user = await provider.createUser({ ...data, email })
+  } catch (error) {
     // Outro cadastro com o mesmo e-mail terminou enquanto este gerava o hash da senha.
-    if (error instanceof AuthValidationError) return null
-    throw error
-  })
-  if (!user) return { ok: false }
+    if (!(error instanceof AuthValidationError)) throw error
+    return { ok: false }
+  } finally {
+    if (!user) await rateLimiter.release(createdKey)
+  }
   const guard = authManager.freshGuard(guardName, context)
   await guard.login(user)
   return { ok: true, user, guard }

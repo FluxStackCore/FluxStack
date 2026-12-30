@@ -11,6 +11,8 @@ import { dirname, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
+import { saveHashedList } from '../server/http/assets'
+
 const isDevelopment = env.get('NODE_ENV', 'development') === 'development'
 
 /**
@@ -30,11 +32,25 @@ function pagesDirPlugin(dir: string): Plugin {
   }
 }
 
+/** Anota os arquivos que o navegador pode guardar por um ano (ver core/server/http/assets.ts). */
+function hashedListPlugin(): Plugin {
+  return {
+    name: 'fluxstack:hashed-list',
+    apply: 'build',
+    // SPA e SSR: o que vai para o navegador sai sempre do ambiente `client`.
+    applyToEnvironment: (environment) => environment.name === 'client',
+    writeBundle({ dir }, bundle) {
+      if (dir) saveHashedList(dir, Object.keys(bundle))
+    },
+  }
+}
+
 export function fluxstackVitePlugins(): PluginOption[] {
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     liveStripPlugin({ verbose: false }),
+    hashedListPlugin(),
     tsconfigPaths({
       projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')],
     }),

@@ -13,20 +13,22 @@ import { Elysia, t } from 'elysia'
 import { auth, buildRequestContext, getAuthManager } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
-import { attemptLogin, registerUser } from '@server/auth/accounts'
+import { ACCOUNT_LIMITS, attemptLogin, registerUser } from '@server/auth/accounts'
 import { ACTION_GUARD } from '@server/auth/action'
 
 // ===== Schemas TypeBox (para validação + Swagger) =====
 
+const Email = t.String({ format: 'email', maxLength: ACCOUNT_LIMITS.email, description: 'E-mail' })
+
 const RegisterBodySchema = t.Object({
-  name: t.String({ minLength: 1, description: 'Nome' }),
-  email: t.String({ format: 'email', description: 'E-mail' }),
-  password: t.String({ minLength: 6, description: 'Senha, com pelo menos 6 caracteres' }),
+  name: t.String({ minLength: 1, maxLength: ACCOUNT_LIMITS.name, description: 'Nome' }),
+  email: Email,
+  password: t.String({ minLength: 6, maxLength: ACCOUNT_LIMITS.password, description: 'Senha, de 6 a 72 caracteres' }),
 })
 
 const LoginBodySchema = t.Object({
-  email: t.String({ format: 'email', description: 'E-mail' }),
-  password: t.String({ minLength: 1, description: 'Senha' }),
+  email: Email,
+  password: t.String({ minLength: 1, maxLength: ACCOUNT_LIMITS.password, description: 'Senha' }),
 })
 
 const AuthUserResponseSchema = t.Object({
@@ -88,7 +90,7 @@ export const authRoutes = new Elysia({
           return {
             success: false as const,
             error: 'TooManyAttempts',
-            message: `Too many accounts created from this address. Try again in ${account.retryAfter} seconds.`,
+            message: `Too many sign-ups from this address. Try again in ${account.retryAfter} seconds.`,
           }
         }
         if (!account.ok) {
@@ -123,7 +125,7 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Criar conta',
         description:
-          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos, e 429 depois de muitas contas criadas pelo mesmo endereço.',
+          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos, e 429 depois de muitas contas criadas ou tentativas do mesmo endereço.',
       },
     },
   )

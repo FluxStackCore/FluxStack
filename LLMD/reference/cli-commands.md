@@ -7,7 +7,10 @@
 - CLI entry: `bun run cli <command>` or directly via npm scripts
 - Commands are modular, each in `core/cli/commands/`
 - Commands exported by plugins in `plugins/` (`commands: [...]`) appear in the CLI as `<plugin>:<command>`
-- An unknown command or a failure exits with code 1
+- Options accept `--name value` and `--name=value`; `--flag=false` turns a flag off
+- An unknown command or option, an invalid value or a failure exits with code 1
+- `--help` after any command shows its options
+- Names start with a letter and have only letters, numbers, `-` and `_`: no folders
 - Aliases supported (e.g., `g` for `generate`)
 
 ## Development Commands

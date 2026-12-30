@@ -32,6 +32,53 @@ describe('SessionManager', () => {
     })
   })
 
+  describe('encerrar', () => {
+    it('quem estava gravando na sessão não a traz de volta', async () => {
+      for (const write of [
+        (id: string) => sessions.update(id, { cart: 1 }),
+        (id: string) => sessions.put(id, 'cart', 1),
+        (id: string) => sessions.forget(id, 'cart'),
+      ]) {
+        const id = await sessions.create({ userId: 1, cart: 0 })
+        await Promise.all([write(id), sessions.destroy(id), write(id)])
+        expect(await sessions.read(id)).toBeNull()
+      }
+    })
+  })
+
+  describe('teto por usuário', () => {
+    const open = async (userId: number) => {
+      const id = await sessions.create()
+      await sessions.assignTo(userId, id)
+      return id
+    }
+    const alive = async (ids: string[]) => (await Promise.all(ids.map((id) => sessions.read(id)))).map(Boolean)
+
+    beforeEach(() => {
+      sessions = new SessionManager(cache, { lifetime: 3600, maxPerUser: 2 })
+    })
+
+    it('encerra a mais antiga da mesma pessoa, e só dela', async () => {
+      const other = await open(2)
+      const ids = [await open(1), await open(1), await open(1)]
+      expect(await alive([other, ...ids])).toEqual([true, false, true, true])
+    })
+    it('vale também para logins simultâneos', async () => {
+      const ids = await Promise.all(Array.from({ length: 10 }, () => open(1)))
+      expect((await alive(ids)).filter(Boolean)).toHaveLength(2)
+    })
+    it('a que já foi encerrada não ocupa lugar', async () => {
+      const phone = await open(1)
+      for (let i = 0; i < 5; i++) await sessions.destroy(await open(1))
+      expect(await alive([phone, await open(1)])).toEqual([true, true])
+    })
+    it('0 = sem teto', async () => {
+      sessions = new SessionManager(cache, { maxPerUser: 0 })
+      const ids = await Promise.all(Array.from({ length: 30 }, () => open(1)))
+      expect(await alive(ids)).not.toContain(false)
+    })
+  })
+
   describe('read', () => {
     it('should return session data', async () => {
       const id = await sessions.create({ foo: 'bar' })

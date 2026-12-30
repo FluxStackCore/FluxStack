@@ -40,7 +40,8 @@
   **armazena só o SHA256** no cache com TTL; multi-token por usuário. O token em texto é lido uma vez
   (`getLastGeneratedToken()` devolve e apaga).
 - **`SessionManager`** — abstração sobre `CacheDriver` (`SESSION_LIFETIME` 7200 s,
-  httpOnly, `SESSION_SAME_SITE` **'lax'**). `create/read/put/regenerate/destroy`; `regenerate()` destrói a antiga.
+  httpOnly, `SESSION_SAME_SITE` **'lax'**). `create/read/put/regenerate/destroy`; `regenerate()` destrói a antiga;
+  `assignTo(userId, id)` liga ao usuário e encerra as mais antigas além de `AUTH_MAX_SESSIONS_PER_USER` (20).
 - **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
   `availableIn`, `clear`. Login usa max 5 / decay 60s.
 - **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). O IP é o do socket;
@@ -54,9 +55,9 @@
 ### 1.3 Cache — `app/server/cache/`
 
 `CacheManager` (factory `driver()`, extensível via `extend()`) e três drivers: `MemoryDriver` (padrão; até
-10.000 entradas, sai a mais antiga), `FileDriver` e `HybridDriver` (memória na frente do disco). Interface em
-`contracts.ts`; um driver próprio (Redis etc.) implementa a mesma. Usado por TokenGuard, RateLimiter e
-SessionManager e, via `setRscCacheDriver`, pelo cache de páginas e de `cached()` (`02` 1.9).
+10.000 entradas e `CACHE_MAX_BYTES`, sai a usada há mais tempo; `LruMap`), `FileDriver` e `HybridDriver` (memória na frente do disco). Interface em
+`contracts.ts`; um driver próprio (Redis etc.) implementa a mesma. Em memória, as sessões e tokens (até 100.000)
+e o RateLimiter têm cada um o seu espaço; com outro driver, dividem o dele. Usado também, via `setRscCacheDriver`, pelo cache de páginas e de `cached()` (`02` 1.9).
 
 ### 1.4 Live Components da app (8) — `app/server/live/`
 

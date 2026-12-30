@@ -327,13 +327,13 @@ export class FluxStackFramework {
   }
 
   private setupHeadHandler() {
-    // HEAD é um GET sem o corpo: mesmo status e mesmos headers.
-    this.app.head('*', async ({ request }) => {
+    // HEAD é um GET sem o corpo: mesmo status e mesmos headers. Quem tira o corpo é o Bun, que assim
+    // informa o tamanho (se for conhecido) e cancela o que seria enviado aos poucos.
+    this.app.head('*', ({ request, set }) => {
       const probe = new Request(this.parseRequestURL(request), { headers: request.headers })
       this.headProbes.add(probe)
-      const response = await this.app.handle(probe)
-      void response.body?.cancel()
-      return new Response(null, { status: response.status, headers: response.headers })
+      set.headers = {} // a resposta do GET já traz os headers de todo pedido
+      return this.app.handle(probe)
     })
   }
 

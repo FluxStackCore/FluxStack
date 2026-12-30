@@ -17,7 +17,7 @@ async function boot(plugin?: Parameters<FluxStackFramework['use']>[0]) {
       .post('/entrar', () => 'ok', {
         body: t.Object({ email: t.String({ format: 'email' }), password: t.String({ minLength: 6 }) }),
       })
-      .post('/codigo', () => 'ok', { body: t.Object({ n: t.Number({ error: { codigo: 'X1' } }) }) })
+      .post('/codigo', () => 'ok', { body: t.Object({ n: t.Number({ error: () => ({ codigo: 'X1' }) }) }) })
       .post('/nome', () => 'ok', { body: t.Object({ nome: t.String({ minLength: 2, error: 'Informe o nome.' }) }) }),
   )
   await framework.start()

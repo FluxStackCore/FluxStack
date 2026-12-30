@@ -17,6 +17,7 @@ import { join } from 'path'
 import { mkdirSync } from 'fs'
 import { readFile, writeFile, rename, unlink, readdir, rm } from 'fs/promises'
 import type { CacheDriver } from './contracts'
+import { KeyedQueue } from './KeyedQueue'
 
 interface FileEntry<T = unknown> {
   value: T
@@ -30,6 +31,7 @@ export interface FileCacheOptions {
 
 export class FileCacheDriver implements CacheDriver {
   private dir: string
+  private increments = new KeyedQueue()
 
   constructor(opts: FileCacheOptions = {}) {
     this.dir = opts.dir ?? join(process.cwd(), '.cache', 'file')
@@ -42,6 +44,10 @@ export class FileCacheDriver implements CacheDriver {
   }
 
   async get<T = unknown>(key: string): Promise<T | null> {
+    return (await this.readEntry<T>(key))?.value ?? null
+  }
+
+  private async readEntry<T>(key: string): Promise<FileEntry<T> | null> {
     const file = this.pathFor(key)
     let raw: string
     try {
@@ -61,12 +67,16 @@ export class FileCacheDriver implements CacheDriver {
       unlink(file).catch(() => {}) // expirado — limpa em background
       return null
     }
-    return entry.value
+    return entry
   }
 
   async set<T = unknown>(key: string, value: T, ttlSeconds?: number): Promise<void> {
     const expiresAt = ttlSeconds && ttlSeconds > 0 ? Date.now() + ttlSeconds * 1000 : null
-    const data = JSON.stringify({ value, expiresAt } as FileEntry<T>)
+    await this.writeEntry(key, { value, expiresAt })
+  }
+
+  private async writeEntry(key: string, entry: FileEntry): Promise<void> {
+    const data = JSON.stringify(entry)
     const file = this.pathFor(key)
     // Escrita atômica: grava num tmp único e renomeia (rename é atômico no SO).
     const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
@@ -97,10 +107,14 @@ export class FileCacheDriver implements CacheDriver {
     mkdirSync(this.dir, { recursive: true })
   }
 
-  async increment(key: string, amount = 1): Promise<number> {
-    const next = ((await this.get<number>(key)) ?? 0) + amount
-    await this.set(key, next)
-    return next
+  /** Um de cada vez por chave, e o prazo continua o de quem a criou. */
+  increment(key: string, amount = 1): Promise<number> {
+    return this.increments.run(key, async () => {
+      const entry = await this.readEntry<number>(key)
+      const value = (entry?.value ?? 0) + amount
+      await this.writeEntry(key, { value, expiresAt: entry?.expiresAt ?? null })
+      return value
+    })
   }
 
   async decrement(key: string, amount = 1): Promise<number> {

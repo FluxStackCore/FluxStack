@@ -92,8 +92,13 @@ export function initAuth(): AuthInstances {
   setHashManager(hashManager)
 
   // 2. Criar Session Manager
+  // Em memória, sessões e tokens têm espaço próprio: páginas em cache não tiram ninguém do ar.
+  // Um driver externo (Redis) serve a todos: é ele que as várias instâncias compartilham.
   const cache = cacheManager.driver()
-  const sessionManager = new SessionManager(cache, {
+  const inMemory = cache instanceof MemoryCacheDriver
+  const authCache = inMemory ? new MemoryCacheDriver({ maxEntries: 100_000, maxBytes: 100_000_000 }) : cache
+  const { maxPerUser } = authConfig.sessions
+  const sessionManager = new SessionManager(authCache, {
     lifetime: sessionConfig.lifetime,
     cookieName: sessionConfig.cookieName,
     httpOnly: sessionConfig.httpOnly,
@@ -101,11 +106,12 @@ export function initAuth(): AuthInstances {
     sameSite: sessionConfig.sameSite as 'strict' | 'lax' | 'none',
     path: sessionConfig.path,
     domain: sessionConfig.domain || undefined,
+    maxPerUser,
   })
 
   // 3. Criar Rate Limiter
-  // Em memória, com espaço próprio: uma enxurrada de tentativas encheria o cache e apagaria as sessões.
-  const rateLimiter = new RateLimiter(cache instanceof MemoryCacheDriver ? new MemoryCacheDriver() : cache)
+  // Também à parte: uma enxurrada de tentativas encheria o cache e apagaria as sessões.
+  const rateLimiter = new RateLimiter(inMemory ? new MemoryCacheDriver() : cache)
 
   // 4. Criar Auth Manager
   const authManager = new AuthManager(
@@ -123,6 +129,7 @@ export function initAuth(): AuthInstances {
           driver: 'token',
           provider: 'memory',
           tokenTtl: authConfig.token.ttl,
+          maxPerUser,
         },
       },
       providers: {
@@ -132,6 +139,7 @@ export function initAuth(): AuthInstances {
       },
     },
     sessionManager,
+    authCache,
   )
 
   // 5. Registrar InMemoryProvider como default

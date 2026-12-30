@@ -53,15 +53,6 @@ function createStaticFallback() {
       }
     }
 
-    // Decode percent-encoding only if needed
-    if (pathname.includes('%')) {
-      try {
-        pathname = decodeURIComponent(pathname)
-      } catch {
-        /* URI malformada: mantém o pathname cru */
-      }
-    }
-
     return serve(req, pathname) ?? serve(req, `/${INDEX_FILE}`)
   }
 }
