@@ -8,8 +8,6 @@
 import { defineConfig, config, integerBetween } from '../../core/config/define'
 
 const sessionConfigSchema = {
-  /** Driver de sessão (memory = processo, extensível para redis, database) */
-  driver: config.enum('SESSION_DRIVER', ['memory'] as const, 'memory'),
   /** Segundos sem usar o site até a sessão vencer (default: 7200 = 2 horas) */
   lifetime: integerBetween('SESSION_LIFETIME', 7200, 1),
   /** Segundos do login até ela vencer mesmo em uso (default: 604800 = 7 dias) */

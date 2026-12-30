@@ -33,6 +33,8 @@ bun run dev
 
 The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
+Accounts and sessions live in memory unless you ask for a database: `bunx create-fluxstack my-app --db sqlite` keeps them in a file, with nothing to install.
+
 ## A live poll in three files
 
 Coffee or tea? Everyone votes, everyone sees the numbers move.
@@ -330,8 +332,7 @@ Up to you:
 
 ## Before you commit to it
 
-- **Accounts and sessions are kept in memory.** They are a working demo and vanish on restart. Plug in your own user provider before going live: [REST auth](./LLMD/resources/rest-auth.md).
-- **No database is included.** Bring the client you like.
+- **Accounts and sessions are kept in memory** and vanish on restart, unless the project was created with `--db sqlite`. Any other database works with `initAuth({ provider, sessionStore })`: [Database](./LLMD/resources/database.md).
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
@@ -346,6 +347,7 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 | I want to                          | Read                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Build something in real time       | [Live Components](./LLMD/resources/live-components.md), [rooms](./LLMD/resources/live-rooms.md)              |
+| Keep accounts and data             | [Database](./LLMD/resources/database.md)                                                                    |
 | Protect it                         | [Live auth](./LLMD/resources/live-auth.md), [REST auth](./LLMD/resources/rest-auth.md)                       |
 | Create pages and cache them        | [Routing](./LLMD/reference/routing.md), [page and data cache](./LLMD/resources/page-cache.md)                |
 | Handle forms without an API route  | [Server Actions](./LLMD/resources/server-actions.md)                                                         |

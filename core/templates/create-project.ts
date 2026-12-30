@@ -26,11 +26,16 @@ import { FLUXSTACK_VERSION } from '../utils/version'
 /** Modo de renderização do projeto criado. */
 export type RenderMode = 'spa' | 'ssr'
 
+/** Banco que já vem ligado às contas e sessões. */
+export type ProjectDatabase = 'sqlite'
+
 export interface CreateProjectOptions {
   /** Nome/caminho do projeto; "." (ou caminho terminado em "/" ou "/.") = diretório atual. */
   projectName: string
   /** Padrão: 'ssr' (RSC é o modo oficial). */
   mode?: RenderMode
+  /** Sem ele, contas e sessões ficam na memória. */
+  db?: ProjectDatabase | undefined
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -105,6 +110,10 @@ const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.
 
 export function isRenderMode(value: unknown): value is RenderMode {
   return value === 'spa' || value === 'ssr'
+}
+
+export function isProjectDatabase(value: unknown): value is ProjectDatabase {
+  return value === 'sqlite'
 }
 
 // ─── Resolução do destino ────────────────────────────────────────────────────
@@ -242,6 +251,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     // Usa o Vitest, que o projeto não tem.
     rmSync(join(projectPath, 'core', 'testing'), { recursive: true, force: true })
 
+    if (options.db === 'sqlite') connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
+    else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
+
     const pluginsDir = join(projectPath, 'plugins')
     mkdirSync(pluginsDir, { recursive: true })
     writeFileSync(join(pluginsDir, 'README.md'), renderPluginsReadme(repoUrl))
@@ -257,7 +269,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
     writeFileSync(
       join(projectPath, 'CLAUDE.md'),
-      renderClaudeMd({ packageName, mode, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
+      renderClaudeMd({ packageName, mode, db: options.db, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
     )
 
     reporter.succeed('Project structure created!')
@@ -358,6 +370,24 @@ function customizeTsconfig(path: string): void {
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
 }
 
+/** Liga as contas e sessões de app/server/db ao login. */
+function connectSqlite(entry: string): void {
+  const source = readFileSync(entry, 'utf-8').replace(/\r\n/g, '\n')
+  const wired = source
+    .replace(
+      /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
+      `// Contas e sessões no SQLite: ver app/server/db\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\n`,
+    )
+    .replace(
+      /^import \{ initAuth \} from '@server\/auth'\n/m,
+      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\n`,
+    )
+  if (!wired.includes('new SqliteUserProvider()') || !wired.includes("'@server/db/accounts'")) {
+    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
+  }
+  writeFileSync(entry, wired)
+}
+
 const SECRETS_COMMENT = `# Security — OBRIGATÓRIO em produção (NODE_ENV=production): o boot FALHA com
 # JWT_SECRET vazio/"change-me" ou APP_SESSION_SECRET vazio. Em dev podem ficar vazios.
 # Gere com: openssl rand -hex 32`
@@ -422,6 +452,7 @@ function specsUrl(repoUrl: string | undefined, file = ''): string | undefined {
 export interface ClaudeMdInput {
   packageName: string
   mode: RenderMode
+  db?: ProjectDatabase | undefined
   frameworkVersion: string
   liveVersion?: string | undefined
   repoUrl?: string | undefined
@@ -469,6 +500,11 @@ bun run make:component # scaffold de Live Component
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
+${
+  input.db === 'sqlite'
+    ? '| Banco SQLite: tabelas, contas e sessões | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db` |'
+    : '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |'
+}
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
 | Framework (não edite) | \`core/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
@@ -777,6 +813,7 @@ Thumbs.db
 uploads/
 public/uploads/
 .fluxstack/
+/data/
 
 # Bun
 bun.lockb

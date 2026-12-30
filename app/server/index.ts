@@ -41,7 +41,8 @@ if (shouldEnableDevAuth()) {
   console.log('🔓 DevAuthProvider registered (dev only — DEV_AUTH_ENABLED=false desliga)')
 }
 
-// Inicializar sistema de autenticação
+// Contas e sessões ficam na memória e somem ao reiniciar. Para guardar: initAuth({ provider, sessionStore })
+// https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/database.md
 initAuth()
 
 const framework = new FluxStackFramework()

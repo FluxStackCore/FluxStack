@@ -23,6 +23,7 @@ All notable changes to FluxStack will be documented in this file.
 - Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
 - `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
 - A sessão vence depois de `SESSION_LIFETIME` (2 h) **sem uso**, e não mais 2 h depois do login; `SESSION_MAX_LIFETIME` (7 dias) é o limite mesmo em uso. Para o comportamento antigo, ponha os dois com o mesmo valor. Sessões guardadas fora da memória por versões anteriores deixam de valer: as pessoas entram de novo.
+- `getAuthManager().registerProvider('memory', provider)` agora impede o servidor de iniciar: passe o provider em `initAuth({ provider })`. O nome interno virou `'users'`, e um nome que ninguém usa deixaria as contas na memória sem aviso. `SESSION_DRIVER`, que só aceitava `memory`, saiu.
 - Projetos novos testam com `bun test`, e não mais com o Vitest, que roda no Node e não abre `bun:sqlite`. Num projeto já criado, os testes que importam de `vitest` passam sem mudança: ponha `"test": "bun test"` no `package.json` e, no `bunfig.toml`, `[test]` com `root = "./tests"`. Para continuar no Vitest, mantenha as linhas dele no merge.
 - Atualize servidor e navegador juntos: abas abertas na versão anterior precisam recarregar para voltar a entrar depois de um logout.
 - `@fluxstack/plugin-crypto-auth` não vem mais instalado, e `cryptoAuthConfig` saiu de `@config`. Para usar: `bun run cli plugin:add @fluxstack/plugin-crypto-auth` e `.use(cryptoAuthPlugin)`. Num projeto existente que não usa o plugin, apague de `config/index.ts` as linhas que o citam.
@@ -44,6 +45,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Contas
 
+- `create-fluxstack --db sqlite`: contas e sessões guardadas em SQLite, sem nada para instalar. Quem entrou continua logado depois de um deploy. Para outro banco, `initAuth({ provider, sessionStore })`.
+- `processSingleton` (`@core/utils/process-singleton`) cria uma conexão por processo, que páginas, Server Actions e rotas compartilham.
 - A sessão renova com o uso, e trocar a senha encerra as sessões da pessoa nos outros aparelhos, sem código no app. `getSessionManager().endAll(userId)` encerra todas.
 
 ### Segurança e estabilidade

@@ -168,7 +168,6 @@ A number outside its range stops the server from starting.
 | `SESSION_SAME_SITE` | enum    | `'lax'`                       | SameSite policy: `lax`, `strict`, `none` | session.config.ts |
 | `SESSION_PATH`      | string  | `'/'`                         | Cookie path                              | session.config.ts |
 | `SESSION_DOMAIN`    | string  | `''`                          | Cookie domain (empty = current host)     | session.config.ts |
-| `SESSION_DRIVER`    | enum    | `'memory'`                    | Session driver (only `memory`)           | session.config.ts |
 
 ## Logging
 
@@ -259,7 +258,7 @@ Setting them does not turn anything on.
 | Group             | Variables                                                                                                                                    | Config object                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
 | Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS` | `monitoringConfig` (its plugin is not registered in the app) |
-| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
+| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `SQLITE_FILE` (`data/app.sqlite`), `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
 | Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
 | JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |
 | Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`             |

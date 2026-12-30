@@ -159,6 +159,22 @@ describe('createProject', () => {
     expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
   }, 60_000)
 
+  it('--db sqlite liga o banco; sem a opção, o projeto não leva os arquivos dele', async () => {
+    const options = { cwd: tmpRoot, install: false, git: false }
+    const { projectPath: plain } = await createProject({ ...options, projectName: 'sem-banco' })
+    const { projectPath: stored } = await createProject({ ...options, projectName: 'com-banco', db: 'sqlite' })
+    const entry = (dir: string) => readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
+
+    expect(existsSync(join(plain, 'app/server/db'))).toBe(false)
+    expect(entry(plain)).toMatch(/^initAuth\(\)$/m)
+    expect(entry(stored)).toContain(
+      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })',
+    )
+    expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
+    expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
+    expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
+  }, 60_000)
+
   it.each([
     ['create-fluxstack.ts', []],
     ['core/cli/index.ts', ['create']],
@@ -183,6 +199,7 @@ describe('createProject', () => {
 
       expect(run()).toMatchObject({ status: 1, output: expect.stringContaining('nome do projeto') })
       expect(run('outro', '--mode', 'errado')).toMatchObject({ status: 1, output: expect.stringContaining('--mode') })
+      expect(run('outro', '--db', 'oracle')).toMatchObject({ status: 1, output: expect.stringContaining('--db') })
       expect(existsSync(join(tmpRoot, 'outro'))).toBe(false)
       expect(run(name).status).toBe(1) // já existe
     },

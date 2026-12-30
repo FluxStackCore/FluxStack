@@ -8,7 +8,7 @@
 - Configuração via `AUTH_DEFAULT_GUARD` no `.env`
 - Rate limiting automático no login (5 tentativas / 60s)
 - Password hashing com bcrypt ou argon2id
-- Provider in-memory por padrão: as contas somem quando o servidor reinicia. Outro provider: `getAuthManager().registerProvider('memory', meuProvider)` depois de `initAuth()`
+- Provider in-memory por padrão: as contas somem quando o servidor reinicia. Para guardar contas e sessões: `initAuth({ provider, sessionStore })`, ver [Banco de dados](./database.md)
 - REST test files disponíveis em `rest-tests/`
 
 ## Endpoints

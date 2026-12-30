@@ -138,6 +138,13 @@ export class AuthManager {
    * Registra uma instância de provider diretamente.
    */
   registerProvider(name: string, provider: UserProvider): void {
+    // Um nome que nenhum guard usa deixaria o app gravando contas no provider anterior, sem aviso.
+    if (!this.config.providers[name]) {
+      const names = Object.keys(this.config.providers).join(', ')
+      throw new Error(
+        `Auth provider '${name}' não existe (há: ${names}). Para trocar o das contas: initAuth({ provider })`,
+      )
+    }
     this.providerInstances.set(name, provider)
   }
 

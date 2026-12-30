@@ -13,6 +13,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
+**Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
 **Live Components Auth?** → [resources/live-auth.md](resources/live-auth.md)
 **Real-time Rooms?** → [resources/live-rooms.md](resources/live-rooms.md) (Typed LiveRoom + untyped, password rooms, directory)
 **Debugging Logs?** → [resources/live-logging.md](resources/live-logging.md)
@@ -37,6 +38,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Routes with Eden Treaty](resources/routes-eden.md) - Type-safe API routes
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
+- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms
