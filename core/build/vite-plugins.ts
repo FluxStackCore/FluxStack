@@ -11,8 +11,10 @@ import { dirname, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
+import { boundaryPlugin } from './boundary-plugin'
 import { saveHashedList } from '../server/http/assets'
 
+const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
 const isDevelopment = env.get('NODE_ENV', 'development') === 'development'
 
 /**
@@ -66,10 +68,12 @@ export function fluxstackVitePlugins(): PluginOption[] {
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageFilesPlugin(),
+    // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
+    boundaryPlugin(PROJECT_ROOT),
     liveStripPlugin({ verbose: false }),
     hashedListPlugin(),
     tsconfigPaths({
-      projects: [resolve(import.meta.dirname, '..', '..', 'tsconfig.json')],
+      projects: [resolve(PROJECT_ROOT, 'tsconfig.json')],
     }),
     // Only run type checker in development (saves ~5+ minutes in Docker builds).
     // Import dinâmico: o servidor empacota este arquivo, e o checker importa

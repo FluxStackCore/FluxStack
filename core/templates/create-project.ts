@@ -465,6 +465,10 @@ bun run make:component # scaffold de Live Component
 
 \`App.tsx\`/\`main.tsx\` (React Router) só valem no modo SPA; com RSC ligado as rotas vêm de \`pages/\`.
 
+## Servidor e navegador
+- Página é server component: lê dados direto (\`@server/...\`). Hook, evento ou \`Live.use()\` pedem um arquivo que comece com \`'use client'\`.
+- Client component não importa valor de \`app/server/\`, \`config/\` nem de \`bun:*\`/\`node:*\`: o build recusa. Use \`import type\`, props, a API ou uma Server Action. Exceção: Live Components.
+
 ## Server Actions
 \`\`\`ts
 'use server'

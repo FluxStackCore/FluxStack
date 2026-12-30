@@ -1,0 +1,127 @@
+// @vitest-environment node
+// Código do servidor no JavaScript do navegador passava calado pelo tsc e pelo build.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { build, createServer, type InlineConfig, type Plugin } from 'vite'
+import { liveStripPlugin } from '@fluxstack/live/build'
+import { boundaryPlugin, findClientOnly } from '@core/build/boundary-plugin'
+
+const projects: string[] = []
+// Com VITEST definida, o liveStripPlugin não troca os componentes por stubs.
+beforeEach(() => void vi.stubEnv('VITEST', ''))
+afterEach(() => {
+  vi.unstubAllEnvs()
+  for (const dir of projects.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const SERVER_FILES = {
+  'app/server/artigos.ts': `export interface Artigo { slug: string }\nexport const listar = () => 'SELECT-SECRETO'\n`,
+  'app/server/acao.ts': `'use server'\nexport const salvar = async () => 'x'\n`,
+  'app/server/live/LiveX.ts': `import { listar } from '../artigos'\nimport { LiveComponent } from '@fluxstack/live'\nexport class LiveX extends LiveComponent {\n  static componentName = 'LiveX'\n  static defaultState = { n: 0 }\n  ler() { return listar() }\n}\n`,
+  'config/banco.ts': `export const url = 'SENHA'\n`,
+}
+
+function project(files: Record<string, string>, extra: Plugin[] = []): InlineConfig {
+  const dir = mkdtempSync(join(tmpdir(), 'fronteira-'))
+  projects.push(dir)
+  for (const [file, code] of Object.entries({ ...SERVER_FILES, ...files })) {
+    mkdirSync(dirname(join(dir, file)), { recursive: true })
+    writeFileSync(join(dir, file), code)
+  }
+  return {
+    root: join(dir, 'app/client'),
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [boundaryPlugin(dir), liveStripPlugin(), ...extra],
+    resolve: {
+      alias: [{ find: /^@server\/(?!live\/)/, replacement: `${join(dir, 'app/server').replace(/\\/g, '/')}/` }],
+    },
+    build: { write: false, rollupOptions: { input: join(dir, 'app/client/src/main.ts') } },
+  }
+}
+
+async function bundle(files: Record<string, string>, extra?: Plugin[]): Promise<string> {
+  const result = await build(project(files, extra))
+  const outputs = Array.isArray(result) ? result : 'output' in result ? [result] : []
+  return outputs.flatMap(({ output }) => output.map((file) => (file.type === 'chunk' ? file.code : ''))).join('\n')
+}
+
+describe('o que chega ao navegador', () => {
+  it.each([
+    ['caminho relativo', `import { listar } from '../../server/artigos'\nconsole.log(listar())`],
+    ['alias', `import { listar } from '@server/artigos'\nconsole.log(listar())`],
+    ['import dinâmico', `import('@server/artigos').then(console.log)`],
+    ['reexportação', `export * from '@server/artigos'`],
+    ['configuração', `import { url } from '../../../config/banco'\nconsole.log(url)`],
+    ['ação sem o RSC (modo SPA)', `import { salvar } from '@server/acao'\nsalvar()`],
+    ['módulo do Bun', `import { Database } from 'bun:sqlite'\nconsole.log(Database)`],
+    ['módulo do Node', `import { readFileSync } from 'fs'\nconsole.log(readFileSync)`],
+  ])('recusa %s', async (_caso, code) => {
+    await expect(bundle({ 'app/client/src/main.ts': code })).rejects.toThrow('Código do servidor no navegador')
+  })
+
+  it('diz quem importou, o caminho até lá e o que fazer', async () => {
+    const files = {
+      'app/client/src/main.ts': `import './Busca'\n`,
+      'app/client/src/Busca.ts': `import { listar } from '@server/artigos'\nconsole.log(listar())\n`,
+    }
+    const error: Error = await bundle(files).then(
+      () => new Error('passou'),
+      (e: Error) => e,
+    )
+    expect(error.message).toContain('app/client/src/Busca.ts importa app/server/artigos.ts')
+    expect(error.message).toMatch(/src\/main\.ts\s+→ app\/client\/src\/Busca\.ts\s+→ app\/server\/artigos\.ts/)
+    expect(error.message).toContain('import type')
+  })
+
+  it('aceita tipos, Live Components por alias ou caminho relativo, e ações com o RSC', async () => {
+    const code = await bundle(
+      {
+        'app/client/src/main.ts': [
+          `import type { Artigo } from '@server/artigos'`,
+          `import { LiveX } from '@server/live/LiveX'`,
+          `import { LiveX as Mesmo } from '../../server/live/LiveX'`,
+          `import { salvar } from '@server/acao'`,
+          `const a: Artigo = { slug: 'ok-no-navegador' }`,
+          `console.log(a, LiveX, Mesmo, salvar)`,
+        ].join('\n'),
+      },
+      [{ name: 'rsc:use-client' }],
+    )
+    expect(code).toContain('ok-no-navegador')
+    expect(code).not.toContain('SELECT-SECRETO')
+  })
+})
+
+describe("falta de 'use client'", () => {
+  it('em dev e no build: arquivo, linha e o que fazer', async () => {
+    const server = await createServer({
+      ...project({
+        'app/client/src/Busca.tsx': `// não tem 'use client'\nimport { useState } from 'react'\nexport const Busca = () => useState(0)\n`,
+        'app/client/src/Certo.tsx': `/* nota */\n'use client'\nimport { useState } from 'react'\nexport const Certo = () => useState(0)\n`,
+      }),
+      environments: { rsc: {} },
+      server: { middlewareMode: true, ws: false },
+      optimizeDeps: { noDiscovery: true },
+    })
+    try {
+      const rsc = server.environments.rsc
+      await expect(rsc?.transformRequest('/src/Busca.tsx')).rejects.toThrow(
+        /app\/client\/src\/Busca\.tsx:2 usa useState[\s\S]*comece app\/client\/src\/Busca\.tsx com a linha 'use client'/,
+      )
+      await expect(rsc?.transformRequest('/src/Certo.tsx')).resolves.toBeTruthy()
+    } finally {
+      await server.close()
+    }
+  })
+
+  it.each([
+    [`import React from 'react'\n\nReact.useEffect(() => {})`, { name: 'React.useEffect', line: 3 }],
+    [`import { Live } from '@/core/client'`, { name: 'Live', line: 1 }],
+    [`import {\n  type ReactNode,\n  useRef,\n} from 'react'`, { name: 'useRef', line: 3 }],
+    [`import { Suspense, use, useId, type Component } from 'react'`, null],
+    [`import type { useState } from 'react'`, null],
+  ])('%s', (code, expected) => expect(findClientOnly(code)).toEqual(expected))
+})

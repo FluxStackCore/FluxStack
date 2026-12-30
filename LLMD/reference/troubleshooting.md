@@ -196,6 +196,20 @@ import { api } from '../../../lib/eden-api'
 import { api } from '@client/src/lib/eden-api'
 ```
 
+### Problem: "Código do servidor no navegador"
+
+A client component (or a file it imports) takes a value from `app/server/`, `config/`, `bun:*` or a Node module. That code would be downloaded by every visitor, secrets included. The message shows the import chain. Pick one:
+
+- only a type: `import type { Post } from '@server/posts'`
+- a constant used on both sides: move it to `app/shared/`
+- data: read it in the page (a server component) and pass it as a prop, or call an API route or a Server Action
+
+Live Components (`@server/live/...`) are allowed: the browser gets a stub without their methods. In SPA mode there are no Server Actions, so a `'use server'` file is refused too.
+
+### Problem: "usa useState, que só funciona no navegador"
+
+The file is running as a server component. Start it with `'use client'`, or move the interactive part to a file that does.
+
 ### Problem: Build Type Errors
 
 **Solution:**

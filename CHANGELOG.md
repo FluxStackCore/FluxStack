@@ -27,6 +27,12 @@ All notable changes to FluxStack will be documented in this file.
 - O cookie `XSRF-TOKEN` das páginas passa a ser `SameSite=Strict` (era `Lax`), como o da rota, e `CSRF_*` vale para os dois. Atrás de um proxy com HTTPS, use `TRUST_PROXY=true` para ele sair com `Secure`. `app/client/src/framework/csrf.ts` deixou de existir: ao atualizar, copie também `entry.rsc.tsx`, `run-action.tsx` e `call-action.ts`.
 - Live Components: `$sync()` agora rejeita quando o servidor recusa um campo ou não há componente montado; chame dentro do `try` da action. `$unmount()` e `autoMount: false` passam a valer de verdade: o componente só monta com `$mount()`.
 
+- O build falha se uma tela importa um valor de `app/server/`, `config/` ou de um módulo do Bun/Node. Antes ele passava, e o código ia para o navegador com o SQL e os segredos que tivesse. A mensagem diz quem importou e o que fazer. Live Components, `import type` e ações `'use server'` continuam valendo.
+
+### Erros mais claros
+
+- Falta de `'use client'`: o build e a tela do dev dizem o arquivo, a linha e o que escrever. Antes era "useState is not a function".
+
 ### Salas
 
 - Sala nova funciona em produção só com o arquivo em `app/server/live/rooms/`. Antes ela funcionava no dev e, sem ser posta à mão em `rooms/index.ts`, faltava em produção sem aviso. A lista antiga pode ser apagada; se ficar, continua valendo.

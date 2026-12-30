@@ -149,6 +149,17 @@ import { api } from '@client/src/lib/eden-api'
 import type { User } from '@shared/types'
 ```
 
+### Never Import Server Code in a Client Component
+
+```typescript
+'use client'
+// ❌ WRONG: the module would go to the browser. The build refuses it
+import { getPosts } from '@server/posts'
+
+// ✅ CORRECT: types only; the data comes as a prop, from the API or from a Server Action
+import type { Post } from '@server/posts'
+```
+
 ### Never Import Core Internals
 
 ```typescript
