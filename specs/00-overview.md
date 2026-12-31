@@ -89,7 +89,7 @@ já vale, com um teste para cada regra:
 | --- | --- | --- |
 | Um arquivo do core acha outro por caminho relativo, e não por `@core/*` | `import { x } from '../utils/x'` | `tests/unit/core/relative-imports.test.ts` |
 | O core não importa arquivo do projeto, nem por apelido (`@server/...`) nem com `../../app` | `importFromProject('app/server/index.ts')`, de `core/utils/project.ts`; os tipos, num contrato mínimo dentro do core | idem |
-| A pasta do projeto é aquela em que o comando roda | `process.cwd()` | `tests/unit/core/own-location.test.ts` |
+| A pasta do projeto é aquela em que o comando roda | `process.cwd()`; para comparar com o caminho que o Vite ou o Bun dá a um arquivo, `projectRoot()`, de `core/utils/project.ts`, que resolve a junção do Windows | `tests/unit/core/own-location.test.ts`, `tests/integration/build/linked-folder.test.ts` |
 | Um arquivo do framework é vizinho do módulo, e não filho de `core/` no projeto | `join(import.meta.dirname, '../dev/start.ts')`, com `import.meta.dirname` direto na chamada | idem |
 | O `vite build` roda no Bun: o Node.js recusa TypeScript vindo de `node_modules` | `viteBuildCommand()`, em `core/build/bundler.ts` | `tests/integration/build/vite-runtime.test.ts` |
 

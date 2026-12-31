@@ -97,9 +97,11 @@ it('nenhum caminho em texto entra em core/ a partir da pasta do projeto', () => 
   for (const { name, source } of sources) {
     if (WRITES_INTO_CORE.includes(name)) continue
     each(source, (node) => {
-      const text = ts.isStringLiteralLike(node) ? node.text : ts.isTemplateExpression(node) ? node.head.text : null
+      // `${root}/core/x`: o pedaço depois do valor também conta.
+      const isRest = ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+      const text = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || isRest ? node.text : null
       if (text === null) return
-      const isPath = /^(?:\.{0,2}\/)*core\//.test(text)
+      const isPath = (isRest ? /^\/core\// : /^(?:\.{0,2}\/)*core\//).test(text)
       const isPart =
         text === 'core' &&
         ts.isCallExpression(node.parent) &&

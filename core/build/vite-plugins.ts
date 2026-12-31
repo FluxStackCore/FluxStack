@@ -19,6 +19,7 @@ import { lightIconsPlugin } from '../dev/light-icons'
 import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
+import { projectRoot } from '../utils/project'
 
 /**
  * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
@@ -102,7 +103,7 @@ function hashedListPlugin(): Plugin {
 
 export function fluxstackVitePlugins(): PluginOption[] {
   // A pasta do projeto, e não a deste arquivo: o framework pode estar em node_modules.
-  const root = process.cwd()
+  const root = projectRoot()
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
