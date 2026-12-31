@@ -26,7 +26,8 @@ import {
   type RenderMode,
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
-import { attentionNotes, compareVersions, isVersion } from './upgrade-notes'
+import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
+import { accountsPending, liveFieldsPending } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
@@ -35,6 +36,10 @@ const TYPED_LINKS_SINCE = '1.26.0'
 
 /** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
 const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
+
+const GENERATED_LISTS = ['core', 'app'].flatMap((dir) =>
+  ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
+)
 
 const GENERATED_UNTRACKED = /^\?\? (.*\/)?(core|app)\/server\/live\/auto-generated-(components|rooms)\.ts$/
 
@@ -173,6 +178,13 @@ const onlySpa = (version: string) => compareVersions(version, '1.22.0') < 0
 const rscEnabled = (path: string, file: string) =>
   existsSync(join(path, file)) ? /^RSC_ENABLED=(\w+)/m.exec(readFileSync(join(path, file), 'utf-8'))?.[1] : undefined
 
+/** As variáveis do `.env` do projeto; sem ele, as do `.env.example`. Só para saber quais notas valem: nada é mostrado. */
+function envValues(path: string): Map<string, string> {
+  const file = ['.env', '.env.example'].map((name) => join(path, name)).find((name) => existsSync(name))
+  const lines = file ? readFileSync(file, 'utf-8').matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm) : []
+  return new Map([...lines].map(([, name = '', value = '']) => [name, value.trim().replace(/^(['"])(.*)\1$/, '$2')]))
+}
+
 /** Projeto SPA cujo `.env` não diz isso: sem a linha, a versão nova liga as páginas no servidor. */
 const spaWithoutLine = (path: string) =>
   rscEnabled(path, '.env.example') === 'false' && rscEnabled(path, '.env') === undefined
@@ -244,6 +256,11 @@ interface Picked {
  */
 const FRAMEWORK = /^(core|config|app\/client\/src\/framework)\//
 const PAGE = /^app\/client\/src\/pages\/(.+\/)?[^_/][^/]*$/
+
+/** Arquivos do framework que viraram outro, do projeto, e que o Git não reconhece como o mesmo. */
+const MOVED: Record<string, string> = {
+  'app/client/src/framework/RscNav.tsx': 'app/client/src/components/SiteHeader.tsx',
+}
 
 function pick(cwd: string, commit: string, prefix = ''): Picked {
   // O CR: um arquivo com os dois fins de linha não fica igual a nenhum dos lados, e seria um conflito do começo ao fim.
@@ -348,6 +365,28 @@ function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): st
   return dropped
 }
 
+const USES_VITEST = /from\s+['"]vitest['"]|@vitest-environment/
+
+/**
+ * O dono segue no Vitest: os testes do modelo antigo, que rodam nele, ficam como eram, e os que a versão nova traz
+ * para o `bun test` não vêm. Juntos, os dois não rodam com um comando só.
+ */
+function keepVitestTests(dirs: { old: string; next: string }): void {
+  const inVitest = (dir: string, path: string) => USES_VITEST.test(readFileSync(join(dir, path), 'utf-8'))
+  const old = new Set(listFiles(dirs.old))
+  for (const path of listFiles(dirs.next).filter((path) => path.startsWith('tests/'))) {
+    if (!readFileSync(join(dirs.next, path), 'utf-8').includes("'bun:test'")) continue
+    if (old.has(path) && inVitest(dirs.old, path))
+      writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+    else if (!old.has(path)) rmSync(join(dirs.next, path))
+  }
+  for (const path of old) {
+    if (/^vitest\.config\.[cm]?[jt]s$/.test(path) && !existsSync(join(dirs.next, path))) {
+      writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+    }
+  }
+}
+
 interface Rehearsal extends Picked {
   /** Novos na versão nova, mas feitos em cima de um exemplo que o dono apagou. */
   orphans: string[]
@@ -359,6 +398,12 @@ interface Rehearsal extends Picked {
   /** Mudados pelos dois lados e juntados sem conflito. */
   joined: string[]
   packageNotes: string[]
+  /** O que o dono mudou ou criou em relação ao modelo de que partiu. */
+  mine: string[]
+  /** O que ele apagou. */
+  deleted: string[]
+  /** As linhas que ele escreveu nos arquivos de código: sem as do modelo que estavam no mesmo arquivo. */
+  ownLines: string
 }
 
 function rehearse(
@@ -427,11 +472,14 @@ function rehearse(
     .map((path) => readFileSync(join(repo, path), 'utf-8'))
   const isUsed = (name: string) =>
     myCode.some((code) => [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`].some((text) => code.includes(text)))
+  const keepVitest = myCode.some((code) => USES_VITEST.test(code))
+  if (keepVitest) keepVitestTests(dirs)
   const { merged, notes: packageNotes } = mergePackageJson(
     oldPackage,
     readJson(join(repo, 'package.json')),
     nextPackage,
     isUsed,
+    { keepVitest },
   )
   const indent = /^([ \t]+)"/m.exec(ownText)?.[1] ?? '  '
   const mergedText = `${JSON.stringify(merged, null, indent)}\n`
@@ -453,7 +501,15 @@ function rehearse(
   const joined = changes
     .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
     .map(([, path]) => path)
-  return { ...picked, orphans, repo, commit, changes, joined, packageNotes }
+  const code = mine.filter((path) => /\.[cm]?[jt]sx?$/.test(path))
+  const ownLines =
+    code.length === 0
+      ? ''
+      : git(repo, ['diff', '-U0', '--no-renames', base, own, '--', ...code])
+          .split('\n')
+          .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+          .join('\n')
+  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -518,12 +574,17 @@ const undoLines = (origin: string, branch: string) => [
   `  git reset --hard`,
   `  git switch ${origin}`,
   `  git branch -D ${branch}`,
+  // As listas que o dev da versão nova gera, e que o .gitignore da antiga pode não conhecer
+  `  git clean -fq -- ${GENERATED_LISTS.join(' ')}`,
   '  bun install',
 ]
 
 // ─── Atualização ─────────────────────────────────────────────────────────────
 
 const originKey = (branch: string) => `branch.${branch}.fluxstackFrom`
+/** O dono tinha mudado `app/server/auth/index.ts`: no fim, confere se as contas dele não foram parar na memória. */
+const AUTH_FILE = 'app/server/auth/index.ts'
+const authChangedKey = (branch: string) => `branch.${branch}.fluxstackAuthChanged`
 /** Posta quando as conferências passam: sem ela, falta um --continue. */
 const checkedKey = (branch: string) => `branch.${branch}.fluxstackChecked`
 
@@ -658,15 +719,38 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)
     const changelogFile = join(FRAMEWORK_ROOT, 'CHANGELOG.md')
     const changelog = options.changelog ?? (existsSync(changelogFile) ? readFileSync(changelogFile, 'utf-8') : '')
-    const notes = attentionNotes(changelog, from, target, mode)
-    if (notes.length > 0) {
-      log(`\nPedem atenção entre a ${from} e a ${target}:`)
-      for (const note of notes) log(`  - ${note}`)
-      log('  Texto completo: https://github.com/FluxStackCore/FluxStack/blob/main/CHANGELOG.md')
+    const notes = projectNotes(changelog, from, target, {
+      mode,
+      db: choices.db,
+      target,
+      changed: [...plan.mine, ...plan.deleted],
+      code: plan.ownLines,
+      env: envValues(projectPath),
+      exists: (path) => existsSync(join(projectPath, path)),
+    })
+    const list = (title: string, items: string[]) => {
+      if (items.length === 0) return
+      log(`\n${title} (${items.length}):`)
+      for (const item of items) log(`  - ${item}`)
+    }
+    list(`Precisa fazer, pelo que há no seu projeto`, notes.must)
+    list('Bom saber', notes.know)
+    if (notes.must.length + notes.know.length + notes.checked > 0) {
+      if (notes.checked > 0) {
+        log(
+          `\nOutras ${notes.checked} mudanças são acusadas pelos tipos, pelo build ou pelo servidor ao ligar, com o que fazer.`,
+        )
+      }
+      log(
+        `Tudo o que mudou entre a ${from} e a ${target}: https://github.com/FluxStackCore/FluxStack/blob/main/CHANGELOG.md`,
+      )
     }
     if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
     if (options.dryRun) {
+      const live = liveFieldsPending(projectPath)
+      if (live.length > 0) log('\nDepois de atualizar, vai faltar você fazer:\n')
+      for (const line of live) log(line)
       log('\n--dry-run: nada foi escrito no projeto.')
       if (source && git(projectPath, ['status', '--porcelain'])) log('As mudanças sem commit não entraram na conta.')
       return 'planned'
@@ -679,11 +763,22 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     git(projectPath, ['fetch', '-q', '--no-tags', plan.repo, 'refs/heads/fluxstack'])
     git(projectPath, ['switch', '-q', '-c', branch])
     git(projectPath, ['config', originKey(branch), symbolic ? origin : `--detach ${origin}`])
+    if (plan.mine.includes(AUTH_FILE)) git(projectPath, ['config', authChangedKey(branch), 'true'])
     log(`\nAplicando no branch ${branch}...`)
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
     if (conflicts.length > 0) {
       log(`\n${conflicts.length} arquivo(s) para você resolver:`)
-      for (const { path, reason } of conflicts) log(`  ${path} (${reason})`)
+      const before = symbolic || origin
+      for (const { path, reason } of conflicts) {
+        log(`  ${path} (${reason})`)
+        if (!reason.startsWith('você mudou, a versão nova apagou')) continue
+        const moved = MOVED[path]
+        log(
+          `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
+        )
+        // Numa subpasta de um repositório maior, os caminhos do modelo e os do projeto não batem
+        if (!source?.prefix) log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+      }
       for (const line of [
         '',
         'O resto já está no lugar. Em cada um, escolha entre o seu trecho (<<<<<<<) e o novo (>>>>>>>), ou apague o arquivo.',
@@ -732,9 +827,7 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
  * build refazem as de core/; a de app/ ninguém mais usa.
  */
 function removeStaleLists(path: string): void {
-  for (const name of ['core', 'app'].flatMap((dir) =>
-    ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
-  )) {
+  for (const name of GENERATED_LISTS) {
     if (!tryGit(path, ['ls-files', '--error-unmatch', '--', name]).ok) rmSync(join(path, name), { force: true })
   }
 }
@@ -773,11 +866,24 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
 
   if (failed.length === 0) git(path, ['config', checkedKey(branch), 'true'])
   if (missingLine) log(`\n${SPA_LINE}`)
-  log(
-    failed.length > 0
-      ? `\nOs arquivos já são da versão nova, mas falhou: ${failed.join(', ')}. Corrija, faça o commit e confira de novo com:\n  ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`
-      : `\nPronto no branch ${branch}. Abra o site, confira e aceite:\n  git switch ${origin} && git merge ${branch}`,
-  )
+  const pending = [
+    liveFieldsPending(path),
+    tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
+  ].filter((lines) => lines.length > 0)
+  if (pending.length > 0) {
+    log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')
+    for (const lines of pending) for (const [i, line] of lines.entries()) log(i === 0 ? `\n${line}` : line)
+  }
+  const accept = `  git switch ${origin} && git merge ${branch}`
+  if (failed.length > 0) {
+    log(
+      `\nOs arquivos já são da versão nova, mas falhou: ${failed.join(', ')}. Corrija, faça o commit e confira de novo com:\n  ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`,
+    )
+  } else if (pending.length > 0) {
+    log(
+      `\nOs arquivos já são da versão nova, no branch ${branch}. Faça o que falta acima, abra o site, confira e aceite:\n${accept}`,
+    )
+  } else log(`\nPronto no branch ${branch}. Abra o site, confira e aceite:\n${accept}`)
   log('')
   for (const line of undoLines(origin, branch)) log(line)
   return failed.length > 0 ? 'checks-failed' : 'done'

@@ -13,6 +13,15 @@ export interface PackageJsonMerge {
 
 const DEPENDENCIES = /^(dependencies|devDependencies|peerDependencies|optionalDependencies)$/
 
+/** O Vitest e o que só serve a ele. */
+const VITEST_DEPENDENCY = /^(vitest|@vitest\/.+|jsdom|happy-dom|@testing-library\/.+)$/
+const TEST_SCRIPT = /^test(:|$)/
+
+export interface PackageJsonMergeOptions {
+  /** O dono tem testes em Vitest: o script de teste e as dependências dele não mudam. */
+  keepVitest?: boolean
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** `^1.2.3` → [1, 2, 3]. Endereço de Git, `workspace:` e faixas compostas não se comparam. */
@@ -39,8 +48,10 @@ export function mergePackageJson(
   own: JsonObject,
   next: JsonObject,
   isUsed: (dependency: string) => boolean,
+  { keepVitest = false }: PackageJsonMergeOptions = {},
 ): PackageJsonMerge {
   const notes: string[] = []
+  const keptForVitest: string[] = []
 
   const merge = (from: JsonObject, mine: JsonObject, theirs: JsonObject, section: string): JsonObject => {
     const merged: JsonObject = {}
@@ -50,8 +61,11 @@ export function mergePackageJson(
       const dependency = DEPENDENCIES.test(section)
       let chosen = is
 
+      const ofVitest = dependency ? VITEST_DEPENDENCY.test(key) : section === 'scripts' && TEST_SCRIPT.test(key)
       if (isJsonObject(is) && isJsonObject(will)) {
         chosen = merge(isJsonObject(was) ? was : {}, is, will, name)
+      } else if (keepVitest && ofVitest && is !== undefined) {
+        if (dependency && !same(is, will)) keptForVitest.push(key)
       } else if (same(is, was)) {
         chosen = will
         if (dependency && will === undefined && isUsed(key)) {
@@ -69,7 +83,12 @@ export function mergePackageJson(
     return merged
   }
 
-  return { merged: merge(base, own, next, ''), notes }
+  const merged = merge(base, own, next, '')
+  if (keepVitest) {
+    const names = keptForVitest.length > 0 ? ` (${keptForVitest.join(', ')})` : ''
+    notes.unshift(`os seus testes usam o Vitest: os scripts de teste e as dependências dele${names} ficam como estão`)
+  }
+  return { merged, notes }
 }
 
 const text = (value: unknown) => (value === undefined ? 'sem a linha' : JSON.stringify(value))
