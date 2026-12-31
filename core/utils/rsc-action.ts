@@ -8,6 +8,9 @@ export const BUILD_HEADER = 'x-rsc-build'
 /** Ninguém está esperando (build, remontagem do cache): só responder com a página inteira pronta. */
 export const WHOLE_HEADER = 'x-rsc-whole'
 
+/** Pedido antes de qualquer clique: a página só se já houver cópia guardada; senão 204, sem montar nada. */
+export const NEARBY_HEADER = 'x-rsc-nearby'
+
 /** Id da ação chamada pelo JavaScript. Sem ele, o envio é um formulário comum. */
 export const ACTION_HEADER = 'x-rsc-action'
 /** Endereço da página que veio na resposta, quando a ação fez redirect(). */

@@ -7,8 +7,9 @@
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
-import { REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { NEARBY_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { callAction, offerReload, pageCacheMode } from './call-action'
+import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
 import { isOutdated, mayReload } from './version'
@@ -69,6 +70,14 @@ async function loadAhead(rscUrl: string): Promise<Loaded> {
   return readPage(rscUrl, response)
 }
 
+async function loadCopy(rscUrl: string): Promise<OpenPage | null> {
+  const headers = { [NEARBY_HEADER]: '1' }
+  const response = await fetch(rscUrl, { headers, priority: 'low', cache: pageCacheMode() })
+  if (response.status !== 200 || isOutdated(response)) return null
+  const body = await response.blob()
+  return () => readPage(rscUrl, new Response(body, response))
+}
+
 async function readPage(rscUrl: string, response: Response): Promise<Loaded> {
   const redirect = response.headers.get(REDIRECT_HEADER)
   if (redirect) return { redirect }
@@ -87,6 +96,7 @@ async function main() {
   window.__rscRouter = createRouter({
     load,
     loadAhead,
+    loadCopy,
     initial,
     onOutdated: () => void offerReload('O site foi atualizado. Recarregue para ver a página nova.'),
     show: (payload, onCommit, now) => showView({ payload, onCommit }, now),

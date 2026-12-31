@@ -46,7 +46,7 @@ import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope } from './scope'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
-import { WHOLE_HEADER } from '@core/utils/rsc-action'
+import { NEARBY_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 
 export type RscHandler = (request: Request) => Promise<Response>
 
@@ -271,14 +271,21 @@ async function openPage(
  * Lança se o handler falhar em todas as tentativas (o plugin faz fallback).
  */
 export async function servePage(request: Request, handler: RscHandler, opts: ServePageOptions): Promise<Response> {
+  const cacheable = !opts.personal && isRequestCacheable(request, opts)
+  // Um link que só apareceu na tela não faz o servidor trabalhar.
+  const onlyStored = request.headers.has(NEARBY_HEADER)
+  const nothing = () => new Response(null, { status: 204, headers: { 'Cache-Control': NO_STORE } })
+  if (onlyStored && !cacheable) return nothing()
   // Página por pessoa, auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
-  if (opts.personal || !isRequestCacheable(request, opts)) {
+  if (!cacheable) {
     return serveDynamic(request, await callHandler(request, handler, opts))
   }
 
   const registry = opts.registry ?? new PageCacheRegistry()
   const { key } = normalizeCacheKey(new URL(request.url).pathname)
-  const page = (await registry.read(opts.store, key)) ?? (await openPage(request, key, handler, { ...opts, registry }))
+  const stored = await registry.read(opts.store, key)
+  if (onlyStored && !stored) return nothing()
+  const page = stored ?? (await openPage(request, key, handler, { ...opts, registry }))
   if (page instanceof Response) return serveDynamic(request, page)
   if (page instanceof PageBroadcast) return serveBroadcast(request, page)
   return serveCachedPage(request, page, {

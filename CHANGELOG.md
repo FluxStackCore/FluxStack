@@ -8,9 +8,11 @@ All notable changes to FluxStack will be documented in this file.
 
 - `<FollowLogin>` saiu: `<LiveConnection>` já acompanha o login. Tire-o de `App.tsx` (modo SPA) e do seu `entry.browser.tsx`.
 - `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
+- Quem conta visitas por pedidos `.rsc` deve ignorar os que trazem o header `x-rsc-nearby`: são links que só apareceram na tela.
 
 ### Páginas
 
+- Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
 - O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
 
 ### API

@@ -11,6 +11,8 @@ const requests = new Map<
 >()
 let screen: string
 let ahead: string[]
+/** Páginas que o servidor tem guardadas. */
+const copies = new Set<string>()
 let settleAhead: { answer: (result: Loaded) => void; reject: (error: Error) => void }
 const page = (name: string): Loaded => ({ payload: { root: name } })
 const flush = () => new Promise((resolve) => setTimeout(resolve, 5))
@@ -31,6 +33,7 @@ beforeEach(() => {
   requests.clear()
   onOutdated.mockClear()
   ahead = []
+  copies.clear()
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
   window.scrollTo = vi.fn() as unknown as typeof window.scrollTo
@@ -55,6 +58,7 @@ beforeEach(() => {
       new Promise((answer, reject) => {
         requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
       }),
+    loadCopy: async (url) => (copies.has(url) ? async () => ({ payload: { root: `cópia de ${url}` } }) : null),
     loadAhead: (url) => {
       ahead.push(url)
       return new Promise((answer, reject) => {
@@ -194,6 +198,21 @@ describe('pré-carregamento', () => {
     settleAhead.answer(page('adiantada'))
     await flush()
     expect([ahead, requests.size, screen, here()]).toEqual([['/a.rsc'], 0, 'adiantada', '/a'])
+  })
+
+  it('usa a cópia da página cujo link estava na tela, até alguém entrar ou sair', async () => {
+    copies.add('/a.rsc').add('/b.rsc')
+    const near = (path: string) => window.__rscRouter?.nearby(new URL(path, window.location.href), true)
+    near('/a')
+    near('/b')
+    await flush()
+    navigate('/a')
+    await flush()
+    expect([requests.size, screen, here()]).toEqual([0, 'cópia de /a.rsc', '/a'])
+    window.__rscRouter?.loginChanged()
+    navigate('/b')
+    await flush()
+    expect([...requests.keys()]).toEqual(['/b.rsc'])
   })
 
   it('se ele falhou, a navegação busca de novo', async () => {
