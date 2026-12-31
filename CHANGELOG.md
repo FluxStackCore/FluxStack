@@ -33,6 +33,7 @@ All notable changes to FluxStack will be documented in this file.
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
 
 - `throw status(403, ...)` numa rota responde 403. Virava 500 e contava como falha do servidor, também no `onError`. Um erro com `toResponse()` responde o que ele diz.
+- `throw new NotFoundError(...)` responde 404. Saía 500, com os detalhes internos no corpo, porque o código dele é igual ao do Elysia; o mesmo valia para qualquer erro com `code` `PARSE` ou `VALIDATION`.
 - `t.File({ type: 'image/*' })` com um arquivo de outro tipo por dentro (um texto chamado `foto.png`) responde 422 com o campo; era 500.
 - Rota que devolve algo fora do próprio schema responde 500, e o erro vai para o log e o `onError` com o campo e o motivo. Antes o visitante recebia um 422, como se os dados dele estivessem errados, com o valor que o schema não deixou sair, e ninguém era avisado.
 

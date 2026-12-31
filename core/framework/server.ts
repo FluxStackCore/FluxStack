@@ -651,24 +651,31 @@ export class FluxStackFramework {
         return handledResponse
       }
 
-      // O que a rota devolveu fora do próprio schema é falha dela, não de quem pediu.
-      const failure = code === 'VALIDATION' && error.type === 'response' ? responseSchemaError(error) : error
+      // O `code` é o do erro, e um erro do app ou de uma biblioteca pode ter o mesmo texto (`NOT_FOUND`). Os do Elysia têm `status`.
+      const fromElysia =
+        error instanceof Error &&
+        !(error instanceof FluxStackError) &&
+        typeof (error as { status?: unknown }).status === 'number'
 
-      if (code === 'VALIDATION' && failure === error) {
+      // O que a rota devolveu fora do próprio schema é falha dela, não de quem pediu.
+      const failure =
+        fromElysia && code === 'VALIDATION' && error.type === 'response' ? responseSchemaError(error) : error
+
+      if (fromElysia && code === 'VALIDATION' && failure === error) {
         this.logEarlyResponse(request, url.pathname, error.status)
         set.status = error.status
         return validationResponse(error)
       }
 
       // O conteúdo do arquivo não é do tipo que o nome dele diz.
-      if (code === 'INVALID_FILE_TYPE') {
+      if (fromElysia && code === 'INVALID_FILE_TYPE') {
         this.logEarlyResponse(request, url.pathname, error.status)
         set.status = error.status
         return fileTypeResponse(error)
       }
 
       // Not found and parse: Elysia sets proper status codes and messages natively
-      if (code === 'PARSE' || code === 'NOT_FOUND') {
+      if (fromElysia && (code === 'PARSE' || code === 'NOT_FOUND')) {
         this.logEarlyResponse(request, url.pathname, error.status)
         return
       }
