@@ -17,7 +17,8 @@
  * 3. Toda resposta de página leva `Vary: Cookie, Authorization`.
  *
  * 4. Página com `tags` fica guardada sem prazo e sai por `revalidateTag()` /
- *    `revalidatePath()` (ver ./revalidate.ts); as demais seguem o TTL.
+ *    `revalidatePath()` (ver ./revalidate.ts); as demais seguem o TTL. Vencido o prazo, a cópia
+ *    ainda sai por `swr` segundos, com `s-maxage=1`, enquanto é remontada.
  *
  * 5. Status ≠ 200 (ex.: 404 de rota inexistente) não é cacheado e o status é
  *    preservado.
@@ -39,6 +40,7 @@ import {
   parseCacheDirective,
   parseCacheTags,
   isRequestCacheable,
+  isStale,
   type CachedPage,
   type RscCacheStore,
 } from './cache'
@@ -58,7 +60,7 @@ export interface ServePageOptions {
   cacheEnabled: boolean
   /** TTL padrão (s) no server e s-maxage do CDN. */
   ttl: number
-  /** stale-while-revalidate (s). */
+  /** Segundos em que a página vencida ainda sai, enquanto é remontada; vai também para o CDN. */
   swr: number
   /** max-age do browser (s); 0 = omitido. */
   browserMaxAge: number
@@ -154,9 +156,11 @@ export function serveCachedPage(
     return new Response(entry.html, { status: 200, headers })
   }
 
+  // A vencida já usou o prazo extra aqui: o CDN não soma o dele.
+  const [maxAge, swr] = isStale(entry) ? [1, 0] : [opts.ttl, opts.swr]
   headers.set(
     'Cache-Control',
-    `public, s-maxage=${opts.ttl}, stale-while-revalidate=${opts.swr}` +
+    `public, s-maxage=${maxAge}, stale-while-revalidate=${swr}` +
       (opts.browserMaxAge > 0 ? `, max-age=${opts.browserMaxAge}` : ''),
   )
   if (request.headers.get('if-none-match') === entry.etag) {
@@ -239,6 +243,7 @@ export function producePage(
       // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.
       ttl: pageTtl ?? (tags.length > 0 ? 0 : opts.ttl),
       store: bytes.byteLength <= opts.maxEntryBytes,
+      swr: opts.swr,
     }
   }
 

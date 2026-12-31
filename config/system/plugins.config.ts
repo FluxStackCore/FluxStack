@@ -106,7 +106,7 @@ export const pluginsConfig = defineConfig({
   /** `/sitemap.xml` e `/robots.txt` automáticos. Um arquivo em app/client/public ou uma rota sua tem preferência. */
   rscSitemap: config.boolean('RSC_SITEMAP', true),
   rscCacheTtl: config.number('RSC_CACHE_TTL', 60), // segundos (server + s-maxage CDN)
-  rscCacheSwr: config.number('RSC_CACHE_SWR', 60), // stale-while-revalidate (CDN)
+  rscCacheSwr: config.number('RSC_CACHE_SWR', 60), // página vencida ainda sai enquanto é remontada (servidor e CDN)
   rscCacheMaxEntryBytes: config.number('RSC_CACHE_MAX_ENTRY_BYTES', 1000000),
   rscCacheBrowserMaxAge: config.number('RSC_CACHE_BROWSER_MAX_AGE', 0), // 0 = browser revalida via ETag
 

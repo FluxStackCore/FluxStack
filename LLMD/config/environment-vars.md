@@ -114,7 +114,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `RSC_PRERENDER`               | boolean | `true`    | Generate pages during `bun run build`                          | plugins.config.ts |
 | `RSC_CACHE_ENABLED`           | boolean | `true`    | Page cache (production only)                                   | plugins.config.ts |
 | `RSC_CACHE_TTL`               | number  | `60`      | Default cache time (seconds)                                   | plugins.config.ts |
-| `RSC_CACHE_SWR`               | number  | `60`      | `stale-while-revalidate` sent to the CDN (seconds)             | plugins.config.ts |
+| `RSC_CACHE_SWR`               | number  | `60`      | Seconds an expired page is still served while it is rebuilt    | plugins.config.ts |
 | `RSC_CACHE_MAX_ENTRY_BYTES`   | number  | `1000000` | Larger pages are not cached                                    | plugins.config.ts |
 | `RSC_CACHE_BROWSER_MAX_AGE`   | number  | `0`       | Browser `max-age` (seconds). 0 = revalidate with ETag          | plugins.config.ts |
 | `CACHE_MAX_BYTES`             | number  | `33554432` | Estimated bytes each in-memory cache keeps (pages, `cached()`, `@server/cache`); the least recently used leaves. `0` = no limit | cache.config.ts |

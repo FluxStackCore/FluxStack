@@ -2,6 +2,16 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- `RSC_CACHE_SWR` (60 s) agora vale também no servidor: a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos, e não mais só até o prazo. Para o prazo exato, `RSC_CACHE_SWR=0`. Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado.
+
+### Cache
+
+- Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

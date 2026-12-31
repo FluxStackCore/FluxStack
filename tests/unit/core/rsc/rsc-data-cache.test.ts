@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, expectTypeOf } from 'vitest'
 import { FileCacheDriver, MemoryCacheDriver, cached, revalidatePath, revalidateTag } from '@server/cache'
 import { MemoryPageStore, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
-import { servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
+import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { PageCacheRegistry, pageCacheRegistry as registry } from '@core/plugins/built-in/rsc/revalidate'
 import { newScope, reportRenderError, runInScope } from '@core/plugins/built-in/rsc/scope'
 import { deserialize, serialize, stableKey } from '@core/plugins/built-in/rsc/serialize'
@@ -391,5 +391,26 @@ describe('serialize', () => {
       { $: 'bigint', v: '1' },
     ]
     expect(new Set(values.map((v) => stableKey([v]))).size).toBe(values.length)
+  })
+})
+
+describe('página vencida que usa cached()', () => {
+  it('a remontagem refaz o dado de mesmo prazo: não sai página nova com dado velho', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const getPrice = cached(query, { key: 'preco', revalidate: 60 })
+    const handler = async () =>
+      new Response(await getPrice(), { headers: { 'Content-Type': 'text/html', 'x-rsc-cache': 'ttl:60' } })
+    const request = () => new Request('http://localhost/preco', { headers: { cookie: 'XSRF-TOKEN=x' } })
+    registry.configure({ store: () => store, rebuild: () => producePage(request(), handler, opts()) })
+    const get = async () => (await servePage(request(), handler, opts())).text()
+
+    expect(await get()).toBe('v1')
+    db = 'v2'
+    vi.setSystemTime(Date.now() + 61_000)
+    expect(await get()).toBe('v1') // a cópia, na hora
+    expect(queries).toBe(1)
+    await registry.idle()
+    expect(queries).toBe(2)
+    expect(await get()).toBe('v2')
   })
 })

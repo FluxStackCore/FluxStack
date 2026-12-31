@@ -1,5 +1,5 @@
 // Cache de página por invalidação: revalidateTag / revalidatePath.
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
 import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
@@ -186,5 +186,116 @@ describe('prazo e pedidos simultâneos', () => {
   it('desligado (dev), invalidar não faz nada', async () => {
     registry.configure(null)
     await expect(registry.invalidateTag('posts')).resolves.toBeUndefined()
+  })
+})
+
+describe('cópia vencida (RSC_CACHE_SWR)', () => {
+  const MINUTE = 60_000
+  /** Quem já tem o cookie CSRF: é quem recebe `public`. */
+  const get = (o = opts()) =>
+    servePage(new Request('http://localhost/blog', { headers: { cookie: 'XSRF-TOKEN=x' } }), handler, o)
+  const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    headers = { 'x-rsc-cache': 'ttl:60' }
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('vencido o prazo, responde na hora com a cópia e a visita seguinte já traz a nova', async () => {
+    const fresh = await get()
+    expect(fresh.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60')
+    value = 'v2'
+    later(MINUTE + 1000)
+
+    const stale = await get()
+    expect(await stale.text()).toBe('<p>v1</p>')
+    expect(renders).toBe(1) // ninguém esperou
+    // O CDN não pode somar o prazo dele ao nosso.
+    expect(stale.headers.get('cache-control')).toBe('public, s-maxage=1, stale-while-revalidate=0')
+
+    await registry.idle()
+    expect(renders).toBe(2)
+    const next = await get()
+    expect(await next.text()).toBe('<p>v2</p>')
+    expect(next.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60')
+    expect(renders).toBe(2)
+  })
+
+  it('dez pedidos juntos na página vencida fazem um render', async () => {
+    await get()
+    value = 'v2'
+    later(MINUTE + 1000)
+    const pages = await Promise.all(Array.from({ length: 10 }, async () => (await get()).text()))
+    expect(new Set(pages)).toEqual(new Set(['<p>v1</p>']))
+    await registry.idle()
+    expect(renders).toBe(2)
+    expect(await (await get()).text()).toBe('<p>v2</p>')
+    await registry.idle()
+    expect(renders).toBe(2)
+  })
+
+  it('erro ao remontar mantém a cópia e vai para o log', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await get()
+    value = 'v2'
+    later(MINUTE + 1000)
+    fail = true
+    expect(await (await get()).text()).toBe('<p>v1</p>')
+    await registry.idle()
+    expect(log).toHaveBeenCalledOnce()
+    expect(String(log.mock.calls[0]?.[0])).toContain('banco fora')
+
+    expect(await (await get()).text()).toBe('<p>v1</p>') // a cópia continua
+    fail = false
+    await registry.idle()
+    expect(await (await get()).text()).toBe('<p>v2</p>')
+  })
+
+  it('depois de prazo + swr a cópia não sai mais', async () => {
+    await get()
+    value = 'v2'
+    later(2 * MINUTE + 1000)
+    expect(await (await get()).text()).toBe('<p>v2</p>')
+  })
+
+  it('revalidateTag continua descartando na hora, vencida ou não', async () => {
+    headers = { 'x-rsc-cache': 'ttl:60', 'x-rsc-cache-tags': 'posts' }
+    await get()
+    value = 'v2'
+    await registry.invalidateTag('posts')
+    expect(await (await get()).text()).toBe('<p>v2</p>')
+
+    later(MINUTE + 1000)
+    value = 'v3'
+    await registry.invalidatePath('/blog')
+    expect(await (await get()).text()).toBe('<p>v3</p>')
+  })
+
+  it('com RSC_CACHE_SWR=0, ou sem quem remonte, a vencida não sai: alguém espera o render', async () => {
+    await get(opts({ swr: 0 }))
+    value = 'v2'
+    later(MINUTE + 1000)
+    expect(await (await get(opts({ swr: 0 }))).text()).toBe('<p>v2</p>')
+
+    registry.configure({ store: () => store }) // sem `rebuild`
+    value = 'v3'
+    later(MINUTE + 1000)
+    expect(await (await get()).text()).toBe('<p>v3</p>')
+  })
+
+  it('página só com tags não vence nem ganha prazo', async () => {
+    headers = { 'x-rsc-cache-tags': 'posts' }
+    await get()
+    value = 'v2'
+    later(24 * 60 * MINUTE)
+    const page = await get()
+    expect(await page.text()).toBe('<p>v1</p>')
+    expect(page.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60')
+    await registry.idle()
+    expect(renders).toBe(1)
   })
 })

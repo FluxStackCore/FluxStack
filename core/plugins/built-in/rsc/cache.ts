@@ -33,7 +33,13 @@ export interface CachedPage {
   dataTtl?: number | undefined
   /** Gerada no build, ou com partes que só o JavaScript mostra: serve na hora e é remontada em segundo plano. */
   provisional?: boolean | undefined
+  /** Quando o prazo vence (ms). Daí até o driver apagar (RSC_CACHE_SWR), sai na hora e é remontada em segundo plano. */
+  staleAt?: number | undefined
 }
+
+/** O prazo da cópia já venceu? */
+export const isStale = (page: Pick<CachedPage, 'staleAt'>): boolean =>
+  page.staleAt !== undefined && Date.now() >= page.staleAt
 
 /** Namespace das chaves, para não colidir com outros usuários do cache. */
 export const PAGE_CACHE_PREFIX = 'rsc:page:'

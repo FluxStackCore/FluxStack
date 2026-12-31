@@ -20,6 +20,10 @@
  * já recebe a versão nova. Quem entrar DURANTE a remontagem espera esse mesmo
  * render. O navegador de quem já está com a página aberta não é avisado.
  *
+ * Página com prazo (`revalidate`) fica guardada por mais RSC_CACHE_SWR segundos depois
+ * de vencer: nesse tempo quem entra recebe a cópia na hora, e uma remontagem roda por
+ * trás. Invalidar descarta do mesmo jeito, vencida ou não.
+ *
  * Várias instâncias: com um driver COMPARTILHADO (ex.: Redis) a invalidação vale
  * para todas, pela marca de tempo gravada por tag. Com o driver em memória, vale
  * só para o processo que chamou.
@@ -29,7 +33,14 @@ import { describeError } from '@core/utils/describe-error'
 import { outsideRequests } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
 import { outsideAction } from './action-context'
-import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
+import {
+  MemoryPageStore,
+  PAGE_CACHE_PREFIX,
+  isStale,
+  normalizeCacheKey,
+  type CachedPage,
+  type RscCacheStore,
+} from './cache'
 import {
   currentScope,
   newScope,
@@ -60,7 +71,9 @@ const MAX_ATTEMPTS = 3
 /** Prazo (s) do dado sem `tags` nem `revalidate`, se o rscPlugin não informar outro. */
 const DEFAULT_TTL = 60
 
-export type Produced = { page: CachedPage; ttl: number; store: boolean } | { response: Response }
+export type Produced =
+  /** `swr`: segundos em que a página vencida ainda sai, enquanto é remontada. */
+  { page: CachedPage; ttl: number; store: boolean; swr?: number } | { response: Response }
 
 /** O que o render em andamento marca enquanto roda. */
 interface FlightTrack {
@@ -73,8 +86,8 @@ interface Flight<T> extends FlightTrack {
 }
 
 /** O que página e dado guardados têm em comum. */
-type Entry = Pick<CachedPage, 'tags' | 'createdAt' | 'dataTtl'>
-type Computed<E> = { entry: E; ttl: number; store: boolean } | { response: Response }
+type Entry = Pick<CachedPage, 'tags' | 'createdAt' | 'dataTtl' | 'staleAt'>
+type Computed<E> = { entry: E; ttl: number; store: boolean; swr?: number } | { response: Response }
 
 interface DataEntry extends Entry {
   /** Valor em texto (ver serialize.ts). */
@@ -159,7 +172,12 @@ export class PageCacheRegistry {
     const page = await this.readFresh<CachedPage>(store, key, PATH_MARK_PREFIX + pathOf(key))
     // Página gravada antes de um restart (driver em disco/Redis): passa a ser conhecida.
     if (page && !this.tracked.has(key)) this.track(key, page.tags ?? [])
-    if (page?.provisional) this.schedule([key])
+    if (!page) return null
+    if (isStale(page)) {
+      // Sem quem remonte, a vencida ficaria no ar o prazo extra inteiro.
+      if (!this.options?.rebuild) return null
+      this.schedule([key])
+    } else if (page.provisional) this.schedule([key])
     return page
   }
 
@@ -184,7 +202,7 @@ export class PageCacheRegistry {
         key,
         async () => {
           const result = await render()
-          return 'response' in result ? result : { entry: result.page, ttl: result.ttl, store: result.store }
+          return 'response' in result ? result : { ...result, entry: result.page }
         },
         track,
       )
@@ -299,7 +317,10 @@ export class PageCacheRegistry {
       if (!changed()) {
         if (!result.store || !scope.storable) return { entry, stored: false }
         try {
-          await store.set<E>(key, entry, shorterTtl(result.ttl, scope.ttl) ?? 0)
+          const ttl = shorterTtl(result.ttl, scope.ttl) ?? 0
+          const grace = ttl > 0 ? (result.swr ?? 0) : 0
+          if (grace > 0) entry.staleAt = Date.now() + ttl * 1000
+          await store.set<E>(key, entry, ttl + grace)
         } catch (err) {
           serverLog.error(`[cache] não foi possível guardar ${key}: ${describeError(err)}`)
           return { entry, stored: false }
@@ -376,14 +397,15 @@ export class PageCacheRegistry {
     const worker = async () => {
       for (let key = keys.shift(); key !== undefined; key = keys.shift()) {
         try {
-          // Um visitante pode ter montado a página antes de nós. A provisória não conta.
+          // Um visitante pode ter montado a página antes de nós. A provisória e a vencida não contam.
           const current = await this.store.get<CachedPage>(key)
-          if (!current?.provisional && (await this.read(this.store, key))) continue
+          const due = current !== null && (current.provisional || isStale(current))
+          if (!due && (await this.read(this.store, key))) continue
           const result = await this.options?.rebuild?.(key)
           // Deixou de existir ou de ser cacheável (404, `cache = false`): a provisória não vale mais.
           if (current && result instanceof Response && result.status < 500) await this.store.delete(key)
         } catch (err) {
-          // A cópia velha já saiu: a próxima visita tenta de novo.
+          // Invalidada, a cópia velha já saiu; vencida, continua até o prazo extra. A próxima visita tenta de novo.
           serverLog.error(`[RSC] falha ao remontar ${key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }

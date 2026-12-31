@@ -13,6 +13,23 @@ export const cache = false // montada para cada pessoa, nunca guardada
 Sem nada disso, vale `RSC_CACHE_TTL` (60 s). O cache de página só liga em produção; pedidos
 com sessão, `Authorization` ou query nunca o usam.
 
+### Quando o prazo vence
+
+Ninguém espera o render. Por `RSC_CACHE_SWR` segundos (60) depois do prazo, quem entra recebe a cópia na hora, e
+a página é remontada por trás, uma vez só:
+
+```tsx
+export const cache = { revalidate: 60 }
+// de 0 a 60 s: cópia. De 60 a 120 s: cópia na hora, e uma remontagem por trás. Depois de 120 s: alguém espera.
+```
+
+- Uma página pouco visitada mostra, uma vez, o conteúdo de até `prazo + RSC_CACHE_SWR` atrás. Precisa do prazo
+  exato? `RSC_CACHE_SWR=0`.
+- Se a remontagem falhar, a cópia continua saindo até o fim do prazo extra, e o erro vai para o log.
+- `revalidateTag` e `revalidatePath` não esperam nada disso: descartam na hora.
+- O dado de `cached()` não ganha prazo extra: a remontagem o calcula de novo.
+- A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`: um CDN na frente não soma o prazo dele.
+
 ## Página por pessoa
 
 Com `export const cache = false` o render enxerga quem pediu: login, cookies e a busca do endereço.
