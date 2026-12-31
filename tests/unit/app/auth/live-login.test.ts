@@ -12,6 +12,7 @@ import { getAuthManager, getSessionManager, initAuth } from '@server/auth'
 import { actionGuard, login, register } from '@server/auth/action'
 import { accountChanged, SessionLiveAuth } from '@server/auth/live'
 import type { InMemoryUser } from '@server/auth/providers/InMemoryProvider'
+import { LiveAdminPanel } from '@server/live/LiveAdminPanel'
 import { authRoutes } from '@server/routes/auth.routes'
 import { connectLive, startLiveServer, until, type MemoryNet } from '../../../utils/live-server'
 
@@ -39,7 +40,7 @@ let auth: SessionLiveAuth
 const open: LiveConnection[] = []
 
 beforeAll(async () => {
-  ;({ net, server } = await startLiveServer([Notes, Admin], []))
+  ;({ net, server } = await startLiveServer([Notes, Admin, LiveAdminPanel], []))
   setLiveServer(server)
 })
 beforeEach(() => {
@@ -84,8 +85,8 @@ async function tab(cookie: string) {
     const reply = await connection.sendMessageAndWait(message as Parameters<typeof connection.sendMessageAndWait>[0])
     return (reply.result as { componentId: string }).componentId
   }
-  const call = async (componentId: string, action: string) =>
-    (await connection.sendMessageAndWait({ type: 'CALL_ACTION', componentId, action, payload: {} })).result
+  const call = async (componentId: string, action: string, payload = {}) =>
+    (await connection.sendMessageAndWait({ type: 'CALL_ACTION', componentId, action, payload })).result
   return { connection, mount, call, name: () => connection.state.auth.session?.name ?? null }
 }
 const account = async () =>
@@ -161,6 +162,24 @@ it('trocar o papel vale nas telas abertas, e a senha trocada encerra', async () 
   user.passwordHash = await Bun.password.hash('nova-senha')
   await accountChanged(user.id)
   await until(() => aba.name() === null, 'a senha nova encerrar')
+})
+
+it('o papel admin da conta do site traz as permissões que os exemplos pedem; getPermissions() da conta as substitui', async () => {
+  const { cookie } = await act('', () => register(ana))
+  const user = await account()
+  user.roles = ['admin']
+  const aba = await tab(cookie)
+  const panel = await aba.mount('LiveAdminPanel')
+  expect(await aba.call(panel, 'deleteUser', { userId: '2' })).toEqual({ success: true })
+
+  Object.assign(user, { getPermissions: () => ['users.read'] })
+  await accountChanged(user.id)
+  await expect(aba.call(panel, 'deleteUser', { userId: '3' })).rejects.toThrow('users.delete')
+
+  // Só o papel admin traz permissões, e o nome do papel é texto livre no banco.
+  Object.assign(user, { getPermissions: undefined, roles: ['user', 'constructor'] })
+  const comum = await tab(cookie)
+  expect(comum.connection.state.auth.session?.permissions).toEqual([])
 })
 
 it('a sessão que vence sai na conferência periódica; a que é usada pelo Live continua', async () => {

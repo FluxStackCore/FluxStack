@@ -30,6 +30,8 @@ export class TaskBoard extends LiveComponent<State> {
 
 - **Roles and permissions** come from `getRoles()` and `getPermissions()` of the account (`Authenticatable`). With `--db sqlite`,
   the role is the `role` column and `setRole(userId, 'admin')` changes it.
+  Without `getPermissions()`, the permissions are the ones of the role: `ROLE_PERMISSIONS` in `app/server/auth/live.ts`, where `admin` has
+  `users.delete` and `chat.admin`, the ones the examples ask for. Add yours there. Accounts kept in memory (no `--db`) have no role.
 - **What happens to the session reaches the open screens**, in all tabs: signing out, `endAll(userId)` and a new password unmount what
   needs a login. After changing a role, name or password in your own code, call `await accountChanged(userId)`
   (`@server/auth/live`). Without the call, and when a session expires, it takes up to `AUTH_LIVE_CHECK_SECONDS` (60).
@@ -709,6 +711,11 @@ await authenticate({ token: 'mod-token' })
 // LiveProtectedChat: mount allowed, deleteMessage denied (no 'chat.admin'), clearMessages denied (no 'admin' role)
 // LiveAdminPanel: mount DENIED (no 'admin' role)
 ```
+
+### In production
+
+The dev tokens are never accepted. Whoever signs in to the site with the `admin` role mounts `LiveAdminPanel` and can delete. The role comes
+from `bun run cli make:admin <email>`, in a project with `--db`: see [Account e-mails](./account-emails.md).
 
 ## Related
 

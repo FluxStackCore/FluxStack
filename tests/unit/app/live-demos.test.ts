@@ -116,4 +116,6 @@ it('autenticação: em produção, o login do site no lugar dos tokens', async (
   expect(document.body.textContent).not.toContain('-token')
   expect(document.body.textContent).toContain('só valem em desenvolvimento')
   expect(screen.getByRole('link', { name: 'Entrar no site' }).getAttribute('href')).toBe('/entrar')
+  // Diz de onde vem o papel que o painel pede: sem banco, conta nenhuma o tem.
+  expect(document.body.textContent).toContain('bun run cli make:admin')
 })

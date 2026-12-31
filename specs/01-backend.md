@@ -77,7 +77,7 @@
 - **`auth/live.ts`** — `SessionLiveAuth`: o login do site nos Live Components. `GET /api/auth/live-ticket` troca a sessão por um
   bilhete de uso único (30 s), que o cliente manda no `AUTH` (`framework/LiveConnection.tsx`). `SessionManager.onEnd` e
   `accountChanged(userId)` chamam `liveServer.refreshAuth()`; o que não avisa (sessão vencida) é visto a cada
-  `AUTH_LIVE_CHECK_SECONDS`. Escolhido em vez de ler o cookie ao abrir a conexão: não depende de conferir a origem do WebSocket
+  `AUTH_LIVE_CHECK_SECONDS`. Conta sem `getPermissions()` recebe as permissões do papel (`ROLE_PERMISSIONS`). Escolhido em vez de ler o cookie ao abrir a conexão: não depende de conferir a origem do WebSocket
   atrás de cada proxy, e trocar de conta não exige reconectar.
 - **`auth/accountEmails.ts`** — "esqueci a senha" e confirmação de e-mail. Um link é `{ kind, userId, email, from, mark }` no `sessionStore`, na chave
   `reset:<sha256 do código>` ou `verify:<...>`. `redeem()` apaga antes de usar, confere e-mail e marca da senha do pedido e grava com

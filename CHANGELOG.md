@@ -4,10 +4,15 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.27.0]
 
+### Mudanças que pedem atenção ao atualizar
+
+- Confira os Live Components seus que pedem a permissão `users.delete` ou `chat.admin`: as contas de papel `admin` que entram pelo site passam a tê-las, e antes eram recusadas (#176). Para mudar, edite `ROLE_PERMISSIONS` em `app/server/auth/live.ts`, ou declare `getPermissions()` na conta. <!-- upgrade: saber; usa=users.delete,chat.admin -->
+
 ### Live Components
 
 - Em produção, a demonstração `/auth` mostra o login do site no lugar dos tokens `admin-token`, `user-token` e `mod-token`, que o servidor só aceita em desenvolvimento (#176). Antes o campo e os botões continuavam na tela, e "Entrar" não fazia nada. Com as páginas no servidor é o link para `/entrar`, que a página passa na prop nova `siteLogin` de `AuthDemo`; no SPA, a rota `POST /api/auth/login`. Quem escolhe é o build (`import.meta.env.DEV`), e não o pedido: o HTML continua igual para todos.
 - Em desenvolvimento, um token recusado em `/auth` mostra o motivo; antes a tela ficava como estava (#176).
+- Quem entra no site com uma conta de papel `admin` consegue apagar no painel de `/auth`: o papel traz as permissões que os exemplos pedem, `users.delete` e `chat.admin` (#176). Antes nenhuma conta do site tinha permissão alguma, e o servidor recusava sempre. A lista é a `ROLE_PERMISSIONS` de `app/server/auth/live.ts`; uma conta com `getPermissions()` continua dizendo as suas. O painel trancado passa a dizer que o papel vem de `bun run cli make:admin`, em projeto com banco.
 
 ### Testes
 

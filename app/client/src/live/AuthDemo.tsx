@@ -87,7 +87,8 @@ function AdminPanel() {
           ) : (
             <>
               Entre no site com uma conta de papel <code className="text-red-100">admin</code> para montar este
-              componente protegido.
+              componente protegido. Quem dá o papel é <code className="text-red-100">bun run cli make:admin</code>, que
+              precisa de um projeto com banco: uma conta guardada na memória do servidor não o recebe.
             </>
           )}
         </p>
