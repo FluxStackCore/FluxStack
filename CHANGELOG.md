@@ -15,6 +15,11 @@ All notable changes to FluxStack will be documented in this file.
 - O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois (#165).
 - Biblioteca que guarda o `fetch` ao ser importada, como o cliente do Better Auth, manda o token CSRF. O `fetch` do navegador ganha o token antes de qualquer tela; antes ela recebia 400 `CSRF_TOKEN_MISSING` em produção (#162).
 
+### Desenvolvimento
+
+- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts`. O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set" (#161).
+- As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem. Antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call` (#161). No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

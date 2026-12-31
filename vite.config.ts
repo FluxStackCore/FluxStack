@@ -76,8 +76,8 @@ export default defineConfig({
   },
 
   optimizeDeps: {
-    // Dev: lidas ao ligar, para a primeira página com Live não recarregar ao descobrir uma biblioteca.
-    entries: [RSC_ENABLED ? 'src/framework/entry.browser.tsx' : 'index.html', 'src/live/**/*.tsx'],
+    // Dev: lidas ao ligar. As telas ('use client') e as bibliotecas das páginas entram sozinhas (core/dev/client-packages.ts).
+    entries: [RSC_ENABLED ? 'src/framework/entry.browser.tsx' : 'index.html'],
     // Exclude linked packages from dep optimization when aliased to source
     exclude: hasLocalLiveMonorepo ? ['@fluxstack/live', '@fluxstack/live-client', '@fluxstack/live-react'] : [],
   },

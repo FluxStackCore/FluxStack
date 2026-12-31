@@ -49,6 +49,17 @@ tratados no navegador por `boundaries.tsx`.
 **Modo SPA:** com `RSC_ENABLED=false`, `App.tsx`/`main.tsx` (React Router) assumem e `pages/` deixa de gerar rotas.
 `create --mode spa` cria projetos assim. Com o RSC ligado, os dois arquivos não são usados.
 
+### 1.2.1 Bibliotecas de tela no dev — `core/dev/client-packages.ts`
+
+O `@vitejs/plugin-rsc` manda ao navegador, arquivo por arquivo, o `'use client'` de dentro de um pacote que a página usa; a tela client
+recebe o pacote montado pelo Vite. São duas cópias, e o contexto de uma não chega à outra. Aqui o arquivo é buscado pelo nome público,
+no pacote montado: `<Button>` da página vira `export { Button } from '@mantine/core'`. O nome sai do que o servidor avaliou (o `$$id` das
+referências do React), e não de adivinhação. Export sem nome público só vem se for desenhado (`React.lazy`); arquivo sem nenhum entra na
+montagem do Vite, com uma recarga. Só no dev: no build há uma cópia só.
+
+Ao ligar, entram na primeira montagem as telas do projeto (arquivos `'use client'`) e os pacotes de tela que as páginas importam
+(usam React e têm `'use client'` em algum arquivo). `optimizeDeps.exclude` no `vite.config.ts` deixa um pacote de fora de tudo isto.
+
 ### 1.3 SPA navigation (sem reload) — `router.ts`, `navigation.ts`, `scroll.ts`
 
 - `navigation.ts`: `navigate()`, `refresh()`, regras de URL. O roteador fica em `window.__rscRouter`.

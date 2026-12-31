@@ -13,6 +13,7 @@ import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
 import { boundaryPlugin, hasDirective } from './boundary-plugin'
 import { checkExportsPlugin } from '../dev/check-exports'
+import { clientPackagesPlugin } from '../dev/client-packages'
 import { lightIconsPlugin } from '../dev/light-icons'
 import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
@@ -96,6 +97,7 @@ export function fluxstackVitePlugins(): PluginOption[] {
     devErrorsPlugin(),
     checkExportsPlugin(PROJECT_ROOT),
     lightIconsPlugin(PROJECT_ROOT),
+    clientPackagesPlugin(PROJECT_ROOT),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
     boundaryPlugin(PROJECT_ROOT),
     imagePlugin(PROJECT_ROOT),
