@@ -75,6 +75,7 @@ All notable changes to FluxStack will be documented in this file.
 - Docker: o banco SQLite e os arquivos recebidos sumiam a cada troca do contêiner. O `docker-compose.yml` gerado agora os guarda em volumes, e a imagem cria as pastas com o dono certo. **Quem já publicou com o compose antigo** deve copiar o banco para fora antes de trocar: `docker compose cp fluxstack:/app/data ./copia`.
 - `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite. No Linux ele também não via o outro servidor, quando `localhost` tem dois endereços.
 - Apagar a pasta `app/server/live` não impede mais o servidor de ligar.
+- `STATIC_UPLOADS_DIR` vale também para gravar os arquivos enviados pelo Live. Antes eles iam para `uploads/`, e o endereço dava 404 (#147). **Se você já definia a variável,** mova para a pasta dela o que ficou em `uploads/`.
 - O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
 ## [1.24.0]

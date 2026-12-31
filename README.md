@@ -111,7 +111,7 @@ There is no endpoint, no `fetch`, no socket code and no client store in there. W
 - **Only the changed field travels.** `coffee++` sends the new `coffee`, not the whole state.
 - **The types are the server's.** Misspell `voteCoffee` in the button and TypeScript complains.
 - **Your logic stays home.** The browser bundle receives the component name, its initial state and the list of actions, never the body of the methods.
-- **The first HTML already has the poll in it.** The page is rendered on the server and connects afterwards.
+- **The first HTML already has the button in it.** The page is rendered on the server with the initial state (`Coffee: 0`); the current count arrives as soon as the browser connects.
 
 Drop `static singleton` and each visitor gets a private copy. Want something in between, like one state per chat or per match? That is a [room](./LLMD/resources/live-rooms.md).
 

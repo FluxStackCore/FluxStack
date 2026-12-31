@@ -68,8 +68,8 @@ export const liveComponentsPlugin: Plugin = {
       sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse', getRemoteAddress } : false,
       // Transporte HTTP puro (long-polling): passa em qualquer rede.
       http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http', getRemoteAddress } : false,
-      // Onde o staticFilesPlugin serve os arquivos recebidos
-      fileUpload: { publicPath: '/api/uploads' },
+      // A pasta e o endereço em que o staticFilesPlugin serve os arquivos recebidos
+      fileUpload: { uploadsDir: pluginsConfig.staticUploadsDir, publicPath: '/api/uploads' },
       rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
       wrapAction: observeAction,
