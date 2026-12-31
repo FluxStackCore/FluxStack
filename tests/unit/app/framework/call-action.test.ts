@@ -39,7 +39,7 @@ beforeEach(() => {
     subscribe: () => () => {},
     opening: () => null,
     view: () => 0,
-    parts: async () => ({}),
+    parts: async () => ({ login: '', parts: {} }),
     missingPart() {},
     renewParts() {},
   }

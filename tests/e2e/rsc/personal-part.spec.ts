@@ -153,6 +153,48 @@ test('sair e entrar com a página aberta: o que era de quem saiu some na hora e 
   await context.close()
 })
 
+test('login trocado em outra aba entre o HTML e o JavaScript: a parte que veio no HTML não é de quem está', async ({
+  browser,
+  baseURL,
+}) => {
+  const { context, page } = await person(browser, 'Ana', baseURL)
+  // O HTML chega com a parte da Ana; o JavaScript fica preso enquanto a Bia entra por outra aba.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() === 'script') await held
+    await route.continue()
+  })
+  await page.goto('/parte', { waitUntil: 'commit' })
+  await expect(page.getByTestId('espera-pagina')).toBeVisible()
+  const other = await context.newPage()
+  await other.goto('/longa')
+  const enter = await other.evaluate(async () => {
+    const { token } = await (await fetch('/api/__csrf')).json()
+    const headers = { 'x-csrf-token': token, 'content-type': 'application/json' }
+    await fetch('/api/auth/logout', { method: 'POST', headers })
+    const body = JSON.stringify({ name: 'Bia', email: `bia-${crypto.randomUUID()}@x.com`, password: 'segredo123' })
+    return (await fetch('/api/auth/register', { method: 'POST', headers, body })).status
+  })
+  expect(enter).toBe(201)
+
+  // A partir daqui, nada da Ana pode aparecer, nem por um instante.
+  await page.evaluate(() => {
+    const check = () => {
+      const shown = [...document.querySelectorAll('[data-testid^="quem-"]')].map((part) => part.textContent)
+      if (shown.some((text) => text.includes('Ana'))) Object.assign(window, { __sawAna: true })
+    }
+    new MutationObserver(check).observe(document, { childList: true, subtree: true, characterData: true })
+  })
+  release()
+  await expect(who(page, 'pagina')).toHaveText('Bia, cesta 0, busca ')
+  await expect(who(page, 'moldura')).toHaveText('Bia, cesta 0, busca ')
+  expect(await page.evaluate(() => '__sawAna' in window)).toBe(false)
+  await context.close()
+})
+
 test('a parte que falha, ou faz notFound(), deixa o `fallback` e não derruba a página nem a outra parte', async ({
   page,
 }) => {

@@ -90,7 +90,7 @@ describe('RscLink na tela', () => {
       subscribe: () => () => {},
       opening: () => null,
       view: () => 0,
-      parts: async () => ({}),
+      parts: async () => ({ login: '', parts: {} }),
       missingPart() {},
       renewParts() {},
     }

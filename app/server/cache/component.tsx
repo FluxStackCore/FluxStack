@@ -27,6 +27,7 @@ export function cachedComponent<Props extends object>(
   const entryFor = cacheEntryFor(Component.toString(), options)
 
   return async function CachedComponent(props) {
+    if (entryFor.own) return Component(props)
     const payload = await pageCacheRegistry.data(entryFor([props]), async () => {
       const errors: unknown[] = []
       const stream = renderToReadableStream(<Component {...props} />, {

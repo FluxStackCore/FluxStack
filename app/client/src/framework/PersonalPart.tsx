@@ -7,7 +7,7 @@ import { loginMark } from '../lib/login-cookie'
 
 interface Shown {
   node: ReactNode
-  /** O login de quando ela foi pedida (lib/login-cookie.ts). */
+  /** O login para quem o servidor a montou (lib/login-cookie.ts). */
   login: string
 }
 
@@ -25,10 +25,11 @@ export function PersonalPart({ id, fallback }: { id: string; fallback?: ReactNod
     const router = window.__rscRouter
     if (!router) return
     let wanted = true
-    const login = loginMark()
     router.parts().then(
-      (parts) => {
+      ({ login, parts }) => {
         if (!wanted) return
+        // Montadas para outro login (trocado em outra aba): o roteador já as pediu de novo.
+        if (login !== loginMark()) return setShown(null)
         if (!(id in parts)) return router.missingPart()
         startTransition(() => setShown({ node: parts[id], login }))
       },
