@@ -790,7 +790,7 @@ export class FluxStackFramework {
           ? failure instanceof Error
             ? failure.message
             : String(failure)
-          : 'An unexpected error occurred',
+          : 'Aconteceu um erro inesperado',
         requestId: scope?.id,
       })
     })

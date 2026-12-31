@@ -105,10 +105,10 @@ const DoneWithTokenSchema = t.Object({ success: t.Literal(true), token: LoginRes
 const InvalidLink = {
   success: false as const,
   error: 'InvalidLink',
-  message: 'This link expired or was already used. Ask for a new one.',
+  message: 'Este link venceu ou já foi usado. Peça outro.',
 }
 
-const EmailTaken = { success: false as const, error: 'EmailTaken', message: 'Email already in use' }
+const EmailTaken = { success: false as const, error: 'EmailTaken', message: 'Este e-mail já está em uso' }
 
 /** A resposta de quem pediu um e-mail. Não diz se havia para quem mandar. */
 async function emailResponse(set: Context['set'], ask: () => Promise<EmailRequest>) {
@@ -117,7 +117,7 @@ async function emailResponse(set: Context['set'], ask: () => Promise<EmailReques
     if (request.ok) return { success: true as const }
     set.status = 429
     set.headers['Retry-After'] = String(request.retryAfter)
-    const message = `Too many requests. Try again in ${request.retryAfter} seconds.`
+    const message = `Muitos pedidos. Tente de novo em ${request.retryAfter} segundos.`
     return { success: false as const, error: 'TooManyAttempts', message }
   } catch (error: unknown) {
     const classified = failure(error)
@@ -158,16 +158,16 @@ export const authRoutes = new Elysia({
           return {
             success: false as const,
             error: 'TooManyAttempts',
-            message: `Too many sign-ups from this address. Try again in ${account.retryAfter} seconds.`,
+            message: `Muitos cadastros vindos deste endereço. Tente de novo em ${account.retryAfter} segundos.`,
           }
         }
         if (!account.ok && account.closed) {
           set.status = 403
-          return { success: false as const, error: 'RegistrationClosed', message: 'Sign-ups are closed.' }
+          return { success: false as const, error: 'RegistrationClosed', message: 'O cadastro está fechado.' }
         }
         if (!account.ok) {
           set.status = 422
-          return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
+          return { success: false as const, error: 'ValidationError', message: 'Este e-mail já está em uso' }
         }
 
         set.status = 201
@@ -218,7 +218,7 @@ export const authRoutes = new Elysia({
           return {
             success: false as const,
             error: 'TooManyAttempts',
-            message: `Too many login attempts. Try again in ${login.retryAfter} seconds.`,
+            message: `Muitas tentativas de login. Tente de novo em ${login.retryAfter} segundos.`,
           }
         }
         if (!login.ok) {
@@ -226,7 +226,7 @@ export const authRoutes = new Elysia({
           return {
             success: false as const,
             error: 'InvalidCredentials',
-            message: 'Invalid email or password.',
+            message: 'E-mail ou senha incorretos.',
           }
         }
         const { user, guard } = login
@@ -420,7 +420,7 @@ export const authRoutes = new Elysia({
 
         return {
           success: true as const,
-          message: 'Logged out successfully.',
+          message: 'Você saiu da conta.',
         }
       } catch (error: unknown) {
         const classified = failure(error)
@@ -463,11 +463,11 @@ export const authRoutes = new Elysia({
         if (result.ok) return { success: true as const, ...issuedToken(guard) }
         if (result.retryAfter === undefined) {
           set.status = 403
-          return { success: false as const, error: 'WrongPassword', message: 'The current password is wrong.' }
+          return { success: false as const, error: 'WrongPassword', message: 'A senha atual está errada.' }
         }
         set.status = 429
         set.headers['Retry-After'] = String(result.retryAfter)
-        const message = `Too many attempts. Try again in ${result.retryAfter} seconds.`
+        const message = `Muitas tentativas. Tente de novo em ${result.retryAfter} segundos.`
         return { success: false as const, error: 'TooManyAttempts', message }
       } catch (error: unknown) {
         const classified = failure(error)

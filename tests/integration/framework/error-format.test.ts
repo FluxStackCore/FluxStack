@@ -26,7 +26,7 @@ beforeAll(async () => {
     onRequestValidation: (context) => {
       if (!context.request.headers.has('x-sem-token')) return
       context.isValid = false
-      context.errors.push({ field: 'csrf', message: 'CSRF token missing', code: 'CSRF_MISSING' })
+      context.errors.push({ field: 'csrf', message: 'Falta o token CSRF', code: 'CSRF_MISSING' })
     },
   })
   framework.routes(
@@ -48,9 +48,14 @@ beforeAll(async () => {
 afterAll(() => vi.restoreAllMocks())
 
 const cases: Array<[string, number, () => Promise<Response>, Record<string, unknown>]> = [
-  ['rota que não existe', 404, () => send('/api/nada'), { error: 'NOT_FOUND', message: 'Route not found' }],
+  ['rota que não existe', 404, () => send('/api/nada'), { error: 'NOT_FOUND', message: 'Esta rota não existe' }],
   ['NotFoundError do Elysia, com texto', 404, () => send('/api/produto'), { message: 'Produto esgotado' }],
-  ['JSON malformado', 400, () => post('/api/nota', '{"texto":'), { error: 'PARSE', message: 'Invalid JSON body' }],
+  [
+    'JSON malformado',
+    400,
+    () => post('/api/nota', '{"texto":'),
+    { error: 'PARSE', message: 'O corpo do pedido não é um JSON válido' },
+  ],
   ['FluxStackError', 404, () => send('/api/usuario'), { error: 'NOT_FOUND' }],
   ['`throw` comum', 500, () => send('/api/quebra'), { error: 'INTERNAL_SERVER_ERROR' }],
   ['entrada fora do schema', 422, () => post('/api/nota', '{}'), { type: 'validation' }],
@@ -60,8 +65,8 @@ const cases: Array<[string, number, () => Promise<Response>, Record<string, unkn
     () => post('/api/nota', '{"texto":"oi"}', { 'x-sem-token': '1' }),
     {
       error: 'CSRF_MISSING',
-      message: 'CSRF token missing',
-      errors: [{ field: 'csrf', message: 'CSRF token missing', code: 'CSRF_MISSING' }],
+      message: 'Falta o token CSRF',
+      errors: [{ field: 'csrf', message: 'Falta o token CSRF', code: 'CSRF_MISSING' }],
     },
   ],
   ['sem login', 401, () => send('/api/auth/me'), {}],
@@ -119,7 +124,7 @@ it('modo SPA: endereço de página recebe o index.html; da API, o erro em JSON',
     const api = await get('/api/nada')
     expect([api.status, await api.json()]).toEqual([
       404,
-      { success: false, error: 'NOT_FOUND', message: 'Route not found' },
+      { success: false, error: 'NOT_FOUND', message: 'Esta rota não existe' },
     ])
   } finally {
     vi.unstubAllGlobals()

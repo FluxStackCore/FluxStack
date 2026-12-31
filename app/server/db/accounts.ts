@@ -71,7 +71,7 @@ export class SqliteUserProvider implements UserProvider {
          ON CONFLICT (email) DO NOTHING RETURNING *`,
       )
       .get(String(name), String(email), hash, new Date().toISOString())
-    if (!row) throw new AuthValidationError('Email already in use', 'email')
+    if (!row) throw new AuthValidationError('Este e-mail já está em uso', 'email')
     return new SqliteUser(row)
   }
 
@@ -90,7 +90,7 @@ export class SqliteUserProvider implements UserProvider {
       return found > 0
     } catch (error) {
       if (!(error instanceof SQLiteError) || error.code !== 'SQLITE_CONSTRAINT_UNIQUE') throw error
-      throw new AuthValidationError('Email already in use', 'email')
+      throw new AuthValidationError('Este e-mail já está em uso', 'email')
     }
   }
 }

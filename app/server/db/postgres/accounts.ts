@@ -67,7 +67,7 @@ export class PostgresUserProvider implements UserProvider {
       VALUES (${String(name)}, ${String(email)}, ${hash}, ${new Date().toISOString()})
       ON CONFLICT (email) DO NOTHING RETURNING *`,
     )
-    if (!user) throw new AuthValidationError('Email already in use', 'email')
+    if (!user) throw new AuthValidationError('Este e-mail já está em uso', 'email')
     return user
   }
 
@@ -88,7 +88,7 @@ export class PostgresUserProvider implements UserProvider {
     } catch (error) {
       // 23505: o índice único do e-mail.
       if (!(error instanceof Error) || !('errno' in error) || error.errno !== '23505') throw error
-      throw new AuthValidationError('Email already in use', 'email')
+      throw new AuthValidationError('Este e-mail já está em uso', 'email')
     }
   }
 }

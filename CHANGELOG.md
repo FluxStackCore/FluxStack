@@ -52,6 +52,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 - Em produção, o servidor avisa ao ligar se não consegue enviar e-mail. Se o seu site não usa "esqueci a senha", o aviso não muda nada (#123). <!-- upgrade: acusa -->
 - No Windows e no macOS, `/api/static/Logo.png` não abre mais `logo.png`: responde 404, como já era no Linux. Confira os endereços escritos à mão. <!-- upgrade: saber; usa=/api/static/ -->
 - `cached()` e `cachedComponent()` criados dentro do render de uma página com `cache = false` (ou de uma parte pessoal) deixam de guardar: a função roda a cada chamada, com um aviso no console. O que ela captura de fora não entra na chave, e o dado de uma pessoa ia para as outras. Defina-os no topo do módulo e passe o id da pessoa como argumento (#138). <!-- upgrade: saber; usa=cached(,cachedComponent( -->
+- Quem comparava o `message` de uma resposta da API deve comparar o status ou o campo `error`: os textos em inglês passaram para português (#81). "You must be logged in to access this resource." agora é "Entre na sua conta para acessar isto.", "Route not found" é "Esta rota não existe", e assim com login, cadastro, senha, limite de tentativas e os `FluxStackError`. Os códigos (`Unauthenticated`, `NOT_FOUND`, `TooManyAttempts`...) não mudaram. <!-- upgrade: saber; usa=message).to,.message ==,message.includes -->
 
 ### Contas
 
@@ -183,6 +184,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 
 ### API
 
+- As mensagens da API estão todas em português: login exigido, e-mail ou senha incorretos, muitas tentativas, link vencido, JSON malformado, rota que não existe e os textos dos `FluxStackError`. Antes a mesma API respondia "Usuário criado com sucesso" e "You must be logged in to access this resource." (#81). O campo `error`, que os programas comparam, não mudou. A do token CSRF muda com o `@fluxstack/plugin-csrf-protection` 1.3.2.
 - Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
 - `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
 - Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).

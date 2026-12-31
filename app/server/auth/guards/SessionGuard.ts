@@ -97,7 +97,7 @@ export class SessionGuard implements Guard {
 
   async login(user: Authenticatable, _remember?: boolean): Promise<void> {
     if (!this.request) {
-      throw new Error('SessionGuard: request context not set. Call setRequest() first.')
+      throw new Error('SessionGuard: falta o pedido. Chame setRequest() antes.')
     }
 
     const config = this.sessions.getConfig()

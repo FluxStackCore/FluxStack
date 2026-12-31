@@ -58,58 +58,58 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES]
 export const getErrorMessage = (code: ErrorCode): string => {
   const messages: Record<ErrorCode, string> = {
     // Validation errors
-    VALIDATION_ERROR: 'Validation failed',
-    INVALID_INPUT: 'Invalid input provided',
-    MISSING_REQUIRED_FIELD: 'Required field is missing',
-    INVALID_FORMAT: 'Invalid format',
+    VALIDATION_ERROR: 'Os dados enviados não são válidos',
+    INVALID_INPUT: 'Valor inválido',
+    MISSING_REQUIRED_FIELD: 'Falta um campo obrigatório',
+    INVALID_FORMAT: 'Formato inválido',
 
     // Authentication errors
-    UNAUTHORIZED: 'Authentication required',
-    INVALID_TOKEN: 'Invalid authentication token',
-    TOKEN_EXPIRED: 'Authentication token has expired',
-    INVALID_CREDENTIALS: 'Invalid credentials provided',
+    UNAUTHORIZED: 'É preciso entrar na conta',
+    INVALID_TOKEN: 'Token de acesso inválido',
+    TOKEN_EXPIRED: 'O token de acesso venceu',
+    INVALID_CREDENTIALS: 'E-mail ou senha incorretos',
 
     // Authorization errors
-    FORBIDDEN: 'Access forbidden',
-    INSUFFICIENT_PERMISSIONS: 'Insufficient permissions',
-    ACCESS_DENIED: 'Access denied',
+    FORBIDDEN: 'Acesso negado',
+    INSUFFICIENT_PERMISSIONS: 'Permissão insuficiente',
+    ACCESS_DENIED: 'Acesso negado',
 
     // Not found errors
-    NOT_FOUND: 'Resource not found',
-    RESOURCE_NOT_FOUND: 'Requested resource not found',
-    ENDPOINT_NOT_FOUND: 'API endpoint not found',
+    NOT_FOUND: 'Não encontrado',
+    RESOURCE_NOT_FOUND: 'O que foi pedido não existe',
+    ENDPOINT_NOT_FOUND: 'Esta rota da API não existe',
 
     // Conflict errors
-    CONFLICT: 'Resource conflict',
-    RESOURCE_ALREADY_EXISTS: 'Resource already exists',
-    DUPLICATE_ENTRY: 'Duplicate entry',
+    CONFLICT: 'Conflito com o que já existe',
+    RESOURCE_ALREADY_EXISTS: 'Já existe',
+    DUPLICATE_ENTRY: 'Registro repetido',
 
     // Server errors
-    INTERNAL_ERROR: 'Internal server error',
-    INTERNAL_SERVER_ERROR: 'Internal server error',
-    DATABASE_ERROR: 'Database operation failed',
-    EXTERNAL_SERVICE_ERROR: 'External service error',
+    INTERNAL_ERROR: 'Erro interno do servidor',
+    INTERNAL_SERVER_ERROR: 'Erro interno do servidor',
+    DATABASE_ERROR: 'A operação no banco de dados falhou',
+    EXTERNAL_SERVICE_ERROR: 'Erro em um serviço externo',
 
     // Service unavailable
-    SERVICE_UNAVAILABLE: 'Service temporarily unavailable',
-    MAINTENANCE_MODE: 'Service is under maintenance',
-    RATE_LIMIT_EXCEEDED: 'Rate limit exceeded',
+    SERVICE_UNAVAILABLE: 'Serviço fora do ar no momento',
+    MAINTENANCE_MODE: 'Serviço em manutenção',
+    RATE_LIMIT_EXCEEDED: 'Limite de pedidos atingido',
 
     // Plugin errors
-    PLUGIN_ERROR: 'Plugin error',
-    PLUGIN_NOT_FOUND: 'Plugin not found',
-    PLUGIN_INITIALIZATION_ERROR: 'Plugin initialization failed',
+    PLUGIN_ERROR: 'Erro em um plugin',
+    PLUGIN_NOT_FOUND: 'Plugin não encontrado',
+    PLUGIN_INITIALIZATION_ERROR: 'O plugin não conseguiu iniciar',
 
     // Configuration errors
-    CONFIG_ERROR: 'Configuration error',
-    INVALID_CONFIG: 'Invalid configuration',
-    MISSING_CONFIG: 'Missing configuration',
+    CONFIG_ERROR: 'Erro de configuração',
+    INVALID_CONFIG: 'Configuração inválida',
+    MISSING_CONFIG: 'Falta uma configuração',
 
     // Build errors
-    BUILD_ERROR: 'Build error',
-    COMPILATION_ERROR: 'Compilation failed',
-    BUNDLING_ERROR: 'Bundling failed',
+    BUILD_ERROR: 'Erro no build',
+    COMPILATION_ERROR: 'A compilação falhou',
+    BUNDLING_ERROR: 'O empacotamento falhou',
   }
 
-  return messages[code] || 'Unknown error'
+  return messages[code] || 'Erro desconhecido'
 }

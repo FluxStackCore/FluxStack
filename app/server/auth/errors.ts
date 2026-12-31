@@ -35,7 +35,7 @@ export class AuthServerError extends Error {
 export class AuthenticationError extends Error {
   readonly name = 'AuthenticationError' as const
 
-  constructor(message: string = 'Invalid credentials') {
+  constructor(message: string = 'E-mail ou senha incorretos') {
     super(message)
   }
 }
@@ -73,7 +73,7 @@ export function classifyAuthError(error: unknown): {
 
   // O motivo é para quem cuida do site, e vai no log.
   if (error instanceof MailUnavailableError) {
-    return { status: 503, error: 'MailUnavailable', message: 'This site cannot send e-mail right now.' }
+    return { status: 503, error: 'MailUnavailable', message: 'Este site não consegue enviar e-mail agora.' }
   }
 
   if (error instanceof AuthServerError) {
@@ -85,10 +85,10 @@ export function classifyAuthError(error: unknown): {
   }
 
   // Generic/unknown errors - don't leak internals in production
-  const msg = error instanceof Error ? error.message : 'An unexpected error occurred'
+  const msg = error instanceof Error ? error.message : 'Aconteceu um erro inesperado'
   return {
     status: 500,
     error: 'InternalError',
-    message: process.env.NODE_ENV === 'production' ? 'An unexpected error occurred' : msg,
+    message: process.env.NODE_ENV === 'production' ? 'Aconteceu um erro inesperado' : msg,
   }
 }

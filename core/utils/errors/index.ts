@@ -116,7 +116,7 @@ export class FluxStackError extends Error {
 // Validation Errors (400)
 export class ValidationError extends FluxStackError {
   constructor(message: string, context?: unknown, metadata?: ErrorMetadata) {
-    super(message, 'VALIDATION_ERROR', 400, context, metadata, true, 'Please check your input and try again')
+    super(message, 'VALIDATION_ERROR', 400, context, metadata, true, 'Confira os dados enviados e tente de novo')
     this.name = 'ValidationError'
   }
 }
@@ -124,13 +124,13 @@ export class ValidationError extends FluxStackError {
 export class InvalidInputError extends FluxStackError {
   constructor(field: string, value?: unknown, metadata?: ErrorMetadata) {
     super(
-      `Invalid input for field: ${field}`,
+      `Valor inválido no campo ${field}`,
       'INVALID_INPUT',
       400,
       { field, value },
       metadata,
       true,
-      `The value provided for ${field} is not valid`,
+      `O valor enviado em ${field} não é válido`,
     )
     this.name = 'InvalidInputError'
   }
@@ -139,13 +139,13 @@ export class InvalidInputError extends FluxStackError {
 export class MissingRequiredFieldError extends FluxStackError {
   constructor(field: string, metadata?: ErrorMetadata) {
     super(
-      `Missing required field: ${field}`,
+      `Falta o campo obrigatório ${field}`,
       'MISSING_REQUIRED_FIELD',
       400,
       { field },
       metadata,
       true,
-      `The field ${field} is required`,
+      `O campo ${field} é obrigatório`,
     )
     this.name = 'MissingRequiredFieldError'
   }
@@ -153,8 +153,8 @@ export class MissingRequiredFieldError extends FluxStackError {
 
 // Authentication Errors (401)
 export class UnauthorizedError extends FluxStackError {
-  constructor(message: string = 'Authentication required', context?: unknown, metadata?: ErrorMetadata) {
-    super(message, 'UNAUTHORIZED', 401, context, metadata, true, 'Please log in to access this resource')
+  constructor(message: string = 'É preciso entrar na conta', context?: unknown, metadata?: ErrorMetadata) {
+    super(message, 'UNAUTHORIZED', 401, context, metadata, true, 'Entre na sua conta para continuar')
     this.name = 'UnauthorizedError'
   }
 }
@@ -162,13 +162,13 @@ export class UnauthorizedError extends FluxStackError {
 export class InvalidTokenError extends FluxStackError {
   constructor(metadata?: ErrorMetadata) {
     super(
-      'Invalid authentication token',
+      'Token de acesso inválido',
       'INVALID_TOKEN',
       401,
       undefined,
       metadata,
       true,
-      'Your session has expired. Please log in again',
+      'A sua sessão acabou. Entre de novo',
     )
     this.name = 'InvalidTokenError'
   }
@@ -177,13 +177,13 @@ export class InvalidTokenError extends FluxStackError {
 export class TokenExpiredError extends FluxStackError {
   constructor(metadata?: ErrorMetadata) {
     super(
-      'Authentication token has expired',
+      'O token de acesso venceu',
       'TOKEN_EXPIRED',
       401,
       undefined,
       metadata,
       true,
-      'Your session has expired. Please log in again',
+      'A sua sessão acabou. Entre de novo',
     )
     this.name = 'TokenExpiredError'
   }
@@ -191,8 +191,8 @@ export class TokenExpiredError extends FluxStackError {
 
 // Authorization Errors (403)
 export class ForbiddenError extends FluxStackError {
-  constructor(message: string = 'Access forbidden', context?: unknown, metadata?: ErrorMetadata) {
-    super(message, 'FORBIDDEN', 403, context, metadata, true, 'You do not have permission to access this resource')
+  constructor(message: string = 'Acesso negado', context?: unknown, metadata?: ErrorMetadata) {
+    super(message, 'FORBIDDEN', 403, context, metadata, true, 'Você não tem permissão para acessar isto')
     this.name = 'ForbiddenError'
   }
 }
@@ -200,13 +200,13 @@ export class ForbiddenError extends FluxStackError {
 export class InsufficientPermissionsError extends FluxStackError {
   constructor(requiredPermission: string, metadata?: ErrorMetadata) {
     super(
-      `Insufficient permissions: ${requiredPermission} required`,
+      `Permissão insuficiente: é preciso ter ${requiredPermission}`,
       'INSUFFICIENT_PERMISSIONS',
       403,
       { requiredPermission },
       metadata,
       true,
-      'You do not have the required permissions for this action',
+      'Você não tem a permissão que esta ação exige',
     )
     this.name = 'InsufficientPermissionsError'
   }
@@ -215,15 +215,7 @@ export class InsufficientPermissionsError extends FluxStackError {
 // Not Found Errors (404)
 export class NotFoundError extends FluxStackError {
   constructor(resource: string, context?: unknown, metadata?: ErrorMetadata) {
-    super(
-      `${resource} not found`,
-      'NOT_FOUND',
-      404,
-      context,
-      metadata,
-      true,
-      'The requested resource could not be found',
-    )
+    super(`${resource}: não encontrado`, 'NOT_FOUND', 404, context, metadata, true, 'O que foi pedido não existe')
     this.name = 'NotFoundError'
   }
 }
@@ -231,13 +223,13 @@ export class NotFoundError extends FluxStackError {
 export class ResourceNotFoundError extends FluxStackError {
   constructor(resourceType: string, identifier: string, metadata?: ErrorMetadata) {
     super(
-      `${resourceType} with identifier '${identifier}' not found`,
+      `${resourceType} '${identifier}': não encontrado`,
       'RESOURCE_NOT_FOUND',
       404,
       { resourceType, identifier },
       metadata,
       true,
-      `The requested ${resourceType.toLowerCase()} could not be found`,
+      `Não encontrado: ${resourceType.toLowerCase()}`,
     )
     this.name = 'ResourceNotFoundError'
   }
@@ -246,13 +238,13 @@ export class ResourceNotFoundError extends FluxStackError {
 export class EndpointNotFoundError extends FluxStackError {
   constructor(method: string, path: string, metadata?: ErrorMetadata) {
     super(
-      `Endpoint not found: ${method} ${path}`,
+      `Rota não encontrada: ${method} ${path}`,
       'ENDPOINT_NOT_FOUND',
       404,
       { method, path },
       metadata,
       true,
-      'The requested API endpoint does not exist',
+      'Esta rota da API não existe',
     )
     this.name = 'EndpointNotFoundError'
   }
@@ -261,15 +253,7 @@ export class EndpointNotFoundError extends FluxStackError {
 // Conflict Errors (409)
 export class ConflictError extends FluxStackError {
   constructor(message: string, context?: unknown, metadata?: ErrorMetadata) {
-    super(
-      message,
-      'CONFLICT',
-      409,
-      context,
-      metadata,
-      true,
-      'There was a conflict with the current state of the resource',
-    )
+    super(message, 'CONFLICT', 409, context, metadata, true, 'O pedido entra em conflito com o que já existe')
     this.name = 'ConflictError'
   }
 }
@@ -277,13 +261,13 @@ export class ConflictError extends FluxStackError {
 export class ResourceAlreadyExistsError extends FluxStackError {
   constructor(resourceType: string, identifier: string, metadata?: ErrorMetadata) {
     super(
-      `${resourceType} with identifier '${identifier}' already exists`,
+      `${resourceType} '${identifier}': já existe`,
       'RESOURCE_ALREADY_EXISTS',
       409,
       { resourceType, identifier },
       metadata,
       true,
-      `A ${resourceType.toLowerCase()} with that identifier already exists`,
+      `Já existe: ${resourceType.toLowerCase()}`,
     )
     this.name = 'ResourceAlreadyExistsError'
   }
@@ -293,13 +277,13 @@ export class ResourceAlreadyExistsError extends FluxStackError {
 export class RateLimitExceededError extends FluxStackError {
   constructor(limit: number, windowMs: number, metadata?: ErrorMetadata) {
     super(
-      `Rate limit exceeded: ${limit} requests per ${windowMs}ms`,
+      `Limite de pedidos atingido: ${limit} a cada ${windowMs} ms`,
       'RATE_LIMIT_EXCEEDED',
       429,
       { limit, windowMs },
       metadata,
       true,
-      'Too many requests. Please try again later',
+      'Muitos pedidos em pouco tempo. Tente de novo mais tarde',
     )
     this.name = 'RateLimitExceededError'
   }
@@ -307,7 +291,7 @@ export class RateLimitExceededError extends FluxStackError {
 
 // Server Errors (500)
 export class InternalServerError extends FluxStackError {
-  constructor(message: string = 'Internal server error', context?: unknown, metadata?: ErrorMetadata) {
+  constructor(message: string = 'Erro interno do servidor', context?: unknown, metadata?: ErrorMetadata) {
     super(
       message,
       'INTERNAL_SERVER_ERROR',
@@ -315,7 +299,7 @@ export class InternalServerError extends FluxStackError {
       context,
       metadata,
       false,
-      'An unexpected error occurred. Please try again later',
+      'Aconteceu um erro inesperado. Tente de novo mais tarde',
     )
     this.name = 'InternalServerError'
   }
@@ -324,13 +308,13 @@ export class InternalServerError extends FluxStackError {
 export class DatabaseError extends FluxStackError {
   constructor(operation: string, details?: unknown, metadata?: ErrorMetadata) {
     super(
-      `Database operation failed: ${operation}`,
+      `A operação no banco de dados falhou: ${operation}`,
       'DATABASE_ERROR',
       500,
       { operation, details },
       metadata,
       false,
-      'A database error occurred. Please try again later',
+      'Erro no banco de dados. Tente de novo mais tarde',
     )
     this.name = 'DatabaseError'
   }
@@ -339,13 +323,13 @@ export class DatabaseError extends FluxStackError {
 export class ExternalServiceError extends FluxStackError {
   constructor(service: string, details?: unknown, metadata?: ErrorMetadata) {
     super(
-      `External service error: ${service}`,
+      `Erro no serviço externo ${service}`,
       'EXTERNAL_SERVICE_ERROR',
       500,
       { service, details },
       metadata,
       false,
-      'An external service is currently unavailable. Please try again later',
+      'Um serviço externo está fora do ar. Tente de novo mais tarde',
     )
     this.name = 'ExternalServiceError'
   }
@@ -353,7 +337,7 @@ export class ExternalServiceError extends FluxStackError {
 
 // Service Unavailable Errors (503)
 export class ServiceUnavailableError extends FluxStackError {
-  constructor(message: string = 'Service unavailable', context?: unknown, metadata?: ErrorMetadata) {
+  constructor(message: string = 'Serviço fora do ar', context?: unknown, metadata?: ErrorMetadata) {
     super(
       message,
       'SERVICE_UNAVAILABLE',
@@ -361,7 +345,7 @@ export class ServiceUnavailableError extends FluxStackError {
       context,
       metadata,
       true,
-      'The service is temporarily unavailable. Please try again later',
+      'O serviço está fora do ar no momento. Tente de novo mais tarde',
     )
     this.name = 'ServiceUnavailableError'
   }
@@ -370,15 +354,15 @@ export class ServiceUnavailableError extends FluxStackError {
 export class MaintenanceModeError extends FluxStackError {
   constructor(estimatedDuration?: string, metadata?: ErrorMetadata) {
     super(
-      'Service is under maintenance',
+      'Serviço em manutenção',
       'MAINTENANCE_MODE',
       503,
       { estimatedDuration },
       metadata,
       true,
       estimatedDuration
-        ? `The service is under maintenance. Expected to be back ${estimatedDuration}`
-        : 'The service is under maintenance. Please try again later',
+        ? `O serviço está em manutenção. Previsão de volta: ${estimatedDuration}`
+        : 'O serviço está em manutenção. Tente de novo mais tarde',
     )
     this.name = 'MaintenanceModeError'
   }
@@ -388,13 +372,13 @@ export class MaintenanceModeError extends FluxStackError {
 export class PluginError extends FluxStackError {
   constructor(pluginName: string, message: string, context?: Record<string, unknown>, metadata?: ErrorMetadata) {
     super(
-      `Plugin error in ${pluginName}: ${message}`,
+      `Erro no plugin ${pluginName}: ${message}`,
       'PLUGIN_ERROR',
       500,
       { pluginName, ...context },
       metadata,
       false,
-      'A plugin error occurred. Please contact support if this persists',
+      'Erro em um plugin. Se continuar, avise o suporte',
     )
     this.name = 'PluginError'
   }
@@ -403,13 +387,13 @@ export class PluginError extends FluxStackError {
 export class PluginNotFoundError extends FluxStackError {
   constructor(pluginName: string, metadata?: ErrorMetadata) {
     super(
-      `Plugin not found: ${pluginName}`,
+      `Plugin não encontrado: ${pluginName}`,
       'PLUGIN_NOT_FOUND',
       404,
       { pluginName },
       metadata,
       true,
-      `The requested plugin '${pluginName}' is not available`,
+      `O plugin '${pluginName}' não está disponível`,
     )
     this.name = 'PluginNotFoundError'
   }
@@ -419,13 +403,13 @@ export class PluginNotFoundError extends FluxStackError {
 export class ConfigError extends FluxStackError {
   constructor(message: string, context?: unknown, metadata?: ErrorMetadata) {
     super(
-      `Configuration error: ${message}`,
+      `Erro de configuração: ${message}`,
       'CONFIG_ERROR',
       500,
       context,
       metadata,
       false,
-      'A configuration error occurred. Please check your settings',
+      'Erro de configuração. Confira as configurações',
     )
     this.name = 'ConfigError'
   }
@@ -434,13 +418,13 @@ export class ConfigError extends FluxStackError {
 export class InvalidConfigError extends FluxStackError {
   constructor(field: string, value?: unknown, metadata?: ErrorMetadata) {
     super(
-      `Invalid configuration for field: ${field}`,
+      `Configuração inválida no campo ${field}`,
       'INVALID_CONFIG',
       500,
       { field, value },
       metadata,
       false,
-      'Invalid configuration detected. Please check your settings',
+      'Configuração inválida. Confira as configurações',
     )
     this.name = 'InvalidConfigError'
   }
@@ -449,7 +433,7 @@ export class InvalidConfigError extends FluxStackError {
 // Build Errors
 export class BuildError extends FluxStackError {
   constructor(message: string, context?: unknown, metadata?: ErrorMetadata) {
-    super(`Build error: ${message}`, 'BUILD_ERROR', 500, context, metadata, false, 'A build error occurred')
+    super(`Erro no build: ${message}`, 'BUILD_ERROR', 500, context, metadata, false, 'Erro no build')
     this.name = 'BuildError'
   }
 }
@@ -457,13 +441,13 @@ export class BuildError extends FluxStackError {
 export class CompilationError extends FluxStackError {
   constructor(file: string, details?: unknown, metadata?: ErrorMetadata) {
     super(
-      `Compilation failed for file: ${file}`,
+      `A compilação falhou no arquivo ${file}`,
       'COMPILATION_ERROR',
       500,
       { file, details },
       metadata,
       false,
-      'Compilation failed',
+      'A compilação falhou',
     )
     this.name = 'CompilationError'
   }
@@ -489,11 +473,11 @@ export const createErrorFromCode = (
 
   switch (code) {
     case 'VALIDATION_ERROR':
-      return new ValidationError(message || 'Validation failed', context, metadata)
+      return new ValidationError(message || 'Os dados enviados não são válidos', context, metadata)
     case 'INVALID_INPUT':
-      return new InvalidInputError(str(context?.field, 'unknown'), context?.value, metadata)
+      return new InvalidInputError(str(context?.field, 'desconhecido'), context?.value, metadata)
     case 'MISSING_REQUIRED_FIELD':
-      return new MissingRequiredFieldError(str(context?.field, 'unknown'), metadata)
+      return new MissingRequiredFieldError(str(context?.field, 'desconhecido'), metadata)
     case 'UNAUTHORIZED':
       return new UnauthorizedError(message, context, metadata)
     case 'INVALID_TOKEN':
@@ -503,23 +487,23 @@ export const createErrorFromCode = (
     case 'FORBIDDEN':
       return new ForbiddenError(message, context, metadata)
     case 'INSUFFICIENT_PERMISSIONS':
-      return new InsufficientPermissionsError(str(context?.requiredPermission, 'unknown'), metadata)
+      return new InsufficientPermissionsError(str(context?.requiredPermission, 'desconhecido'), metadata)
     case 'NOT_FOUND':
-      return new NotFoundError(str(context?.resource, 'Resource'), context, metadata)
+      return new NotFoundError(str(context?.resource, 'Recurso'), context, metadata)
     case 'RESOURCE_NOT_FOUND':
       return new ResourceNotFoundError(
-        str(context?.resourceType, 'Resource'),
-        str(context?.identifier, 'unknown'),
+        str(context?.resourceType, 'Recurso'),
+        str(context?.identifier, 'desconhecido'),
         metadata,
       )
     case 'ENDPOINT_NOT_FOUND':
       return new EndpointNotFoundError(str(context?.method, 'GET'), str(context?.path, '/unknown'), metadata)
     case 'CONFLICT':
-      return new ConflictError(message || 'Resource conflict', context, metadata)
+      return new ConflictError(message || 'Conflito com o que já existe', context, metadata)
     case 'RESOURCE_ALREADY_EXISTS':
       return new ResourceAlreadyExistsError(
-        str(context?.resourceType, 'Resource'),
-        str(context?.identifier, 'unknown'),
+        str(context?.resourceType, 'Recurso'),
+        str(context?.identifier, 'desconhecido'),
         metadata,
       )
     case 'RATE_LIMIT_EXCEEDED':
@@ -527,9 +511,9 @@ export const createErrorFromCode = (
     case 'INTERNAL_SERVER_ERROR':
       return new InternalServerError(message, context, metadata)
     case 'DATABASE_ERROR':
-      return new DatabaseError(str(context?.operation, 'unknown'), context?.details, metadata)
+      return new DatabaseError(str(context?.operation, 'desconhecido'), context?.details, metadata)
     case 'EXTERNAL_SERVICE_ERROR':
-      return new ExternalServiceError(str(context?.service, 'unknown'), context?.details, metadata)
+      return new ExternalServiceError(str(context?.service, 'desconhecido'), context?.details, metadata)
     case 'SERVICE_UNAVAILABLE':
       return new ServiceUnavailableError(message, context, metadata)
     case 'MAINTENANCE_MODE':
@@ -538,19 +522,24 @@ export const createErrorFromCode = (
         metadata,
       )
     case 'PLUGIN_ERROR':
-      return new PluginError(str(context?.pluginName, 'unknown'), message || 'Plugin error', context, metadata)
+      return new PluginError(
+        str(context?.pluginName, 'desconhecido'),
+        message || 'Erro em um plugin',
+        context,
+        metadata,
+      )
     case 'PLUGIN_NOT_FOUND':
-      return new PluginNotFoundError(str(context?.pluginName, 'unknown'), metadata)
+      return new PluginNotFoundError(str(context?.pluginName, 'desconhecido'), metadata)
     case 'CONFIG_ERROR':
-      return new ConfigError(message || 'Configuration error', context, metadata)
+      return new ConfigError(message || 'Erro de configuração', context, metadata)
     case 'INVALID_CONFIG':
-      return new InvalidConfigError(str(context?.field, 'unknown'), context?.value, metadata)
+      return new InvalidConfigError(str(context?.field, 'desconhecido'), context?.value, metadata)
     case 'BUILD_ERROR':
-      return new BuildError(message || 'Build error', context, metadata)
+      return new BuildError(message || 'Erro no build', context, metadata)
     case 'COMPILATION_ERROR':
-      return new CompilationError(str(context?.file, 'unknown'), context?.details, metadata)
+      return new CompilationError(str(context?.file, 'desconhecido'), context?.details, metadata)
     default:
-      return new FluxStackError(message || 'Unknown error', code, 500, context, metadata)
+      return new FluxStackError(message || 'Erro desconhecido', code, 500, context, metadata)
   }
 }
 
@@ -567,7 +556,7 @@ export const wrapError = (error: Error, metadata?: ErrorMetadata): FluxStackErro
     (typeof errorWithStatus.status === 'number' && errorWithStatus.status >= 400 && errorWithStatus.status < 500)
   ) {
     const status = errorWithStatus.status ?? 422
-    const message = error.message || 'Validation failed'
+    const message = error.message || 'Os dados enviados não são válidos'
     return new ValidationError(message, { originalError: error.name, status }, metadata)
   }
 

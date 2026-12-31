@@ -15,7 +15,7 @@ export function validationResponse(error: Pick<ValidationError, 'all' | 'customE
   const custom = typeof own === 'string' ? own : undefined
   return {
     success: false as const,
-    error: custom ?? first?.summary ?? 'Invalid data',
+    error: custom ?? first?.summary ?? 'Dados inválidos',
     type: 'validation' as const,
     on: error.type,
     ...first,
@@ -27,7 +27,7 @@ export function validationResponse(error: Pick<ValidationError, 'all' | 'customE
 
 /** O mesmo formato, para o arquivo cujo conteúdo não é do tipo pedido (`t.File({ type })`). */
 export function fileTypeResponse({ property, expected }: Pick<InvalidFileType, 'property' | 'expected'>) {
-  const message = `Expected a file of type ${[expected].flat().join(', ')}`
+  const message = `O arquivo precisa ser do tipo ${[expected].flat().join(', ')}`
   const problem = { property: `/${property.replace(/^body\./, '').replaceAll('.', '/')}`, message, summary: message }
   return {
     success: false as const,
@@ -42,8 +42,8 @@ export function fileTypeResponse({ property, expected }: Pick<InvalidFileType, '
 /** 404 e corpo que não se lê. O texto de um `throw new NotFoundError('Produto esgotado')` é mantido. */
 export function elysiaErrorResponse(code: 'NOT_FOUND' | 'PARSE', { message }: { message: string }, request: Request) {
   const json = request.headers.get('content-type')?.includes('json')
-  const parse = json ? 'Invalid JSON body' : 'Invalid request body'
-  const missing = message === code ? 'Route not found' : message
+  const parse = json ? 'O corpo do pedido não é um JSON válido' : 'Não foi possível ler o corpo do pedido'
+  const missing = message === code ? 'Esta rota não existe' : message
   return { success: false as const, error: code, message: code === 'PARSE' ? parse : missing }
 }
 

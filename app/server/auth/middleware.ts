@@ -124,7 +124,7 @@ export function auth(guardName?: string) {
     new Elysia({ name: `auth-guard${guardName ? `-${guardName}` : ''}` })
       .derive(async (ctx) => {
         if (!authManagerRef) {
-          throw new Error('Auth system not initialized. Did you forget to call initAuth()?')
+          throw new Error('O login não foi iniciado: chame initAuth() antes de usar as rotas')
         }
 
         const requestContext = buildRequestContext(ctx)
@@ -144,7 +144,7 @@ export function auth(guardName?: string) {
           return status(401, {
             success: false,
             error: 'Unauthenticated',
-            message: 'You must be logged in to access this resource.',
+            message: 'Entre na sua conta para acessar isto.',
           })
         }
         return { user }
@@ -163,7 +163,7 @@ export function guest(guardName?: string) {
   return new Elysia({ name: `guest-guard${guardName ? `-${guardName}` : ''}` })
     .derive(async (ctx) => {
       if (!authManagerRef) {
-        throw new Error('Auth system not initialized. Did you forget to call initAuth()?')
+        throw new Error('O login não foi iniciado: chame initAuth() antes de usar as rotas')
       }
 
       const requestContext = buildRequestContext(ctx)
@@ -182,7 +182,7 @@ export function guest(guardName?: string) {
         return {
           success: false,
           error: 'AlreadyAuthenticated',
-          message: 'You are already logged in.',
+          message: 'Você já está na sua conta.',
         }
       }
     })

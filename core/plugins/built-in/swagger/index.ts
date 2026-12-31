@@ -112,7 +112,7 @@ export const swaggerPlugin: Plugin = {
         if (!authHeader?.startsWith('Basic ')) {
           set.status = 401
           set.headers['WWW-Authenticate'] = 'Basic realm="Swagger"'
-          return { error: 'Authentication required' }
+          return { error: 'Informe o usuário e a senha' }
         }
 
         // Inteiro, sem separar no `:`, que pode estar na senha.
@@ -121,7 +121,7 @@ export const swaggerPlugin: Plugin = {
         if (login !== `${pluginsConfig.swaggerAuthUsername}:${pluginsConfig.swaggerAuthPassword}`) {
           set.status = 401
           set.headers['WWW-Authenticate'] = 'Basic realm="Swagger"'
-          return { error: 'Invalid credentials' }
+          return { error: 'Usuário ou senha incorretos' }
         }
         return undefined
       })

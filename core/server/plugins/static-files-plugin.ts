@@ -125,7 +125,7 @@ export const staticFilesPlugin: Plugin = {
         const requestedPath = decodePath(params['*'] || '')
         if (requestedPath === null) {
           set.status = 400
-          return { error: 'Invalid path' }
+          return { error: 'Caminho inválido' }
         }
 
         // `join`: um caminho que começa com `/` continua dentro da pasta. É o mesmo que o `proxy` vê (core/server/proxy.ts).
@@ -134,7 +134,7 @@ export const staticFilesPlugin: Plugin = {
         // Path traversal protection
         if (!filePath.startsWith(baseDir + sep)) {
           set.status = 400
-          return { error: 'Invalid path' }
+          return { error: 'Caminho inválido' }
         }
 
         const file = Bun.file(filePath)
@@ -148,11 +148,11 @@ export const staticFilesPlugin: Plugin = {
           stat = await file.stat()
           if (!stat.isFile()) {
             set.status = 404
-            return { error: 'Not a file' }
+            return { error: 'Não é um arquivo' }
           }
         } catch {
           set.status = 404
-          return { error: 'File not found' }
+          return { error: 'Arquivo não encontrado' }
         }
 
         // ETag from stat.size (reliable) + file.lastModified (Bun-native, no extra syscall)

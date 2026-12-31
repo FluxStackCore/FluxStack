@@ -131,14 +131,14 @@ export class InMemoryUserProvider implements UserProvider {
     const password = data.password as string
 
     if (!name || !email || !password) {
-      throw new Error('Name, email and password are required')
+      throw new Error('Nome, e-mail e senha são obrigatórios')
     }
 
     // Verificar email duplicado
     const passwordHash = await Hash.make(password)
     // Depois do hash, sem nenhum `await` até gravar: dois cadastros simultâneos não passam juntos.
     if (this.users.some((u) => u.email === email)) {
-      throw new AuthValidationError('Email already in use', 'email')
+      throw new AuthValidationError('Este e-mail já está em uso', 'email')
     }
 
     const user = new InMemoryUser({
@@ -160,7 +160,7 @@ export class InMemoryUserProvider implements UserProvider {
     const account = this.users.find(({ id }) => id === user.getAuthId())
     if (!account || account.passwordHash !== passwordHash || account.email !== email) return false
     if (this.users.some((other) => other !== account && other.email === changes.email)) {
-      throw new AuthValidationError('Email already in use', 'email')
+      throw new AuthValidationError('Este e-mail já está em uso', 'email')
     }
     account.passwordHash = newHash
     account.email = changes.email ?? email
