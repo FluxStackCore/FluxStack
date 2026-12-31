@@ -72,6 +72,18 @@ export class HashManager {
   }
 
   /**
+   * Senha errada numa conta de custo menor que o de agora: gasta o que falta, para a resposta não vir antes da de um e-mail
+   * sem conta. No bcrypt cada custo é o dobro do anterior: de 10 para 12 faltam um 10 e um 11.
+   */
+  async spendRest(hash: string): Promise<void> {
+    if (this.algorithm !== 'bcrypt') return
+    const cost = Number(/^\$2[ab]\$(\d+)\$/.exec(hash)?.[1] ?? this.bcryptRounds)
+    for (let rest = cost; rest < this.bcryptRounds; rest++) {
+      await Bun.password.hash('x', { algorithm: 'bcrypt', cost: rest })
+    }
+  }
+
+  /**
    * Verifica se o hash precisa ser re-gerado.
    * Útil para migrar de bcrypt → argon2 ou mudar rounds.
    *
@@ -126,6 +138,9 @@ export const Hash = {
   },
   async checkNothing(plaintext: string): Promise<void> {
     return getHashManager().checkNothing(plaintext)
+  },
+  async spendRest(hash: string): Promise<void> {
+    return getHashManager().spendRest(hash)
   },
   needsRehash(hash: string): boolean {
     return getHashManager().needsRehash(hash)

@@ -64,7 +64,8 @@
   `create/read/renew/regenerate/destroy/endAll`; `regenerate()` destrói a antiga;
   `assignTo(userId, id)` liga ao usuário e encerra as mais antigas além de `AUTH_MAX_SESSIONS_PER_USER` (20).
 - **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
-  `availableIn`, `clear`. Login usa max 5 / decay 60s.
+  `availableIn`, `clear`. Login usa max 5 / decay 60s por conta e endereço; mais 100/dia por conta e 100/h por endereço, de que
+  escapa o navegador conhecido naquela conta (`auth/knownDevice.ts`, preso à marca da senha e do e-mail). O endereço nas chaves é `limitAddress(ip)` (IPv6 pelo /64).
 - **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). O IP é o do socket;
   `x-forwarded-for`/`x-real-ip` só contam com `TRUST_PROXY=true` (`core/utils/client-ip.ts`).
 - **`DevAuthProvider`** — provider de **desenvolvimento** com tokens hardcoded
@@ -81,6 +82,10 @@
   `UserProvider.updateAccount()`, que só muda a conta se ela ainda é a que foi lida. O código nasce dentro da tarefa `account-email`, no envio:
   não passa pela fila, e a resposta não depende de a conta existir. `mail.ts` (do projeto) tem o `mailer`, os textos e as páginas;
   `siteAddress.ts`, o `APP_URL` e o que falta para enviar. Guia: `LLMD/resources/account-emails.md`.
+- **`auth/emailUndo.ts`** — desfazer a troca de e-mail. O link `undo:<sha256>` guarda `{ userId, email, changedAt }` e não depende da senha nem do e-mail de agora;
+  `undone:<userId>` lista os intervalos já desfeitos, que anulam as trocas de dentro deles; `reserved-email:<e-mail>` segura o endereço antigo por 7 dias. Os dois só existem se ele estava confirmado.
+- **`auth/checkCredentials.ts`** — o passo comum de `attempt()` nos dois guards: tempo igual com e sem conta e hash regravado no login certo.
+- **`auth/passwordMark.ts`** — `accountMark()` (senha e e-mail) vai na sessão e no token; as marcas de antes da 1.26, só da senha, ainda valem.
 - **`auth/ownPassword.ts`** — `checkPassword()` (5/min por conta) e `changeOwnPassword(guard, atual, nova)`: grava com `updateAccount()`, refaz o login no mesmo
   guard (id ou token novo), chama `accountChanged()` e manda o aviso (`notifyPasswordChanged()`).
 - **`auth/action.ts`** — `login`, `register`, `currentUser`, `actionGuard` para Server Actions, sempre com sessão.

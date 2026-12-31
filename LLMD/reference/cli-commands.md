@@ -232,11 +232,13 @@ bunx create-fluxstack my-app --mode spa   # React SPA; the default is ssr (RSC p
 
 ### make:admin
 
-Give the `admin` role to an account of the project's database (`--db sqlite`). If the account does not exist, asks its name and
-password and creates it, even with `AUTH_REGISTRATION=closed`. See [Contas](../resources/account-emails.md#o-primeiro-administrador).
+Give the `admin` role to an account of the project's database (`--db sqlite` or `postgres`). If the account does not exist, asks its
+name and password and creates it, even with `AUTH_REGISTRATION=closed`. If its e-mail was never confirmed, asks for a new password:
+anyone could have created it. Otherwise shows whose it is and asks to confirm; `--yes` skips that. See [Contas](../resources/account-emails.md#o-primeiro-administrador).
 
 ```bash
 bun run cli make:admin ana@example.com
+bun run cli make:admin ana@example.com --yes   # For scripts; the e-mail must be confirmed
 ```
 
 ### upgrade

@@ -11,13 +11,13 @@
  */
 
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
-import { Hash } from '../HashManager'
-import { passwordMark } from '../passwordMark'
+import { checkCredentials } from '../checkCredentials'
+import { accountMark, isSameAccount } from '../passwordMark'
 import type { SessionManager } from '../sessions/SessionManager'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 
 /**
- * Quem está numa sessão, ou null se ela venceu, se a conta foi apagada ou se a senha mudou depois do login.
+ * Quem está numa sessão, ou null se ela venceu, se a conta foi apagada ou se a senha ou o e-mail mudou depois do login.
  * `usedAt`: quando a pessoa usou o site, para renovar o prazo.
  */
 export async function sessionUser(
@@ -29,7 +29,7 @@ export async function sessionUser(
   const data = await sessions.read(sessionId)
   if (!data?.userId) return null
   const user = await provider.retrieveById(data.userId as string | number)
-  if (!user || data._password !== passwordMark(user)) return null
+  if (!user || !isSameAccount(data._password, user)) return null
   await sessions.renew(sessionId, data, usedAt)
   return user
 }
@@ -90,20 +90,8 @@ export class SessionGuard implements Guard {
   }
 
   async attempt(credentials: Record<string, unknown>, _remember?: boolean): Promise<Authenticatable | null> {
-    // 1. Buscar usuário pelas credenciais (SEM password)
-    const user = await this.provider.retrieveByCredentials(credentials)
-    if (!user) {
-      await Hash.checkNothing(String(credentials.password ?? ''))
-      return null
-    }
-
-    // 2. Validar password
-    const valid = await this.provider.validateCredentials(user, credentials)
-    if (!valid) return null
-
-    // 3. Login
-    await this.login(user)
-
+    const user = await checkCredentials(this.provider, credentials)
+    if (user) await this.login(user)
     return user
   }
 
@@ -128,7 +116,7 @@ export class SessionGuard implements Guard {
     }
 
     // 2. Salvar userId na sessão
-    await this.sessions.assignTo(user.getAuthId(), sessionId, { _password: passwordMark(user) })
+    await this.sessions.assignTo(user.getAuthId(), sessionId, { _password: accountMark(user) })
 
     // 3. Setar cookies
     const { secure, sameSite, path, domain } = config

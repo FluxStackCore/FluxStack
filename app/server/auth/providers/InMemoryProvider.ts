@@ -111,17 +111,7 @@ export class InMemoryUserProvider implements UserProvider {
     const password = credentials.password as string | undefined
     if (!password) return false
 
-    const valid = await Hash.check(password, user.getAuthPassword())
-
-    // Rehash transparente se necessário
-    if (valid && Hash.needsRehash(user.getAuthPassword())) {
-      const newHash = await Hash.make(password)
-      // Atualizar hash in-memory
-      const memUser = user as InMemoryUser
-      memUser.passwordHash = newHash
-    }
-
-    return valid
+    return Hash.check(password, user.getAuthPassword())
   }
 
   async retrieveByToken(id: string | number, token: string): Promise<Authenticatable | null> {

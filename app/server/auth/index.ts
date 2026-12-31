@@ -79,6 +79,7 @@ interface AuthInstances {
   sessionManager: SessionManager
   liveTickets: CacheDriver
   accountLinks: CacheDriver
+  knownDevices: CacheDriver
 }
 
 /** Um por processo: as Server Actions rodam em outra cópia deste módulo. */
@@ -132,6 +133,7 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
   const liveTickets = inMemory ? new MemoryCacheDriver() : cache
 
   const accountLinks = inMemory ? new MemoryCacheDriver() : cache
+  const knownDevices = inMemory ? new MemoryCacheDriver({ maxEntries: 100_000 }) : cache
 
   const problem = mailProblem()
   if (problem) serverLog.warn(`"Esqueci a senha" e a confirmação de e-mail não funcionam neste servidor: ${problem}.`)
@@ -169,7 +171,7 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
   // 6. Conectar middleware
   setAuthManagerForMiddleware(authManager)
 
-  return Object.assign(instances, { authManager, rateLimiter, sessionManager, liveTickets, accountLinks })
+  return Object.assign(instances, { authManager, rateLimiter, sessionManager, liveTickets, accountLinks, knownDevices })
 }
 
 function initialized<T>(instance: T | undefined): T {
@@ -204,6 +206,11 @@ export function getLiveTickets(): CacheDriver {
 /** Códigos dos links mandados por e-mail (ver ./accountEmails.ts). */
 export function getAccountLinks(): CacheDriver {
   return initialized(instances.accountLinks)
+}
+
+/** Navegadores em que cada pessoa já entrou (ver ./knownDevice.ts). */
+export function getKnownDevices(): CacheDriver {
+  return initialized(instances.knownDevices)
 }
 
 export { buildRequestContext }

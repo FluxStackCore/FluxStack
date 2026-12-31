@@ -100,6 +100,13 @@ for (const javaScriptEnabled of [true, false]) {
   })
 }
 
+test('desfazer a troca de e-mail: link que não vale mais', async ({ page }) => {
+  await page.goto('/entrar/desfazer-email?token=velho')
+  await expect(page.getByRole('heading', { level: 1, name: 'Este link não vale mais' })).toBeVisible()
+  await page.getByRole('link', { name: 'Esqueci a senha' }).click()
+  await expect(page).toHaveURL('/entrar/esqueci')
+})
+
 test('trocar a senha com telas Live abertas: a de quem trocou continua logada, e a do outro aparelho sai', async ({
   page,
   context,

@@ -9,11 +9,12 @@ import {
   requestEmailVerification,
   requestPasswordReset,
   resetPassword,
+  undoEmailChange,
   verifyEmail,
 } from '@server/auth/action'
 import { after } from '@server/background'
 import { redirect } from '../../framework/control-flow'
-import { askEmail, firstOf, tooMany } from './answers'
+import { askEmail, firstOf, loginRefused, tooMany } from './answers'
 
 export interface LoginState {
   error?: string
@@ -41,7 +42,7 @@ export async function signIn(_state: LoginState, form: FormData): Promise<LoginS
   if (result.ok) redirect('/blog')
   return {
     email: input.data.email,
-    error: result.retryAfter === undefined ? 'E-mail ou senha incorretos.' : tooMany(result.retryAfter),
+    error: result.retryAfter === undefined ? 'E-mail ou senha incorretos.' : loginRefused(result.retryAfter),
   }
 }
 
@@ -91,5 +92,15 @@ export async function confirmEmail(_state: LoginState, form: FormData): Promise<
   return {
     error:
       result.reason === 'taken' ? 'Outra conta já usa este e-mail.' : 'Este link venceu ou já foi usado. Peça outro.',
+  }
+}
+
+export async function undoEmail(_state: LoginState, form: FormData): Promise<LoginState> {
+  const input = parseInput(t.Object({ token: Token }), form)
+  if (!input.ok) return { error: firstOf(input.errors) }
+  const result = await undoEmailChange(input.data.token)
+  if (result.ok) redirect(`/entrar/nova-senha?token=${result.resetToken}`)
+  return {
+    error: result.reason === 'taken' ? 'Outra conta já usa este e-mail.' : 'Este link venceu ou já foi usado.',
   }
 }

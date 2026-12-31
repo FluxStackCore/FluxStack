@@ -129,7 +129,11 @@ All notable changes to FluxStack will be documented in this file.
 ### Contas
 
 - "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
-- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
+- Quando o e-mail da conta muda, as outras sessões da pessoa caem e o endereço antigo é avisado. Se ele estava confirmado, o aviso traz um link que desfaz a troca por 7 dias; se não, vai sem link, porque o endereço pode ser de um desconhecido (#123).
+- Mudou `AUTH_BCRYPT_ROUNDS` ou `AUTH_HASH_ALGORITHM`? O login certo regrava o hash da conta também no SQLite e no Postgres; só acontecia com as contas na memória. Subindo o custo, o tempo da senha errada não diz mais quem tem conta antiga (#123).
+- Limites de login que não prendem quem está certo (#123): muitos erros do mesmo IP não trancam mais quem já entrou na conta naquele navegador; `AUTH_FAILED_LOGINS_PER_ACCOUNT` (100 por dia) freia quem tenta uma conta a partir de muitos endereços, e a dona continua entrando pelo navegador que já usou ou pelo link do e-mail. IPv6 conta pelo `/64`. Em produção, o servidor avisa se há um proxy na frente e `TRUST_PROXY` está desligado.
+- Um estranho que pede "esqueci a senha" sem parar não impede mais a dona de pedir: passada a cota do endereço, a resposta é a de sempre e nada é enviado. Confirmar o próprio e-mail e trocar para outro têm cotas separadas (#123).
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe. Se o e-mail dela não foi confirmado, pede uma senha nova: um estranho pode tê-la criado (#123).
 - A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
 - Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
 - Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
@@ -158,6 +162,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+- Com `--db postgres`, uma tarefa podia esperar até 1 minuto para começar, se o servidor olhasse a fila antes de a gravação chegar ao banco (#123).
 - Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
 
 ### Linha de comando

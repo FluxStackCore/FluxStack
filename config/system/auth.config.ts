@@ -35,8 +35,12 @@ const passwordsSchema = {
 const rateLimitSchema = {
   maxAttempts: integerBetween('AUTH_RATE_LIMIT_MAX_ATTEMPTS', 5, 1),
   decaySeconds: integerBetween('AUTH_RATE_LIMIT_DECAY_SECONDS', 60, 1),
-  // Logins errados por hora a partir do mesmo IP, em qualquer conta: barra quem testa a mesma senha em muitas.
+  // Logins errados por hora a partir do mesmo IP, em qualquer conta. Ao passar, dali só entra quem usa um navegador
+  // em que já entrou naquela conta: barra quem testa a mesma senha em muitas, e não quem divide o IP com ele.
   failuresPerHour: integerBetween('AUTH_FAILED_LOGINS_PER_HOUR', 100, 1),
+  // Logins errados por dia numa conta, somando todos os endereços. Ao passar, só entra quem usa um navegador em que a
+  // pessoa já entrou: um estranho não tranca a dona.
+  failuresPerAccount: integerBetween('AUTH_FAILED_LOGINS_PER_ACCOUNT', 100, 1),
   // Contas criadas por hora a partir do mesmo IP. 0 = ninguém se cadastra.
   registrationsPerHour: integerBetween('AUTH_REGISTRATIONS_PER_HOUR', 20, 0),
   // Mensagens de cada tipo ("esqueci a senha", confirmar e-mail) por hora para o mesmo endereço. Um IP pede até dez vezes isso.

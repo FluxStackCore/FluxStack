@@ -1,8 +1,9 @@
 /** A senha de quem está logado: conferir a atual e trocar. As rotas e as Server Actions passam por aqui. */
 import { assertNewPassword, accountUpdater } from './accounts'
 import { notifyPasswordChanged } from './accountEmails'
-import type { Authenticatable, Guard } from './contracts'
+import type { Authenticatable } from './contracts'
 import { getRateLimiter } from './index'
+import { enter, type Visitor } from './knownDevice'
 import { accountChanged } from './live'
 import { passwordMark } from './passwordMark'
 
@@ -29,12 +30,12 @@ export async function checkPassword(user: Authenticatable, password: string): Pr
 }
 
 /**
- * Troca a senha de quem está em `guard`. As outras sessões e tokens da pessoa deixam de valer. A dela continua, com outro
+ * Troca a senha de quem está em `visitor`. As outras sessões e tokens da pessoa deixam de valer. A dela continua, com outro
  * id (ou token): uma cópia roubada do cookie também cai.
  */
-export async function changeOwnPassword(guard: Guard, current: string, password: string): Promise<PasswordCheck> {
+export async function changeOwnPassword(visitor: Visitor, current: string, password: string): Promise<PasswordCheck> {
   assertNewPassword(password)
-  const user = await guard.user()
+  const user = await visitor.guard.user()
   if (!user) return { ok: false }
   const mark = passwordMark(user)
   const check = await checkPassword(user, current)
@@ -43,7 +44,7 @@ export async function changeOwnPassword(guard: Guard, current: string, password:
   if (passwordMark(user) !== mark || !(await accountUpdater().updateAccount(user, { password }))) return { ok: false }
   const updated = await accountUpdater().retrieveById(user.getAuthId())
   if (!updated) return { ok: false }
-  await guard.login(updated)
+  await enter(visitor, updated)
   await accountChanged(updated.getAuthId())
   await notifyPasswordChanged(updated)
   return { ok: true }

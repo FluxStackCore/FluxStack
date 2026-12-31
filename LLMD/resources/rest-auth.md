@@ -20,7 +20,8 @@
 | `POST` | `/api/auth/password/forgot` | Pública | Manda o link para trocar a senha. Responde 200 exista a conta ou não                  |
 | `POST` | `/api/auth/password/reset` | Pública | `{ token, password }`: troca a senha e encerra as sessões. 400 se o link não vale mais  |
 | `POST` | `/api/auth/password/change` | Required | `{ current, password }`: troca a senha, mantém esta sessão e derruba as outras. 403 se a atual está errada |
-| `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo                              |
+| `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo: aí as outras sessões caem     |
+| `POST` | `/api/auth/email/undo` | Pública    | `{ token }` do aviso ao endereço antigo: desfaz a troca e devolve `resetToken`           |
 | `POST` | `/api/auth/email/verification` | Required | Manda o link que confirma o e-mail                                                 |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
 | `GET`  | `/api/auth/live-ticket` | Pública | Bilhete de uso único que leva o login à conexão Live; as páginas pedem sozinhas ([Live Auth](./live-auth.md)) |
@@ -210,6 +211,19 @@ então tentativas simultâneas também são limitadas; um login certo zera a con
 `error: "TooManyAttempts"` e header `Retry-After`. As Server Actions de login usam o mesmo limite. Atrás de um proxy,
 defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy (`TRUST_PROXY=2` com dois proxies seguidos).
 
+Além desse, por endereço e conta, há dois mais lentos:
+
+- **Por conta:** `AUTH_FAILED_LOGINS_PER_ACCOUNT` (100) erros por dia, somando todos os endereços. Ao passar, a conta só abre em navegador em que a pessoa já
+  entrou nos últimos 90 dias (cookie `fluxstack_device`, `httpOnly`; não dá acesso a nada, só vale para aquela conta e deixa de valer se a senha ou o e-mail mudar). Assim um estranho que erra sem parar não tranca a dona. Num
+  navegador novo, ela usa "Esqueci a senha": trocar a senha pelo link libera a conta e esse navegador. Com o guard `token` não há cookie, e vale o link.
+- **Por endereço:** `AUTH_FAILED_LOGINS_PER_HOUR` (100) erros por hora, em qualquer conta: barra quem testa a mesma senha em muitas. Ao passar, dali só entra quem usa
+  um navegador em que já entrou naquela conta; os outros recebem `429`, com a senha certa ou errada, exista a conta ou não.
+
+Nos limites, um IPv6 vale pelo `/64`: é o que um assinante comum recebe inteiro.
+
+**Atrás de um proxy sem `TRUST_PROXY`**, todo visitante chega com o IP dele, e e as cotas de login, cadastro e "esqueci a senha" que um gasta valem para todos. Em produção o
+servidor avisa no log, uma vez, quando chega um `X-Forwarded-For` e a variável está desligada.
+
 Cadastro: `AUTH_REGISTRATIONS_PER_HOUR` contas por hora de cada IP (padrão 20) e dez vezes isso em tentativas; depois,
 o mesmo `429`. E-mail em uso conta só como tentativa. Sem `TRUST_PROXY` atrás de um proxy, o site inteiro divide a cota.
 
@@ -223,6 +237,10 @@ Nome, e-mail e senha têm até 80, 200 e 72 caracteres (`ACCOUNT_LIMITS` em `app
 | Rounds (bcrypt) | 10      | `AUTH_BCRYPT_ROUNDS`  |
 
 Opções: `bcrypt` ou `argon2id`.
+
+Mudou um dos dois? Cada conta ganha o hash novo quando a pessoa entrar com a senha certa, com qualquer provider que tenha `updateAccount`. Nesse
+primeiro login as outras sessões dela caem, como numa troca de senha. Subindo o custo do `bcrypt`, a senha errada numa conta que ainda não entrou leva o mesmo
+tempo que um e-mail sem conta. Trocando de algoritmo, ou baixando o custo, os tempos ficam diferentes até cada pessoa entrar.
 
 ## Middleware
 
@@ -308,6 +326,8 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não
 | `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
+| `AUTH_FAILED_LOGINS_PER_HOUR`   | number  | `100`               | Logins errados por hora de um IP até dali só entrar quem já usou o navegador naquela conta |
+| `AUTH_FAILED_LOGINS_PER_ACCOUNT` | number | `100`               | Logins errados por dia numa conta até ela só abrir em navegador já usado |
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
 | `AUTH_LIVE_CHECK_SECONDS`       | number  | `60`                | De quantos em quantos segundos o login das conexões Live abertas é conferido |

@@ -10,6 +10,8 @@
  * - Caso contrário (default) → usa o IP do socket (`server.requestIP()` no Bun).
  */
 import { isIP } from 'net'
+import { processSingleton } from './process-singleton'
+import { serverLog } from './server-log'
 
 export interface ClientIPOptions {
   /** Quantos proxies seus há na frente; `true` = 1, `false` = nenhum. */
@@ -46,5 +48,35 @@ export function resolveClientIP(request: Request, opts: ClientIPOptions): string
     const ip = ipFrom(request.headers.get('x-real-ip')) ?? ipFrom(request.headers.get('cf-connecting-ip'))
     if (ip) return ip
   }
+  if (hops <= 0) warnUnknownProxy(request)
   return opts.socketAddress || '127.0.0.1'
+}
+
+const warned = processSingleton('unknown-proxy', () => ({ done: false }))
+
+/** Um proxy que ninguém declarou faz do site inteiro um visitante só: uma vez no log, em produção. */
+function warnUnknownProxy(request: Request): void {
+  if (warned.done || process.env.NODE_ENV !== 'production' || !request.headers.has('x-forwarded-for')) return
+  warned.done = true
+  serverLog.warn(
+    'Chegou um pedido com X-Forwarded-For, e TRUST_PROXY está desligado. Se há um proxy seu na frente (Caddy, nginx, Cloudflare), defina TRUST_PROXY=true: sem isso todos os visitantes chegam com o IP dele, e o limite que um gasta (login, cadastro, "esqueci a senha") vale para todos. Se não há, ignore: qualquer um pode mandar esse cabeçalho.',
+  )
+}
+
+/**
+ * De quem é o limite: o IPv4 inteiro, ou os primeiros 64 bits do IPv6. Um assinante comum recebe um /64, com mais
+ * endereços do que tentativas alguém faria.
+ */
+export function limitAddress(ip: string): string {
+  if (isIP(ip) !== 6) return ip
+  const mapped = /^::ffff:(\d+(?:\.\d+){3})$/i.exec(ip)?.[1]
+  if (mapped) return mapped
+  const [head = '', tail] = (ip.split('%')[0] ?? '').split('::')
+  const groups = (text: string | undefined) => (text ? text.split(':') : [])
+  const [before, after] = [groups(head), groups(tail)]
+  const zeros = tail === undefined ? 0 : 8 - before.length - after.length
+  const all = [...before, ...Array<string>(Math.max(0, zeros)).fill('0'), ...after]
+  const network = all.slice(0, 4).map((group) => Number.parseInt(group, 16).toString(16))
+  // `::1` e um IPv4 escrito em hexadecimal: não há rede para agrupar.
+  return network.every((group) => group === '0') ? ip : `${network.join(':')}::/64`
 }

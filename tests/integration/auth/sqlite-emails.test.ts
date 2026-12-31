@@ -39,9 +39,15 @@ it('a conta da 1.25 recebe a coluna nova, e o pedido e o link passam por reiníc
   expect(phase('confirma', phase('manda').token).result).toEqual([{ ok: true, email: 'nova@x.com' }, true, false])
 }, 90_000)
 
-it('make:admin dá o papel a quem já tem conta; sem conta e sem terminal, diz o que falta', () => {
-  const make = (email: string) => bun('core/cli/index.ts', 'make:admin', email)
-  expect(make('bia@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('is now an admin') })
-  expect(make('BIA@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('already an admin') })
+it('make:admin sem terminal: só com --yes, e só numa conta de e-mail confirmado', () => {
+  const make = (...args: string[]) => bun('core/cli/index.ts', 'make:admin', ...args)
+  // Bia nunca confirmou o e-mail: qualquer um pode ter criado a conta.
+  expect(make('bia@x.com', '--yes')).toMatchObject({ status: 1, output: expect.stringContaining('nobody confirmed') })
+  expect(make('nova@x.com')).toMatchObject({
+    status: 1,
+    output: expect.stringMatching(/Ana <nova@x\.com>, created .*--yes/),
+  })
+  expect(make('nova@x.com', '--yes')).toMatchObject({ status: 0, output: expect.stringContaining('is now an admin') })
+  expect(make('NOVA@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('already an admin') })
   expect(make('ninguem@x.com')).toMatchObject({ status: 1, output: expect.stringContaining('no account') })
 }, 60_000)
