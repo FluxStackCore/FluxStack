@@ -126,7 +126,7 @@ it('rota que devolve algo fora do schema: 500, com aviso e sem o valor no log', 
   expect(response.status).toBe(500)
   expect(await response.json()).toMatchObject({ error: 'INTERNAL_SERVER_ERROR' })
   expect(seen).toHaveLength(1)
-  expect(seen[0]).toContain('/nome')
+  expect(seen[0]).toContain('nome: precisa ser um texto')
   expect(JSON.stringify([seen, log.mock.calls])).not.toMatch(/\b42\b(?!:)|segredo-123/)
   log.mockRestore()
 })

@@ -7,16 +7,16 @@ const ROUTE_FILE = 'app/server/routes/{{kebabName}}.routes.ts'
 
 const afterGenerate = async (context: GeneratorContext, options: GeneratorOptions) => {
   const { kebabName, camelName, pascalName } = templateEngine.names(options.name)
-  context.logger.info('Next steps:')
-  context.logger.info('1. Register it in app/server/routes/index.ts:')
+  context.logger.info('Próximos passos:')
+  context.logger.info('1. Registre em app/server/routes/index.ts:')
   context.logger.info(`     import { ${camelName}Routes } from './${kebabName}.routes'`)
-  context.logger.info(`     .use(${camelName}Routes)   // answers at /api/${kebabName}s`)
-  context.logger.info(`2. Describe the group '${pascalName}s' in config/system/swagger.config.ts`)
+  context.logger.info(`     .use(${camelName}Routes)   // responde em /api/${kebabName}s`)
+  context.logger.info(`2. Descreva o grupo '${pascalName}s' em config/system/swagger.config.ts`)
 }
 
 export class RouteGenerator implements Generator {
   name = 'route'
-  description = 'Generate API routes'
+  description = 'Gera rotas de API'
   templates = ['crud', 'minimal'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
@@ -29,7 +29,7 @@ export class RouteGenerator implements Generator {
     const files = await templateEngine.processTemplate(template, context, options)
 
     if (options.dryRun) {
-      buildLogger.info(`\n📋 Would generate route '${options.name}':\n`)
+      buildLogger.info(`\n📋 A rota '${options.name}' teria estes arquivos:\n`)
       for (const file of files) {
         buildLogger.info(`${file.action === 'create' ? '📄' : '✏️'} ${file.path}`)
       }
@@ -43,7 +43,7 @@ export class RouteGenerator implements Generator {
       await template.hooks.afterGenerate(context, options, filePaths)
     }
 
-    buildLogger.success(`Generated route '${options.name}' with ${files.length} files`)
+    buildLogger.success(`Rota '${options.name}' gerada, com ${files.length} arquivos`)
   }
 
   private getTemplate(templateName?: string): Template {
@@ -58,7 +58,7 @@ export class RouteGenerator implements Generator {
   private getCrudTemplate(): Template {
     return {
       name: 'crud-route',
-      description: 'Full CRUD API routes with validation',
+      description: 'Rotas de CRUD completo, com validação',
       files: [
         {
           path: ROUTE_FILE,
@@ -72,18 +72,18 @@ const {{pascalName}}Schema = t.Object({
 
 const ErrorSchema = t.Object({ success: t.Literal(false), error: t.String() })
 
-const Params = t.Object({ id: t.String({ description: '{{pascalName}} id' }) })
-const name = t.String({ minLength: 1, maxLength: 100, description: '{{pascalName}} name' })
-const description = t.String({ maxLength: 500, description: '{{pascalName}} description' })
+const Params = t.Object({ id: t.String({ description: 'Id de {{pascalName}}' }) })
+const name = t.String({ minLength: 1, maxLength: 100, description: 'Nome de {{pascalName}}' })
+const description = t.String({ maxLength: 500, description: 'Descrição de {{pascalName}}' })
 
-const notFound = { success: false as const, error: '{{pascalName}} not found' }
+const notFound = { success: false as const, error: '{{pascalName}} não existe' }
 
-// TODO: replace with your database. In memory, the data is lost on restart.
+// TODO: troque pelo seu banco de dados. Em memória, os dados somem ao reiniciar.
 const items = new Map<string, typeof {{pascalName}}Schema.static>()
 
 export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags: ['{{pascalName}}s'] })
   .get('/', () => ({ success: true as const, items: [...items.values()] }), {
-    detail: { summary: 'List {{camelName}}s', description: 'All {{camelName}}s.' },
+    detail: { summary: 'Listar {{camelName}}s', description: 'Todos os registros.' },
     response: t.Object({ success: t.Literal(true), items: t.Array({{pascalName}}Schema) }),
   })
 
@@ -94,7 +94,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
       return item ? { success: true as const, item } : status(404, notFound)
     },
     {
-      detail: { summary: 'Get {{camelName}}', description: 'One {{camelName}} by id.' },
+      detail: { summary: 'Buscar {{camelName}}', description: 'Um registro, pelo id.' },
       params: Params,
       response: { 200: t.Object({ success: t.Literal(true), item: {{pascalName}}Schema }), 404: ErrorSchema },
     },
@@ -108,7 +108,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
       return status(201, { success: true as const, item })
     },
     {
-      detail: { summary: 'Create {{camelName}}', description: 'Creates a {{camelName}}.' },
+      detail: { summary: 'Criar {{camelName}}', description: 'Cria um registro.' },
       body: t.Object({ name, description: t.Optional(description) }),
       response: { 201: t.Object({ success: t.Literal(true), item: {{pascalName}}Schema }) },
     },
@@ -124,7 +124,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
       return { success: true as const, item }
     },
     {
-      detail: { summary: 'Update {{camelName}}', description: 'Changes only the fields sent.' },
+      detail: { summary: 'Alterar {{camelName}}', description: 'Muda só os campos enviados.' },
       params: Params,
       body: t.Object({ name: t.Optional(name), description: t.Optional(description) }, { minProperties: 1 }),
       response: { 200: t.Object({ success: t.Literal(true), item: {{pascalName}}Schema }), 404: ErrorSchema },
@@ -135,7 +135,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
     '/:id',
     ({ params, status }) => (items.delete(params.id) ? { success: true as const } : status(404, notFound)),
     {
-      detail: { summary: 'Delete {{camelName}}', description: 'Removes the {{camelName}}.' },
+      detail: { summary: 'Remover {{camelName}}', description: 'Remove o registro.' },
       params: Params,
       response: { 200: t.Object({ success: t.Literal(true) }), 404: ErrorSchema },
     },
@@ -150,7 +150,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
   private getMinimalTemplate(): Template {
     return {
       name: 'minimal-route',
-      description: 'One GET route to start from',
+      description: 'Uma rota GET para começar',
       files: [
         {
           path: ROUTE_FILE,
@@ -160,7 +160,7 @@ export const {{camelName}}Routes = new Elysia({ prefix: '/{{kebabName}}s', tags:
   '/',
   () => ({ success: true as const, items: [] as string[] }),
   {
-    detail: { summary: 'List {{camelName}}s', description: 'All {{camelName}}s.' },
+    detail: { summary: 'Listar {{camelName}}s', description: 'Todos os registros.' },
     response: t.Object({ success: t.Literal(true), items: t.Array(t.String()) }),
   },
 )

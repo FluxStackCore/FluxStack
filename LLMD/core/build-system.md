@@ -406,14 +406,14 @@ Automatic checks before build:
 After successful build, displays:
 
 ```
-✓ Build Completed Successfully
+✓ Build concluído
 
-  Build Time:        5.2s
-  Output Directory:  dist
-  Client Assets:     10
-  Total Size:        512 KB
-  Compression:       N/A
-  Docker Ready:      ✓
+  Tempo do build:        5.2s
+  Pasta de saída:        dist
+  Arquivos do navegador: 10
+  Tamanho total:         512 KB
+  Compactação:           N/A
+  Pronto para o Docker:  ✓
 ```
 
 ## Deployment

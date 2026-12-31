@@ -40,7 +40,7 @@ describe('InMemoryUserProvider', () => {
     it('should reject duplicate emails', async () => {
       await provider.createUser({ name: 'A', email: 'same@test.com', password: 'pass' })
       await expect(provider.createUser({ name: 'B', email: 'same@test.com', password: 'pass' })).rejects.toThrow(
-        'Email already in use',
+        'Este e-mail já está em uso',
       )
     })
 

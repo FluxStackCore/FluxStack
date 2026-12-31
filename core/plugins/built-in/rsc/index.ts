@@ -353,7 +353,7 @@ async function seoFile(ctx: RequestContext): Promise<Response> {
 export const rscPlugin: Plugin = {
   name: 'rsc',
   version: FLUXSTACK_VERSION,
-  description: 'React Server Components served through the FluxStack proxy',
+  description: 'Páginas renderizadas no servidor (React Server Components)',
   author: 'FluxStack Team',
   priority: PLUGIN_PRIORITY,
   category: 'rendering',
@@ -362,7 +362,7 @@ export const rscPlugin: Plugin = {
 
   setup: async (context: PluginContext) => {
     if (!(pluginsConfig as Record<string, unknown>).rscEnabled) {
-      context.logger.debug('RSC plugin disabled (set RSC_ENABLED=true)')
+      context.logger.debug('Plugin rsc desligado (ligue com RSC_ENABLED=true)')
       return
     }
     if (!IS_DEV && !existsSync(PROD_RSC_HANDLER)) {

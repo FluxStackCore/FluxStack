@@ -27,40 +27,40 @@ export function devEnv(options: Record<string, unknown>): Record<string, string>
 
 export const devCommand: CLICommand = {
   name: 'dev',
-  description: 'Start full-stack development server',
-  category: 'Development',
-  usage: 'flux dev [options]',
+  description: 'Liga o servidor de desenvolvimento, com frontend e backend',
+  category: 'Desenvolvimento',
+  usage: 'flux dev [opções]',
   examples: [
-    'flux dev                    # Start full-stack development',
-    'flux dev --port 4000        # Start on custom port',
-    'flux dev --frontend-only    # Start only frontend (Vite)',
-    'flux dev --backend-only     # Start only backend (Elysia)',
+    'flux dev                    # Liga frontend e backend',
+    'flux dev --port 4000        # Em outra porta',
+    'flux dev --frontend-only    # Só o frontend (Vite)',
+    'flux dev --backend-only     # Só o backend (Elysia)',
   ],
   options: [
     {
       name: 'port',
       short: 'p',
-      description: 'Port for backend server',
+      description: 'Porta do backend',
       type: 'number',
       default: serverConfig.server.port,
     },
     {
       name: 'frontend-port',
-      description: 'Port for frontend server',
+      description: 'Porta do frontend',
       type: 'number',
       default: clientConfig.vite.port,
     },
     {
       name: 'frontend-only',
       short: 'f',
-      description: 'Start only the frontend (Vite dev server); SPA mode only',
+      description: 'Liga só o frontend (Vite); só no modo SPA',
       type: 'boolean',
       default: false,
     },
     {
       name: 'backend-only',
       short: 'b',
-      description: 'Start only the backend (Elysia server)',
+      description: 'Liga só o backend (Elysia)',
       type: 'boolean',
       default: false,
     },
@@ -72,7 +72,7 @@ export const devCommand: CLICommand = {
     const backendOnly = options['backend-only'] === true
 
     if (frontendOnly && backendOnly) {
-      buildLogger.error('❌ Cannot use --frontend-only and --backend-only together')
+      buildLogger.error('❌ Use --frontend-only ou --backend-only, não os dois')
       process.exit(1)
     }
 

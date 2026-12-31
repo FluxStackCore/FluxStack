@@ -45,8 +45,8 @@ afterEach(async () => {
 
 const typeMessage = async (value: string) => {
   show(FormDemo)
-  await enabled('Clear')
-  const field = screen.getByPlaceholderText<HTMLTextAreaElement>('Tell us what you want to build...')
+  await enabled('Limpar')
+  const field = screen.getByPlaceholderText<HTMLTextAreaElement>('Conte o que você quer construir...')
   field.focus()
   fireEvent.change(field, { target: { value } })
   field.blur()
@@ -55,7 +55,7 @@ const typeMessage = async (value: string) => {
 
 it('formulário: "Clear" esvazia também o campo que acabou de ser editado', async () => {
   const field = await typeMessage('rascunho')
-  fireEvent.click(button('Clear'))
+  fireEvent.click(button('Limpar'))
   await sleep(400)
   expect(field.value).toBe('')
 })
@@ -63,15 +63,15 @@ it('formulário: "Clear" esvazia também o campo que acabou de ser editado', asy
 it('formulário: depois de um envio recusado, os botões continuam funcionando', async () => {
   const alerted = vi.spyOn(window, 'alert').mockImplementation(() => {})
   await typeMessage('sem nome')
-  fireEvent.click(button('Submit'))
+  fireEvent.click(button('Enviar'))
   await until(() => alerted.mock.calls.length > 0, 'a recusa aparecer')
   await sleep(50)
-  expect(button('Submit').disabled).toBe(false)
+  expect(button('Enviar').disabled).toBe(false)
 
   fireEvent.change(screen.getByPlaceholderText('Ada Lovelace'), { target: { value: 'Ana' } })
-  fireEvent.change(screen.getByPlaceholderText('ada@company.dev'), { target: { value: 'ana@x.com' } })
-  fireEvent.click(button('Submit'))
-  await screen.findByText('Message received')
+  fireEvent.change(screen.getByPlaceholderText('ada@exemplo.com'), { target: { value: 'ana@x.com' } })
+  fireEvent.click(button('Enviar'))
+  await screen.findByText('Mensagem recebida')
   alerted.mockRestore()
 })
 
@@ -79,9 +79,9 @@ it('autenticação: Logout desloga, também depois de uma reconexão', async () 
   show(AuthDemo)
   await until(() => connection?.connected, 'conectar')
   fireEvent.click(button('admin-token'))
-  fireEvent.click(button('Login'))
+  fireEvent.click(button('Entrar'))
   await until(() => connection.authenticated, 'login')
-  fireEvent.click(button('Logout'))
+  fireEvent.click(button('Sair'))
   await until(() => !connection.authenticated, 'logout')
   ctx.net.drop()
   await until(() => !connection.connected, 'cair')

@@ -65,12 +65,12 @@ test('quem pede menos movimento não recebe rolagem suave nem animação', async
 
 test('chat: a janela prende o teclado, Esc fecha e o foco volta ao botão', async ({ page }) => {
   await page.goto('/room-chat')
-  await expect(page.getByRole('button', { name: 'General' })).toBeEnabled({ timeout: 25_000 })
-  const open = page.getByRole('button', { name: 'Create room' })
+  await expect(page.getByRole('button', { name: 'Geral' })).toBeEnabled({ timeout: 25_000 })
+  const open = page.getByRole('button', { name: 'Criar sala' })
   await open.focus()
   await page.keyboard.press('Enter')
-  const dialog = page.getByRole('dialog', { name: 'Create room' })
-  await expect(dialog.getByLabel('Room name')).toBeFocused()
+  const dialog = page.getByRole('dialog', { name: 'Criar sala' })
+  await expect(dialog.getByLabel('Nome da sala')).toBeFocused()
   for (let i = 0; i < 8; i++) {
     await page.keyboard.press('Tab')
     expect(await page.evaluate(() => document.activeElement?.closest('nav') ?? null)).toBeNull()
@@ -85,14 +85,14 @@ test('chat: a mensagem é anunciada, a página não rola sozinha e dá para sair
 }) => {
   await page.setViewportSize({ width: 1280, height: 400 })
   await page.goto('/room-chat')
-  await expect(page.getByRole('button', { name: 'General' })).toBeEnabled({ timeout: 25_000 })
-  await page.getByRole('button', { name: 'General' }).click()
-  await page.getByLabel('Message', { exact: true }).fill('olá')
+  await expect(page.getByRole('button', { name: 'Geral' })).toBeEnabled({ timeout: 25_000 })
+  await page.getByRole('button', { name: 'Geral' }).click()
+  await page.getByLabel('Mensagem', { exact: true }).fill('olá')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('log')).toContainText('olá')
 
-  await page.getByRole('button', { name: 'Engineering' }).click()
-  const leave = page.getByRole('button', { name: 'Leave General' })
+  await page.getByRole('button', { name: 'Engenharia' }).click()
+  const leave = page.getByRole('button', { name: 'Sair de Geral' })
   await leave.focus()
   await page.keyboard.press('Enter')
   await expect(leave).toHaveCount(0)

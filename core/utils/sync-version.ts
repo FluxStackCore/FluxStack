@@ -42,7 +42,7 @@ export const FLUXSTACK_VERSION = '${version}'
 `
   writeFileSync(versionPath, versionContent)
   if (!silent) {
-    buildLogger.success(`✅ Updated version.ts to v${version}`)
+    buildLogger.success(`✅ version.ts atualizado para a v${version}`)
   }
 }
 
@@ -56,11 +56,11 @@ function syncVersion(silent = false): void {
     const packageVersion = getPackageVersion()
     updateVersionFile(packageVersion, silent)
     if (!silent) {
-      buildLogger.info(`🔄 Version synchronized: v${packageVersion}`)
+      buildLogger.info(`🔄 Versão sincronizada: v${packageVersion}`)
     }
   } catch (error) {
     if (!silent) {
-      buildLogger.error('❌ Failed to sync version:', error)
+      buildLogger.error('❌ Não foi possível sincronizar a versão:', error)
     }
     process.exit(1)
   }

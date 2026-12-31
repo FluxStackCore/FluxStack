@@ -2,11 +2,11 @@
 import { LivePage } from '../framework/LivePage'
 import { SharedCounterDemo } from '../live/SharedCounterDemo'
 
-export const title = 'Shared'
+export const title = 'Compartilhado'
 
 export default function SharedCounterPage() {
   return (
-    <LivePage title="Shared Counter" description="Sala global sincroniza usuários e estado entre abas.">
+    <LivePage title="Sala global" description="Uma sala global sincroniza pessoas e estado entre abas.">
       <SharedCounterDemo />
     </LivePage>
   )

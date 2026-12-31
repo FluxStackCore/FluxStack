@@ -16,7 +16,7 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
   const host = (config.viteHost ?? clientConfig.vite.host ?? 'localhost') as string
   const logLevel = (config.logLevel || clientConfig.vite.logLevel || 'info') as LogLevel
 
-  buildLogger.info(`⚛️  FluxStack Frontend Only`)
+  buildLogger.info(`⚛️  FluxStack: só o frontend`)
   buildLogger.info(`🌐 http://${host}:${port}`)
   buildLogger.info('')
 
@@ -37,13 +37,13 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
 
     await viteServer.listen()
 
-    buildLogger.success(`✅ Frontend server ready!`)
+    buildLogger.success(`✅ Frontend no ar!`)
     buildLogger.info('')
 
     // Setup cleanup on process exit
     const cleanup = async () => {
       if (viteServer) {
-        buildLogger.info('\n🛑 Stopping frontend...')
+        buildLogger.info('\n🛑 Parando o frontend...')
         await viteServer.close()
         viteServer = null
         process.exit(0)
@@ -64,17 +64,17 @@ export const startFrontendOnly = async (config: Record<string, unknown> = {}) =>
       (errorMessage.includes('Port') && errorMessage.includes('is in use'))
 
     if (isPortInUse) {
-      buildLogger.error(`❌ Failed to start Vite: Port ${port} is already in use`)
-      buildLogger.info(`💡 Try one of these solutions:`)
-      buildLogger.info(`   1. Stop the process using port ${port}`)
-      buildLogger.info(`   2. Change VITE_PORT in your .env file`)
+      buildLogger.error(`❌ O Vite não ligou: a porta ${port} já está em uso`)
+      buildLogger.info(`💡 O que fazer:`)
+      buildLogger.info(`   1. Pare o programa que usa a porta ${port}`)
+      buildLogger.info(`   2. Ou mude VITE_PORT no .env`)
       buildLogger.info(
-        `   3. Kill the process: ${process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -ti:${port} | xargs kill -9`}`,
+        `   3. Para achar o programa: ${process.platform === 'win32' ? `netstat -ano | findstr :${port}` : `lsof -ti:${port} | xargs kill -9`}`,
       )
       process.exit(1)
     } else {
-      buildLogger.error('❌ Failed to start Vite server:', errorMessage)
-      buildLogger.error('Full error:', error)
+      buildLogger.error('❌ O Vite não ligou:', errorMessage)
+      buildLogger.error('Erro completo:', error)
       process.exit(1)
     }
   }

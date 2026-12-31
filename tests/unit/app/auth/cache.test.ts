@@ -167,6 +167,6 @@ describe('CacheManager', () => {
 
   it('should throw for unknown driver', () => {
     const manager = new CacheManager()
-    expect(() => manager.driver('unknown')).toThrow("Cache driver 'unknown' not registered")
+    expect(() => manager.driver('unknown')).toThrow("O driver de cache 'unknown' não está registrado")
   })
 })

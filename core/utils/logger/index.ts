@@ -252,10 +252,10 @@ export function timeEnd(label: string): void {
   const startTime = timers.get(label)
   if (startTime) {
     const duration = Date.now() - startTime
-    LOG(`Timer ${label}: ${duration}ms`)
+    LOG(`${label}: ${duration} ms`)
     timers.delete(label)
   } else {
-    WARN(`Timer not found: ${label}`)
+    WARN(`Não há cronômetro com o nome ${label}`)
   }
 }
 

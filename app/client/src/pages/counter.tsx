@@ -4,11 +4,11 @@
 import { LivePage } from '../framework/LivePage'
 import { CounterDemo } from '../live/CounterDemo'
 
-export const title = 'Counters'
+export const title = 'Contadores'
 
 export default function CounterPage() {
   return (
-    <LivePage title="Counters" description="Estado local, sala isolada e sala compartilhada em tempo real.">
+    <LivePage title="Contadores" description="Estado local, sala isolada e sala compartilhada em tempo real.">
       <CounterDemo />
     </LivePage>
   )

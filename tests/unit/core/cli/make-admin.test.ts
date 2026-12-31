@@ -62,7 +62,7 @@ describe('a conta já existe', () => {
 
 it('recusa o e-mail que as telas não aceitam: a conta não conseguiria entrar', async () => {
   for (const email of ['ana', 'jos\u00e9@exemplo.com', 'ana@caf\u00e9.com', 'ana@exemplo.com,bia@x.com']) {
-    await expect(makeAdmin(accounts, email, ask), email).rejects.toThrow('Not an e-mail')
+    await expect(makeAdmin(accounts, email, ask), email).rejects.toThrow('O site não aceita este e-mail')
   }
   expect(ask.create).not.toHaveBeenCalled()
 })

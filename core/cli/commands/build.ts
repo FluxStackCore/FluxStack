@@ -11,29 +11,29 @@ import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
 export const buildCommand: CLICommand = {
   name: 'build',
-  description: 'Build the application for production',
+  description: 'Monta o build de produção',
   category: 'Build',
-  usage: 'flux build [options]',
+  usage: 'flux build [opções]',
   examples: [
-    'flux build                  # Build both frontend and backend',
-    'flux build --frontend-only  # Build only frontend',
-    'flux build --backend-only   # Build only backend',
-    'flux build --skip-type-check # Full build, even with type errors',
+    'flux build                  # Monta o frontend e o backend',
+    'flux build --frontend-only  # Só o frontend',
+    'flux build --backend-only   # Só o backend',
+    'flux build --skip-type-check # Build completo, mesmo com erros de tipo',
   ],
   options: [
     {
       name: 'frontend-only',
-      description: 'Build only frontend',
+      description: 'Monta só o frontend',
       type: 'boolean',
     },
     {
       name: 'backend-only',
-      description: 'Build only backend',
+      description: 'Monta só o backend',
       type: 'boolean',
     },
     {
       name: 'skip-type-check',
-      description: 'Do not check the types (BUILD_TYPE_CHECK=false does the same)',
+      description: 'Não confere os tipos (o mesmo que BUILD_TYPE_CHECK=false)',
       type: 'boolean',
     },
   ],

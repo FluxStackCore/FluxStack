@@ -21,7 +21,7 @@ export async function serveBootError(error: unknown): Promise<void> {
   console.log(`\n${devErrorText(described)}\n`)
 
   const port = Number(process.env.PORT)
-  if (!port || /^(?:EADDRINUSE|Vite: port)/.test(described.message)) return process.exit(1)
+  if (!port || /^(?:EADDRINUSE|Vite: a porta)/.test(described.message)) return process.exit(1)
   const { outputs } = await Bun.build({ entrypoints: [join(import.meta.dirname, 'overlay.ts')], format: 'iife' })
   const overlay = (await outputs[0]?.text()) ?? ''
   const page = errorPageHtml(described, `<script>${overlay.replace(/<\/script/g, '<\\/script')}${WAIT}</script>`)

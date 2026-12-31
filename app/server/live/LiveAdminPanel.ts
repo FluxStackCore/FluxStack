@@ -140,7 +140,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
    */
   async deleteUser(payload: { userId: string }) {
     const user = this.state.users.find((u) => u.id === payload.userId)
-    if (!user) throw new Error('User not found')
+    if (!user) throw new Error('Usuário não encontrado')
 
     this.setState({
       users: this.state.users.filter((u) => u.id !== payload.userId),

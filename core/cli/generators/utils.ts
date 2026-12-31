@@ -4,23 +4,23 @@ import { join } from 'path'
 export class GeneratorUtils {
   static validateName(name: string): { valid: boolean; error?: string } {
     if (!name || typeof name !== 'string') {
-      return { valid: false, error: 'Name is required' }
+      return { valid: false, error: 'Informe um nome' }
     }
 
     const trimmed = name.trim()
     if (trimmed.length === 0) {
-      return { valid: false, error: 'Name cannot be empty' }
+      return { valid: false, error: 'O nome não pode ser vazio' }
     }
 
     if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(trimmed)) {
       return {
         valid: false,
-        error: 'Name must start with a letter and contain only letters, numbers, hyphens, and underscores',
+        error: 'O nome começa com uma letra e só tem letras, números, hífens e sublinhados',
       }
     }
 
     if (trimmed.length > 100) {
-      return { valid: false, error: 'Name must be less than 100 characters' }
+      return { valid: false, error: 'O nome tem no máximo 100 caracteres' }
     }
 
     return { valid: true }
@@ -38,12 +38,12 @@ export class GeneratorUtils {
 
     // Check for invalid characters
     if (/[<>:"|?*]/.test(trimmed)) {
-      return { valid: false, error: 'Path contains invalid characters' }
+      return { valid: false, error: 'O caminho tem caracteres inválidos' }
     }
 
     // Check for absolute paths (should be relative)
     if (trimmed.startsWith('/') || /^[a-zA-Z]:/.test(trimmed)) {
-      return { valid: false, error: 'Path should be relative to project root' }
+      return { valid: false, error: 'O caminho é relativo à raiz do projeto' }
     }
 
     return { valid: true }

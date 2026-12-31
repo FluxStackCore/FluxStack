@@ -121,14 +121,14 @@ test('trocar a senha com telas Live abertas: a de quem trocou continua logada, e
   await signIn(phone, email, 'segredo123')
   for (const tab of [live, phone]) {
     await tab.goto('/auth')
-    await status(tab, 'Authenticated')
+    await status(tab, 'Autenticado')
   }
 
   await page.goto('/conta')
   await changePassword(page, 'segredo123', 'nova-senha')
   await expect(page.getByRole('status').filter({ hasText: 'Senha trocada' })).toBeVisible()
-  await status(phone, 'Anonymous')
-  await status(live, 'Authenticated')
+  await status(phone, 'Anônimo')
+  await status(live, 'Autenticado')
   await expect(live.getByRole('link', { name: 'Olá, Ana' })).toBeVisible()
   await phone.close()
 })

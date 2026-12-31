@@ -42,7 +42,7 @@ const VALIDATION_ERROR: Response = {
           type: { type: 'string', enum: ['validation'] },
           on: { type: 'string', description: 'Onde está o erro: body, params, query...' },
           property: { type: 'string', example: '/email' },
-          summary: { type: 'string' },
+          summary: { type: 'string', example: 'email: precisa ser um e-mail válido' },
         },
       } as MediaType['schema'] & object,
     },

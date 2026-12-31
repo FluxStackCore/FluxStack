@@ -132,7 +132,7 @@ export class BuildLogger {
    */
   table(columns: TableColumn[], rows: TableRow[]) {
     if (rows.length === 0) {
-      this.warn('No data to display')
+      this.warn('Nada a mostrar')
       return
     }
 
@@ -286,10 +286,10 @@ export class BuildLogger {
   /**
    * End timer and print elapsed time
    */
-  endTimer(label: string = 'Completed') {
+  endTimer(label: string = 'Concluído') {
     const elapsed = Date.now() - this.startTime
     const seconds = (elapsed / 1000).toFixed(2)
-    this.success(`${label} in ${colors.bright}${seconds}s${colors.reset}`)
+    this.success(`${label} em ${colors.bright}${seconds}s${colors.reset}`)
   }
 
   /**

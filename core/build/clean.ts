@@ -11,15 +11,15 @@ const SOURCE_DIRS = new Set(['app', 'config', 'core', 'node_modules', 'plugins',
 export function cleanOutDir(outDir: string, root = process.cwd()): string | null {
   const target = resolve(root, outDir)
   if (!existsSync(target)) return null
-  if (lstatSync(target).isSymbolicLink()) return `${outDir} is a link`
+  if (lstatSync(target).isSymbolicLink()) return `${outDir} é um link`
 
   // Caminhos reais: um link no meio do caminho poderia levar para fora do projeto.
   const real = join(realpathSync(dirname(target)), basename(target))
   const inside = relative(realpathSync(root), real)
   if (inside === '' || inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) {
-    return `${outDir} is not a folder inside the project`
+    return `${outDir} não é uma pasta dentro do projeto`
   }
-  if (SOURCE_DIRS.has((inside.split(sep)[0] ?? '').toLowerCase())) return `${outDir} is inside a source folder`
+  if (SOURCE_DIRS.has((inside.split(sep)[0] ?? '').toLowerCase())) return `${outDir} fica dentro de uma pasta de código`
 
   rmSync(target, { recursive: true, force: true })
   return null

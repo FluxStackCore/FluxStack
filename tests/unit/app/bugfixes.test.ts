@@ -149,10 +149,10 @@ describe('Bug 5: Auth error classification', () => {
   it('should have AuthValidationError class available', async () => {
     const { AuthValidationError } = await import('@app/server/auth/errors')
     expect(AuthValidationError).toBeDefined()
-    const err = new AuthValidationError('Email already in use', 'email')
+    const err = new AuthValidationError('Este e-mail já está em uso', 'email')
     expect(err.name).toBe('AuthValidationError')
     expect(err.field).toBe('email')
-    expect(err.message).toBe('Email already in use')
+    expect(err.message).toBe('Este e-mail já está em uso')
   })
 
   it('should have AuthServerError class available', async () => {
@@ -195,7 +195,7 @@ describe('Bug 5: Auth error classification', () => {
 
     const { classifyAuthError } = await import('@app/server/auth/errors')
     const result = classifyAuthError(new Error('secret db error'))
-    expect(result.message).toBe('An unexpected error occurred')
+    expect(result.message).toBe('Aconteceu um erro inesperado')
 
     process.env.NODE_ENV = origEnv
   })

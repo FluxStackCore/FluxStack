@@ -261,7 +261,7 @@ export class FluxStackFramework {
     if (this.cfg.server.compression && this.cfg.app.env === 'production') this.app.mapResponse(compressApiResponse)
     this.setupErrorHandling()
 
-    logger.debug('FluxStack framework initialized', {
+    logger.debug('FluxStack iniciado', {
       environment: envInfo.name,
       port: fullConfig.server.port,
     })
@@ -295,7 +295,7 @@ export class FluxStackFramework {
           try {
             await plugin.onConfigLoad(configLoadContext)
           } catch (error) {
-            logger.error(`Plugin '${pluginName}' onConfigLoad hook failed`, {
+            logger.error(`O gancho onConfigLoad do plugin '${pluginName}' falhou`, {
               error: error instanceof Error ? error.message : String(error),
             })
           }
@@ -303,13 +303,13 @@ export class FluxStackFramework {
       }
 
       const stats = this.pluginManager.getRegistry().getStats()
-      logger.debug('Automatic plugins loaded successfully', {
+      logger.debug('Plugins automáticos carregados', {
         pluginCount: stats.totalPlugins,
         enabledPlugins: stats.enabledPlugins,
         disabledPlugins: stats.disabledPlugins,
       })
     } catch (error) {
-      logger.error('Failed to initialize automatic plugins', { error })
+      logger.error('Os plugins automáticos não iniciaram', { error })
     }
   }
 
@@ -790,7 +790,7 @@ export class FluxStackFramework {
           ? failure instanceof Error
             ? failure.message
             : String(failure)
-          : 'An unexpected error occurred',
+          : 'Aconteceu um erro inesperado',
         requestId: scope?.id,
       })
     })
@@ -804,7 +804,7 @@ export class FluxStackFramework {
         await fn(context)
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error))
-        logger.error(`Plugin '${name}' ${hookName} hook failed`, { error: err.message })
+        logger.error(`O gancho ${hookName} do plugin '${name}' falhou`, { error: err.message })
         await this.executePluginErrorHook(name, plugin.version, err)
         ok = false
       }
@@ -835,7 +835,7 @@ export class FluxStackFramework {
             error,
           })
         } catch (hookError) {
-          logger.error(`Plugin '${otherPluginName}' onPluginError hook failed`, {
+          logger.error(`O gancho onPluginError do plugin '${otherPluginName}' falhou`, {
             error: hookError instanceof Error ? hookError.message : String(hookError),
           })
         }
@@ -852,7 +852,7 @@ export class FluxStackFramework {
         await fn(requestContext)
         if (requestContext.handled && requestContext.response) return requestContext.response
       } catch (error) {
-        logger.error(`Plugin '${name}' onBeforeRoute hook failed`, { error: (error as Error).message })
+        logger.error(`O gancho onBeforeRoute do plugin '${name}' falhou`, { error: (error as Error).message })
       }
     }
     return null
@@ -878,7 +878,7 @@ export class FluxStackFramework {
           return null
         }
       } catch (error) {
-        logger.error(`Plugin '${pluginName}' onError hook failed`, {
+        logger.error(`O gancho onError do plugin '${pluginName}' falhou`, {
           error: (error as Error).message,
         })
       }
@@ -914,7 +914,7 @@ export class FluxStackFramework {
       })
     } catch (viteError) {
       // If Vite fails, return error response
-      return new Response(`Vite server not ready on port ${vitePort}. Error: ${viteError}`, {
+      return new Response(`O Vite ainda não responde na porta ${vitePort}. Erro: ${viteError}`, {
         status: 503,
         headers: { 'Content-Type': 'text/plain' },
       })
@@ -926,13 +926,13 @@ export class FluxStackFramework {
       this.pluginRegistry.registerSync(plugin as FluxStack.Plugin)
       this.invalidateHookCache()
 
-      logger.debug(`Plugin '${plugin.name}' registered`, {
+      logger.debug(`Plugin '${plugin.name}' registrado`, {
         version: (plugin as FluxStack.Plugin).version,
         dependencies: (plugin as FluxStack.Plugin).dependencies,
       })
       return this
     } catch (error) {
-      logger.error(`Failed to register plugin '${plugin.name}'`, { error: (error as Error).message })
+      logger.error(`Não foi possível registrar o plugin '${plugin.name}'`, { error: (error as Error).message })
       throw error
     }
   }
@@ -944,7 +944,7 @@ export class FluxStackFramework {
 
   async start(): Promise<void> {
     if (this.isStarted) {
-      logger.warn('Framework is already started')
+      logger.warn('O servidor já foi iniciado')
       return
     }
 
@@ -960,7 +960,7 @@ export class FluxStackFramework {
         if (plugin.dependencies) {
           for (const depName of plugin.dependencies) {
             if (!plugins.has(depName)) {
-              throw new Error(`Plugin '${pluginName}' depends on '${depName}' which is not registered`)
+              throw new Error(`O plugin '${pluginName}' depende de '${depName}', que não foi registrado`)
             }
           }
         }
@@ -997,7 +997,7 @@ export class FluxStackFramework {
         const pluginWithRoutes = plugin as FluxStack.Plugin & { plugin?: Elysia }
         if (pluginWithRoutes.plugin) {
           this.app.use(pluginWithRoutes.plugin)
-          logger.debug(`Plugin '${pluginName}' routes mounted`)
+          logger.debug(`Rotas do plugin '${pluginName}' montadas`)
         }
       }
 
@@ -1021,11 +1021,11 @@ export class FluxStackFramework {
 
       this.isStarted = true
       this.invalidateHookCache() // plugins carregados no start entram no cache de hooks
-      logger.debug('All plugins loaded successfully', {
+      logger.debug('Todos os plugins carregados', {
         pluginCount: loadOrder.length,
       })
     } catch (error) {
-      logger.error('Failed to start framework', { error: (error as Error).message })
+      logger.error('O servidor não iniciou', { error: (error as Error).message })
       throw error
     }
   }
@@ -1047,7 +1047,7 @@ export class FluxStackFramework {
     this.isStarted = false
     // Logs de requisição são gravados em lote: esvazia antes de encerrar.
     await flushRequestLog()
-    logger.framework('Framework stopped successfully')
+    logger.framework('Servidor parado')
   }
 
   /** Na ordem inversa da carga. Um plugin que quebra não impede os outros de fechar o que abriram. */
@@ -1056,7 +1056,7 @@ export class FluxStackFramework {
       try {
         await this.pluginRegistry.get(name)?.[hook]?.(this.pluginContext)
       } catch (error) {
-        logger.error(`Plugin '${name}' ${hook} hook failed: ${describeError(error)}`)
+        logger.error(`O gancho ${hook} do plugin '${name}' falhou: ${describeError(error)}`)
       }
     }
   }

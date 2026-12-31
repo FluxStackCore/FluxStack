@@ -14,7 +14,7 @@ export class PromptSystem {
       }
 
       if (config.choices) {
-        process.stdout.write(`\nChoices: ${config.choices.map((c) => c.name || c.value).join(', ')}\n`)
+        process.stdout.write(`\nOpções: ${config.choices.map((c) => c.name || c.value).join(', ')}\n`)
       }
 
       process.stdout.write(': ')
@@ -53,11 +53,11 @@ export class PromptSystem {
   async confirm(message: string, defaultValue: boolean = false): Promise<boolean> {
     return this.prompt({
       type: 'confirm',
-      message: `${message} (y/n)`,
+      message: `${message} (s/n)`,
       default: defaultValue,
     }).then((result) => {
       const value = String(result).toLowerCase()
-      return value === 'y' || value === 'yes' || value === 'true'
+      return ['s', 'sim', 'y', 'yes', 'true'].includes(value)
     })
   }
 

@@ -78,6 +78,8 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
   `tags`. `tests/integration/api/documentation.test.ts` falha se faltar. Os textos dos grupos ficam em
   `config/system/swagger.config.ts`.
 - Erro de API: status HTTP certo e `{ success: false, error }`.
+- Tudo o que uma pessoa lê é em português, com acentos: mensagens da API, log, linha de comando e telas. O `README.md`
+  fica em inglês. O que programas comparam não se traduz: códigos (`error: 'NOT_FOUND'`), nomes de campos, de comandos e de opções.
 - Não escreva tipos à mão para o que o Eden Treaty infere nem use `any`.
 - Server Action é endpoint público: confira login, permissão e entrada dentro dela.
 - Em Live Component, só o que está em `publicActions` pode ser chamado e só `updatableFields` pode ser

@@ -95,9 +95,9 @@ export function PingPongDemo() {
       <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white">Latency probe</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">Medidor de latência</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Send binary msgpack events and measure round-trip time through the Live room.
+              Manda eventos binários (msgpack) e mede o tempo de ida e volta pela sala Live.
             </p>
           </div>
           <span
@@ -109,15 +109,15 @@ export function PingPongDemo() {
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${live.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
-            {live.$connected ? 'Connected' : 'Offline'}
+            {live.$connected ? 'Conectado' : 'Sem conexão'}
           </span>
         </div>
 
         <div className="grid gap-3">
-          <StatCard label="Average" value={avgRtt != null ? `${avgRtt}ms` : '--'} />
+          <StatCard label="Média" value={avgRtt != null ? `${avgRtt}ms` : '--'} />
           <div className="grid grid-cols-2 gap-3">
-            <StatCard label="Min" value={minRtt != null ? `${minRtt}ms` : '--'} tone="text-emerald-300" />
-            <StatCard label="Max" value={maxRtt != null ? `${maxRtt}ms` : '--'} tone="text-red-300" />
+            <StatCard label="Mínimo" value={minRtt != null ? `${minRtt}ms` : '--'} tone="text-emerald-300" />
+            <StatCard label="Máximo" value={maxRtt != null ? `${maxRtt}ms` : '--'} tone="text-red-300" />
           </div>
         </div>
 
@@ -140,18 +140,18 @@ export function PingPongDemo() {
             }`}
           >
             <FaStopwatch className="h-3.5 w-3.5" />
-            {autoPing ? 'Auto on' : 'Auto off'}
+            {autoPing ? 'Automático ligado' : 'Automático desligado'}
           </button>
         </div>
 
         <div className="mt-6 rounded-lg border border-white/10 bg-white/[0.025] p-4 text-sm text-gray-400">
           <div className="mb-2 flex items-center gap-2 text-white">
             <FaSignal className="text-theme" />
-            Session
+            Sessão
           </div>
           <div className="grid gap-2 text-xs">
             <div className="flex justify-between">
-              <span>Client</span>
+              <span>Você</span>
               <span className="font-mono text-gray-200">{username || '...'}</span>
             </div>
             <div className="flex justify-between">
@@ -159,7 +159,7 @@ export function PingPongDemo() {
               <span className="font-mono text-gray-200">{live.$state.onlineCount}</span>
             </div>
             <div className="flex justify-between">
-              <span>Total pings</span>
+              <span>Total de pings</span>
               <span className="font-mono text-gray-200">{live.$state.totalPings}</span>
             </div>
           </div>
@@ -170,14 +170,14 @@ export function PingPongDemo() {
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div className="inline-flex items-center gap-2 text-sm font-semibold text-white">
             <FaGaugeHigh className="text-theme" />
-            Event log
+            Registro de eventos
           </div>
-          <span className="text-xs text-gray-400">wire: msgpack binary frames</span>
+          <span className="text-xs text-gray-400">na rede: quadros binários msgpack</span>
         </div>
 
         <div className="max-h-[560px] overflow-auto">
           {pings.length === 0 ? (
-            <div className="px-4 py-14 text-center text-sm text-gray-400">Send a ping to populate the event log.</div>
+            <div className="px-4 py-14 text-center text-sm text-gray-400">Mande um ping para começar o registro.</div>
           ) : (
             pings.map((p) => (
               <div
@@ -187,7 +187,7 @@ export function PingPongDemo() {
                 <span className="font-mono text-gray-400">#{p.seq}</span>
                 <span className="text-gray-400">{new Date(p.sentAt).toLocaleTimeString()}</span>
                 <span className={`font-mono font-semibold ${p.rtt != null ? rttColor(p.rtt) : 'text-gray-400'}`}>
-                  {p.rtt != null ? `${p.rtt}ms` : 'pending'}
+                  {p.rtt != null ? `${p.rtt}ms` : 'aguardando'}
                 </span>
               </div>
             ))

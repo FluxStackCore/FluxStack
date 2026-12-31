@@ -127,7 +127,7 @@ describe('Issue #75: Plugin initialization race condition', () => {
       // but the important thing is it throws AFTER initialization,
       // not silently ignored due to a race.
       await expect(framework.start()).rejects.toThrow(
-        "Plugin 'dependent-plugin' depends on 'non-existent-dep' which is not registered",
+        "O plugin 'dependent-plugin' depende de 'non-existent-dep', que não foi registrado",
       )
     })
 

@@ -11,15 +11,15 @@ import { ThemePicker } from './ThemePicker'
 import type { ColorPalette } from '../lib/theme-clock'
 import { themeConfig } from '../config/theme.config'
 
-const navItems = [{ to: '/', label: 'Home' }]
+const navItems = [{ to: '/', label: 'Início' }]
 
 const demoItems = [
-  { to: '/counter', label: 'Counter' },
-  { to: '/form', label: 'Form' },
+  { to: '/counter', label: 'Contadores' },
+  { to: '/form', label: 'Formulário' },
 
-  { to: '/room-chat', label: 'Room Chat' },
-  { to: '/auth', label: 'Auth' },
-  { to: '/ping-pong', label: 'Ping Pong' },
+  { to: '/room-chat', label: 'Chat em salas' },
+  { to: '/auth', label: 'Permissões' },
+  { to: '/ping-pong', label: 'Ping-pong' },
 ]
 
 const allRouteItems = [...navItems, ...demoItems]
@@ -133,7 +133,7 @@ export function AppLayout() {
                   }`}
                   aria-expanded={demosOpen}
                 >
-                  Live Demos
+                  Demonstrações
                   <FaChevronDown className={`h-2.5 w-2.5 transition ${demosOpen ? 'rotate-180' : ''}`} />
                 </button>
 
@@ -141,7 +141,9 @@ export function AppLayout() {
                   <div className="absolute left-1/2 top-11 z-50 w-72 -translate-x-1/2 rounded-lg border border-white/10 bg-[#07070b]/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl">
                     <div className="px-3 py-2">
                       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Live Components</p>
-                      <p className="mt-1 text-xs leading-5 text-gray-400">Demos de estado no servidor, salas e auth.</p>
+                      <p className="mt-1 text-xs leading-5 text-gray-400">
+                        Exemplos de estado no servidor, salas e login.
+                      </p>
                     </div>
                     <div className="mt-1 grid gap-1">
                       {demoItems.map((item) => {
@@ -168,7 +170,7 @@ export function AppLayout() {
           <div className="flex shrink-0 items-center gap-2">
             <HeaderLink href="https://live-docs.marcosbrendon.com/">
               <FaBook className="h-3.5 w-3.5" />
-              Live Docs
+              Guia do Live
               <FaExternalLinkAlt className="h-2.5 w-2.5 opacity-60" />
             </HeaderLink>
             <HeaderLink href="/swagger" subtle>
@@ -183,7 +185,7 @@ export function AppLayout() {
             <button
               onClick={() => setMenuOpen(!menuOpen)}
               className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-300 transition hover:bg-white/[0.06] hover:text-white md:hidden"
-              aria-label="Toggle menu"
+              aria-label="Abrir ou fechar o menu"
             >
               {menuOpen ? <FaTimes size={16} /> : <FaBars size={16} />}
             </button>
@@ -209,7 +211,9 @@ export function AppLayout() {
                 )
               })}
               <div className="mt-2 border-t border-white/10 pt-3">
-                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Live Demos</p>
+                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">
+                  Demonstrações
+                </p>
                 <div className="grid gap-1">
                   {demoItems.map((item) => {
                     const active = location.pathname === item.to
@@ -235,7 +239,7 @@ export function AppLayout() {
                   rel="noopener noreferrer"
                   className="rounded-lg border border-theme-active bg-theme-muted px-3 py-2 text-sm text-theme"
                 >
-                  Live Docs
+                  Guia do Live
                 </a>
                 <a
                   href="/swagger"
@@ -268,7 +272,7 @@ export function AppLayout() {
       <footer className="border-t border-white/10 bg-black/20 py-5">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-center sm:flex-row sm:px-6 lg:px-8">
           <p className="text-xs text-gray-400">
-            Built with <span style={{ color: theme.primary }}>FluxStack</span> - Bun + Elysia + React
+            Feito com <span style={{ color: theme.primary }}>FluxStack</span> - Bun + Elysia + React
           </p>
           <p className="text-xs text-gray-400">
             <span style={{ color: theme.primary }}>{theme.period}</span> palette

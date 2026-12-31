@@ -158,7 +158,7 @@ describe('grupos: pasta (nome)', () => {
   it('organiza sem aparecer no endereço, nos params nem no menu', () => {
     const { routes, matchRoute } = table('(site)/index', '(site)/sobre', '(loja)/produto/[id]', 'blog/(antigo)/arquivo')
     expect(routes.map((r) => [r.path, r.navLabel])).toEqual([
-      ['/', 'Home'],
+      ['/', 'Início'],
       ['/blog/arquivo', 'Arquivo'],
       ['/produto/:id', '[id]'],
       ['/sobre', 'Sobre'],

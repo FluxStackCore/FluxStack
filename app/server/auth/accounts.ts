@@ -39,7 +39,7 @@ export function accountsProvider(guardName?: string): UserProvider {
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()
   const provider = authManager.getProvider(guards[guardName ?? defaults.guard]?.provider ?? defaults.provider)
-  if (!provider) throw new AuthServerError('Auth provider not available')
+  if (!provider) throw new AuthServerError('Não há provider de contas configurado')
   return provider
 }
 
@@ -57,7 +57,7 @@ export const canUpdateAccounts = (
 export function assertNewPassword(password: string): void {
   const { password: max, passwordMin: min } = ACCOUNT_LIMITS
   if (password.length >= min && password.length <= max) return
-  throw new AuthValidationError(`password: ${min} to ${max} characters`, 'password')
+  throw new AuthValidationError(`password: de ${min} a ${max} caracteres`, 'password')
 }
 
 const DAY = 86_400
@@ -114,7 +114,7 @@ export async function registerUser(
 ): Promise<RegisterResult> {
   if (authConfig.accounts.registration === 'closed') return { ok: false, closed: true }
   const field = tooLong(data)
-  if (field) throw new AuthValidationError(`${field}: at most ${ACCOUNT_LIMITS[field]} characters`, field)
+  if (field) throw new AuthValidationError(`${field}: no máximo ${ACCOUNT_LIMITS[field]} caracteres`, field)
 
   // Dois limites por endereço: o de contas criadas e um maior de tentativas, que consultam o provider.
   const rateLimiter = getRateLimiter()

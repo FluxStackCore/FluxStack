@@ -73,7 +73,7 @@ describe('flux generate', () => {
       updated: [200, { item: { name: 'a', description: 'b' } }],
       invalid: 422,
       deleted: 200,
-      missing: [404, { success: false, error: 'BlogPost not found' }],
+      missing: [404, { success: false, error: 'BlogPost não existe' }],
       tags: [200, { success: true, items: [] }],
     })
   }, 60_000)

@@ -17,9 +17,9 @@ const harmonyModes: { mode: HarmonyMode; label: string; icon: string }[] = [
   { mode: 'analogous', label: 'Análogo', icon: '◐' },
   { mode: 'complementary', label: 'Complementar', icon: '◑' },
   { mode: 'triadic', label: 'Triádico', icon: '△' },
-  { mode: 'split-complementary', label: 'Split', icon: '⋔' },
+  { mode: 'split-complementary', label: 'Complementar dividido', icon: '⋔' },
   { mode: 'square', label: 'Quadrado', icon: '◻' },
-  { mode: 'custom', label: 'Custom', icon: '✦' },
+  { mode: 'custom', label: 'Livre', icon: '✦' },
 ]
 
 function getHueName(hue: number): string {
@@ -194,7 +194,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
     setShowConfigModal(true)
   }, [hues, harmonyMode])
 
-  const swatchLabels = ['Primary', 'Secondary', 'Tertiary', 'Complement', 'Accent']
+  const swatchLabels = ['Primária', 'Secundária', 'Terciária', 'Complementar', 'Destaque']
   const displayHues = [...hues]
   while (displayHues.length < 5) displayHues.push(displayHues[0] ?? 0)
   const displayPalette = isManual ? huesToPalette(displayHues) : palette
@@ -205,7 +205,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
         onClick={() => setOpen(true)}
         className="fixed bottom-4 right-4 z-50 w-12 h-12 rounded-full shadow-lg flex items-center justify-center text-white text-lg transition-all hover:scale-110 border border-white/10"
         style={{ background: palette.gradientPrimary }}
-        title="Theme Picker"
+        title="Escolher as cores"
       >
         🎨
       </button>
@@ -228,7 +228,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
       >
         <div className="flex items-center gap-2">
           <span>🎨</span>
-          <span className="text-white text-sm font-semibold">Color Wheel</span>
+          <span className="text-white text-sm font-semibold">Roda de cores</span>
           {isManual && (
             <span
               className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -277,7 +277,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
         </div>
         <div className="text-center text-[10px] text-gray-400 mt-0.5">
           {harmonyModes.find((m) => m.mode === harmonyMode)?.label}
-          {harmonyMode === 'custom' && ' — dot = move one · ring = rotate all'}
+          {harmonyMode === 'custom' && ' — ponto: move uma cor · anel: gira todas'}
         </div>
       </div>
 

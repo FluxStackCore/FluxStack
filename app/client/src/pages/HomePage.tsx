@@ -4,9 +4,9 @@ import { FaArrowRight, FaBolt, FaCodeBranch, FaLayerGroup, FaServer, FaShieldAlt
 
 export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'offline' }) {
   const statusCopy = {
-    checking: 'Checking API',
-    online: 'API Online',
-    offline: 'API Offline',
+    checking: 'Conferindo a API',
+    online: 'API no ar',
+    offline: 'API fora do ar',
   }[apiStatus]
 
   const statusClass = {
@@ -24,18 +24,18 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
   const features = [
     {
       icon: FaBolt,
-      title: 'Runtime rapido',
+      title: 'Runtime rápido',
       copy: 'Bun no centro do fluxo de dev e build, com feedback curto para projetos full stack.',
     },
     {
       icon: FaShieldAlt,
-      title: 'Type-safe',
+      title: 'Tipos de ponta a ponta',
       copy: 'Contratos compartilhados entre Elysia, Eden Treaty e React sem duplicar modelos.',
     },
     {
       icon: FaLayerGroup,
       title: 'Live Components',
-      copy: 'Estado no servidor com UI reativa, salas em tempo real e componentes declarativos.',
+      copy: 'Estado no servidor com tela reativa, salas em tempo real e componentes declarativos.',
     },
   ]
 
@@ -52,7 +52,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs text-gray-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
               <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
               <span className={`rounded-full border px-2 py-0.5 ${statusClass}`}>{statusCopy}</span>
-              <span className="hidden sm:inline">Full-stack starter for production apps</span>
+              <span className="hidden sm:inline">Ponto de partida full stack para apps de produção</span>
             </div>
 
             <div className="mb-5 flex items-center gap-4">
@@ -69,7 +69,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
 
             <p className="mt-5 max-w-2xl text-left text-base leading-8 text-gray-400 sm:text-lg">
               Um framework direto ao ponto para construir APIs Elysia, interfaces React, componentes em tempo real e
-              contratos type-safe em uma unica base.
+              contratos com tipos em uma única base.
             </p>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -77,7 +77,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
                 to="/counter"
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200"
               >
-                Ver demos
+                Ver demonstrações
                 <FaArrowRight className="h-3.5 w-3.5" />
               </Link>
               <a
@@ -87,7 +87,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:border-white/20 hover:bg-white/[0.06]"
               >
                 <FaServer className="h-3.5 w-3.5 text-theme" />
-                API docs
+                Documentação da API
               </a>
             </div>
 
@@ -117,7 +117,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                   <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-white">
                     <FaTerminal className="text-theme" />
-                    Ship from one command
+                    Um comando para começar
                   </div>
                   <pre className="overflow-x-auto rounded-md bg-black/50 p-4 text-left text-xs leading-6 text-gray-300">
                     <code>{`bunx create-fluxstack my-app
@@ -129,13 +129,15 @@ bun dev`}</code>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                     <FaCodeBranch className="mb-4 text-theme-secondary" />
-                    <p className="text-sm font-semibold text-white">Typed routes</p>
-                    <p className="mt-1 text-xs leading-5 text-gray-400">Client e server compartilham o contrato.</p>
+                    <p className="text-sm font-semibold text-white">Rotas com tipos</p>
+                    <p className="mt-1 text-xs leading-5 text-gray-400">
+                      Navegador e servidor compartilham o contrato.
+                    </p>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                     <FaLayerGroup className="mb-4 text-theme" />
-                    <p className="text-sm font-semibold text-white">Live UI</p>
-                    <p className="mt-1 text-xs leading-5 text-gray-400">WebSocket, rooms e estado remoto.</p>
+                    <p className="text-sm font-semibold text-white">Tela ao vivo</p>
+                    <p className="mt-1 text-xs leading-5 text-gray-400">WebSocket, salas e estado no servidor.</p>
                   </div>
                 </div>
               </div>

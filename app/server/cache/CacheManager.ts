@@ -45,7 +45,8 @@ export class CacheManager {
     const factory = this.factories.get(driverName)
     if (!factory) {
       throw new Error(
-        `Cache driver '${driverName}' not registered. ` + `Available: ${Array.from(this.factories.keys()).join(', ')}`,
+        `O driver de cache '${driverName}' não está registrado. ` +
+          `Os que existem: ${Array.from(this.factories.keys()).join(', ')}`,
       )
     }
 

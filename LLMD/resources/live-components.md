@@ -1304,6 +1304,22 @@ try {
 // form.$errorCode === 'AUTH_DENIED'
 ```
 
+`@fluxstack/live` writes its own errors in English ("Rate limit exceeded", "Request timeout after 10000ms"). To show them
+on screen in Portuguese, use `app/client/src/lib/live-errors.ts`, which picks the sentence by the code and keeps the text
+of the errors your actions throw:
+
+```tsx
+import { liveErrorOf, liveErrorText } from '@client/src/lib/live-errors'
+
+try {
+  await form.submit()
+} catch (error) {
+  alert(liveErrorOf(error))
+}
+
+<p>{liveErrorText(form.$errorCode, form.$error)}</p>
+```
+
 ## Performance Monitoring
 
 Built-in performance tracking:

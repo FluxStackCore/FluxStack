@@ -47,8 +47,8 @@ export async function setupViteDev(context: PluginContext): Promise<string | nul
 
     await viteServer.listen()
 
-    context.logger.debug(`Vite server started on ${viteHost}:${vitePort} (internal proxy)`)
-    context.logger.debug('Hot reload coordination active')
+    context.logger.debug(`Vite ligado em ${viteHost}:${vitePort} (proxy interno)`)
+    context.logger.debug('Recarga ao salvar ligada')
 
     // Store Vite config in context for later use
     ;(
@@ -62,7 +62,7 @@ export async function setupViteDev(context: PluginContext): Promise<string | nul
     // Setup cleanup on process exit
     const cleanup = async () => {
       if (viteServer) {
-        context.logger.debug('🛑 Stopping Vite server...')
+        context.logger.debug('🛑 Parando o Vite...')
         await viteServer.close()
         viteServer = null
       }
@@ -83,10 +83,10 @@ export async function setupViteDev(context: PluginContext): Promise<string | nul
       (errorMessage.includes('Port') && errorMessage.includes('is in use'))
 
     if (isPortInUse) {
-      throw new Error(`Vite: port ${vitePort} is already in use`)
+      throw new Error(`Vite: a porta ${vitePort} já está em uso`)
     } else {
-      context.logger.error('❌ Failed to start Vite server:', errorMessage)
-      context.logger.debug('Full error:', error)
+      context.logger.error('❌ O Vite não ligou:', errorMessage)
+      context.logger.debug('Erro completo:', error)
       return null
     }
   }

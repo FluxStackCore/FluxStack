@@ -56,7 +56,7 @@ describe('AuthManager', () => {
     })
 
     it('should throw for unknown guard', () => {
-      expect(() => manager.guard('unknown')).toThrow("Auth guard 'unknown' not configured")
+      expect(() => manager.guard('unknown')).toThrow("O guard 'unknown' não está configurado")
     })
   })
 

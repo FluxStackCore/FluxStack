@@ -7,19 +7,19 @@ import type { CLICommand } from '../command-registry'
 
 export const makePluginCommand: CLICommand = {
   name: 'make:plugin',
-  description: 'Create a new FluxStack plugin',
+  description: 'Cria um plugin do FluxStack',
   category: 'Plugins',
-  usage: 'flux make:plugin <name> [options]',
+  usage: 'flux make:plugin <nome> [opções]',
   aliases: ['create:plugin'],
   examples: [
-    'flux make:plugin my-plugin              # Create basic plugin',
-    'flux make:plugin my-plugin --template full    # Create full plugin with server/client',
-    'flux make:plugin auth --template server       # Create server-only plugin',
+    'flux make:plugin meu-plugin              # Plugin básico',
+    'flux make:plugin meu-plugin --template full   # Com código de servidor e de navegador',
+    'flux make:plugin auth --template server       # Só de servidor',
   ],
   arguments: [
     {
       name: 'name',
-      description: 'Name of the plugin to create',
+      description: 'Nome do plugin',
       required: true,
       type: 'string',
     },
@@ -28,7 +28,7 @@ export const makePluginCommand: CLICommand = {
     {
       name: 'template',
       short: 't',
-      description: 'Plugin template to use',
+      description: 'Modelo do plugin',
       type: 'string',
       choices: ['basic', 'full', 'server', 'client'],
       default: 'basic',
@@ -36,14 +36,14 @@ export const makePluginCommand: CLICommand = {
     {
       name: 'description',
       short: 'd',
-      description: 'Plugin description',
+      description: 'Descrição do plugin',
       type: 'string',
-      default: 'A FluxStack plugin',
+      default: 'Um plugin do FluxStack',
     },
     {
       name: 'force',
       short: 'f',
-      description: 'Overwrite existing plugin',
+      description: 'Sobrescreve o plugin que já existe',
       type: 'boolean',
       default: false,
     },
@@ -55,7 +55,7 @@ export const makePluginCommand: CLICommand = {
     const { generatorRegistry } = await import('../generators/index')
     const pluginGenerator = generatorRegistry.get('plugin')
 
-    if (!pluginGenerator) throw new Error('Plugin generator not found')
+    if (!pluginGenerator) throw new Error('O gerador de plugins não foi encontrado')
 
     const generatorContext = {
       workingDir: context.workingDir,

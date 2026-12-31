@@ -9,12 +9,12 @@ describe('getErrorMessage', () => {
   })
 
   it('prefere a mensagem ao código do erro', () => {
-    const value = { success: false, error: 'InvalidCredentials', message: 'Invalid email or password.' }
-    expect(getErrorMessage({ status: 401, value })).toBe('Invalid email or password.')
+    const value = { success: false, error: 'InvalidCredentials', message: 'E-mail ou senha incorretos.' }
+    expect(getErrorMessage({ status: 401, value })).toBe('E-mail ou senha incorretos.')
   })
 
   it('corpo vazio tem uma mensagem genérica', () => {
-    expect(getErrorMessage({ status: 500, value: null })).toBe('An error occurred')
+    expect(getErrorMessage({ status: 500, value: null })).toBe('Aconteceu um erro')
   })
 })
 

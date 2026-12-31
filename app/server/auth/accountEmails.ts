@@ -90,7 +90,7 @@ export async function requestEmailVerification(
   if (!from) throw new AuthServerError('A conta não tem e-mail')
   const email = newEmail === undefined ? from : normalizeEmail(newEmail)
   if (email.length > ACCOUNT_LIMITS.email) {
-    throw new AuthValidationError(`email: at most ${ACCOUNT_LIMITS.email} characters`, 'email')
+    throw new AuthValidationError(`email: no máximo ${ACCOUNT_LIMITS.email} caracteres`, 'email')
   }
   const userId = user.getAuthId()
   // Cada um com a sua: quem pede a troca para o endereço de outra pessoa não gasta a confirmação dela.

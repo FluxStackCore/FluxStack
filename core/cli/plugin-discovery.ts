@@ -40,17 +40,15 @@ export class CliPluginDiscovery {
                 cliRegistry.register(command)
               }
               this.loadedPlugins.add(pluginName)
-              logger.debug(
-                `Registered ${pluginModule.commands.length} CLI commands from built-in plugin: ${pluginName}`,
-              )
+              logger.debug(`${pluginModule.commands.length} comandos registrados do plugin embutido ${pluginName}`)
             }
           }
         } catch (error) {
-          logger.debug(`Failed to load built-in plugin ${pluginName}:`, error)
+          logger.debug(`Não foi possível carregar o plugin embutido ${pluginName}:`, error)
         }
       }
     } catch (error) {
-      logger.debug('Failed to scan built-in plugins:', error)
+      logger.debug('Não foi possível ler os plugins embutidos:', error)
     }
   }
 
@@ -90,7 +88,7 @@ export class CliPluginDiscovery {
               this.registerPluginCommands(plugin)
             }
           } catch (error) {
-            logger.debug(`Failed to load local plugin ${entry.name}:`, error)
+            logger.debug(`Não foi possível carregar o plugin ${entry.name}:`, error)
           }
         }
 
@@ -115,13 +113,13 @@ export class CliPluginDiscovery {
                 this.registerPluginCommands(plugin)
               }
             } catch (error) {
-              logger.debug(`Failed to load local plugin ${entry.name}:`, error)
+              logger.debug(`Não foi possível carregar o plugin ${entry.name}:`, error)
             }
           }
         }
       }
     } catch (error) {
-      logger.debug('Failed to scan local plugins:', error)
+      logger.debug('Não foi possível ler a pasta de plugins:', error)
     }
   }
 
@@ -152,9 +150,9 @@ export class CliPluginDiscovery {
       }
 
       this.loadedPlugins.add(plugin.name)
-      logger.debug(`Registered ${plugin.commands.length} CLI commands from plugin: ${plugin.name}`)
+      logger.debug(`${plugin.commands.length} comandos registrados do plugin ${plugin.name}`)
     } catch (error) {
-      logger.error(`Failed to register CLI commands for plugin ${plugin.name}:`, error)
+      logger.error(`Não foi possível registrar os comandos do plugin ${plugin.name}:`, error)
     }
   }
 

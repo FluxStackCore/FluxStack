@@ -7,14 +7,14 @@ type Plugin = FluxStack.Plugin
 export const liveComponentsPlugin: Plugin = {
   name: 'live-components',
   version: '1.0.0',
-  description: 'Live Components CLI commands for FluxStack',
+  description: 'Comandos de Live Components para a linha de comando',
   author: 'FluxStack Team',
   priority: 500,
   category: 'development',
   tags: ['live-components', 'cli', 'generator'],
 
   setup: async (context: PluginContext) => {
-    context.logger.info('Live Components plugin initialized (CLI commands only)')
+    context.logger.info('Plugin de Live Components iniciado (só comandos)')
   },
 
   // CLI commands

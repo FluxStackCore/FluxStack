@@ -8,7 +8,7 @@
  * const key = `login:${email}|${ip}`
  * if (await rateLimiter.tooManyAttempts(key, 5)) {
  *   const seconds = await rateLimiter.availableIn(key)
- *   return { error: `Too many attempts. Try again in ${seconds}s` }
+ *   return { error: `Muitas tentativas. Tente de novo em ${seconds} s` }
  * }
  * ```
  */

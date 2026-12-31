@@ -175,18 +175,18 @@ export class FluxStackBuilder {
   }
 
   async createDockerFiles() {
-    buildLogger.section('Docker Configuration', '🐳')
+    buildLogger.section('Arquivos do Docker', '🐳')
 
     const distDir = this.config.build.outDir ?? 'dist'
-    buildLogger.step(`Output directory: ${distDir}`)
+    buildLogger.step(`Pasta de saída: ${distDir}`)
 
     // Ensure dist directory exists
     if (!existsSync(distDir)) {
-      buildLogger.step(`Creating directory: ${distDir}`)
+      buildLogger.step(`Criando a pasta ${distDir}`)
       mkdirSync(distDir, { recursive: true })
-      buildLogger.success('Directory created successfully')
+      buildLogger.success('Pasta criada')
     } else {
-      buildLogger.success('Directory already exists')
+      buildLogger.success('A pasta já existe')
     }
 
     // Get current Bun version for Docker image
@@ -251,14 +251,14 @@ coverage
 
     // Escrever arquivos no dist
     try {
-      buildLogger.step('Writing Dockerfile...')
+      buildLogger.step('Escrevendo o Dockerfile...')
       writeFileSync(join(distDir, 'Dockerfile'), dockerfile)
-      buildLogger.step('Writing docker-compose.yml...')
+      buildLogger.step('Escrevendo o docker-compose.yml...')
       writeFileSync(join(distDir, 'docker-compose.yml'), productionCompose(usesPostgres()))
-      buildLogger.step('Writing .dockerignore...')
+      buildLogger.step('Escrevendo o .dockerignore...')
       writeFileSync(join(distDir, '.dockerignore'), dockerignore)
     } catch (error) {
-      buildLogger.error(`Error writing Docker files: ${error}`)
+      buildLogger.error(`Não foi possível escrever os arquivos do Docker: ${error}`)
       throw error
     }
 
@@ -276,14 +276,14 @@ coverage
       join(distDir, 'package.json'),
       `${JSON.stringify({ name, version, private: true, type: 'module', ...needed }, null, 2)}\n`,
     )
-    buildLogger.success(`package.json: ${Object.keys(needed.dependencies).length} runtime dependencies`)
+    buildLogger.success(`package.json: ${Object.keys(needed.dependencies).length} dependências de produção`)
 
     // A imagem usa só esta pasta: leva junto o cliente e as páginas geradas.
     if (existsSync(CLIENT_DIST)) {
       const target = join(distDir, CLIENT_DIST)
       rmSync(target, { recursive: true, force: true })
       cpSync(CLIENT_DIST, target, { recursive: true })
-      buildLogger.success('Client build and prerendered pages copied')
+      buildLogger.success('Build do navegador e páginas prontas copiados')
     }
 
     // Fora dos pacotes que a imagem instala: ver core/plugins/built-in/swagger/screen.ts
@@ -294,7 +294,7 @@ coverage
       const target = join(distDir, MIGRATIONS_DIR)
       rmSync(target, { recursive: true, force: true })
       cpSync(MIGRATIONS_DIR, target, { recursive: true })
-      buildLogger.success('Database migrations copied')
+      buildLogger.success('Migrações do banco copiadas')
     }
 
     // Copiar .env ou criar um de exemplo
@@ -302,7 +302,7 @@ coverage
     const envExamplePath = join(process.cwd(), '.env.example')
     const distEnvPath = join(distDir, '.env')
 
-    buildLogger.step('Configuring environment files...')
+    buildLogger.step('Preparando o arquivo de ambiente...')
 
     if (existsSync(envPath)) {
       // Read .env content
@@ -312,10 +312,10 @@ coverage
       envContent = envContent.replace(/VITE_NODE_ENV=development/g, 'VITE_NODE_ENV=production')
       // Write to dist
       writeFileSync(distEnvPath, envContent)
-      buildLogger.success('Environment file copied (NODE_ENV=production)')
+      buildLogger.success('.env copiado (NODE_ENV=production)')
     } else if (existsSync(envExamplePath)) {
       copyFileSync(envExamplePath, distEnvPath)
-      buildLogger.success('Example environment file copied')
+      buildLogger.success('.env.example copiado')
     } else {
       // Criar um .env básico para produção
       const defaultEnv = `NODE_ENV=production
@@ -323,10 +323,10 @@ PORT=3000
 LOG_LEVEL=info
 `
       writeFileSync(distEnvPath, defaultEnv)
-      buildLogger.success('Default environment file created')
+      buildLogger.success('.env padrão criado')
     }
 
-    buildLogger.success('Docker configuration completed')
+    buildLogger.success('Arquivos do Docker prontos')
   }
 
   async build({ typeCheck = this.config.build.typeCheck ?? true } = {}): Promise<BuildResult> {
@@ -386,7 +386,7 @@ LOG_LEVEL=info
 
       // Check if builds were successful
       if (!bundled || typeError) {
-        const errorMessage = clientResult.error || serverResult.error || typeError || 'Build failed'
+        const errorMessage = clientResult.error || serverResult.error || typeError || 'O build falhou'
 
         // Execute onBuildError hooks
         const buildErrorContext: BuildErrorContext = {
@@ -428,16 +428,16 @@ LOG_LEVEL=info
       const assetCount = existsSync(assets) ? readdirSync(assets).filter((file) => !/\.(br|gz)$/.test(file)).length : 0
 
       // Print build summary
-      buildLogger.summary('Build Completed Successfully', [
-        { label: 'Build Time', value: buildLogger.formatDuration(duration), highlight: true },
-        { label: 'Output Directory', value: this.config.build.outDir ?? 'dist' },
-        { label: 'Client Assets', value: assetCount },
-        { label: 'Total Size', value: buildLogger.formatSize(optimizationResult?.optimizedSize || 0) },
+      buildLogger.summary('Build concluído', [
+        { label: 'Tempo do build', value: buildLogger.formatDuration(duration), highlight: true },
+        { label: 'Pasta de saída', value: this.config.build.outDir ?? 'dist' },
+        { label: 'Arquivos do navegador', value: assetCount },
+        { label: 'Tamanho total', value: buildLogger.formatSize(optimizationResult?.optimizedSize || 0) },
         {
-          label: 'Compression',
+          label: 'Compactação',
           value: optimizationResult?.compressionRatio ? `${optimizationResult.compressionRatio.toFixed(2)}%` : 'N/A',
         },
-        { label: 'Docker Ready', value: '✓', highlight: true },
+        { label: 'Pronto para o Docker', value: '✓', highlight: true },
       ])
 
       return {
@@ -457,9 +457,9 @@ LOG_LEVEL=info
       }
     } catch (error) {
       const duration = Date.now() - startTime
-      const errorMessage = error instanceof Error ? error.message : 'Unknown build error'
+      const errorMessage = error instanceof Error ? error.message : 'Erro desconhecido no build'
 
-      buildLogger.error(`Build failed: ${errorMessage}`)
+      buildLogger.error(`O build falhou: ${errorMessage}`)
 
       // Execute onBuildError hooks
       const buildErrorContext: BuildErrorContext = {
@@ -515,18 +515,18 @@ LOG_LEVEL=info
   private async validateConfig(): Promise<void> {
     // Validate build configuration
     if (!this.config.build.outDir) {
-      throw new Error('Build output directory not specified')
+      throw new Error('Falta a pasta de saída do build (build.outDir)')
     }
 
     if (!this.config.build.target) {
-      throw new Error('Build target not specified')
+      throw new Error('Falta o alvo do build (build.target)')
     }
   }
 
   private clean(): void {
-    buildLogger.step('Cleaning output directory...')
+    buildLogger.step('Limpando a pasta de saída...')
     const refused = cleanOutDir(this.config.build.outDir)
-    if (refused) buildLogger.warn(`Output directory not cleaned: ${refused}`)
+    if (refused) buildLogger.warn(`A pasta de saída não foi limpa: ${refused}`)
   }
 
   /**
@@ -547,7 +547,7 @@ LOG_LEVEL=info
           await hookFn(context)
         } catch (error) {
           buildLogger.error(
-            `Plugin '${pluginName}' ${hookName} hook failed: ${error instanceof Error ? error.message : String(error)}`,
+            `O gancho ${hookName} do plugin '${pluginName}' falhou: ${error instanceof Error ? error.message : String(error)}`,
           )
         }
       }
@@ -587,7 +587,9 @@ LOG_LEVEL=info
 
       await processDirectory(outDir)
     } catch (error) {
-      buildLogger.warn(`Failed to process assets: ${error instanceof Error ? error.message : String(error)}`)
+      buildLogger.warn(
+        `Não foi possível processar os arquivos gerados: ${error instanceof Error ? error.message : String(error)}`,
+      )
     }
   }
 

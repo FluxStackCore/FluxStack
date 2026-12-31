@@ -56,7 +56,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
   async join(payload: { room: string }) {
     const room = this.$room(ProtectedChatRoom, payload.room)
     const result = await room.join()
-    if (result.rejected) throw new Error(`Could not join room: ${result.reason}`)
+    if (result.rejected) throw new Error(`Não foi possível entrar na sala: ${result.reason}`)
 
     if (this.roomId !== payload.room) {
       const previous = this.roomId
@@ -81,7 +81,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
   }
 
   private currentRoom() {
-    if (!this.roomId) throw new Error('Join a room first')
+    if (!this.roomId) throw new Error('Entre numa sala antes')
     return this.$room(ProtectedChatRoom, this.roomId)
   }
 
@@ -90,7 +90,7 @@ export class LiveProtectedChat extends LiveComponent<ProtectedChatState> {
    */
   async sendMessage(payload: { text: string }) {
     if (!payload.text?.trim()) {
-      throw new Error('Message cannot be empty')
+      throw new Error('Escreva a mensagem')
     }
 
     // O evento da sala atualiza o estado de todos, inclusive o deste componente.

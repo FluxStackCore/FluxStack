@@ -27,7 +27,7 @@ afterAll(() => rmSync(out, { recursive: true, force: true }))
 
 describe('build com Server Actions', () => {
   // Textos que só existem no servidor: dado, valor capturado, validação e login.
-  const PRIVATE = ['SOMENTE-NO-SERVIDOR', 'VALOR-CAPTURADO', 'Pelo menos 2 letras', 'Auth not initialized']
+  const PRIVATE = ['SOMENTE-NO-SERVIDOR', 'VALOR-CAPTURADO', 'Pelo menos 2 letras', 'O login não foi iniciado']
 
   it('os textos estão no pacote do servidor (senão o teste abaixo não prova nada)', () => {
     const server = bundle('rsc')

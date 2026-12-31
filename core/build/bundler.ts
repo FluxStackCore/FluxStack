@@ -33,8 +33,8 @@ export class Bundler {
   }
 
   async bundleClient(options: BundleOptions = {}): Promise<BundleResult> {
-    buildLogger.section('Client Build', '⚡')
-    buildLogger.step('Starting Vite build...')
+    buildLogger.section('Build do navegador', '⚡')
+    buildLogger.step('Rodando o build do Vite...')
 
     const startTime = Date.now()
 
@@ -55,7 +55,7 @@ export class Bundler {
       const duration = Date.now() - startTime
 
       if (exitCode === 0) {
-        buildLogger.success(`Client bundle completed in ${buildLogger.formatDuration(duration)}`)
+        buildLogger.success(`Pacote do navegador pronto em ${buildLogger.formatDuration(duration)}`)
         const output = await new Response(buildProcess.stdout).text()
         for (const line of new Set(output.split(/\r?\n/))) {
           if (line.startsWith(NOTICE)) buildLogger.warn(line.slice(NOTICE.length))
@@ -69,13 +69,13 @@ export class Bundler {
       } else {
         const stdout = await new Response(buildProcess.stdout).text()
         const stderr = await new Response(buildProcess.stderr).text()
-        buildLogger.error('Client bundle failed')
+        buildLogger.error('O pacote do navegador falhou')
         if (stdout.trim()) buildLogger.error(`stdout:\n${stdout.trim()}`)
         if (stderr.trim()) buildLogger.error(`stderr:\n${stderr.trim()}`)
         return {
           success: false,
           duration,
-          error: stderr || stdout || 'Client build failed',
+          error: stderr || stdout || 'O build do navegador falhou',
         }
       }
     } catch (error) {
@@ -83,13 +83,13 @@ export class Bundler {
       return {
         success: false,
         duration,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: error instanceof Error ? error.message : 'Erro desconhecido',
       }
     }
   }
 
   async bundleServer(entryPoint: string, options: BundleOptions = {}): Promise<BundleResult> {
-    buildLogger.section('Server Build', '⚡')
+    buildLogger.section('Build do servidor', '⚡')
 
     const startTime = Date.now()
 
@@ -135,7 +135,7 @@ export class Bundler {
 
       if (exitCode === 0) {
         writeProductionEntry(this.config.outDir)
-        buildLogger.success(`Server bundle completed in ${buildLogger.formatDuration(duration)}`)
+        buildLogger.success(`Pacote do servidor pronto em ${buildLogger.formatDuration(duration)}`)
 
         return {
           success: true,
@@ -147,14 +147,14 @@ export class Bundler {
         const stdout = await new Response(buildProcess.stdout).text()
         const stderr = await new Response(buildProcess.stderr).text()
 
-        buildLogger.error('Server bundle failed')
+        buildLogger.error('O pacote do servidor falhou')
         if (stdout.trim()) buildLogger.error(`stdout:\n${stdout.trim()}`)
         if (stderr.trim()) buildLogger.error(`stderr:\n${stderr.trim()}`)
 
         return {
           success: false,
           duration,
-          error: stderr || stdout || 'Server build failed',
+          error: stderr || stdout || 'O build do servidor falhou',
         }
       }
     } catch (error) {
@@ -163,7 +163,7 @@ export class Bundler {
       return {
         success: false,
         duration,
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: error instanceof Error ? error.message : 'Erro desconhecido',
       }
     }
   }
@@ -198,9 +198,9 @@ export class Bundler {
   private discoverLiveComponents(): void {
     const count = this.writeLiveLists()
     if (count >= 0) {
-      buildLogger.success(`Discovered ${count} Live Components`)
+      buildLogger.success(`${count} Live Components encontrados`)
     } else {
-      buildLogger.warn('No app/server/live/ directory found, skipping component discovery')
+      buildLogger.warn('Não há a pasta app/server/live/: nenhum Live Component a registrar')
     }
   }
 

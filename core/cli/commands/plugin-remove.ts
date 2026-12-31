@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
-import { requireTerminal, shellReason } from './shell'
+import { requireTerminal, saidYes, shellReason } from './shell'
 import { filesUsing, SOURCE_DIRS } from './plugin-usage'
 
 interface PluginRemoveOptions {
@@ -18,20 +18,20 @@ interface PluginRemoveOptions {
 
 export function createPluginRemoveCommand(): Command {
   const command = new Command('plugin:remove')
-    .description('Remove plugin from whitelist and optionally uninstall')
-    .argument('<plugin-name>', 'Name of the plugin to remove (e.g., fluxstack-plugin-auth)')
-    .option('--skip-confirmation', 'Skip confirmation prompt')
-    .option('--keep-installed', 'Keep plugin installed, only remove from whitelist')
+    .description('Tira o plugin de PLUGINS_ALLOWED e o desinstala')
+    .argument('<plugin-name>', 'Nome do plugin a remover (por exemplo, fluxstack-plugin-auth)')
+    .option('--skip-confirmation', 'Não pede confirmação')
+    .option('--keep-installed', 'Mantém o plugin instalado: só o tira de PLUGINS_ALLOWED')
     .action(async (pluginName: string, options: PluginRemoveOptions) => {
       buildLogger.info('')
-      buildLogger.info('🔌 FluxStack Plugin Remover')
+      buildLogger.info('🔌 FluxStack: remover plugin')
       buildLogger.info('')
 
       try {
         // 1. Check if plugin is installed
         const packageJsonPath = join(process.cwd(), 'package.json')
         if (!existsSync(packageJsonPath)) {
-          buildLogger.error('❌ package.json not found')
+          buildLogger.error('❌ Não há package.json nesta pasta')
           process.exit(1)
         }
 
@@ -39,70 +39,72 @@ export function createPluginRemoveCommand(): Command {
         const isInstalled = packageJson.dependencies?.[pluginName] || packageJson.devDependencies?.[pluginName]
 
         if (!isInstalled && !options.keepInstalled) {
-          buildLogger.warn(`⚠️  Plugin ${pluginName} is not installed`)
-          buildLogger.warn('   Will only remove from whitelist')
+          buildLogger.warn(`⚠️  O plugin ${pluginName} não está instalado`)
+          buildLogger.warn('   Ele só sai de PLUGINS_ALLOWED')
           buildLogger.info('')
         }
 
         // Desinstalar com um import de pé derrubaria o servidor, e até esta CLI se ele estiver em config/.
         const users = options.keepInstalled ? [] : SOURCE_DIRS.flatMap((dir) => filesUsing(pluginName, dir))
         if (users.length > 0) {
-          buildLogger.error(`❌ ${pluginName} is still imported in:`)
+          buildLogger.error(`❌ ${pluginName} ainda é importado em:`)
           for (const file of users) buildLogger.info(`   • ${file}`)
-          buildLogger.info('   Remove these imports (and its .use()), then run this command again.')
+          buildLogger.info('   Tire esses imports (e o .use() dele) e rode o comando de novo.')
           process.exit(1)
         }
 
         // 2. Confirmation prompt (unless skipped)
         if (!options.skipConfirmation) {
-          const action = options.keepInstalled ? 'remove from whitelist' : 'uninstall and remove from whitelist'
+          const action = options.keepInstalled
+            ? 'Ele sai de PLUGINS_ALLOWED'
+            : 'Ele é desinstalado e sai de PLUGINS_ALLOWED'
 
           requireTerminal()
-          const answer = prompt(`Remove ${pluginName}? This will ${action}. (yes/no): `)
-          if (answer?.toLowerCase() !== 'yes' && answer?.toLowerCase() !== 'y') {
-            buildLogger.error('❌ Removal cancelled')
+          const answer = prompt(`Remover ${pluginName}? ${action}. (sim/não): `)
+          if (!saidYes(answer)) {
+            buildLogger.error('❌ Remoção cancelada')
             process.exit(0)
           }
         }
 
         // 3. Remove from whitelist
         buildLogger.info('')
-        buildLogger.info('🔧 Updating configuration...')
+        buildLogger.info('🔧 Atualizando a configuração...')
         buildLogger.info('')
         const removed = removeFromWhitelist(pluginName)
 
         if (!removed) {
-          buildLogger.warn(`⚠️  Plugin ${pluginName} was not in whitelist`)
+          buildLogger.warn(`⚠️  O plugin ${pluginName} não estava em PLUGINS_ALLOWED`)
         } else {
-          buildLogger.info(`   • Removed ${pluginName} from PLUGINS_ALLOWED`)
+          buildLogger.info(`   • ${pluginName} tirado de PLUGINS_ALLOWED`)
         }
 
         // 4. Uninstall plugin (unless --keep-installed)
         if (!options.keepInstalled && isInstalled) {
           buildLogger.info('')
-          buildLogger.info(`📦 Uninstalling ${pluginName}...`)
+          buildLogger.info(`📦 Desinstalando ${pluginName}...`)
           buildLogger.info('')
           await $`bun remove ${pluginName}`.quiet()
-          buildLogger.success('✅ Plugin uninstalled successfully')
+          buildLogger.success('✅ Plugin desinstalado')
         }
 
         // 5. Success message
         buildLogger.success('')
-        buildLogger.success('✅ Plugin removal complete!')
+        buildLogger.success('✅ Plugin removido!')
         buildLogger.info('')
-        buildLogger.info('📋 What was done:')
-        buildLogger.info(`   • Removed ${pluginName} from whitelist (PLUGINS_ALLOWED)`)
+        buildLogger.info('📋 O que foi feito:')
+        buildLogger.info(`   • ${pluginName} tirado de PLUGINS_ALLOWED`)
         if (!options.keepInstalled && isInstalled) {
-          buildLogger.info(`   • Uninstalled ${pluginName}`)
+          buildLogger.info(`   • ${pluginName} desinstalado`)
         }
 
         buildLogger.info('')
-        buildLogger.info('🚀 Next steps:')
-        if (options.keepInstalled) buildLogger.info('   Remove its import and .use() from app/server/index.ts')
-        buildLogger.info('   Restart your dev server: bun run dev')
+        buildLogger.info('🚀 Próximos passos:')
+        if (options.keepInstalled) buildLogger.info('   Tire o import e o .use() dele de app/server/index.ts')
+        buildLogger.info('   Reinicie o servidor: bun run dev')
       } catch (error) {
         buildLogger.error('')
-        buildLogger.error('❌ Failed to remove plugin:')
+        buildLogger.error('❌ Não foi possível remover o plugin:')
         buildLogger.error(shellReason(error))
         process.exit(1)
       }

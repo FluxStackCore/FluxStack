@@ -18,7 +18,7 @@ function ConnectionPill({ connected }: { connected: boolean }) {
       }`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
-      {connected ? 'Connected' : 'Offline'}
+      {connected ? 'Conectado' : 'Sem conexão'}
     </span>
   )
 }
@@ -66,7 +66,7 @@ function CounterCard({
         <div className="mb-5 flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs text-gray-400">
           <span className="inline-flex items-center gap-2">
             <FaUsers className="text-theme" />
-            Users in room
+            Pessoas na sala
           </span>
           <span className="font-mono text-white">{counter.$state.connectedUsers}</span>
         </div>
@@ -74,7 +74,7 @@ function CounterCard({
 
       {counter.$state.lastUpdatedBy && (
         <p className="mb-5 truncate text-xs text-gray-400">
-          Last update: <span className="text-gray-300">{counter.$state.lastUpdatedBy}</span>
+          Última mudança: <span className="text-gray-300">{counter.$state.lastUpdatedBy}</span>
         </p>
       )}
 
@@ -83,7 +83,7 @@ function CounterCard({
           onClick={() => counter.decrement()}
           disabled={!ready}
           className="flex h-12 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-200 transition hover:bg-white/[0.07] disabled:opacity-50"
-          aria-label={`Decrease ${title}`}
+          aria-label={`Diminuir ${title}`}
         >
           <FaMinus />
         </button>
@@ -93,13 +93,13 @@ function CounterCard({
           className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-theme-active bg-theme-muted px-4 text-sm font-semibold text-theme transition hover:shadow-theme disabled:opacity-50"
         >
           <FaRotateRight className="h-3.5 w-3.5" />
-          Reset
+          Zerar
         </button>
         <button
           onClick={() => counter.increment()}
           disabled={!ready}
           className="flex h-12 items-center justify-center rounded-lg bg-white text-black transition hover:bg-gray-200 disabled:opacity-50"
-          aria-label={`Increase ${title}`}
+          aria-label={`Aumentar ${title}`}
         >
           <FaPlus />
         </button>
@@ -136,22 +136,22 @@ export function CounterDemo() {
   return (
     <div className="grid w-full gap-4 lg:grid-cols-3">
       <CounterCard
-        title="Local state"
-        description="A component-local counter for quick state updates without a shared room."
-        mode="No room"
+        title="Estado local"
+        description="Um contador só deste componente, para mudanças rápidas de estado, sem sala."
+        mode="Sem sala"
         counter={localCounter}
         accent="warm"
       />
       <CounterCard
-        title="Isolated room"
-        description="A private room per tab. The server owns the state, but the session is isolated."
-        mode="Private room"
+        title="Sala isolada"
+        description="Uma sala para cada aba. O estado fica no servidor, mas ninguém mais o vê."
+        mode="Sala privada"
         counter={isolatedCounter}
       />
       <CounterCard
-        title="Shared room"
-        description="One global room. Open another tab and every client sees the same counter."
-        mode="Global room"
+        title="Sala compartilhada"
+        description="Uma sala para todos. Abra outra aba: todas mostram o mesmo contador."
+        mode="Sala global"
         counter={sharedCounter}
       />
     </div>

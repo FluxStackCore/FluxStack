@@ -304,7 +304,7 @@ async function callHandler(request: Request, handler: RscHandler, opts: ServePag
       if (i === attempts - 1) throw e
     }
   }
-  if (!response) throw new Error('RSC handler returned no response')
+  if (!response) throw new Error('O render da página não devolveu resposta')
   return response
 }
 

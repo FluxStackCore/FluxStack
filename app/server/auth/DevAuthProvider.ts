@@ -21,19 +21,19 @@ interface DevUser {
 const DEV_USERS: Record<string, DevUser> = {
   'admin-token': {
     id: 'admin-1',
-    name: 'Admin User',
+    name: 'Pessoa admin',
     roles: ['admin', 'user'],
     permissions: ['users.read', 'users.write', 'users.delete', 'chat.read', 'chat.write', 'chat.admin'],
   },
   'user-token': {
     id: 'user-1',
-    name: 'Regular User',
+    name: 'Pessoa comum',
     roles: ['user'],
     permissions: ['chat.read', 'chat.write'],
   },
   'mod-token': {
     id: 'mod-1',
-    name: 'Moderator',
+    name: 'Pessoa moderadora',
     roles: ['moderator', 'user'],
     permissions: ['chat.read', 'chat.write', 'chat.moderate'],
   },

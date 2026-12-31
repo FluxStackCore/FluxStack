@@ -3,7 +3,7 @@
 import { Welcome } from '../components/Welcome'
 
 export const title = 'FluxStack'
-export const nav = 'Home'
+export const nav = 'Início'
 
 export default function HomePage() {
   return <Welcome />
