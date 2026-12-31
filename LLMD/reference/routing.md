@@ -153,14 +153,32 @@ bun add @fontsource-variable/inter
 
 ```css
 /* app/client/src/index.css, logo depois de @import "tailwindcss" */
-@import "@fontsource-variable/inter";
+@font-face {
+  font-family: "Inter Variable";
+  src: url("@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: optional;
+}
 
 body {
-  font-family: "Inter Variable", ui-sans-serif, sans-serif;
+  font-family: "Inter Variable", ui-sans-serif, sans-serif; /* na regra `body` que já existe */
 }
 ```
 
-O navegador baixa só o conjunto de letras que a página usa. O pacote já traz a licença.
+```tsx
+// app/client/src/pages/_layout.tsx: o navegador pede a fonte junto com o CSS, e não depois dele
+import interLatin from '@fontsource-variable/inter/files/inter-latin-wght-normal.woff2'
+
+// primeira linha dentro do <> do RootLayout
+<link rel="preload" as="font" type="font/woff2" href={interLatin} crossOrigin="" />
+```
+
+- O texto não pula: com `optional`, a fonte que não chega logo no começo fica para a próxima visita, que já a tem guardada, e esta
+  segue com a do sistema. Para ela aparecer sempre, `swap` no lugar de `optional`: o texto pula quando ela chega.
+- O arquivo `latin` cobre o português. Outros alfabetos estão em `latin-ext`, `cyrillic`... na mesma pasta, cada um com o seu
+  `@font-face` e o `unicode-range` que está no `index.css` do pacote. Pré-carregue só o que toda página usa.
+- `crossOrigin=""` é obrigatório: sem ele, o navegador baixa a fonte duas vezes.
+- O pacote já traz a licença.
 
 ## Scripts de terceiros
 

@@ -115,6 +115,7 @@ All notable changes to FluxStack will be documented in this file.
 - `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
 - `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
 - Guia para páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build: `LLMD/resources/mdx.md` (#143).
+- Guia de fontes: como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
 - As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
 - Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
 - O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
