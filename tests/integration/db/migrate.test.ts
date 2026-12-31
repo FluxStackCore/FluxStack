@@ -236,3 +236,21 @@ it('banco criado pela 1.25, com dados: as migrações do app entram sem tocar em
   expect(lines.at(-2)).toBe('[{"name":"app/0001_contas_sessoes_tarefas.sql"}]')
   expect(lines.at(-1)).toBe(before)
 }, 60_000)
+
+// No Windows, o `mkdirSync` do Bun recusa '.' e '..' mesmo com `recursive`.
+it('SQLITE_FILE sem pasta (copia.sqlite) abre na pasta do projeto', () => {
+  const file = `fluxstack-solto-${process.pid}.sqlite`
+  const script = `const { db } = await import(${JSON.stringify(join(process.cwd(), 'app/server/db/index.ts'))})
+    console.log(db().query('SELECT count(*) AS n FROM migrations').get().n)
+    db().close()`
+  try {
+    const child = spawnSync('bun', ['-e', script], {
+      env: { ...process.env, NODE_ENV: 'development', SQLITE_FILE: file },
+      encoding: 'utf-8',
+    })
+    expect(child.status, child.stderr).toBe(0)
+    expect(child.stdout.trim().split('\n').at(-1)).toBe('1')
+  } finally {
+    for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
+  }
+}, 60_000)

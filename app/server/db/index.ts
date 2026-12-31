@@ -8,7 +8,7 @@
  * Tabelas suas e mudanças nas que existem: um arquivo novo em ./migrations (0002_tarefas.sql), aplicado ao abrir o banco.
  */
 import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { Database } from 'bun:sqlite'
 import { databaseConfig } from '@config/system/database.config'
 import { MIGRATIONS_DIR, migrateSqlite } from '@core/server/db/migrate'
@@ -16,7 +16,8 @@ import { processSingleton } from '@core/utils/process-singleton'
 
 function open(): Database {
   const file = databaseConfig.sqliteFile
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
+  // `resolve`: no Windows, o `mkdirSync` do Bun recusa '.' e '..' (SQLITE_FILE=copia.sqlite).
+  if (file !== ':memory:') mkdirSync(dirname(resolve(file)), { recursive: true })
   const database = new Database(file, { create: true, strict: true })
   database.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;')
   // Dois servidores ligando juntos: um aplica as migrações, e o outro espera. O WAL vem depois: a troca de modo com os
