@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { join } from 'path'
+import { join, relative } from 'path'
 import {
   createProject,
   GITIGNORE,
@@ -197,6 +197,66 @@ describe('createProject', () => {
     expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
   }, 60_000)
 
+  // Exemplo novo no modelo? Ele aparece aqui: ponha-o na lista de core/templates/empty-project.ts (#127).
+  it.each(['ssr', 'spa'] as const)('--empty (%s) não leva exemplo nenhum, nem quem os cite', async (mode) => {
+    const { projectPath: dir } = await createProject({
+      projectName: `vazio-${mode}`,
+      cwd: tmpRoot,
+      mode,
+      db: 'sqlite',
+      empty: true,
+      install: false,
+      git: false,
+    })
+    const files = (folder: string) =>
+      readdirSync(join(dir, folder), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => relative(join(dir, folder), join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+        .sort()
+
+    expect(files('app/client/src').filter((file) => !file.startsWith('framework/'))).toEqual([
+      'App.tsx',
+      'assets/fluxstack.svg',
+      'components/DefaultErrorFallback.tsx',
+      'components/ErrorBoundary.tsx',
+      'components/LiveErrorBoundary.tsx',
+      'components/SiteHeader.tsx',
+      'hooks/useSessionUser.ts',
+      'index.css',
+      'lib/eden-api.ts',
+      'lib/login-cookie.ts',
+      'lib/plugin-hooks.ts',
+      'main.tsx',
+      'pages/_layout.tsx',
+      'pages/index.tsx',
+      'vite-env.d.ts',
+    ])
+    expect(files('app/server').filter((file) => !/^(auth|cache|db)\//.test(file))).toEqual([
+      'action.ts',
+      'app.ts',
+      'background.ts',
+      'index.ts',
+      'jobs/index.ts',
+      'live/.gitkeep',
+      'page.ts',
+      'ready.ts',
+      'routes/auth.routes.ts',
+      'routes/index.ts',
+      'routes/monitoring.routes.ts',
+      'testing.ts',
+    ])
+    expect(files('app/shared')).toEqual(['login-cookie.ts'])
+    expect(files('tests')).toEqual(['api.test.ts'])
+    expect(files('core').filter((file) => /auto-generated-\w+\.ts$/.test(file))).toEqual([])
+
+    const read = (file: string) => readFileSync(join(dir, file), 'utf-8')
+    expect(read('config/system/swagger.config.ts')).not.toMatch(/'(Users|Rooms)'/)
+    expect(read('app/client/src/components/SiteHeader.tsx')).not.toContain('entrar')
+    expect(read('CLAUDE.md')).not.toMatch(/exemplos? em|pages\/(blog|entrar)|blog\.test/i)
+    // O `upgrade` cria a base e a versão nova do mesmo jeito.
+    expect(JSON.parse(read('package.json')).fluxstack).toEqual({ empty: true })
+  })
+
   it.each([
     ['create-fluxstack.ts', []],
     ['core/cli/index.ts', ['create']],
@@ -218,6 +278,9 @@ describe('createProject', () => {
       const name = `sem-terminal-${command.length}`
       expect(run(name).status).toBe(0)
       expect(readFileSync(join(tmpRoot, name, '.env'), 'utf-8')).toMatch(/^RSC_ENABLED=true$/m)
+
+      expect(run(`${name}-vazio`, '--empty', '--mode', 'ssr').status).toBe(0)
+      expect(existsSync(join(tmpRoot, `${name}-vazio`, 'app/client/src/pages/blog'))).toBe(false)
 
       expect(run()).toMatchObject({ status: 1, output: expect.stringContaining('nome do projeto') })
       expect(run('outro', '--mode', 'errado')).toMatchObject({ status: 1, output: expect.stringContaining('--mode') })

@@ -248,7 +248,16 @@ import type { User } from '@shared/types'
 
 ### Starting from an Empty App
 
-The demos can go. Delete:
+```bash
+bunx create-fluxstack my-app --empty   # also with --db sqlite or --mode spa
+```
+
+What stays: the home page (`pages/index.tsx`), the frame (`pages/_layout.tsx` and `components/SiteHeader.tsx`), the login
+(`app/server/auth/` and `/api/auth/*`; the `/entrar` screen is a demo and is left out), `/api/health`, `/api/ready` and the
+monitoring routes. `upgrade` remembers the choice (`"fluxstack": { "empty": true }` in `package.json`) and does not bring the
+demos back.
+
+In a project that already has the demos, delete:
 
 - in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`, with its test, `tests/blog.test.ts`
 - the files in `app/client/src/live/` and `app/server/live/`, and `app/shared/chat-rooms.ts`

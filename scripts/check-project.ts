@@ -4,6 +4,7 @@
 //
 //   bun run check:project                              # páginas no servidor, contas na memória
 //   bun run check:project --db sqlite --docker         # e também a imagem que o build gera
+//   bun run check:project --empty                      # sem os exemplos
 //   bun run check:project --mode spa --port 4610
 //   bun run check:project --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
 //   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
@@ -20,6 +21,7 @@ const { values: options } = parseArgs({
   options: {
     mode: { type: 'string', default: 'ssr' },
     db: { type: 'string' },
+    empty: { type: 'boolean', default: false },
     docker: { type: 'boolean', default: false },
     port: { type: 'string', default: '3000' },
     packages: { type: 'string' },
@@ -162,7 +164,8 @@ async function live(session: string): Promise<string> {
     auth: { ticket },
   })
   try {
-    const counter = new LiveComponentHandle<{ count: number }>(connection, 'LiveSharedCounter', { autoMount: false })
+    const name = options.empty ? 'LiveEnsaio' : 'LiveSharedCounter'
+    const counter = new LiveComponentHandle<{ count: number }>(connection, name, { autoMount: false })
     await until(() => connection.state.connected, 'a conexão Live por SSE não abriu')
     expect(connection.state.transport === 'sse', `o Live conectou por ${connection.state.transport}, e não por SSE`)
     await until(() => connection.state.authenticated, 'o login do site não chegou ao Live')
@@ -199,9 +202,10 @@ async function until(done: () => boolean, problem: string): Promise<void> {
 const FILE_TEXT = '%PDF-1.4 arquivo do ensaio'
 const file = async (url: string) => expect((await get(url)) === FILE_TEXT, `${url} não é mais o arquivo enviado`)
 
+const PAGES = options.empty ? ['/'] : ['/', '/shared-counter']
+
 async function visit(): Promise<string> {
-  await page('/')
-  await page('/shared-counter')
+  for (const path of PAGES) await page(path)
   const url = await live(await enter('register'))
   await file(url)
   return url
@@ -269,7 +273,9 @@ async function create(): Promise<void> {
   pointToLocalPackages(join(bin, 'package.json'))
   await run(bin, ['bun', 'install'])
   const command = join(bin, 'node_modules', 'create-fluxstack', 'create-fluxstack.ts')
-  const flags = ['--mode', options.mode, '--no-install', '--no-git', ...(options.db ? ['--db', options.db] : [])]
+  const flags = ['--mode', options.mode, '--no-install', '--no-git']
+  if (options.db) flags.push('--db', options.db)
+  if (options.empty) flags.push('--empty')
   await run(work, ['bun', command, 'projeto', ...flags])
 }
 
@@ -283,9 +289,13 @@ function addUploadComponent(): void {
 
 export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   static componentName = 'LiveEnsaio'
-  static publicActions = [] as const
+  static publicActions = ['increment'] as const
   static upload = true
-  static defaultState = { enviados: 0 }
+  static defaultState = { count: 0 }
+
+  increment() {
+    this.state.count++
+  }
 }
 `,
   )
@@ -345,15 +355,22 @@ async function docker(): Promise<void> {
 let failed = false
 try {
   await step('empacota e cria o projeto', create)
-  addUploadComponent()
   pointToLocalPackages(join(project, 'package.json'))
   await step('bun install', () => run(project, ['bun', 'install']))
+  if (options.empty) {
+    await step('ainda sem nenhum Live Component: build, bunx tsc --noEmit e a página inicial', async () => {
+      await run(project, ['bun', 'run', 'build'])
+      await run(project, ['bunx', 'tsc', '--noEmit'])
+      await whileRunning(['bun', 'run', 'start'], {}, () => page('/'))
+    })
+  }
+  addUploadComponent()
   await step('bunx tsc --noEmit', () => run(project, ['bunx', 'tsc', '--noEmit']))
   await step('bun test', () => run(project, ['bun', 'test']))
   await step('bun run lint', () => run(project, ['bun', 'run', 'lint']))
   await step('bun run dev: página, CSS e JavaScript', () =>
     whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
-      for (const path of ['/', '/shared-counter', '/src/index.css', '/@vite/client']) await get(path)
+      for (const path of [...PAGES, '/src/index.css', '/@vite/client']) await get(path)
     }),
   )
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))

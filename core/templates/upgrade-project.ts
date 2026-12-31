@@ -53,6 +53,8 @@ export interface TemplateRequest {
   path: string
   mode: RenderMode
   db: ProjectDatabase | undefined
+  /** Criado com `--empty`: base e novo também vêm sem os exemplos. */
+  empty: boolean
 }
 
 export interface UpgradeOptions {
@@ -173,10 +175,7 @@ const spaWithoutLine = (path: string) =>
   rscEnabled(path, '.env.example') === 'false' && rscEnabled(path, '.env') === undefined
 
 /** As escolhas feitas ao criar: com as mesmas, base e novo só diferem no que o framework mudou. */
-function creationChoices(
-  path: string,
-  version: string,
-): { name: string; mode: RenderMode; db: ProjectDatabase | undefined } {
+function creationChoices(path: string, version: string): { name: string } & Omit<TemplateRequest, 'version' | 'path'> {
   const pkg = readJson(join(path, 'package.json'))
   const described = /^(\S+) - FluxStack application$/.exec(String(pkg.description ?? ''))?.[1]
   // A 1.22 só escrevia o modo no .env. Dele, só esta linha interessa.
@@ -186,13 +185,14 @@ function creationChoices(
     name: toPackageName(described ?? String(pkg.name ?? basename(path))),
     mode: rendering === 'false' || onlySpa(version) ? 'spa' : 'ssr',
     db: existsSync(entry) && readFileSync(entry, 'utf-8').includes('new SqliteUserProvider()') ? 'sqlite' : undefined,
+    empty: isJsonObject(pkg.fluxstack) && pkg.fluxstack.empty === true,
   }
 }
 
-function createOldFromNpm({ version, path, mode, db }: TemplateRequest): void {
+function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): void {
   const parent = join(path, '..')
-  // `--mode` nasceu na 1.22, `--db` na 1.24
-  const extra = onlySpa(version) ? [] : ['--mode', mode, ...(db ? ['--db', db] : [])]
+  // `--mode` nasceu na 1.22, `--db` na 1.24, `--empty` na 1.26 (só quem o tem no package.json chega aqui com ele)
+  const extra = onlySpa(version) ? [] : ['--mode', mode, ...(db ? ['--db', db] : []), ...(empty ? ['--empty'] : [])]
   const { ok, stdout, stderr } = run(
     process.execPath,
     ['x', `create-fluxstack@${version}`, basename(path), '--no-install', '--no-git', ...extra],
@@ -203,8 +203,16 @@ function createOldFromNpm({ version, path, mode, db }: TemplateRequest): void {
   }
 }
 
-async function createFromThisVersion({ path, mode, db }: TemplateRequest): Promise<void> {
-  await createProject({ projectName: basename(path), cwd: join(path, '..'), mode, db, install: false, git: false })
+async function createFromThisVersion({ path, mode, db, empty }: TemplateRequest): Promise<void> {
+  await createProject({
+    projectName: basename(path),
+    cwd: join(path, '..'),
+    mode,
+    db,
+    empty,
+    install: false,
+    git: false,
+  })
 }
 
 // ─── O ensaio ────────────────────────────────────────────────────────────────
@@ -623,13 +631,14 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
 
   const temp = mkdtempSync(join(tmpdir(), 'fluxstack-upgrade-'))
   try {
-    const { name, mode, db } = creationChoices(projectPath, from)
+    const { name, ...choices } = creationChoices(projectPath, from)
     const dirs = { old: join(temp, 'old', name), next: join(temp, 'new', name) }
     for (const dir of Object.values(dirs)) mkdirSync(join(dir, '..'), { recursive: true })
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
-    await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, mode, db })
-    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, mode, db })
+    await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
+    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, ...choices })
 
+    const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)
     log('')
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)

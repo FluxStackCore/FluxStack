@@ -12,6 +12,7 @@
  *   create-fluxstack . --mode ssr  → pasta atual, sem perguntas
  *   sem terminal (CI, agente)      → não pergunta: SSR; sem nome, sai com 1
  *   --db sqlite                    → contas e sessões guardadas em SQLite
+ *   --empty                        → sem os exemplos: a página inicial, o login pela API e /api/health
  *   --no-install / --no-git        → pula `bun install` / `git init`
  *   create-fluxstack upgrade       → atualiza o projeto da pasta atual (core/templates/upgrade-project.ts)
  */
@@ -48,6 +49,7 @@ interface CliOptions {
   git: boolean
   mode?: string
   db?: string
+  empty?: boolean
 }
 
 function spinnerReporter(): CreateProjectReporter {
@@ -78,6 +80,7 @@ program
   .option('--no-git', 'Skip git initialization')
   .option('--mode <mode>', 'Render mode: "spa" or "ssr" (skips the prompt)')
   .option('--db <database>', 'Keep accounts and sessions in a database: "sqlite" (default: in memory)')
+  .option('--empty', 'Without the demos: a home page, the login API and the health routes')
   .action(async (projectNameArg: string | undefined, options: CliOptions) => {
     console.clear()
     console.log(chalk.magenta(logo))
@@ -109,6 +112,7 @@ program
         projectName,
         mode,
         db: options.db,
+        empty: options.empty === true,
         install: options.install,
         git: options.git,
         reporter: spinnerReporter(),

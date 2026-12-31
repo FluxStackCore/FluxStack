@@ -126,7 +126,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright.
 - A mensagem de quem chama a ação direto no teste diz o que usar. Antes mandava pôr `cache = false` numa página (#129).
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133).
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127).
 
 ### `upgrade`
 
@@ -135,6 +135,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Linha de comando
 
+- `bunx create-fluxstack meu-app --empty` cria o projeto sem os exemplos: ficam a página inicial, o login pela API (`/api/auth`) e as rotas de saúde. Combina com `--db sqlite` e `--mode spa`, e o `upgrade` não traz os exemplos de volta. Sem a opção, nada muda (#127).
 - `bun run start` sem build diz para rodar o `bun run build`; antes era `Module not found "dist/index.js"` (#154).
 - `create-fluxstack upgrad` pergunta se você quis dizer `upgrade`, em vez de criar um projeto com esse nome. Para criar mesmo: `create-fluxstack ./upgrad` (#154).
 - `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).

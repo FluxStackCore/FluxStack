@@ -28,11 +28,12 @@ export const createCommand: CLICommand = {
   name: 'create',
   description: 'Create a new FluxStack project',
   category: 'Project',
-  usage: 'flux create [project-name] [--mode ssr|spa] [--db sqlite] [--no-install] [--no-git]',
+  usage: 'flux create [project-name] [--mode ssr|spa] [--db sqlite] [--empty] [--no-install] [--no-git]',
   examples: [
     'flux create                          # Interactive (asks name + render mode)',
     'flux create my-app --mode ssr        # RSC/SSR project (default mode)',
     'flux create my-app --db sqlite       # Accounts and sessions kept in SQLite',
+    'flux create my-app --empty           # Without the demos',
     'flux create my-app --mode spa --no-install --no-git',
   ],
   arguments: [
@@ -46,6 +47,11 @@ export const createCommand: CLICommand = {
   options: [
     { name: 'mode', description: 'Render mode: "ssr" (default) or "spa"', type: 'string' },
     { name: 'db', description: 'Database for accounts and sessions: "sqlite" (default: in memory)', type: 'string' },
+    {
+      name: 'empty',
+      description: 'Without the demos: a home page, the login API and the health routes',
+      type: 'boolean',
+    },
     { name: 'no-install', description: 'Skip dependency installation', type: 'boolean' },
     { name: 'no-git', description: 'Skip git initialization', type: 'boolean' },
   ],
@@ -65,6 +71,7 @@ export const createCommand: CLICommand = {
       projectName,
       mode,
       db,
+      empty: options.empty === true,
       install: options['no-install'] !== true,
       git: options['no-git'] !== true,
       reporter: loggerReporter,
