@@ -45,7 +45,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Routes with Eden Treaty](resources/routes-eden.md) - Type-safe API routes
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
-- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
+- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite or Postgres ready to use, migrations, backup
 - [Background Jobs](resources/background-jobs.md) - `after()`, `defineJob()`: queue, retries, cron
 - [Deploy](resources/deploy.md) - Docker, Coolify, Railway, Render, Fly.io: volumes, health check, secrets
 - [Monitoring](resources/monitoring.md) - `/api/ready`, `/api/metrics`, request id, JSON logs, slow routes, `onError()`

@@ -6,7 +6,7 @@ Dois jeitos, os dois de `@server/background`:
 | ------------------------ | ------------------------------------ | --------------------------------------------------------- |
 | Quando roda              | logo depois de a resposta sair       | assim que houver vaga, na hora marcada ou por cron        |
 | Se der erro              | vai para o log e o `onError`         | tenta de novo, com espera crescente                       |
-| Se o servidor cair       | perde                                | volta (com SQLite)                                        |
+| Se o servidor cair       | perde                                | volta (com SQLite ou Postgres)                            |
 | Bom para                 | registrar acesso, aquecer um cache   | e-mail, cobrança, webhook, relatório, limpeza noturna     |
 
 Tudo roda no próprio servidor, sem Redis nem outro processo.
@@ -75,7 +75,7 @@ export const limpeza = defineJob({ name: 'limpeza', every: '0 3 * * *', single: 
 **Horário de verão:** com a hora marcada (`30 2 * * *`), roda uma vez por dia. No dia em que essa hora não existe, roda uma hora
 depois; no dia em que ela se repete, só na primeira. Com `*` na hora (`0 * * * *`, `0 */2 * * *`), segue o tempo corrido.
 
-Se o servidor estava desligado na hora marcada, ela roda uma vez ao ligar (com SQLite).
+Se o servidor estava desligado na hora marcada, ela roda uma vez ao ligar (com SQLite ou Postgres).
 
 **Repetir não pode fazer mal.** Se o servidor cai depois de mandar o e-mail e antes de anotar que terminou, a tarefa roda de novo.
 Guarde o que já foi feito, ou use a chave de idempotência do serviço.
@@ -86,6 +86,9 @@ Guarde o que já foi feito, ou use a chave de idempotência do serviço.
 
 - **SQLite** (`create-fluxstack --db sqlite`): já vem ligado, na tabela `jobs` de `data/app.sqlite`. `enqueue` dentro de
   `db().transaction()` entra ou é desfeita junto com os seus dados: chame-o sem `await`.
+- **Postgres** (`create-fluxstack --db postgres`): já vem ligado, na tabela `jobs`. Vários servidores dividem a fila, e cada
+  tarefa é entregue a um só; `single` e `every` valem entre todos. `enqueue` **não** entra no seu `sql.begin`: chame-o depois que
+  a transação terminar. Com o banco fora do ar a fila espera, e volta a andar sozinha em até 5 s depois que ele volta.
 - **Memória** (sem banco): funciona igual, mas **o que estiver na fila se perde quando o servidor reinicia**. O servidor avisa no log.
 - **Outro banco:** implemente `JobStore` (`core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
   `app/server/index.ts`, `jobs.use(new MinhaFila())`.
@@ -100,7 +103,8 @@ Num projeto que já tem `app/server/db/`, traga `jobs.ts`, crie a tabela `jobs` 
 - No desligamento nenhuma tarefa nova começa e as que estão rodando têm até 1,5 s antes de `SHUTDOWN_TIMEOUT_MS`. Passado isso, o
   `signal` avisa e a tarefa volta para a fila, sem contar a tentativa.
 - Rodam até 5 ao mesmo tempo (`JOBS_CONCURRENCY`), no mesmo processo do site: conta pesada trava as páginas. Para isso, abra um `Worker`.
-- Parado, o servidor olha o banco uma vez por minuto.
+- Parado, o servidor olha o banco uma vez por minuto. Com vários servidores, quem põe a tarefa na fila a pega na hora; se ele
+  estiver cheio, os outros a pegam nessa olhada.
 
 ### Ver as que falharam
 

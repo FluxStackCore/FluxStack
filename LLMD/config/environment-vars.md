@@ -290,11 +290,12 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
 | `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy. Your Elysia routes are never sent to Vite | plugins.config.ts |
 
-## Your Own Database
+## Postgres
 
-| Variable       | Type   | Default | Description                                                                                                    | Config File        |
-| -------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `DATABASE_URL` | string | `''`    | Address of your Postgres or MySQL, in `databaseConfig.url`. The framework does not open it: see [Database](../resources/database.md) | database.config.ts |
+| Variable            | Type   | Default | Description                                                                                                    | Config File        |
+| ------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `DATABASE_URL`      | string | `''`    | Address of the Postgres of the projects created with `--db postgres` (`postgres://user:password@host:5432/db`); without it the server does not start. In other projects nothing opens it: it is yours, in `databaseConfig.url`. See [Database](../resources/database.md) | database.config.ts |
+| `DATABASE_POOL_MAX` | number | `10`    | Connections each server process may open with `--db postgres`                                                    | database.config.ts |
 
 ## Removed Variables
 

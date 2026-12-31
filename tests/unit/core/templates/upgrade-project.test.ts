@@ -110,6 +110,28 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(asked).toEqual([empty, empty])
   })
 
+  it.each([
+    ['sqlite', 'new SqliteUserProvider()'],
+    ['postgres', 'new PostgresUserProvider()'],
+    [undefined, ''],
+  ])('projeto com banco %s compara com os modelos do mesmo banco (#122)', async (db, provider) => {
+    const files = { 'package.json': JSON.stringify({ name: 'loja' }), 'app/server/index.ts': `initAuth(${provider})\n` }
+    const asked: unknown[] = []
+    const { run } = upgrade(project(files), {
+      dryRun: true,
+      createOld: (request) => {
+        asked.push(request.db)
+        write(request.path, OLD)
+      },
+      createNew: (request) => {
+        asked.push(request.db)
+        write(request.path, NEXT)
+      },
+    })
+    expect(await run()).toBe('planned')
+    expect(asked).toEqual([db, db])
+  })
+
   it('traz a versão nova num branch, com as mudanças do dono, e o branch original fica como estava', async () => {
     const dir = project(
       {

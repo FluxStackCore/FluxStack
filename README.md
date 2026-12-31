@@ -33,7 +33,7 @@ bun run dev
 
 The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
-Accounts and sessions live in memory unless you ask for a database: `bunx create-fluxstack my-app --db sqlite` keeps them in a file, with nothing to install.
+Accounts and sessions live in memory unless you ask for a database: `bunx create-fluxstack my-app --db sqlite` keeps them in a file, with nothing to install, and `--db postgres` keeps them in the Postgres of `DATABASE_URL`, for more than one server.
 
 `--empty` leaves the demos out: you get a home page, the login API and the health routes. In a project that already has them, they are yours to delete: [starting from an empty app](./LLMD/patterns/project-structure.md#starting-from-an-empty-app).
 
@@ -345,7 +345,7 @@ Up to you:
 
 ## Before you commit to it
 
-- **Accounts, sessions and queued background jobs are kept in memory** and vanish on restart, unless the project was created with `--db sqlite`. Any other database works with `initAuth({ provider, sessionStore })`: [Database](./LLMD/resources/database.md).
+- **Accounts, sessions and queued background jobs are kept in memory** and vanish on restart, unless the project was created with `--db sqlite` or `--db postgres`. Any other database works with `initAuth({ provider, sessionStore })`: [Database](./LLMD/resources/database.md).
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 

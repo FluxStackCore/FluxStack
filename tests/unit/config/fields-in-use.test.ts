@@ -33,9 +33,7 @@ const READ_AS: Record<string, string[]> = {
 }
 
 /** Sem uso ainda, com o motivo. A lista só diminui: um campo que passou a ser usado tem de sair daqui. */
-const NOT_YET: Record<string, string> = {
-  'database.url': 'o guia de banco a usa, e o `--db postgres` vai usar (#122)',
-}
+const NOT_YET: Record<string, string> = {}
 
 const NESTED = ['server', 'client', 'build', 'auth']
 

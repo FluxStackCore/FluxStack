@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join } from 'path'
 
-/** Versão em que saíram → nomes. Só entra o que saiu de vez: `DATABASE_URL`, por exemplo, volta a ser lida. */
+/** Versão em que saíram → nomes. Só entra o que saiu de vez: `DATABASE_URL` é lida pelo `--db postgres`. */
 const REMOVED: Record<string, string[]> = {
   '1.26.0': [
     'API_PREFIX',

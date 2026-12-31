@@ -28,11 +28,12 @@ export const createCommand: CLICommand = {
   name: 'create',
   description: 'Create a new FluxStack project',
   category: 'Project',
-  usage: 'flux create [project-name] [--mode ssr|spa] [--db sqlite] [--empty] [--no-install] [--no-git]',
+  usage: 'flux create [project-name] [--mode ssr|spa] [--db sqlite|postgres] [--empty] [--no-install] [--no-git]',
   examples: [
     'flux create                          # Interactive (asks name + render mode)',
     'flux create my-app --mode ssr        # RSC/SSR project (default mode)',
-    'flux create my-app --db sqlite       # Accounts and sessions kept in SQLite',
+    'flux create my-app --db sqlite       # Accounts, sessions and jobs kept in SQLite',
+    'flux create my-app --db postgres     # The same, in the Postgres of DATABASE_URL',
     'flux create my-app --empty           # Without the demos',
     'flux create my-app --mode spa --no-install --no-git',
   ],
@@ -46,7 +47,11 @@ export const createCommand: CLICommand = {
   ],
   options: [
     { name: 'mode', description: 'Render mode: "ssr" (default) or "spa"', type: 'string' },
-    { name: 'db', description: 'Database for accounts and sessions: "sqlite" (default: in memory)', type: 'string' },
+    {
+      name: 'db',
+      description: 'Database for accounts, sessions and jobs: "sqlite" or "postgres" (default: in memory)',
+      type: 'string',
+    },
     {
       name: 'empty',
       description: 'Without the demos: a home page, the login API and the health routes',
@@ -60,7 +65,7 @@ export const createCommand: CLICommand = {
     const modeOption = options.mode
     if (modeOption !== undefined && !isRenderMode(modeOption)) throw new Error('--mode must be "ssr" or "spa"')
     const { db } = options
-    if (db !== undefined && !isProjectDatabase(db)) throw new Error('--db must be "sqlite"')
+    if (db !== undefined && !isProjectDatabase(db)) throw new Error('--db must be "sqlite" or "postgres"')
 
     const { projectName, mode } = await promptCreateOptions({
       projectName: nameArg,

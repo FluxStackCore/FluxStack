@@ -184,9 +184,14 @@ function creationChoices(path: string, version: string): { name: string } & Omit
   return {
     name: toPackageName(described ?? String(pkg.name ?? basename(path))),
     mode: rendering === 'false' || onlySpa(version) ? 'spa' : 'ssr',
-    db: existsSync(entry) && readFileSync(entry, 'utf-8').includes('new SqliteUserProvider()') ? 'sqlite' : undefined,
+    db: databaseOf(existsSync(entry) ? readFileSync(entry, 'utf-8') : ''),
     empty: isJsonObject(pkg.fluxstack) && pkg.fluxstack.empty === true,
   }
+}
+
+function databaseOf(entry: string): ProjectDatabase | undefined {
+  if (entry.includes('new SqliteUserProvider()')) return 'sqlite'
+  return entry.includes('new PostgresUserProvider()') ? 'postgres' : undefined
 }
 
 function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): void {
