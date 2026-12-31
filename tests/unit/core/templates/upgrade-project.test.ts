@@ -298,6 +298,42 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(quiet.join('\n')).not.toContain('na memória')
   })
 
+  it('das notas do CHANGELOG, mostra só as que valem para o projeto, em dois grupos', async () => {
+    const changelog = `## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- Quem mudou \`core/server.ts\` junta a linha nova. <!-- upgrade: precisa; mudou=core/server.ts -->
+- \`antigo()\` saiu. <!-- upgrade: precisa; usa=antigo( -->
+- Apague \`SEGREDO\`. <!-- upgrade: precisa; env=SEGREDO -->
+- Projetos com banco migram as tabelas. <!-- upgrade: precisa; banco=sqlite -->
+- A sessão vence sem uso. <!-- upgrade: saber -->
+- O build confere os tipos. <!-- upgrade: acusa -->
+- Como atualizar. <!-- upgrade: nunca -->`
+    const mine = upgrade(project({ 'core/server.ts': `ajuste meu\n${lines()}`, 'app/minha.ts': 'antigo()\n' }), {
+      changelog,
+      dryRun: true,
+    })
+    await mine.run()
+    const text = mine.output.join('\n')
+    expect(text).toMatch(
+      /Precisa fazer, pelo que há no seu projeto \(3\):\n {2}- Quem mudou .*\n {2}- `antigo\(\)` saiu\.\n {2}- Apague `SEGREDO`\.\n\nBom saber \(1\):\n {2}- A sessão vence sem uso\.\n\nOutras 1 mudanças são acusadas/,
+    )
+    expect(text).not.toContain('Como atualizar')
+    expect(text).not.toContain('migram as tabelas')
+
+    // O modelo já chamava `antigo()` num arquivo que o dono só tocou em outra linha: não é uso dele
+    const model = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'app/tela.tsx': `antigo()\n${lines()}` }),
+    }
+    const other = upgrade(project({ 'app/tela.tsx': `antigo()\n${lines('meu')}`, '.env': 'PORT=1\n' }), {
+      changelog,
+      dryRun: true,
+      ...model,
+    })
+    await other.run()
+    expect(other.output.join('\n')).not.toContain('Precisa fazer')
+    expect(other.output.join('\n')).toContain('Bom saber (1)')
+  })
+
   it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
     const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
     const before = fingerprint(dir)
@@ -386,6 +422,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const { run, output } = upgrade(dir)
     expect(await run()).toBe('conflicts')
     expect(output.join('\n')).toContain('core/saiu.ts (você mudou, a versão nova apagou)')
+  })
+
+  it('no arquivo que você mudou e a versão nova apagou, diz para onde ele foi e dá o comando que mostra a sua mudança', async () => {
+    const nav = 'app/client/src/framework/RscNav.tsx'
+    const dir = project({ [nav]: lines('minha marca') })
+    const { run, output } = upgrade(dir, { createOld: ({ path }) => write(path, { ...OLD, [nav]: lines() }) })
+    expect(await run()).toBe('conflicts')
+    const text = output.join('\n')
+    expect(text).toContain('agora é app/client/src/components/SiteHeader.tsx')
+    const [, command = ''] = /a sua mudança: git (diff \S+ main -- \S+)/.exec(text) ?? []
+    expect(git(dir, ...command.split(' '))).toContain('+minha marca')
   })
 
   it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {

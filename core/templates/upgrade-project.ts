@@ -26,7 +26,7 @@ import {
   type RenderMode,
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
-import { attentionNotes, compareVersions, isVersion } from './upgrade-notes'
+import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
 import { accountsPending, liveFieldsPending } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
@@ -178,6 +178,13 @@ const onlySpa = (version: string) => compareVersions(version, '1.22.0') < 0
 const rscEnabled = (path: string, file: string) =>
   existsSync(join(path, file)) ? /^RSC_ENABLED=(\w+)/m.exec(readFileSync(join(path, file), 'utf-8'))?.[1] : undefined
 
+/** As variáveis do `.env` do projeto; sem ele, as do `.env.example`. Só para saber quais notas valem: nada é mostrado. */
+function envValues(path: string): Map<string, string> {
+  const file = ['.env', '.env.example'].map((name) => join(path, name)).find((name) => existsSync(name))
+  const lines = file ? readFileSync(file, 'utf-8').matchAll(/^([A-Z][A-Z0-9_]*)=(.*)$/gm) : []
+  return new Map([...lines].map(([, name = '', value = '']) => [name, value.trim().replace(/^(['"])(.*)\1$/, '$2')]))
+}
+
 /** Projeto SPA cujo `.env` não diz isso: sem a linha, a versão nova liga as páginas no servidor. */
 const spaWithoutLine = (path: string) =>
   rscEnabled(path, '.env.example') === 'false' && rscEnabled(path, '.env') === undefined
@@ -249,6 +256,11 @@ interface Picked {
  */
 const FRAMEWORK = /^(core|config|app\/client\/src\/framework)\//
 const PAGE = /^app\/client\/src\/pages\/(.+\/)?[^_/][^/]*$/
+
+/** Arquivos do framework que viraram outro, do projeto, e que o Git não reconhece como o mesmo. */
+const MOVED: Record<string, string> = {
+  'app/client/src/framework/RscNav.tsx': 'app/client/src/components/SiteHeader.tsx',
+}
 
 function pick(cwd: string, commit: string, prefix = ''): Picked {
   // O CR: um arquivo com os dois fins de linha não fica igual a nenhum dos lados, e seria um conflito do começo ao fim.
@@ -388,6 +400,10 @@ interface Rehearsal extends Picked {
   packageNotes: string[]
   /** O que o dono mudou ou criou em relação ao modelo de que partiu. */
   mine: string[]
+  /** O que ele apagou. */
+  deleted: string[]
+  /** As linhas que ele escreveu nos arquivos de código: sem as do modelo que estavam no mesmo arquivo. */
+  ownLines: string
 }
 
 function rehearse(
@@ -485,7 +501,15 @@ function rehearse(
   const joined = changes
     .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
     .map(([, path]) => path)
-  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine }
+  const code = mine.filter((path) => /\.[cm]?[jt]sx?$/.test(path))
+  const ownLines =
+    code.length === 0
+      ? ''
+      : git(repo, ['diff', '-U0', '--no-renames', base, own, '--', ...code])
+          .split('\n')
+          .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+          .join('\n')
+  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -695,11 +719,31 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)
     const changelogFile = join(FRAMEWORK_ROOT, 'CHANGELOG.md')
     const changelog = options.changelog ?? (existsSync(changelogFile) ? readFileSync(changelogFile, 'utf-8') : '')
-    const notes = attentionNotes(changelog, from, target, mode)
-    if (notes.length > 0) {
-      log(`\nPedem atenção entre a ${from} e a ${target}:`)
-      for (const note of notes) log(`  - ${note}`)
-      log('  Texto completo: https://github.com/FluxStackCore/FluxStack/blob/main/CHANGELOG.md')
+    const notes = projectNotes(changelog, from, target, {
+      mode,
+      db: choices.db,
+      target,
+      changed: [...plan.mine, ...plan.deleted],
+      code: plan.ownLines,
+      env: envValues(projectPath),
+      exists: (path) => existsSync(join(projectPath, path)),
+    })
+    const list = (title: string, items: string[]) => {
+      if (items.length === 0) return
+      log(`\n${title} (${items.length}):`)
+      for (const item of items) log(`  - ${item}`)
+    }
+    list(`Precisa fazer, pelo que há no seu projeto`, notes.must)
+    list('Bom saber', notes.know)
+    if (notes.must.length + notes.know.length + notes.checked > 0) {
+      if (notes.checked > 0) {
+        log(
+          `\nOutras ${notes.checked} mudanças são acusadas pelos tipos, pelo build ou pelo servidor ao ligar, com o que fazer.`,
+        )
+      }
+      log(
+        `Tudo o que mudou entre a ${from} e a ${target}: https://github.com/FluxStackCore/FluxStack/blob/main/CHANGELOG.md`,
+      )
     }
     if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
@@ -724,7 +768,17 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
     if (conflicts.length > 0) {
       log(`\n${conflicts.length} arquivo(s) para você resolver:`)
-      for (const { path, reason } of conflicts) log(`  ${path} (${reason})`)
+      const before = symbolic || origin
+      for (const { path, reason } of conflicts) {
+        log(`  ${path} (${reason})`)
+        if (!reason.startsWith('você mudou, a versão nova apagou')) continue
+        const moved = MOVED[path]
+        log(
+          `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
+        )
+        // Numa subpasta de um repositório maior, os caminhos do modelo e os do projeto não batem
+        if (!source?.prefix) log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+      }
       for (const line of [
         '',
         'O resto já está no lugar. Em cada um, escolha entre o seu trecho (<<<<<<<) e o novo (>>>>>>>), ou apague o arquivo.',

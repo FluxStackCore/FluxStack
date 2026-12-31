@@ -46,7 +46,7 @@ Content...
 | Changed API pattern      | `resources/routes-eden.md`, `patterns/type-safety.md`        |
 | New framework feature    | Relevant `core/*.md` file                                    |
 | Build system change      | `core/build-system.md`                                       |
-| Breaking change          | `patterns/anti-patterns.md`, `reference/troubleshooting.md`, and a line under "Mudanças que pedem atenção ao atualizar" in `CHANGELOG.md`. Start it with `(páginas no servidor)` or `(SPA)` if it only matters in that mode: `upgrade` hides it from the others |
+| Breaking change          | `patterns/anti-patterns.md`, `reference/troubleshooting.md`, and a line under "Mudanças que pedem atenção ao atualizar" in `CHANGELOG.md`. Start it with `(páginas no servidor)` or `(SPA)` if it only matters in that mode: `upgrade` hides it from the others, ending with the `<!-- upgrade: ... -->` tag that tells `upgrade` which projects see it (format in `core/templates/upgrade-notes.ts`; `tests/unit/core/templates/upgrade-notes.test.ts` fails without it) |
 
 ### Version Bump Checklist
 
