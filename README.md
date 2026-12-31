@@ -360,6 +360,7 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 | I want to                          | Read                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Build a small app, start to deploy | [Tutorial](./LLMD/guides/tutorial.md) (in Portuguese)                                                        |
+| Move from Next.js                  | [Coming from Next.js](./LLMD/guides/vindo-do-next.md) (in Portuguese)                                        |
 | Build something in real time       | [Live Components](./LLMD/resources/live-components.md), [rooms](./LLMD/resources/live-rooms.md)              |
 | Keep accounts and data             | [Database](./LLMD/resources/database.md)                                                                    |
 | Protect it                         | [Live auth](./LLMD/resources/live-auth.md), [REST auth](./LLMD/resources/rest-auth.md)                       |

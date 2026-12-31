@@ -146,6 +146,7 @@ All notable changes to FluxStack will be documented in this file.
 - Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
 - O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias (#132).
 - Um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
+- Guia para quem vem do Next.js, `LLMD/guides/vindo-do-next.md`: o que não existe aqui (só Bun, um servidor, sem `proxy.ts`, sem links tipados, framework copiado no projeto), o que muda de nome, o mesmo catálogo escrito dos dois jeitos e a migração em 13 passos. Os exemplos do lado FluxStack foram rodados num projeto criado e são conferidos pelos tipos a cada mudança (#150).
 
 ### `upgrade`
 

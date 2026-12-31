@@ -485,3 +485,4 @@ uma, a troca de versão sem perder pedidos e a memória do build estão em [Publ
 | Mandar e-mail depois da resposta, cron       | [Tarefas em segundo plano](../resources/background-jobs.md)          |
 | Proteger rotas da API, papéis                | [Login na API](../resources/rest-auth.md), [no Live](../resources/live-auth.md) |
 | Métricas e erros em produção                 | [Monitoramento](../resources/monitoring.md)                          |
+| Venho do Next.js                             | [Vindo do Next.js](./vindo-do-next.md)                               |

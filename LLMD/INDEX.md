@@ -8,6 +8,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 
 **AI Agent?** → [agent.md](agent.md) - Guia completo para agentes de IA
 **First Time?** → [guides/tutorial.md](guides/tutorial.md) - Do zero ao deploy, passo a passo
+**Coming From Next.js?** → [guides/vindo-do-next.md](guides/vindo-do-next.md)
 **How It Starts and Serves?** → [core/framework-lifecycle.md](core/framework-lifecycle.md)
 **Creating Pages?** → [reference/routing.md](reference/routing.md)
 **Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
@@ -32,6 +33,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 ## Start Here
 
 - [Tutorial](guides/tutorial.md) - Um mural de recados, do `create-fluxstack` ao Docker: banco, página, formulário, login, API, tempo real, teste
+- [Vindo do Next.js](guides/vindo-do-next.md) - O que muda de nome, o que não existe aqui e a migração de um projeto pequeno
 
 ## Core Concepts
 
