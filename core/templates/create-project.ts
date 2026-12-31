@@ -276,8 +276,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       })
     }
 
-    if (options.db === 'sqlite') connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
-    else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
+    if (options.db === 'sqlite') {
+      connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
+    } else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
     if (options.empty) removeExamples(projectPath, packageName)
 
     const pluginsDir = join(projectPath, 'plugins')
@@ -290,6 +291,8 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
+    writeFileSync(join(projectPath, 'tests', 'setup.ts'), TEST_SETUP)
+    if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true)
@@ -842,6 +845,17 @@ export default myPlugin
 | Run code at server startup | \`onServerStart\` |
 ${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
 }
+
+const BUNFIG = `[test]
+preload = ["./tests/setup.ts"]
+`
+
+const TEST_SETUP = `// Roda antes dos testes (bunfig.toml). O banco deles é novo e fica na memória, e os envios, numa pasta temporária.
+import { afterAll } from 'bun:test'
+import { removeTestUploads } from '@core/utils/test-uploads'
+
+afterAll(removeTestUploads)
+`
 
 const EXAMPLE_TEST = `import { expect, it } from 'bun:test'
 import { appInstance } from '@server/app'
