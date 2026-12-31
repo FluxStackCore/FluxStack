@@ -5,6 +5,7 @@ import { Link, Outlet, useLocation } from 'react-router'
 import { FaBars, FaBook, FaChevronDown, FaExternalLinkAlt, FaGithub, FaTimes } from 'react-icons/fa'
 import FluxStackLogo from '@client/src/assets/fluxstack.svg'
 import faviconSvg from '@client/src/assets/fluxstack-static.svg?raw'
+import { ErrorBoundary } from './ErrorBoundary'
 import { useThemeClock } from '../hooks/useThemeClock'
 import { ThemePicker } from './ThemePicker'
 import type { ColorPalette } from '../lib/theme-clock'
@@ -259,7 +260,9 @@ export function AppLayout() {
       </header>
 
       <main className="min-h-[calc(100vh-128px)]">
-        <Outlet />
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <footer className="border-t border-white/10 bg-black/20 py-5">

@@ -102,6 +102,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 ### Páginas e formulários
 
 - **Segurança:** `parseInput` confere o limite e converte todo tipo do `t`. `t.Numeric({ minimum: 1 })` aceitava `-5` e entregava o texto `"-5"` com o tipo dizendo número; `t.BooleanString()` entregava `"false"`, que vale como verdadeiro num `if`; `t.Integer()` cortava `1.5` para 1; `t.Date()` entregava texto. Vale também dentro de listas e objetos, e `t.UnionEnum([1, 2])` passa a aceitar o que o formulário manda.
+- (SPA) Uma página com erro mostra a tela "Algo deu errado" no lugar dela, e o menu continua funcionando. Antes o site inteiro sumia da tela (#82).
 - Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). As páginas têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159). O modelo traz `pages/_layout.tsx`:
 
   ```tsx
