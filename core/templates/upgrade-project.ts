@@ -352,6 +352,27 @@ function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): st
   return dropped
 }
 
+const USES_VITEST = /from\s+['"]vitest['"]|@vitest-environment/
+
+/**
+ * O dono segue no Vitest: os testes do modelo antigo, que rodam nele, ficam como eram, e os que a versão nova traz
+ * para o `bun test` não vêm. Juntos, os dois não rodam com um comando só.
+ */
+function keepVitestTests(dirs: { old: string; next: string }): void {
+  const inVitest = (dir: string, path: string) => USES_VITEST.test(readFileSync(join(dir, path), 'utf-8'))
+  const old = new Set(listFiles(dirs.old))
+  for (const path of listFiles(dirs.next).filter((path) => path.startsWith('tests/'))) {
+    if (!readFileSync(join(dirs.next, path), 'utf-8').includes("'bun:test'")) continue
+    if (old.has(path) && inVitest(dirs.old, path)) writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+    else if (!old.has(path)) rmSync(join(dirs.next, path))
+  }
+  for (const path of old) {
+    if (/^vitest\.config\.[cm]?[jt]s$/.test(path) && !existsSync(join(dirs.next, path))) {
+      writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+    }
+  }
+}
+
 interface Rehearsal extends Picked {
   /** Novos na versão nova, mas feitos em cima de um exemplo que o dono apagou. */
   orphans: string[]
@@ -431,11 +452,14 @@ function rehearse(
     .map((path) => readFileSync(join(repo, path), 'utf-8'))
   const isUsed = (name: string) =>
     myCode.some((code) => [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`].some((text) => code.includes(text)))
+  const keepVitest = myCode.some((code) => USES_VITEST.test(code))
+  if (keepVitest) keepVitestTests(dirs)
   const { merged, notes: packageNotes } = mergePackageJson(
     oldPackage,
     readJson(join(repo, 'package.json')),
     nextPackage,
     isUsed,
+    { keepVitest },
   )
   const indent = /^([ \t]+)"/m.exec(ownText)?.[1] ?? '  '
   const mergedText = `${JSON.stringify(merged, null, indent)}\n`

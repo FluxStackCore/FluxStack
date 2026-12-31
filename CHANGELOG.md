@@ -154,6 +154,7 @@ All notable changes to FluxStack will be documented in this file.
 - Página de exemplo que você trocou (`pages/index.tsx`) não vira mais conflito quando o modelo também a muda: fica a sua, e o plano diz isso (#128).
 - Arquivo de `app/client/src/framework/` que você mudou e a versão nova apagou vira conflito. Antes ficava no projeto sem uso, e a sua mudança sumia do site sem aviso (#128).
 - Um projeto SPA não vê o que só vale para páginas no servidor, nem o contrário (#154).
+- Quem tem testes em Vitest (arquivo seu que importa `vitest` ou usa `@vitest-environment`) continua nele: o `upgrade` não troca mais o script `test` por `bun test`, não tira `jsdom`, `@testing-library/*` nem `@vitest/*`, e deixa os testes do modelo como eram. Antes o teste de tela falhava com `document is not defined`, sem dizer por quê.
 - Os comandos de "Para desistir" apagam também as listas geradas (`auto-generated-rooms.ts`), que sobravam no `git status` do projeto de volta à versão antiga.
 - Ao ligar, o servidor avisa também das `CRYPTO_AUTH_*` que ficaram no `.env` de quem não usa mais o plugin: o aviso só citava `JWT_SECRET` e `APP_SESSION_SECRET`.
 

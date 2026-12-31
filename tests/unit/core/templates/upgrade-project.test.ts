@@ -187,6 +187,45 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await run()).toBe('current')
   })
 
+  it('testes do dono em Vitest: o script, as dependências e os testes do modelo antigo ficam; sem eles, vem o bun test', async () => {
+    const pkg = (test: string, devDependencies: Record<string, string>) =>
+      JSON.stringify({ name: 'loja', scripts: { test }, devDependencies })
+    const old: Files = {
+      ...OLD,
+      'package.json': pkg('vitest', { vitest: '^5.1.2', jsdom: '^31.3.0' }),
+      'vitest.config.ts': 'config\n',
+      'tests/api.test.ts': "import { it } from 'vitest'\n",
+    }
+    const next: Files = {
+      ...NEXT,
+      'package.json': pkg('bun test', {}),
+      'tests/api.test.ts': "import { it } from 'bun:test'\n",
+      'tests/blog.test.ts': "import { it } from 'bun:test'\n",
+    }
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, old),
+      createNew: ({ path }: { path: string }) => write(path, next),
+    }
+    const scripts = (dir: string) => JSON.parse(read(dir, 'package.json')).scripts
+    const base = { 'package.json': old['package.json'] ?? '', 'vitest.config.ts': 'config\n', 'tests/api.test.ts': old['tests/api.test.ts'] ?? '' }
+
+    const mine = project({ ...base, 'tests/tela.test.tsx': `// @${'vitest'}-environment jsdom\n` })
+    const { run, output } = upgrade(mine, templates)
+    expect(await run()).toBe('done')
+    expect(scripts(mine)).toEqual({ test: 'vitest' })
+    expect(JSON.parse(read(mine, 'package.json')).devDependencies).toEqual({ vitest: '^5.1.2', jsdom: '^31.3.0' })
+    expect(read(mine, 'tests/api.test.ts')).toContain("'vitest'")
+    expect(existsSync(join(mine, 'tests/blog.test.ts'))).toBe(false)
+    expect(existsSync(join(mine, 'vitest.config.ts'))).toBe(true)
+    expect(output.join('\n')).toContain('os seus testes usam o Vitest')
+
+    const untouched = project(base)
+    expect(await upgrade(untouched, templates).run()).toBe('done')
+    expect(scripts(untouched)).toEqual({ test: 'bun test' })
+    expect(read(untouched, 'tests/blog.test.ts')).toContain('bun:test')
+    expect(existsSync(join(untouched, 'vitest.config.ts'))).toBe(false)
+  })
+
   it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
     const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
     const before = fingerprint(dir)
