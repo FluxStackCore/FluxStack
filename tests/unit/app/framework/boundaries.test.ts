@@ -54,7 +54,7 @@ it('redirect() tardio navega substituindo a entrada atual', () => {
     subscribe: () => () => {},
     opening: () => null,
     view: () => 0,
-    parts: async () => ({}),
+    parts: async () => ({ login: '', parts: {} }),
     missingPart() {},
     renewParts() {},
   }

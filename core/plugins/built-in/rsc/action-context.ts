@@ -15,6 +15,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { outsidePage } from '@core/utils/page-language'
 import { VISITOR_IP_HEADER } from '@core/utils/rsc-action'
+import { cookieValue } from '@core/utils/cookie-value'
 import { processSingleton } from './scope'
 
 export interface ActionCookieOptions {
@@ -101,29 +102,12 @@ export function outsideAction<T>(run: () => T): T {
   return storage.run(undefined, () => outsidePage(run))
 }
 
-function decode(value: string): string {
-  try {
-    return decodeURIComponent(value)
-  } catch {
-    return value
-  }
-}
-
 function parseCookies(header: string | null): Map<string, string> {
   const jar = new Map<string, string>()
   for (const part of header?.split(';') ?? []) {
     const cut = part.indexOf('=')
     const name = part.slice(0, cut).trim()
-    if (cut > 0 && !jar.has(name))
-      jar.set(
-        name,
-        decode(
-          part
-            .slice(cut + 1)
-            .trim()
-            .replace(/^"(.*)"$/, '$1'),
-        ),
-      )
+    if (cut > 0 && !jar.has(name)) jar.set(name, cookieValue(part.slice(cut + 1)))
   }
   return jar
 }

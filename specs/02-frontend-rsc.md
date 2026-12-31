@@ -182,7 +182,9 @@ devolve `<PersonalPart id fallback>` (client). `id` = nome + hash das props; `pr
 
 - A lista vai com a página: `CachedPage.parts`, `PageBroadcast.parts` e o `manifest.json` do build.
 - Quem monta é `renderParts(request, parts, embed)` (`render-route.tsx`, exportado pelo entry), dentro de
-  `pageVisitor(request)` e de um `CacheScope` próprio: um payload RSC `{ [id]: elemento }`.
+  `pageVisitor(request)` e de um `CacheScope` próprio: um payload RSC `{ login, parts: { [id]: elemento } }`. `login` é a
+  marca do login de quem pediu: o roteador pede as partes de novo, uma vez, se ela não for a deste navegador, e
+  `PersonalPart` não mostra parte de outro login (login trocado em outra aba entre o HTML e o JavaScript).
 - `servePage` (`core/plugins/built-in/rsc/serve.ts`, regra 8) só o usa em dois lugares, os dois `private, no-store`:
   `servePersonal`, que põe o payload em `<script>(self.__rscParts||=[]).push(...)</script>` antes de `</body></html>`,
   e `serveParts`, que responde ao pedido `/<página>.parts.rsc` com o header `x-rsc-parts` (`onlyParts`). A lista das
@@ -278,7 +280,7 @@ Uso: `LLMD/resources/request-rules.md`. Plugin que o projeto registra (`definePr
   carrega as páginas antes, porque a lista de idiomas vem delas. Em `/api/uploads` e `/api/static`, é o caminho do arquivo.
 - **Resultado:** redirect ou resposta sai dali mesmo; `next()` fica em `scope.rule`, e `applyRule`
   (`core/server/http/rule-headers.ts`) o põe na resposta pronta, por fora de tudo.
-- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, `public` vira `private, no-cache`.
+- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, a resposta que não é `private` nem `no-store` vira `private, no-cache` (`no-store`, sem header).
 - Erro na regra é 500, e não "segue": os hooks de plugin engolem erros, então quem trata é o próprio plugin.
 - O GET interno que responde a um HEAD não roda a regra de novo.
 

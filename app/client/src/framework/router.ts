@@ -1,8 +1,7 @@
 // Roteador do navegador: decide QUAL página mostrar, cuida do histórico e da
 // rolagem. Buscar (`load`) e desenhar (`show`) vêm do entry.browser.
-import type { ReactNode } from 'react'
 import { browserLoad, pageUrl, toPartsUrl, toRscUrl, type Opening, type RscRouter } from './navigation'
-import type { RscPayload } from './payload'
+import type { PageParts, RscPayload } from './payload'
 import { NearbyPages, type OpenPage } from './nearby'
 import { PrefetchCache } from './prefetch'
 import { createScrollMemory } from './scroll'
@@ -27,8 +26,7 @@ export type ActionReply = Loaded & {
 /** `null` quando a ação não devolveu nada: redirect() ou notFound(). */
 export type ActionResult = { value: unknown } | null
 
-/** Partes pessoais de uma página (./personal.tsx), pelo id que o lugar de cada uma leva. */
-export type PageParts = Record<string, ReactNode>
+export type { PageParts }
 
 export interface RouterDeps {
   /** As partes pessoais: as que vieram no HTML (`embedded`) ou as que o servidor montar agora para `partsUrl`. */
@@ -125,6 +123,8 @@ export function createRouter({
   let parts: Promise<PageParts> | null = null
   /** Uma vez por página: se a cópia nova também não tiver a parte, fica o `fallback`. */
   let healed = false
+  /** As partes chegaram montadas para um login que não é o deste navegador, e já foram pedidas de novo. */
+  let askedAgain = false
   const renewParts = () => {
     view++
     parts = null
@@ -136,6 +136,27 @@ export function createRouter({
   /** Server Actions rodam uma de cada vez, na ordem em que foram chamadas. */
   let queue: Promise<unknown> = Promise.resolve()
   let acting = 0
+
+  /**
+   * Pede as partes pessoais da tela. Entre o pedido (ou o HTML) e agora alguém pode ter entrado ou saído em outra
+   * aba: se elas vieram para outro login, pede de novo, uma vez; o lugar de cada parte não as mostra (PersonalPart).
+   */
+  function askParts(): Promise<PageParts> {
+    const asked = view
+    const loading = loadParts?.(toPartsUrl(shown.url), view === 0) ?? Promise.resolve({ login: loginMark(), parts: {} })
+    void loading.then(
+      ({ login }) => {
+        if (asked !== view) return
+        if (login === loginMark()) askedAgain = false
+        else if (!askedAgain) {
+          askedAgain = true
+          renewParts()
+        }
+      },
+      () => {},
+    )
+    return loading
+  }
 
   /** Identifica a entrada atual do histórico, para lembrar a rolagem dela. */
   function claimEntry(): string {
@@ -331,7 +352,7 @@ export function createRouter({
     },
     opening: () => (current && current.mode !== 'refresh' ? current.asked.opening : null),
     view: () => view,
-    parts: () => (parts ??= loadParts?.(toPartsUrl(shown.url), view === 0) ?? Promise.resolve({})),
+    parts: () => (parts ??= askParts()),
     missingPart() {
       if (healed || current || acting > 0) return
       healed = true

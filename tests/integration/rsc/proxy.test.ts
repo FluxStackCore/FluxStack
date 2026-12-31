@@ -133,6 +133,12 @@ describe('o endereço que a regra vê', () => {
       expect([path, status]).toEqual([path, 307])
       expect(text).not.toContain('arquivo de privado')
     }
+    // Outra escrita do mesmo nome, que o Windows e o macOS aceitam: a regra não a reconhece, e o arquivo não sai.
+    for (const path of ['PRIVADO/a.txt', 'privado::$INDEX_ALLOCATION/a.txt', 'PRIVAD~1/a.txt']) {
+      const { status, text } = await raw(`/api/uploads/${path}`)
+      expect([path, status]).toEqual([path, 404])
+      expect(text).not.toContain('arquivo de privado')
+    }
     // Pelo caminho completo no disco.
     const full = `${server.dir.replaceAll('\\', '/')}/uploads/privado/a.txt`
     expect((await raw(`/api/uploads/${encodeURIComponent(full)}`)).text).not.toContain('arquivo de privado')
@@ -158,6 +164,7 @@ describe('com o cache de página', () => {
         expect(await inside.text()).toContain('conteúdo do painel')
         // Deixou passar porque é ela: um CDN não pode entregar a cópia a outra pessoa.
         expect(inside.headers.get('cache-control')).toMatch(/^private/)
+        expect(inside.headers.get('cdn-cache-control')).toBeNull()
 
         const outside = await get(path)
         expect([path, outside.status]).toEqual([path, path.endsWith('.rsc') ? 204 : 307])
@@ -177,6 +184,7 @@ describe('com o cache de página', () => {
   it('página que a regra deixa passar para todos continua pública', async () => {
     const { headers } = await get('/entrar')
     expect(headers.get('cache-control')).toMatch(/^public/)
+    expect(headers.get('cdn-cache-control')).toBe('public, max-age=600')
     expect(headers.get('x-frame-options')).toBe('DENY')
   })
 })
@@ -246,7 +254,10 @@ describe('respostas', () => {
     expect((await get('/fora')).headers.get('location')).toBe('https://outro.com/x')
     const api = await get('/api/fechada')
     expect([api.status, api.headers.get('location')]).toEqual([307, '/entrar'])
-    expect(await (await get('/api/fechada', { cookie: member })).json()).toEqual({ ok: true })
+    const mine = await get('/api/fechada', { cookie: member })
+    expect(await mine.json()).toEqual({ ok: true })
+    // A rota não disse nada sobre cache, e a resposta é de quem entrou.
+    expect(mine.headers.get('cache-control')).toBe('private, no-store')
   })
 
   it('uma Response responde no lugar, e ninguém a guarda', async () => {

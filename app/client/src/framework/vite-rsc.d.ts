@@ -17,5 +17,3 @@ declare global {
 // createFromReadableStream / createFromFetch retornam a árvore React desserializada
 // tipada como unknown; usamos este alias quando precisamos de ReactNode.
 export type RscNode = ReactNode
-
-export {}

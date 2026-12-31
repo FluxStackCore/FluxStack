@@ -18,6 +18,7 @@
  */
 import { createHash, randomUUID } from 'crypto'
 import { pageCacheRegistry } from './revalidate'
+import { seesVisitor } from './action-context'
 import { currentScope } from './scope'
 import { deserialize, serialize, stableKey } from './serialize'
 
@@ -39,17 +40,25 @@ export function cacheEntryFor<Args extends unknown[]>(source: string, options: C
   if (revalidate !== undefined && !(revalidate > 0)) {
     throw new Error(`cached('${key}'): \`revalidate\` deve ser maior que zero`)
   }
-  if (currentScope() && !warned.has(key)) {
+  // Criado no render de uma pessoa (parte pessoal, página com `cache = false`): o que a função captura de fora
+  // pode ser dela e não entra na chave. Recusar com erro pegaria também o módulo carregado pela primeira vez
+  // dentro de um render (`await import()`), então a função só não guarda: roda a cada chamada, para quem chamou.
+  const own = seesVisitor()
+  if ((own || currentScope()) && !warned.has(key)) {
     warned.add(key)
     console.warn(
-      `[cache] cached('${key}') foi criado durante um render. Defina no topo do módulo: ` +
-        'variáveis capturadas não entram na chave e o dado de uma pessoa pode aparecer para outra.',
+      own
+        ? `[cache] cached('${key}') foi criado durante o render de uma pessoa e por isso não guarda nada: ` +
+            'o que a função captura de fora não entra na chave, e o dado dela iria para os outros. ' +
+            'Defina no topo do módulo e passe o id da pessoa como argumento.'
+        : `[cache] cached('${key}') foi criado durante um render. Defina no topo do módulo: ` +
+            'variáveis capturadas não entram na chave e o dado de uma pessoa pode aparecer para outra.',
     )
   }
   // Em dev, salvar o arquivo recria a função: o dado calculado pelo código antigo não vale mais.
   const instance = randomUUID()
 
-  return (args: Args) => {
+  const entryFor = (args: Args) => {
     let argsKey: string
     try {
       argsKey = stableKey(args)
@@ -65,6 +74,8 @@ export function cacheEntryFor<Args extends unknown[]>(source: string, options: C
       revalidate,
     }
   }
+  /** `own`: criado no render de uma pessoa; nada do que ele calcula é guardado. */
+  return Object.assign(entryFor, { own })
 }
 
 /** Guarda o resultado de `fn` por argumentos. Ver o topo do arquivo. */
@@ -75,6 +86,7 @@ export function cached<Args extends unknown[], Result>(
   const entryFor = cacheEntryFor(fn.toString(), options)
 
   return async (...args) => {
+    if (entryFor.own) return fn(...args)
     const text = await pageCacheRegistry.data(entryFor(args), async () => {
       const value = await fn(...args)
       try {

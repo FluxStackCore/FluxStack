@@ -187,6 +187,153 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await run()).toBe('current')
   })
 
+  it('testes do dono em Vitest: o script, as dependências e os testes do modelo antigo ficam; sem eles, vem o bun test', async () => {
+    const pkg = (test: string, devDependencies: Record<string, string>) =>
+      JSON.stringify({ name: 'loja', scripts: { test }, devDependencies })
+    const old: Files = {
+      ...OLD,
+      'package.json': pkg('vitest', { vitest: '^5.1.2', jsdom: '^31.3.0' }),
+      'vitest.config.ts': 'config\n',
+      'tests/api.test.ts': "import { it } from 'vitest'\n",
+    }
+    const next: Files = {
+      ...NEXT,
+      'package.json': pkg('bun test', {}),
+      'tests/api.test.ts': "import { it } from 'bun:test'\n",
+      'tests/blog.test.ts': "import { it } from 'bun:test'\n",
+    }
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, old),
+      createNew: ({ path }: { path: string }) => write(path, next),
+    }
+    const scripts = (dir: string) => JSON.parse(read(dir, 'package.json')).scripts
+    const base = {
+      'package.json': old['package.json'] ?? '',
+      'vitest.config.ts': 'config\n',
+      'tests/api.test.ts': old['tests/api.test.ts'] ?? '',
+    }
+
+    const mine = project({ ...base, 'tests/tela.test.tsx': `// @${'vitest'}-environment jsdom\n` })
+    const { run, output } = upgrade(mine, templates)
+    expect(await run()).toBe('done')
+    expect(scripts(mine)).toEqual({ test: 'vitest' })
+    expect(JSON.parse(read(mine, 'package.json')).devDependencies).toEqual({ vitest: '^5.1.2', jsdom: '^31.3.0' })
+    expect(read(mine, 'tests/api.test.ts')).toContain("'vitest'")
+    expect(existsSync(join(mine, 'tests/blog.test.ts'))).toBe(false)
+    expect(existsSync(join(mine, 'vitest.config.ts'))).toBe(true)
+    expect(output.join('\n')).toContain('os seus testes usam o Vitest')
+
+    const untouched = project(base)
+    expect(await upgrade(untouched, templates).run()).toBe('done')
+    expect(scripts(untouched)).toEqual({ test: 'bun test' })
+    expect(read(untouched, 'tests/blog.test.ts')).toContain('bun:test')
+    expect(existsSync(join(untouched, 'vitest.config.ts'))).toBe(false)
+  })
+
+  it('Live Component sem updatableFields é pendência: mostra arquivo, linha e a lista já com os campos que a tela grava', async () => {
+    const component = (name: string, extra = '') =>
+      `import { LiveComponent } from '@core/types/types'\n\nexport class ${name} extends LiveComponent<typeof ${name}.defaultState> {\n  static componentName = '${name}'\n  static publicActions = ['setValue'] as const\n${extra}  static defaultState = {\n    nome: '',\n    mensagem: '',\n    sala: '',\n    enviado: false,\n  }\n}\n`
+    const dir = project({
+      'app/server/live/LiveContato.ts': component('LiveContato'),
+      'app/server/live/LiveEstoque.ts': component('LiveEstoque'),
+      'app/server/live/LiveLivre.ts': component('LiveLivre'),
+      'app/server/live/LivePronto.ts': component('LivePronto', "  static updatableFields = ['nome'] as const\n"),
+      'app/client/src/live/Contato.tsx':
+        "const contato = Live.use(LiveContato, { initialState: { sala: 'a', nome: '' } })\n<input {...contato.$field('nome', { syncOn: 'blur' })} />\ncontato.$set('mensagem', 'oi')\ncontato.$field('inventado')\n",
+      'app/client/src/live/Estoque.tsx': 'const estoque = Live.use(LiveEstoque)\n<p>{estoque.nome}</p>\n',
+      'app/client/src/live/Livre.tsx': 'const livre = Live.use(LiveLivre)\nlivre.$field(campo)\n',
+    })
+    const rehearsal = upgrade(dir, { dryRun: true })
+    expect(await rehearsal.run()).toBe('planned')
+    expect(rehearsal.output.join('\n')).toMatch(/vai faltar você fazer:[\s\S]*LiveContato\.ts:3/)
+
+    const { run, output } = upgrade(dir)
+    expect(await run()).toBe('done')
+    const text = output.join('\n')
+    expect(text).toContain(
+      "app/server/live/LiveContato.ts:3  LiveContato\n    static updatableFields = ['nome', 'mensagem'] as const\n    static mountFields = ['sala'] as const",
+    )
+    expect(text).toContain('app/server/live/LiveEstoque.ts:3  LiveEstoque\n    static updatableFields = [] as const')
+    expect(text).toMatch(
+      /LiveLivre\.ts:3 {2}LiveLivre\n {4}static updatableFields = \['campo'\] as const {3}\(confira nas telas/,
+    )
+    expect(text).not.toContain('LivePronto')
+    expect(text).not.toContain('Pronto no branch')
+    expect(text).toContain('Falta você fazer')
+    expect(text).toContain('git switch main && git merge fluxstack-upgrade-1.24.0')
+
+    const { run: clean, output: quiet } = upgrade(project())
+    expect(await clean()).toBe('done')
+    expect(quiet.join('\n')).toContain('Pronto no branch')
+    expect(quiet.join('\n')).not.toContain('Falta você fazer')
+  })
+
+  it('dono que mudou auth/index.ts e ficou com o arquivo novo: avisa que as contas estão na memória e o que escrever', async () => {
+    const auth = 'app/server/auth/index.ts'
+    const entry = { 'app/server/index.ts': 'initAuth()\n' }
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, ...entry, [auth]: lines() }),
+      createNew: ({ path }: { path: string }) => write(path, { ...NEXT, ...entry, [auth]: lines('provider novo') }),
+    }
+    const dir = project({
+      ...entry,
+      [auth]: lines('contas no meu banco'),
+      'app/server/auth/providers/MinhasContas.ts': 'export class MinhasContas implements UserProvider {}\n',
+    })
+    const { run, options, output } = upgrade(dir, templates)
+    expect(await run()).toBe('conflicts')
+    git(dir, 'checkout', '--theirs', '--', auth)
+    git(dir, 'add', auth)
+    output.length = 0
+    expect(continueUpgrade(options)).toBe('done')
+    const text = output.join('\n')
+    expect(text).toContain('contas e sessões estão na memória')
+    expect(text).toContain('initAuth({ provider: new MinhasContas()')
+    expect(text).not.toContain('Pronto no branch')
+
+    // Quem não mexeu no arquivo usa a memória porque quis
+    const other = project(entry)
+    const { run: clean, output: quiet } = upgrade(other, templates)
+    expect(await clean()).toBe('done')
+    expect(quiet.join('\n')).not.toContain('na memória')
+  })
+
+  it('das notas do CHANGELOG, mostra só as que valem para o projeto, em dois grupos', async () => {
+    const changelog = `## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- Quem mudou \`core/server.ts\` junta a linha nova. <!-- upgrade: precisa; mudou=core/server.ts -->
+- \`antigo()\` saiu. <!-- upgrade: precisa; usa=antigo( -->
+- Apague \`SEGREDO\`. <!-- upgrade: precisa; env=SEGREDO -->
+- Projetos com banco migram as tabelas. <!-- upgrade: precisa; banco=sqlite -->
+- A sessão vence sem uso. <!-- upgrade: saber -->
+- O build confere os tipos. <!-- upgrade: acusa -->
+- Como atualizar. <!-- upgrade: nunca -->`
+    const mine = upgrade(project({ 'core/server.ts': `ajuste meu\n${lines()}`, 'app/minha.ts': 'antigo()\n' }), {
+      changelog,
+      dryRun: true,
+    })
+    await mine.run()
+    const text = mine.output.join('\n')
+    expect(text).toMatch(
+      /Precisa fazer, pelo que há no seu projeto \(3\):\n {2}- Quem mudou .*\n {2}- `antigo\(\)` saiu\.\n {2}- Apague `SEGREDO`\.\n\nBom saber \(1\):\n {2}- A sessão vence sem uso\.\n\nOutras 1 mudanças são acusadas/,
+    )
+    expect(text).not.toContain('Como atualizar')
+    expect(text).not.toContain('migram as tabelas')
+
+    // O modelo já chamava `antigo()` num arquivo que o dono só tocou em outra linha: não é uso dele
+    const model = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'app/tela.tsx': `antigo()\n${lines()}` }),
+    }
+    const other = upgrade(project({ 'app/tela.tsx': `antigo()\n${lines('meu')}`, '.env': 'PORT=1\n' }), {
+      changelog,
+      dryRun: true,
+      ...model,
+    })
+    await other.run()
+    expect(other.output.join('\n')).not.toContain('Precisa fazer')
+    expect(other.output.join('\n')).toContain('Bom saber (1)')
+  })
+
   it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
     const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
     const before = fingerprint(dir)
@@ -248,6 +395,8 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const commit = git(dir, 'rev-parse', 'HEAD')
     const { run, output } = upgrade(dir)
     await run()
+    // O dev da versão nova gera esta lista, que o .gitignore antigo não conhece
+    write(dir, { 'core/server/live/auto-generated-rooms.ts': 'gerado\n' })
     const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
     for (const command of undo.filter((line) => line.startsWith('  git '))) {
       git(dir, ...command.trim().split(' ').slice(1))
@@ -273,6 +422,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const { run, output } = upgrade(dir)
     expect(await run()).toBe('conflicts')
     expect(output.join('\n')).toContain('core/saiu.ts (você mudou, a versão nova apagou)')
+  })
+
+  it('no arquivo que você mudou e a versão nova apagou, diz para onde ele foi e dá o comando que mostra a sua mudança', async () => {
+    const nav = 'app/client/src/framework/RscNav.tsx'
+    const dir = project({ [nav]: lines('minha marca') })
+    const { run, output } = upgrade(dir, { createOld: ({ path }) => write(path, { ...OLD, [nav]: lines() }) })
+    expect(await run()).toBe('conflicts')
+    const text = output.join('\n')
+    expect(text).toContain('agora é app/client/src/components/SiteHeader.tsx')
+    const [, command = ''] = /a sua mudança: git (diff \S+ main -- \S+)/.exec(text) ?? []
+    expect(git(dir, ...command.split(' '))).toContain('+minha marca')
   })
 
   it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {

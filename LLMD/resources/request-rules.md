@@ -84,7 +84,8 @@ Responde no lugar: `return new Response('Voltamos já', { status: 503 })`. Sem `
 ### `next({ headers })`
 
 Vão na resposta, seja ela página, API, arquivo ou erro. Substituem os que já existem; `Vary` e `Set-Cookie` são acrescentados. Um
-`Cache-Control` seu não vale numa resposta que o servidor marcou como `private` ou `no-store`.
+`Cache-Control` seu não vale numa resposta que o servidor marcou como `private` ou `no-store`. Dela saem também os headers que falam só
+com o CDN (`CDN-Cache-Control`, `Surrogate-Control`, `X-Accel-Expires`), porque ele os põe acima do `Cache-Control`.
 
 ## Por onde passa
 
@@ -100,8 +101,9 @@ endereço.
 - Um POST sem token CSRF é recusado antes da regra.
 - A regra roda em **todo** pedido e segura a resposta. Consulte o banco só nos endereços que precisam: `path.startsWith(...) &&
   !(await ...)`, nessa ordem.
-- No Windows e no macOS o disco não diferencia maiúsculas: `/api/uploads/PRIVADO/a.pdf` abre o mesmo arquivo. Compare em
-  minúsculas se for publicar num deles.
+- Um arquivo enviado só abre com o nome exato que está no disco. No Windows e no macOS, `/api/uploads/PRIVADO/a.pdf` e as outras escritas
+  do mesmo nome respondem 404. Falta um caso: Linux com a pasta num disco que não diferencia maiúsculas (um volume do Docker Desktop, por
+  exemplo).
 - No modo SPA (`RSC_ENABLED=false`) a troca de tela acontece no navegador, sem pedido: a regra só vale na primeira visita e na API.
 
 ## Com o cache de página
@@ -109,8 +111,8 @@ endereço.
 A regra roda antes do cache. Quem não pode passar recebe o redirect, e não a cópia guardada; e o resultado da regra nunca é
 guardado para outra pessoa.
 
-Se a regra olhou quem pediu (`currentUser()`, `pageRequest()`) e deixou passar, a resposta sai `private, no-cache` em vez de
-`public`: um CDN a entregaria a quem a regra barraria. O servidor continua usando a cópia dele. Por isso, olhe quem pediu só nos
+Se a regra olhou quem pediu (`currentUser()`, `pageRequest()`) e deixou passar, a resposta sai `private, no-cache`, ou
+`private, no-store` se a rota não disse nada sobre cache: um CDN a entregaria a quem a regra barraria. O servidor continua usando a cópia dele. Por isso, olhe quem pediu só nos
 endereços que precisam, e as outras páginas continuam no CDN.
 
 A página fechada que é igual para todos os que entram pode ficar em cache. A que mostra dado de cada pessoa precisa de

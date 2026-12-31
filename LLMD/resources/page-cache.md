@@ -157,10 +157,26 @@ O que muda no cache:
   como argumento.
 - A troca de login é percebida pelo cookie que o login do modelo grava (`app/shared/login-cookie.ts`). Com um login
   seu, que não o grave, chame `refresh()` (`../framework/navigation`) depois de entrar e de sair.
-- **Garantia:** o que uma parte devolve só existe na resposta de quem pediu. A cópia guardada, a do build e a que vai
-  para o CDN são montadas sem cookie, sem `Authorization` e sem a query, e levam só o `fallback`.
-  Os testes do framework conferem isso com carga, com um CDN que guarda tudo na frente e com uma página de controle que
-  vaza de propósito.
+
+O que o framework garante, e o que continua com você:
+
+- **O que a parte devolve só vai na resposta de quem pediu.** A cópia guardada, a do build e a que vai para o CDN levam
+  só o `fallback`, e a resposta com a parte nunca sai `public`.
+- **O que é guardado para todos não enxerga quem pediu.** A página em cache, `cached()` e `cachedComponent()` são
+  calculados sem cookie, sem `Authorization`, sem a query e fora de todo contexto de quem disparou o cálculo: o do
+  pedido, o do render do React (uma leitura memorizada com o `cache()` do React pela parte não é reaproveitada lá
+  dentro) e o `AsyncLocalStorage` que o seu app puser em volta do pedido.
+- **`cached()` e `cachedComponent()` criados dentro da parte não guardam nada**, com um aviso no console: a função
+  roda a cada chamada, só para quem chamou.
+- **No navegador**, a parte só aparece para o login para o qual foi montada: se alguém entra ou sai em outra aba,
+  mesmo antes de o JavaScript da página carregar, fica o `fallback` até chegar a de quem está.
+- **Continua com você** o que nenhum framework separa: uma variável de módulo (`let ultimo = ...`, um `Map` global)
+  que a parte grava é de todos os pedidos; um `cached()` do topo do módulo guarda o que a função devolve para
+  aqueles argumentos, então o que identifica a pessoa tem de ser argumento; e o texto que a parte devolve é o que a
+  pessoa vê, inclusive o que você puser nele por engano.
+- Os testes do framework conferem as quatro primeiras com carga, com um CDN que guarda tudo na frente e com uma página
+  de controle que vaza de propósito.
+
 - Num projeto criado antes da 1.26.0, o `upgrade` traz os arquivos de `app/client/src/framework/` de que a parte
   pessoal precisa (`personal.tsx`, `PersonalPart.tsx` e as mudanças em `entry.rsc.tsx`, `entry.browser.tsx`,
   `render-route.tsx`, `router.ts`, `navigation.ts`, `payload.ts` e `boundaries.tsx`).
@@ -208,8 +224,13 @@ const getOrders = cached((userId: string) => ordersOf(userId), {
 })
 ```
 
-Criar um `cached` durante o render gera um aviso no console por esse motivo. Página que mostra
-dado de uma pessoa deve ter `export const cache = false`.
+Criar um `cached` durante o render gera um aviso no console por esse motivo. Se o render é o de uma
+pessoa (página com `cache = false` ou parte pessoal), ele também **não guarda nada**: a função roda a
+cada chamada. Defina-o no topo do módulo. Página que mostra dado de uma pessoa deve ter
+`export const cache = false`, ou pôr esse dado numa parte pessoal.
+
+Dentro de `cached`, uma função memorizada com o `cache()` do React é chamada de novo: o que o render
+de quem pediu já tinha lido não é reaproveitado ali.
 
 ## Ouvir a invalidação no servidor: `onRevalidate`
 

@@ -207,6 +207,38 @@ it('com um CDN na frente que guarda tudo que sai `public`: a parte de alguém nu
   }
 }, 90_000)
 
+it.each([
+  ['parte pessoal de página guardada', '/vazamento/memo'],
+  ['página com `cache = false`', '/vazamento/memo-propria'],
+])(
+  '`cache()` do React em %s: o que o render de uma pessoa memorizou não vai para `cached()`',
+  async (_where, path) => {
+    // O dado guardado vence a cada segundo: em várias rodadas, quem o calcula é sempre alguém que acabou de memorizar.
+    const visits: Visit[] = []
+    for (let round = 0; round < 12; round++) {
+      // O HTML numa rodada e o pedido das partes na outra; o último pede a página da navegação.
+      const form = (i: number) => (i === 9 ? 1 : round % 2 ? 2 : 0)
+      const people = [0, 2, 4, 6, 8, 9].map((i) => visit(path, i, (form(i) + 3 - (i % 3)) % 3))
+      visits.push(...(await Promise.all(people)))
+      await new Promise((r) => setTimeout(r, 250))
+    }
+    expect(brief(visits.filter(({ status }) => status !== 200))).toEqual([])
+    expect(leaks(visits)).toEqual([])
+    // Cada um viu o próprio nome onde ele é montado, e o que é guardado para todos saiu sem ninguém.
+    const own = visits.filter(({ form }) => (path.endsWith('/memo') ? form !== 'rsc' : form !== 'parts'))
+    expect(brief(own.filter(({ text, secret }) => !text.includes(`eu=${secret}`)))).toEqual([])
+    expect(visits.some(({ text }) => text.includes('sugestões de ninguém') && text.includes('trecho de ninguém'))).toBe(
+      true,
+    )
+    if (path.endsWith('/memo')) {
+      const pages = visits.filter(({ form }) => form === 'rsc')
+      expect(pages.length).toBeGreaterThan(0)
+      expect(brief(pages.filter(({ seen }) => seen.length > 0))).toEqual([])
+    }
+  },
+  60_000,
+)
+
 it('controle: a parte que vaza de propósito é acusada pelo mesmo teste', async () => {
   const visits = await crowd(CONTROL, 1500)
   expect(leaks(visits).length).toBeGreaterThan(0)

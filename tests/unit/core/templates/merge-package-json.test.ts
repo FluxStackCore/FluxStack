@@ -24,6 +24,22 @@ describe('mergePackageJson', () => {
     expect(notes).toEqual([])
   })
 
+  it('com testes do dono em Vitest, o script e as dependências de teste ficam como estão', () => {
+    const base = {
+      scripts: { dev: 'a', test: 'vitest', 'test:ui': 'vitest --ui' },
+      devDependencies: { vitest: '^5.1.2', '@vitest/ui': '^5.1.2', jsdom: '^31.3.0', rollup: '5.2.1' },
+    }
+    const next = { scripts: { dev: 'b', test: 'bun test' }, devDependencies: {} }
+    const { merged, notes } = mergePackageJson(base, base, next, unused, { keepVitest: true })
+    expect(merged).toEqual({
+      scripts: { dev: 'b', test: 'vitest', 'test:ui': 'vitest --ui' },
+      devDependencies: { vitest: '^5.1.2', '@vitest/ui': '^5.1.2', jsdom: '^31.3.0' },
+    })
+    expect(notes).toEqual([
+      'os seus testes usam o Vitest: os scripts de teste e as dependências dele (vitest, @vitest/ui, jsdom) ficam como estão',
+    ])
+  })
+
   it('dois mudaram a mesma dependência: fica a mais nova, e avisa', () => {
     const base = deps({ vite: '^8.0.0', react: '^19.0.0' })
     const { merged, notes } = mergePackageJson(
