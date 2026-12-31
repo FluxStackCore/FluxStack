@@ -142,3 +142,26 @@ test('erro escrito com a página aberta aparece sem recarregar', async ({ page }
   await expect(overlay(page)).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'corrigida' })).toBeVisible()
 })
+
+for (const wait of [0, 300, 3000]) {
+  test(`edição certa, errada e certa, com ${wait} ms entre elas: a aba acompanha todas`, async ({ page }) => {
+    const file = `seguida-${wait}.tsx`
+    const saying = (text: string) => `export default function Pagina() {\n  return <h1>${text}</h1>\n}\n`
+    const shows = (text: string) => expect(page.getByRole('heading', { name: text })).toBeVisible()
+    put(file, saying('primeira'))
+    await open(page, `/seguida-${wait}`)
+    await page.waitForFunction(() => '__rscRouter' in window)
+
+    for (const round of ['um', 'dois']) {
+      put(file, saying(`certa ${round}`))
+      await shows(`certa ${round}`)
+      await page.waitForTimeout(wait)
+      put(file, `export default function Pagina() {\n  return <h1>Oi</div>\n}\n`)
+      await expect(overlay(page)).toContainText(`${file}:2:`)
+      await page.waitForTimeout(wait)
+    }
+    put(file, saying('consertada'))
+    await shows('consertada')
+    await expect(overlay(page)).toHaveCount(0)
+  })
+}
