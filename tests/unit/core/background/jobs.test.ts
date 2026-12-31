@@ -55,6 +55,13 @@ describe('fila de tarefas', () => {
     expect(run).toHaveBeenCalledTimes(2)
   })
 
+  it('hora inválida é erro na hora de enfileirar', async () => {
+    const job = runner.define({ name: 'lembrete', run: () => {} })
+    const wrong = [{ at: new Date('31/12/2026') }, { delay: Number.NaN }, { delay: Infinity }]
+    for (const options of wrong) await expect(job.enqueue(undefined, options)).rejects.toThrow('lembrete')
+    expect(await store.counts(Date.now())).toMatchObject({ waiting: 0 })
+  })
+
   it('falhou: tenta de novo com espera crescente; no fim avisa o onError e fica na lista das que falharam', async () => {
     const times: number[] = []
     const errors: unknown[] = []
