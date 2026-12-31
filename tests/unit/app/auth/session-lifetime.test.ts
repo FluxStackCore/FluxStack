@@ -74,6 +74,18 @@ it('nem o uso contínuo passa do limite contado do login', async () => {
   expect(await ana.logged()).toBe(true)
 })
 
+it('limite menor depois de um deploy: entrar de novo vale na primeira vez', async () => {
+  const cache = new MemoryCacheDriver()
+  sessions = new SessionManager(cache, { lifetime: 7200, maxLifetime: 5 * 3600 })
+  await provider.createUser(account)
+  const ana = browser()
+  await ana.login()
+  later(HOUR)
+  sessions = new SessionManager(cache, { lifetime: 7200, maxLifetime: 1800 })
+  await ana.login()
+  expect(await ana.logged()).toBe(true)
+})
+
 it('o cookie dura até o limite: quem decide o prazo é o servidor', async () => {
   await provider.createUser(account)
   const ana = browser()
