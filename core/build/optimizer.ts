@@ -5,10 +5,7 @@ import type { OptimizationResult } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
 
 export interface OptimizerConfig {
-  treeshake: boolean
   compress: boolean
-  removeUnusedCSS: boolean
-  optimizeImages: boolean
   bundleAnalysis: boolean
 }
 
@@ -41,14 +38,6 @@ export class Optimizer {
 
       if (this.config.compress) {
         await this.compressAssets(buildPath, results)
-      }
-
-      if (this.config.removeUnusedCSS) {
-        await this.removeUnusedCSS(buildPath, results)
-      }
-
-      if (this.config.optimizeImages) {
-        await this.optimizeImages(buildPath, results)
       }
 
       if (this.config.bundleAnalysis) {
@@ -111,28 +100,6 @@ export class Optimizer {
       type: 'compression',
       description: `${files} files smaller to download`,
       sizeSaved: saved,
-    })
-  }
-
-  private async removeUnusedCSS(_buildPath: string, results: OptimizationResult): Promise<void> {
-    buildLogger.step('Analyzing CSS...')
-
-    // This is a placeholder - real implementation would use PurgeCSS or similar
-    results.optimizations.push({
-      type: 'css-purging',
-      description: 'CSS purging not implemented yet',
-      sizeSaved: 0,
-    })
-  }
-
-  private async optimizeImages(_buildPath: string, results: OptimizationResult): Promise<void> {
-    buildLogger.step('Optimizing images...')
-
-    // This is a placeholder - real implementation would use imagemin or similar
-    results.optimizations.push({
-      type: 'image-optimization',
-      description: 'Image optimization not implemented yet',
-      sizeSaved: 0,
     })
   }
 

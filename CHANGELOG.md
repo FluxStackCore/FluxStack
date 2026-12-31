@@ -6,6 +6,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
+- Saíram `BUILD_TREESHAKE`, `BUILD_REMOVE_UNUSED_CSS` e `BUILD_OPTIMIZE_IMAGES`: não faziam nada. O Vite já tira o código sem uso, o Tailwind só gera as classes usadas, e as imagens são com o `<Image>`. No `.env`, a linha fica sem efeito, como antes (#94).
+
 ### Testes
 
 - `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133).

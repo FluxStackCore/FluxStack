@@ -133,10 +133,7 @@ export interface OptimizationStep {
 
 export interface OptimizationConfig {
   minify: boolean
-  treeshake: boolean
   compress: boolean
-  removeUnusedCSS: boolean
-  optimizeImages: boolean
   bundleAnalysis: boolean
 }
 

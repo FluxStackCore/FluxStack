@@ -102,8 +102,9 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
 
-The server bundle is not minified. `BUILD_MINIFY`, `BUILD_TREESHAKE`, `BUILD_SPLIT_CHUNKS`, `BUILD_REMOVE_UNUSED_CSS`
-and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
+The server bundle is not minified. `BUILD_MINIFY` and `BUILD_SPLIT_CHUNKS` are accepted but change nothing.
+Unused code and CSS need no option: Vite and Tailwind already leave them out. For images, see `<Image>` in
+[Routing](../reference/routing.md).
 
 ## Rendering (RSC)
 

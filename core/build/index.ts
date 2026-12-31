@@ -41,23 +41,17 @@ interface BuildConfigRuntime {
   typeCheck: boolean
   optimization: {
     minify: boolean
-    treeshake: boolean
     compress: boolean
     splitChunks: boolean
     bundleAnalyzer: boolean
-    removeUnusedCSS: boolean
-    optimizeImages: boolean
   }
 }
 
 interface OptimizationConfigRuntime {
   minify: boolean
-  treeshake: boolean
   compress: boolean
   splitChunks: boolean
   bundleAnalyzer: boolean
-  removeUnusedCSS: boolean
-  optimizeImages: boolean
 }
 
 interface AppConfigRuntime {
@@ -95,10 +89,7 @@ export class FluxStackBuilder {
 
     const optimization = this.config.optimization || {
       minify: true,
-      treeshake: true,
       compress: true,
-      removeUnusedCSS: false,
-      optimizeImages: false,
       bundleAnalyzer: false,
     }
 
@@ -115,10 +106,7 @@ export class FluxStackBuilder {
 
     // Initialize optimizer with configuration
     this.optimizer = new Optimizer({
-      treeshake: Boolean(optimization.treeshake ?? true),
       compress: Boolean(optimization.compress || false),
-      removeUnusedCSS: Boolean(optimization.removeUnusedCSS || false),
-      optimizeImages: Boolean(optimization.optimizeImages || false),
       bundleAnalysis: Boolean(optimization.bundleAnalyzer || false),
     })
   }
