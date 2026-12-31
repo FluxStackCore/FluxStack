@@ -40,3 +40,18 @@ it('nunca avisa de uma variável que o framework lê ou que vai voltar', () => {
   for (const name of names) expect(notice).toContain(name)
   expect(removedVariableNotices({ DATABASE_URL: 'postgres://x' }, project)).toEqual([])
 })
+
+it('avisa das CRYPTO_AUTH_* só quando o plugin não está no projeto', () => {
+  const env = { CRYPTO_AUTH_ENABLED: 'true', CRYPTO_AUTH_MAX_TIME_DRIFT: '300000', CRYPTO_AUTH_ADMIN_KEYS: '' }
+  writeFileSync(join(project, 'package.json'), JSON.stringify({ dependencies: { elysia: '^1.4.0' } }))
+  const [notice = ''] = removedVariableNotices(env, project)
+  expect(notice).toContain('CRYPTO_AUTH_ENABLED, CRYPTO_AUTH_MAX_TIME_DRIFT')
+  expect(notice).toContain('@fluxstack/plugin-crypto-auth')
+  expect(notice).not.toContain('CRYPTO_AUTH_ADMIN_KEYS')
+
+  writeFileSync(
+    join(project, 'package.json'),
+    JSON.stringify({ dependencies: { '@fluxstack/plugin-crypto-auth': '^1.3.0' } }),
+  )
+  expect(removedVariableNotices(env, project)).toEqual([])
+})
