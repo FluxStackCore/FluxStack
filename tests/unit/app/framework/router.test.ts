@@ -5,6 +5,7 @@ import { createRouter, type ActionReply, type Loaded } from '@client/src/framewo
 import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
 const onOutdated = vi.fn()
+const onForget = vi.fn()
 const requests = new Map<
   string,
   { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }
@@ -32,6 +33,7 @@ let listeners: [string, EventListenerOrEventListenerObject][]
 beforeEach(() => {
   requests.clear()
   onOutdated.mockClear()
+  onForget.mockClear()
   ahead = []
   copies.clear()
   window.history.pushState(null, '', '/inicio')
@@ -54,6 +56,7 @@ beforeEach(() => {
   window.__rscRouter = createRouter({
     initial: { root: 'inicial' },
     onOutdated,
+    onForget,
     load: (url, signal) =>
       new Promise((answer, reject) => {
         requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
@@ -191,6 +194,16 @@ describe('refresh', () => {
 })
 
 describe('pré-carregamento', () => {
+  it('depois de refresh() ou de uma gravação, o navegador não reaproveita o que guardou', async () => {
+    navigate('/a')
+    await reply('/a.rsc')
+    expect(onForget).not.toHaveBeenCalled()
+    refresh()
+    expect(onForget).toHaveBeenCalledOnce()
+    window.__rscRouter!.forget()
+    expect(onForget).toHaveBeenCalledTimes(2)
+  })
+
   it('a navegação usa o que já foi (ou está sendo) buscado', async () => {
     prefetch('/a')
     prefetch('/a')

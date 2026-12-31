@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Envio de um formulário quando o servidor não responde ou já é de outro build.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { callAction } from '@client/src/framework/call-action'
+import { callAction, dataChanged, pageCacheMode } from '@client/src/framework/call-action'
 import { browserLoad } from '@client/src/framework/navigation'
 import type { SendAction } from '@client/src/framework/router'
 
@@ -34,6 +34,12 @@ afterEach(() => {
   leave.abort()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('depois de uma gravação, as páginas são conferidas com o servidor', () => {
+  expect(pageCacheMode()).toBe('default')
+  dataChanged()
+  expect(pageCacheMode()).toBe('no-cache')
 })
 
 describe('formulário', () => {

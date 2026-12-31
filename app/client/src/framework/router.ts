@@ -35,6 +35,8 @@ export interface RouterDeps {
    * uma Server Action em andamento, a que o React prenderia a troca.
    */
   show(payload: RscPayload, onCommit: () => void, now?: boolean): void
+  /** Os dados mudaram: o que o navegador guardou das páginas pode estar velho. */
+  onForget(): void
   /** A ação devolveu algo para a tela atual, mas a página nova só abre recarregando. */
   onOutdated(): void
   /** Página que veio no HTML. */
@@ -67,13 +69,22 @@ function readKey(): string | undefined {
   return typeof state.rscKey === 'string' ? state.rscKey : undefined
 }
 
-export function createRouter({ load, loadAhead, loadCopy, show, onOutdated, initial }: RouterDeps): RscRouter {
+export function createRouter({
+  load,
+  loadAhead,
+  loadCopy,
+  show,
+  onForget,
+  onOutdated,
+  initial,
+}: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
   const ahead = new PrefetchCache(loadAhead)
   const near = new NearbyPages(loadCopy)
   const forget = () => {
     ahead.clear()
     near.clear()
+    onForget()
   }
   /** Só a navegação mais recente mexe na tela e no histórico. */
   let current: Navigation | null = null
