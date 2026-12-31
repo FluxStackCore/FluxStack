@@ -123,7 +123,7 @@ bun run dev
 
 ### Problem: 400 `CSRF_TOKEN_MISSING`
 
-**Cause:** Every request that writes needs the CSRF token. On the pages every `fetch` to this site sends it by itself, also from libraries. `XMLHttpRequest`, curl and other servers do not.
+**Cause:** Every request that writes needs the CSRF token. In the browser every `fetch` to this site sends it by itself, also from libraries, with or without pages on the server. `XMLHttpRequest`, curl and other servers do not.
 
 **Solution:** Get a token at `GET /api/__csrf` and send it in the `x-csrf-token` header with the cookie, or authenticate with `Authorization: Bearer` and no cookie. See [REST Auth](../resources/rest-auth.md).
 

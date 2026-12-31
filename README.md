@@ -7,7 +7,7 @@
 [![npm](https://img.shields.io/npm/v/create-fluxstack)](https://www.npmjs.com/package/create-fluxstack)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/FluxStackCore/FluxStack/blob/main/LICENSE)
 
-[Start](#start) · [A live poll in three files](#a-live-poll-in-three-files) · [What you get](#what-you-get) · [Production](#production) · [Guides](#guides)
+[Start](#start) · [Tutorial](./LLMD/guides/tutorial.md) · [A live poll in three files](#a-live-poll-in-three-files) · [What you get](#what-you-get) · [Production](#production) · [Guides](#guides)
 
 </div>
 
@@ -336,7 +336,7 @@ On by default:
 
 - **CSRF tokens** on every request that writes. The typed client and the Swagger page send them for you; a request with `Authorization: Bearer` and no cookie does not need one.
 - **Nothing is callable by accident.** A Live Component method not listed in `publicActions` cannot be reached from a browser.
-- **No personal data in shared HTML.** Requests with a session or `Authorization` skip the page cache, and responses carry `Vary: Cookie, Authorization`. The page is the same for everyone and asks who you are afterwards; one that declares `export const cache = false` is rendered for each visitor and never stored. Without it, reading the user while rendering is an error, not a leak.
+- **No personal data in shared HTML.** A page is rendered without the visitor's cookie, `Authorization` or query, so the stored copy is the same for everyone; the screen asks who you are afterwards. A page that declares `export const cache = false` is rendered for each visitor and never stored. Without it, reading the user while rendering is an error, not a leak.
 - **Security headers** on every answer, with HSTS on HTTPS visits. To let another page embed the site, set `SECURITY_FRAME_OPTIONS`.
 - **Production closes what development leaves open.** `/api/rooms/*` and `/api/live/stats` answer 403 until you set `LIVE_API_TOKEN`, `/api/metrics` and `/api/jobs` until you set `MONITORING_TOKEN`, and the demo tokens are never registered.
 
@@ -351,9 +351,9 @@ Up to you:
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
-## New in 1.25
+## New in 1.26
 
-Background jobs and `after()`, metrics and request ids, sites in several languages, page groups, `<Image>`, compressed API answers, and `upgrade` to update a project you already have.
+Since 1.23: background jobs and `after()`, database migrations, metrics and request ids, sites in several languages, page groups, `<Image>`, compressed API answers, `--empty` projects, a `Dockerfile` to deploy straight from Git, Live Components that are closed to browser writes by default, and `upgrade` to update a project you already have.
 
 Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some defaults got stricter.
 
@@ -361,6 +361,8 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 
 | I want to                          | Read                                                                                                         |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Build a small app, start to deploy | [Tutorial](./LLMD/guides/tutorial.md) (in Portuguese)                                                        |
+| Move from Next.js                  | [Coming from Next.js](./LLMD/guides/vindo-do-next.md) (in Portuguese)                                        |
 | Build something in real time       | [Live Components](./LLMD/resources/live-components.md), [rooms](./LLMD/resources/live-rooms.md)              |
 | Keep accounts and data             | [Database](./LLMD/resources/database.md)                                                                    |
 | Protect it                         | [Live auth](./LLMD/resources/live-auth.md), [REST auth](./LLMD/resources/rest-auth.md)                       |
@@ -368,6 +370,7 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 | Handle forms without an API route  | [Server Actions](./LLMD/resources/server-actions.md)                                                         |
 | Write API routes                   | [Routes and Eden Treaty](./LLMD/resources/routes-eden.md)                                                    |
 | Send e-mail, run cron, retry       | [Background jobs](./LLMD/resources/background-jobs.md)                                                       |
+| Redirect, close an area, headers   | [Request rules](./LLMD/resources/request-rules.md)                                                           |
 | Watch it in production             | [Metrics, request id, errors](./LLMD/resources/monitoring.md)                                                |
 | Receive files                      | [Live upload](./LLMD/resources/live-upload.md)                                                               |
 | Configure and extend               | [Configuration](./LLMD/config/declarative-system.md), [plugins](./LLMD/resources/plugins-external.md)        |

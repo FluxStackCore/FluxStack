@@ -21,7 +21,14 @@ describe('Dockerfile da raiz, para montar a partir do Git', () => {
   })
 
   it('monta também a SPA, que não tem app/client/dist', () => {
-    expect(read('Dockerfile')).toMatch(/^RUN bun run build && mkdir -p public app\/client\/dist$/m)
+    expect(read('Dockerfile')).toMatch(/^RUN bun run build && mkdir -p public app\/client\/dist /m)
+  })
+
+  // O servidor roda em /app e as lê de app/server/db/migrations, não de dist/. Sem elas, com `--db sqlite`, ele não liga.
+  it('leva as migrações para onde o servidor as procura', () => {
+    const image = read('Dockerfile')
+    expect(image).toMatch(/^COPY --from=builder .*\/app\/dist\/app\/server\/db \.\/app\/server\/db$/m)
+    expect(image).toMatch(/^RUN bun run build && mkdir -p .*dist\/app\/server\/db$/m) // projeto sem banco não a tem
   })
 })
 

@@ -6,112 +6,68 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
-- Live Component sem `static updatableFields` não aceita mais gravação do navegador (`$field`, `$set`, `initialState` do `Live.use`): em cada classe de `app/server/live` que a tela grava, escreva `static updatableFields = ['nome', 'email'] as const` com esses campos, `static mountFields = ['username'] as const` para os que só vão no `initialState`, ou `static updatableFields = '*'` para ficar como antes (#169). Para achar todos de uma vez, rode `bun run dev`: ao ligar, ele lista os componentes com estado e sem nenhuma das duas listas, com o arquivo e a linha da classe. Onde só as actions mudam o estado, `static updatableFields = []` tira o componente dessa lista. Os componentes do modelo e os criados por `make:live` já declaravam a lista. Uma gravação recusada aparece no terminal e na tela do dev com o campo e a linha a escrever; em produção, o navegador recebe `PROPERTY_REJECTED` e o campo não muda.
-- `RSC_CACHE_SWR` (60 s) agora vale também no servidor: a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos, e não mais só até o prazo. Para o prazo exato, `RSC_CACHE_SWR=0`. Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado.
-- Página que declara `export const cache = { tags }` ou `{ revalidate }` agora serve a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`). O conteúdo é o mesmo de antes; muda a idade: quem grava pela API e contava com o render novo a cada visita logada precisa chamar `revalidateTag`. Página sem `cache` declarado fica como estava.
-- Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
-- Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
-- A primeira visita de um anônimo a uma página pública já guardada sai `Cache-Control: private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF). Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
-- Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0003_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
-- Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
-- `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
-- `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
-- Em produção com HTTPS, o site passa a mandar HSTS: por 180 dias o navegador recusa esse endereço sem HTTPS. Se algo nele ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar.
-- O cabeçalho saiu do framework: `framework/RscNav.tsx` e `UserMenu.tsx` agora são `components/SiteHeader.tsx` e `components/UserMenu.tsx`, e quem os põe na tela é `pages/_layout.tsx` (#128). `framework/RscHomePage.tsx`, a página inicial de exemplo, é `components/Welcome.tsx`. O `upgrade` leva junto o que você mudou neles; mudança nas mesmas linhas vira conflito, uma vez.
-- Quem já tem `pages/_layout.tsx` na raiz precisa pôr nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas", abaixo.
-- `<html>` e `<body>` com atributos seus: tire-os de `framework/RscRoot.tsx` e ponha em `export const document`, no `pages/_layout.tsx` da raiz (#128).
-- `title`, `description` ou `metadata` que já existia num `_layout.tsx`, e era ignorada, passa a valer para as páginas da pasta (#142).
-- Página sem título mostra `APP_NAME` na aba, e não mais "FluxStack" (#128).
-- Saíram `BUILD_TREESHAKE`, `BUILD_REMOVE_UNUSED_CSS` e `BUILD_OPTIMIZE_IMAGES`: não faziam nada. O Vite já tira o código sem uso, o Tailwind só gera as classes usadas, e as imagens são com o `<Image>`. No `.env`, a linha fica sem efeito, como antes (#94).
-- Saiu código do `core/` que nada usava, cerca de 2.700 linhas a menos em cada projeto. Se o seu código importava algum destes arquivos, use o que está ao lado (#155):
-  - `core/server/middleware` (`createMiddleware`, `createGuard`, `createRateLimit`...): `new Elysia({ name }).derive({ as: 'scoped' }, ...)` ou `.onBeforeHandle({ as: 'scoped' }, ...)`. O limite do login está em `app/server/auth/RateLimiter.ts`;
-  - `core/server/rooms`: as salas são do `@fluxstack/live`;
-  - `core/server/services` (`BaseService`, `ServiceContainer`): uma classe ou um módulo comum, como em `app/server/controllers/`;
-  - `core/client/state`, `core/client/hooks/useAuth.ts` e `core/client/fluxstack.ts`: `useSessionUser` diz quem entrou, e `zustand` continua instalado;
-  - `core/config/schema.ts` e `core/server/framework.ts`: importe de `@config` e de `@core/server`;
-  - `builtInPlugins` e as outras listas de `core/plugins/built-in`, `core/server/plugins/database.ts` e `buildExecutable`: nada os chamava.
-- A dependência `uuid` saiu: `crypto.randomUUID()` faz o mesmo. Se o seu código a importa, `bun add uuid` (#155).
-- Saíram as variáveis do `.env` que eram aceitas e não mudavam nada: `MAIL_*`, `STORAGE_*`, `REDIS_ENABLED`, `REDIS_URL`, `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`, `API_PREFIX`, `APP_DESCRIPTION`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `DATABASE_CONNECTION_TIMEOUT`, `BUILD_MINIFY`, `BUILD_SPLIT_CHUNKS`, `LOG_TRANSPORTS`, `LOG_STACK_TRACE`, `LOGGER_PLUGIN_ENABLED` e `FLUXSTACK_PLUGINS_*`. Se alguma continua definida, o servidor avisa ao ligar. O `servicesConfig` e o `systemConfig` saíram junto. Se o seu código lia um desses campos, o `bunx tsc` acusa; declare o seu em `config/` (#155):
+- Em cada Live Component que a tela grava (`$field`, `$set`, `initialState` do `Live.use`), escreva `static updatableFields = ['nome', 'email'] as const` com esses campos: sem a lista, o navegador não grava mais campo nenhum (#169). Para os que só vão no `initialState`, `static mountFields = ['username'] as const`; para ficar como antes, `static updatableFields = '*'`; onde só as actions mudam o estado, `static updatableFields = []`. Para achar todos de uma vez, rode `bun run dev`: ao ligar, ele lista os componentes com estado e sem nenhuma das duas listas, com o arquivo e a linha da classe. Uma gravação recusada aparece no terminal e na tela do dev com o campo e a linha a escrever; em produção, o navegador recebe `PROPERTY_REJECTED` e o campo não muda. Os componentes do modelo e os criados por `make:live` já declaravam a lista.
+- Apague do `.env` as variáveis que o servidor lista ao ligar: eram aceitas e não mudavam nada (#94, #155). São `MAIL_*`, `STORAGE_*`, `REDIS_ENABLED`, `REDIS_URL`, `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`, `API_PREFIX`, `APP_DESCRIPTION`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `DATABASE_CONNECTION_TIMEOUT`, `BUILD_MINIFY`, `BUILD_SPLIT_CHUNKS`, `BUILD_TREESHAKE`, `BUILD_REMOVE_UNUSED_CSS`, `BUILD_OPTIMIZE_IMAGES`, `LOG_TRANSPORTS`, `LOG_STACK_TRACE`, `LOGGER_PLUGIN_ENABLED` e `FLUXSTACK_PLUGINS_*`. O `servicesConfig` e o `systemConfig` saíram junto: se o seu código lia um campo deles, o `bunx tsc` acusa; declare o seu em `config/`:
 
   ```ts
   // config/mail.config.ts
   import { config, defineConfig } from '@core/config/define'
   export const mailConfig = defineConfig({ host: config.string('MAIL_HOST', '') })
   ```
-- `/swagger` mostra a versão do seu app (`APP_VERSION`, padrão `1.0.0`), e não a do FluxStack. `SWAGGER_VERSION` continua valendo (#155).
-- Produção não exige mais `JWT_SECRET` e `APP_SESSION_SECRET`: nada era assinado com eles, e a senha e a sessão nunca dependeram dos dois. Quem os define continua ligando, com um aviso para apagá-los. O segredo que faz diferença é o `LIVE_STATE_SECRET`, que mantém as telas Live abertas entre um deploy e outro (#155).
-- `bun run start` passa pelo `core/cli`. Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`, que continua igual (#154).
-- `make:component` passa a se chamar `make:live`. O nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
-- (SPA) Ligar as páginas no servidor (`RSC_ENABLED=true`) tira de uso as rotas de `App.tsx`, e a página inicial passa a ser `pages/index.tsx`. O `dev` e o `build` listam as rotas que ainda não têm página (#152).
-- `FluxStackError` não tem mais o método `toResponse()`, nem o tipo `ErrorSerializedResponse`: era ele que fazia o erro sair com 200. Se o seu código o chamava, use os campos do erro (`code`, `statusCode`, `userMessage`).
-- Precisa do `@fluxstack/live` 0.13.0.
-- No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
-- Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
-- O CSS importado numa página ou num `_layout.tsx` só vai para ela, ou para as páginas daquela pasta. Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`.
-- `RSC_PRERENDER=false` não deixa mais passar uma página que importa uma biblioteca de tela no servidor: o build para, com o nome do arquivo. Em produção ela responderia 500.
+- Apague também `JWT_SECRET` e `APP_SESSION_SECRET`: produção não os exige mais, e quem os define liga com um aviso (#155). Nada era assinado com eles, e a senha e a sessão nunca dependeram dos dois. O segredo que faz diferença é o `LIVE_STATE_SECRET`, que mantém as telas Live abertas entre um deploy e outro.
+- (páginas no servidor) O cabeçalho saiu de `framework/` e passou a ser do projeto: `framework/RscNav.tsx` e `UserMenu.tsx` agora são `components/SiteHeader.tsx` e `components/UserMenu.tsx`, e quem os põe na tela é `pages/_layout.tsx` (#128). `framework/RscHomePage.tsx`, a página inicial de exemplo, é `components/Welcome.tsx`. O `upgrade` leva junto o que você mudou neles; mudança nas mesmas linhas vira conflito, uma vez.
+- (páginas no servidor) Se você já tem `pages/_layout.tsx` na raiz, ponha nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas e formulários", abaixo. Atributos seus em `<html>` e `<body>` saem de `framework/RscRoot.tsx` e vão para `export const document`, nesse mesmo arquivo.
+- Junte ao seu projeto a rota `/api/ready` (`app/server/routes/index.ts`) e o `app/server/ready.ts` novo: o `HEALTHCHECK` gerado pelo build passou a usá-la, e sem ela o contêiner fica `unhealthy` (#146).
+- Se algo no endereço do seu site ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar: em produção com HTTPS o site passa a mandar HSTS, e por 180 dias o navegador recusa esse endereço sem HTTPS (#113).
+- Troque `make:component` por `make:live` nos seus scripts: o nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
+- Precisa do `@fluxstack/live` 0.13.0. No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista; o `state` não muda. `$list` deixa de poder ser nome de campo do estado.
+- (páginas no servidor) Quem grava pela API e mostra o dado numa página com `export const cache = { tags }` ou `{ revalidate }` precisa chamar `revalidateTag`: essas páginas agora servem a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`) (#138). O conteúdo é o mesmo de antes; muda a idade. Página sem `cache` declarado fica como estava. Quem mudou `framework/entry.rsc.tsx` deve manter a linha `isShared` que o `upgrade` traz: sem ela, nada disso vale.
+- (páginas no servidor) Para o prazo exato de uma página, defina `RSC_CACHE_SWR=0`: o padrão (60 s) agora vale também no servidor, e a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos (#139). Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado. Em página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`), o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado: o CDN volta ao servidor mais cedo.
+- (páginas no servidor) Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`: o CSS de uma página ou de um `_layout.tsx` agora só vai para ela, ou para as páginas daquela pasta (#165).
+- Quem comparava o texto da resposta de uma rota que não existe ou de um JSON malformado (`NOT_FOUND`, `Bad Request`) deve olhar o status ou o campo `error`: as duas respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro (#156).
+- Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`: o `bun run start` agora passa pelo `core/cli` (#154).
+- Projetos com `--db sqlite`: se você acrescentou tabelas ao `SCHEMA` de `app/server/db/index.ts`, fique com a versão nova do arquivo no conflito do `upgrade` e leve as suas tabelas para um `app/server/db/migrations/0002_...sql`, mantendo o `IF NOT EXISTS` (#121). As tabelas saíram do `SCHEMA` e passaram para arquivos nessa pasta. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. O `upgrade` também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
+- Se o seu código importava um arquivo de `core/` que nada usava, o `bunx tsc` acusa: troque pelo que a lista do CHANGELOG indica (#155). Saíram cerca de 2.700 linhas de cada projeto:
+  - `core/server/middleware` (`createMiddleware`, `createGuard`, `createRateLimit`...): `new Elysia({ name }).derive({ as: 'scoped' }, ...)` ou `.onBeforeHandle({ as: 'scoped' }, ...)`. O limite do login está em `app/server/auth/RateLimiter.ts`;
+  - `core/server/rooms`: as salas são do `@fluxstack/live`;
+  - `core/server/services` (`BaseService`, `ServiceContainer`): uma classe ou um módulo comum, como em `app/server/controllers/`;
+  - `core/client/state`, `core/client/hooks/useAuth.ts` e `core/client/fluxstack.ts`: `useSessionUser` diz quem entrou, e `zustand` continua instalado;
+  - `core/config/schema.ts` e `core/server/framework.ts`: importe de `@config` e de `@core/server`;
+  - `builtInPlugins` e as outras listas de `core/plugins/built-in`, `core/server/plugins/database.ts` e `buildExecutable`: nada os chamava;
+  - a dependência `uuid`: `crypto.randomUUID()` faz o mesmo. Se o seu código a importa, `bun add uuid`.
+- Se o seu código chamava `FluxStackError.toResponse()`, use os campos do erro (`code`, `statusCode`, `userMessage`): o método e o tipo `ErrorSerializedResponse` saíram. Era ele que fazia o erro sair com 200.
+- Quem mudou `main.tsx` (SPA) ou `framework/entry.browser.tsx` deve acrescentar a chamada `reloadWhenOutdated()` que o modelo ganhou (#145).
+- (páginas no servidor) Confira os títulos das páginas: `title`, `description` ou `metadata` que já existia num `_layout.tsx`, e era ignorada, passa a valer para as páginas da pasta (#142), e página sem título mostra `APP_NAME` na aba, e não mais "FluxStack" (#128).
+- (páginas no servidor) Se um CDN na frente do site tem regra própria para `Cache-Control`, confira duas respostas que mudaram: a primeira visita de um anônimo a uma página pública já guardada sai `private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF) (#115), e página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`. Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
+- Defina `SWAGGER_VERSION` se quiser outro número em `/swagger`: ele mostra a versão do seu app (`APP_VERSION`, padrão `1.0.0`), e não mais a do FluxStack (#155).
+- (páginas no servidor) Se você monta com `RSC_PRERENDER=false`, passe a parte que usa uma biblioteca de tela para um arquivo `'use client'`: a página que a importa no servidor agora para o build, com o nome do arquivo. Antes passava, e em produção respondia 500.
+- (SPA) Antes de ligar as páginas no servidor (`RSC_ENABLED=true`), crie um arquivo em `pages/` para cada rota de `App.tsx`: elas deixam de valer, e a página inicial passa a ser `pages/index.tsx` (#152). O `dev` e o `build` listam as rotas que ainda não têm página; o passo a passo está em [Páginas](./LLMD/reference/routing.md#de-spa-para-páginas-no-servidor).
+- Plugin que manda código para o navegador como texto (`context.clientHooks.register`) continua funcionando nesta versão, com um aviso ao ligar que diz qual é, e deixa de funcionar na próxima: publique o código como módulo ([guia](./LLMD/resources/plugins-external.md#browser-code)). O plugin de CSRF não depende mais disso, em nenhuma versão dele (#171).
+- (SPA) Se o `upgrade` apontar conflito em `app/client/src/main.tsx`, fique com a linha `import '@core/client/csrf-fetch'` no topo (#171).
 - Projetos com `--db sqlite`: a migração `0002_email_confirmado.sql` acrescenta a coluna `email_verified_at` a `users`. As contas que já existem começam com o e-mail não confirmado, e nada passa a exigir a confirmação (#123).
 - Um provider de contas seu (`initAuth({ provider })`) continua funcionando. Para "esqueci a senha", ele precisa do método novo `updateAccount`: [Contas com outro banco](./LLMD/resources/account-emails.md#com-outro-banco) (#123).
 - Em produção, o servidor avisa ao ligar se não consegue enviar e-mail. Se o seu site não usa "esqueci a senha", o aviso não muda nada (#123).
 
-### Cache
+### Segurança no navegador
 
-- A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
-- Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
-- `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.
-- `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
-- Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
-- Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
-
-### Contas
-
-- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
-- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
-- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
-- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
-
-### Páginas e formulários
-
-- `saveUpload(arquivo, { folder })`, de `@server/action` (#120): grava o arquivo de um formulário na pasta de envios, com nome sorteado e extensão de uma lista fixa, e devolve o endereço (`/api/uploads/fotos/3f9c…e1.png`). O [guia de Server Actions](./LLMD/resources/server-actions.md#arquivo-no-formulário) traz o formulário inteiro: validar com `t.File`, limitar tentativas, gravar e mostrar.
-
-### Banco de dados
-
-- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
-- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
-- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
-- Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
-
-### Publicação
-
-- Projeto novo traz `Dockerfile` e `.dockerignore` na raiz, para publicar direto do Git (Coolify, Railway, Render, Fly.io ou `docker build`). Os do build, em `dist/`, continuam para quem monta fora. O banco (`/app/data`) tem pasta própria, que o contêiner pode gravar (#148).
-- Guia novo, `LLMD/resources/deploy.md`: volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
-- `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
-- O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
-- Aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova. Antes mostrava a tela de erro (#145).
-- Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave. Não impede de ligar (#145).
-- O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
-- Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
-- `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
+- O site funciona com uma Content-Security-Policy sem `'unsafe-eval'`, com páginas no servidor e no SPA (#171). O token CSRF era posto por um código que chegava como texto e rodava com `new Function`: com essa política, todo pedido que gravava no SPA recebia 400. Agora ele entra pelo build, antes de qualquer tela, também no SPA. Política pronta em [Publicar o site](./LLMD/resources/deploy.md#content-security-policy).
+- Cookie CSRF apagado com a página aberta: a próxima gravação pede outro, em vez de receber 400 até recarregar (#171).
+- `CSRF_HEADER_NAME` e `CSRF_COOKIE_NAME` mudados valem também para Server Actions e para as páginas que não usam o `api` (#171).
 
 ### Live Components
 
-- Fechados por padrão (#169): sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState`. `static updatableFields = '*'` libera todos os campos de `defaultState`. A recusa, no terminal e na tela do dev, diz o componente, o campo e a linha a escrever, já com o que a lista tem (`static updatableFields = ['nome', 'email'] as const`); ao ligar, o dev lista de uma vez os componentes com estado e sem a lista. O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
-- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
-- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
-- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
-- Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
-- `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
+- Fechados por padrão: sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState` (#169). O que escrever em cada classe está em "Mudanças que pedem atenção". O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
 - Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.
+- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
+- `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
 - Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
+- Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
+- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
+- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
 
-### API
+### Páginas e formulários
 
-- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
-- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
-- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
-
-### Páginas
-
-- Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). O modelo traz `pages/_layout.tsx`:
+- Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). As páginas têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159). O modelo traz `pages/_layout.tsx`:
 
   ```tsx
   export const document: PageDocument = { html: { className: 'dark' } } // opcional
@@ -128,56 +84,111 @@ All notable changes to FluxStack will be documented in this file.
     )
   }
   ```
-- `metadata`, `title` e `description` num `_layout.tsx` valem para as páginas de dentro: nome do site, imagem de prévia e modelo de título (`{ template: '%s | Minha loja', default: 'Minha loja' }`) são escritos uma vez só (#142). A 1.25 avisava que não valiam.
-- `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
-- `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
-- Guia para páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build: `LLMD/resources/mdx.md` (#143).
-- Guia de fontes: como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
-- As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
+- `metadata`, `title` e `description` num `_layout.tsx` valem para as páginas de dentro: nome do site, imagem de prévia e modelo de título (`{ template: '%s | Minha loja', default: 'Minha loja' }`) são escritos uma vez só. `metadata` aceita também `icons`, `manifest` e `themeColor`: o ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
 - Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
-- O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
-- `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`; `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
+- `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`, e o da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx`. `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
+- `saveUpload(arquivo, { folder })`, de `@server/action`: grava o arquivo de um formulário na pasta de envios, com nome sorteado e extensão de uma lista fixa, e devolve o endereço (`/api/uploads/fotos/3f9c…e1.png`). O [guia de Server Actions](./LLMD/resources/server-actions.md#arquivo-no-formulário) traz o formulário inteiro: validar com `t.File`, limitar tentativas, gravar e mostrar (#120).
+- `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
+- Uma página não derruba nem pesa nas outras (#165). Cada uma é carregada por si também no build e em produção: a que falha ao ser importada responde 500 sozinha, e o build diz o arquivo de cada uma; antes o site inteiro respondia 500. O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois.
+- Biblioteca que guarda o `fetch` ao ser importada, como o cliente do Better Auth, manda o token CSRF. O `fetch` do navegador ganha o token antes de qualquer tela; antes ela recebia 400 `CSRF_TOKEN_MISSING` em produção (#162).
 - Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
 - `/api-test` existe nos dois modos; antes só abria no SPA.
-- Uma página não derruba nem pesa nas outras. Cada uma é carregada por si também no build e em produção: a que falha ao ser importada responde 500 sozinha, e o build diz o arquivo de cada uma. Antes o site inteiro respondia 500 (#165).
-- O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois (#165).
-- Biblioteca que guarda o `fetch` ao ser importada, como o cliente do Better Auth, manda o token CSRF. O `fetch` do navegador ganha o token antes de qualquer tela; antes ela recebia 400 `CSRF_TOKEN_MISSING` em produção (#162).
+- Guias novos: páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build, em `LLMD/resources/mdx.md` (#143); e como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
 
-### Testes
+### Cache
 
-- `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright.
-- A mensagem de quem chama a ação direto no teste diz o que usar. Antes mandava pôr `cache = false` numa página (#129).
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127) e com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122).
+- Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
+- Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
+- `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.
+- A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
+- `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
+- Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
+
+### Contas
+
+- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
+- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
+- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
+
+### Banco de dados
+
+- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
+- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
+- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
+- Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
+
+### API
+
+- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
+- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
+- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
+
+### Publicação
+
+- Projeto novo traz `Dockerfile` e `.dockerignore` na raiz, para publicar direto do Git (Coolify, Railway, Render, Fly.io ou `docker build`). Os do build, em `dist/`, continuam para quem monta fora. O banco (`/app/data`) tem pasta própria, que o contêiner pode gravar. O guia novo, `LLMD/resources/deploy.md`, traz volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
+- `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo. O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`; era sempre a 3000, e com outra o contêiner ficava `unhealthy` com o site funcionando (#146).
+- Pacote que não vem do npm (`file:`, `workspace:`, `github:`, `npm:outro@...`) e os `overrides` do projeto valem também na imagem Docker. Antes ela pedia o nome ao npm: erro 404, ou o pacote de outra pessoa com o mesmo nome.
+- Troca de versão com gente no site (#145): a aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova, em vez de mostrar a tela de erro. Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave; não impede de ligar. O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy.
+- Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP`. `X-Frame-Options` muda com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`): era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
+
+### Tarefas em segundo plano
+
+- `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+- Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
+
+### Linha de comando
+
+- `bunx create-fluxstack meu-app --empty` cria o projeto sem os exemplos: ficam a página inicial, o login pela API (`/api/auth`) e as rotas de saúde. Combina com `--db sqlite` e `--mode spa`, e o `upgrade` não traz os exemplos de volta. Sem a opção, nada muda (#127).
+- `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
+- `bun run start` sem build diz para rodar o `bun run build`; antes era `Module not found "dist/index.js"` (#154).
+- `create-fluxstack upgrad` pergunta se você quis dizer `upgrade`, em vez de criar um projeto com esse nome. Para criar mesmo: `create-fluxstack ./upgrad` (#154).
+- `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
+- Um projeto com uma pasta `fluxstack-live` ao lado não troca mais os pacotes `@fluxstack/live*` instalados pelo código dela (#170). Era um atalho de quem desenvolve o framework, e num projeto comum as páginas com Live respondiam 500 ("o pacote 'zustand' não está instalado"). O `vite.config.ts` só usa a pasta quando o `tsconfig.json` aponta para ela, o que só acontece neste repositório.
 
 ### `upgrade`
 
 - Página de exemplo que você trocou (`pages/index.tsx`) não vira mais conflito quando o modelo também a muda: fica a sua, e o plano diz isso (#128).
 - Arquivo de `app/client/src/framework/` que você mudou e a versão nova apagou vira conflito. Antes ficava no projeto sem uso, e a sua mudança sumia do site sem aviso (#128).
-
-### Linha de comando
-
-- `bunx create-fluxstack meu-app --empty` cria o projeto sem os exemplos: ficam a página inicial, o login pela API (`/api/auth`) e as rotas de saúde. Combina com `--db sqlite` e `--mode spa`, e o `upgrade` não traz os exemplos de volta. Sem a opção, nada muda (#127).
-- `bun run start` sem build diz para rodar o `bun run build`; antes era `Module not found "dist/index.js"` (#154).
-- `create-fluxstack upgrad` pergunta se você quis dizer `upgrade`, em vez de criar um projeto com esse nome. Para criar mesmo: `create-fluxstack ./upgrad` (#154).
-- `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
-- `upgrade` não mostra a um projeto SPA o que só vale para páginas no servidor, nem o contrário (#154).
-- `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
-- Um projeto com uma pasta `fluxstack-live` ao lado não troca mais os pacotes `@fluxstack/live*` instalados pelo código dela (#170). Era um atalho de quem desenvolve o framework, e num projeto comum as páginas com Live respondiam 500 ("o pacote 'zustand' não está instalado"). O `vite.config.ts` só usa a pasta quando o `tsconfig.json` aponta para ela, o que só acontece neste repositório. O ensaio do projeto criado (`bun run check:project`) agora cria o projeto ao lado de uma pasta com esse nome.
-
-### Tarefas em segundo plano
-
-- `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
-- O aviso de que as tarefas só ficam na memória sai na primeira que entra na fila, e não mais ao ligar o servidor (#123).
-- `defineJob` aceita um conteúdo com formas alternativas (`{ tipo: 'a' } | { tipo: 'b', id }`): o `enqueue` recusava o tipo (#123).
-- Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
+- Um projeto SPA não vê o que só vale para páginas no servidor, nem o contrário (#154).
 
 ### Desenvolvimento
 
-- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts`. O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set" (#161).
-- As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem. Antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call` (#161). No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
+- Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
+- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
+- Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
 - O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
-- Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção (#168).
-- Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar. Antes a tela mandava instalar o `next`, ou falava do React (#168).
+
+### Testes
+
+- `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127), com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122), e ao lado de uma pasta `fluxstack-live` (#170).
+
+### Documentação
+
+- Tutorial do zero ao deploy, `LLMD/guides/tutorial.md`: um mural de recados feito com `--empty --db sqlite`, com tabela, página, formulário, login, rota da API, tempo real, teste e Docker. Cada passo foi rodado num projeto criado (#132).
+- Guia para quem vem do Next.js, `LLMD/guides/vindo-do-next.md`: o que não existe aqui (só Bun, um servidor, sem `proxy.ts`, sem links tipados, framework copiado no projeto), o que muda de nome, o mesmo catálogo escrito dos dois jeitos e a migração em 13 passos. Os exemplos do lado FluxStack foram rodados num projeto criado e são conferidos pelos tipos a cada mudança (#150).
+- Os guias ensinam um jeito só para Live Components, o dos projetos novos: estado em `this.state`, limpeza em `onDestroy()`, botões liberados com `$ready`, salas tipadas, e `mountFields` para o `initialState` que vem da página. Antes mandavam não sobrescrever `destroy()` e faziam isso nos exemplos (#132).
+- De SPA para páginas no servidor, passo a passo, com a troca de cada função do React Router: `LLMD/reference/routing.md` (#131). Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
+- O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias, e um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
+
+### Regras de pedido
+
+- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
+
+  ```ts
+  export const proxy = defineProxy(async ({ path, redirect, next }) => {
+    if (path === '/blog-antigo') return redirect('/blog', 308)
+    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
+    return next({ headers: { 'X-Frame-Options': 'DENY' } })
+  })
+  ```
+
+  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
+
+### Páginas
+
+- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
 
 ## [1.25.0]
 

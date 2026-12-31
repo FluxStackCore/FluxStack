@@ -806,12 +806,11 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     return { success: true, message }
   }
 
-  destroy() {
+  protected onDestroy() {
     for (const fns of this.roomListeners.values()) fns.forEach((fn) => fn())
     this.roomListeners.clear()
     this.directoryUnsubs.forEach((fn) => fn())
     this.directoryUnsubs = []
-    super.destroy()
   }
 }
 ```
@@ -1005,7 +1004,7 @@ roomManager.getStats()
 - Use `onJoin` to validate/reject joins
 - Register event handlers with `room.on()` in joinRoom actions
 - Use the DirectoryRoom pattern when users create rooms dynamically
-- Clean up listeners in `destroy()`
+- Clean up listeners in `onDestroy()`
 - Load existing room state on join: `room.state.messages`
 
 **DON'T:**

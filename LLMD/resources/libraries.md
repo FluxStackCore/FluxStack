@@ -4,7 +4,7 @@ Como usar no FluxStack as bibliotecas de React mais comuns: só o que é diferen
 uma para o App Router do Next: a página é do servidor, e o que tem clique ou estado fica num arquivo com `'use client'`.
 
 **Conferidas toda semana e a cada lançamento**, nas versões do dia, com um clique no navegador, no dev e em produção
-(`scripts/check-libraries.ts`): shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios. As outras rodaram uma vez, na
+(`scripts/check-libraries.ts`, no repositório do framework): shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios. As outras rodaram uma vez, na
 versão indicada, em 31/12/2026.
 
 ## Funcionam sem nada de especial
@@ -62,7 +62,7 @@ export default function Painel() {
 ## axios, Better Auth e outras que fazem pedidos
 
 Todo pedido que grava leva o token CSRF. O `fetch` já o põe sozinho, também para quem guarda o `fetch` ao ser importado. O
-axios usa `XMLHttpRequest` e manda o dele, `X-XSRF-TOKEN`, aceito a partir do `@fluxstack/plugin-csrf-protection` 1.3.3. Com
+axios usa `XMLHttpRequest` e manda o dele, `X-XSRF-TOKEN`, aceito a partir do `@fluxstack/plugin-csrf-protection` 1.3.2. Com
 um mais antigo:
 
 ```ts

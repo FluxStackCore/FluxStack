@@ -116,10 +116,7 @@ React dedicado**, **nunca tocado pela navegação** (a raiz do documento é sepa
 
 Quem abre uma página sem um token válido no cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. `csrf-cookie.ts`
 decide nome, `Secure`, `SameSite` e assinatura; `serve.ts` acrescenta o cookie a páginas e ações, nunca ao que vai para o cache. O token **não** vai no HTML,
-que é compartilhado. No navegador, `framework/csrf-fetch.ts` troca o `window.fetch` por um que lê o cookie e manda o header nos
-pedidos que gravam neste site. É o primeiro import do `entry.browser.tsx`, para valer também para quem guarda o `fetch` ao ser importado.
-O hook do plugin csrf-protection faz o mesmo depois, no modo SPA e com cookie ou header de outro nome; sem cookie, busca em
-`GET /api/__csrf`.
+que é compartilhado. No navegador, quem o manda é o `fetch` (seção 1.8).
 
 ### 1.7 Envio aos poucos e cache — `core/plugins/built-in/rsc/{serve,broadcast,revalidate}.ts`
 
@@ -144,7 +141,16 @@ O hook do plugin csrf-protection faz o mesmo depois, no modo SPA e com cookie ou
 - **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`
   espera o render novo, que é o que fica guardado.
 
-### 1.8 Eden Treaty + plugin client-hooks — `lib/eden-api.ts`, `lib/plugin-hooks.ts`
+### 1.8 Token CSRF, Eden Treaty e código de plugins — `core/client/csrf-fetch.ts`, `lib/eden-api.ts`, `lib/plugin-hooks.ts`
+
+`csrf-fetch.ts` é o primeiro import de `entry.browser.tsx` e de `main.tsx` (e do Eden, para um `main.tsx` antigo). Troca o
+`window.fetch`: `POST`, `PUT`, `PATCH` e `DELETE` para este site levam o cookie no header `X-CSRF-Token`. Sem o cookie (primeira
+gravação do SPA, cookie apagado, `CSRF_COOKIE_NAME` mudado), pede um a `/api/__csrf` antes e descobre o nome do cookie pelo valor.
+Com `CSRF_HEADER_NAME` mudado, `core/framework/server.ts` passa o valor de `X-CSRF-Token` para o nome que o plugin confere. A página
+do Swagger recebe a mesma função num `<script>`. O plugin csrf-protection ainda registra o código em texto dele, para versões
+anteriores; `plugin-client-hooks.ts` o ignora.
+
+Os hooks em texto são obsoletos: continuam na 1.26 para plugins de terceiros, com aviso ao ligar.
 
 `eden-api.ts` cria o client tipado e executa hooks `onEdenInit`. O endpoint
 `/api/__plugins/client-hooks` devolve **strings de JS** registradas por plugins do
@@ -154,8 +160,6 @@ server, cacheadas por page-load e executadas via `new Function()`. Duas defesas:
    do que recebeu e **recusa executar** se não bater. O hash é calculado no `rscPlugin` (o entry RSC roda num ambiente
    isolado, onde o registro de hooks está vazio). Sem HTML do servidor (SPA), só a segunda defesa vale.
 2. **Allowlist:** `sanitizeHooks()` só aceita `onEdenInit` e `onLiveConnect`, com entradas string.
-
-O envio do token CSRF pelo Eden e por `fetch` vem de um desses hooks, registrado pelo plugin csrf-protection.
 
 ### 1.8.1 Página por pessoa — `cache = false`
 
@@ -235,6 +239,27 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 - **Cópias velhas:** a ação esvazia `prefetch.ts`, e os pedidos seguintes usam `cache: 'no-cache'`.
 - **Chave:** `action-key.ts`. O manifesto das páginas do build guarda um resumo dela; se mudar, elas não são usadas.
 - **Auth:** as instâncias ficam em `processSingleton('auth')`, porque o entry RSC tem cópia própria dos módulos.
+- **Com um `proxy` no projeto**, o `redirect()` de uma ação não traz a página de destino junto (`requestRules`): ela é pedida, para
+  passar pela regra.
+
+### 1.12 Links tipados — `core/build/route-types.ts`, `core/utils/href.ts`
+
+Uso: `LLMD/reference/routing.md`. O arquivo gerado preenche a interface global `FluxStackPages`; `Href` a lê e, vazia, é `string`. Por
+isso projeto sem o arquivo não muda. O `tsconfig.json` precisa citar `.fluxstack/*.d.ts`: `**/*` não entra em pasta com ponto. O `dev`
+vigia `pages/` no processo da CLI, que não religa. O gerador de projetos troca o padrão de `TYPED_LINKS` para `true`; o `upgrade` de
+uma versão anterior à 1.26, não. Neste repositório fica desligado: as páginas de `tests/fixtures` têm outros endereços.
+
+### 1.13 Regras de pedido — `core/server/proxy.ts`
+
+Uso: `LLMD/resources/request-rules.md`. Plugin que o projeto registra (`defineProxy`), com `onBeforeRoute` e prioridade 10000.
+
+- **`path`** sai de `rulePath()`, com `splitLanguage` e `pagePath`, as funções do roteador (`route-table.ts`). `isPageAddress()`
+  carrega as páginas antes, porque a lista de idiomas vem delas. Em `/api/uploads` e `/api/static`, é o caminho do arquivo.
+- **Resultado:** redirect ou resposta sai dali mesmo; `next()` fica em `scope.rule`, e `applyRule`
+  (`core/server/http/rule-headers.ts`) o põe na resposta pronta, por fora de tudo.
+- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, `public` vira `private, no-cache`.
+- Erro na regra é 500, e não "segue": os hooks de plugin engolem erros, então quem trata é o próprio plugin.
+- O GET interno que responde a um HEAD não roda a regra de novo.
 
 ---
 

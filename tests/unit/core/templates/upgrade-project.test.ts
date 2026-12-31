@@ -132,6 +132,25 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(asked).toEqual([db, db])
   })
 
+  it.each([
+    ['1.25.0', false],
+    ['1.26.0', true],
+  ])('links conferidos não são ligados em quem vem de antes da 1.26: da %s, %s (#141)', async (from, typedLinks) => {
+    let asked: boolean | undefined
+    const { run } = upgrade(project({ 'package.json': JSON.stringify({ name: 'loja' }) }), {
+      dryRun: true,
+      from,
+      targetVersion: '1.27.0',
+      createOld: ({ path }) => write(path, OLD),
+      createNew: (request) => {
+        asked = request.typedLinks
+        write(request.path, NEXT)
+      },
+    })
+    expect(await run()).toBe('planned')
+    expect(asked).toBe(typedLinks)
+  })
+
   it('traz a versão nova num branch, com as mudanças do dono, e o branch original fica como estava', async () => {
     const dir = project(
       {

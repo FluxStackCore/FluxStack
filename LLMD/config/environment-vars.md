@@ -107,6 +107,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
 | `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write `.br` and `.gz` next to each client file  | build.config.ts |
 | `BUILD_TYPE_CHECK`      | boolean | `true`                        | `bun run build` fails on type errors | build.config.ts |
+| `TYPED_LINKS`           | boolean | `true` in new projects, `false` in upgraded ones | Link to a page that does not exist is a type error ([guide](../reference/routing.md#links-conferidos-pelo-typescript)) | build.config.ts |
 | `SECURITY_CHECK`        | boolean | `true`                        | Once a day, `dev` and `build` report known vulnerabilities in the dependencies. Off when `CI` is set | build.config.ts |
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
@@ -241,7 +242,7 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | -------------------- | ------- | -------------------------------------------------------------------------- | -------------------------- |
 | `CSRF_ENABLED`       | boolean | `true`                                                                     | Enable the protection      |
 | `CSRF_COOKIE_NAME`   | string  | `'XSRF-TOKEN'`                                                             | Token cookie               |
-| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                                                           | Header checked on writes   |
+| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                                                           | Header checked on writes. `X-CSRF-Token`, which the browser sends, keeps working |
 | `CSRF_TOKEN_LENGTH`  | number  | `32`                                                                       | Token length (bytes)       |
 | `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                                               | Methods that need no token |
 | `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token   |

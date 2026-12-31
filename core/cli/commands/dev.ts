@@ -12,6 +12,7 @@ import { buildConfig, serverConfig, clientConfig, pluginsConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
 import { isProduction } from '@core/utils/helpers'
 import { missingPagesNotice } from '@core/build/app-routes'
+import { watchRouteTypes } from '@core/build/route-types'
 import { watchTypes } from '@core/dev/watch-types'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
@@ -104,6 +105,8 @@ export const devCommand: CLICommand = {
     createInterface({ input: devProcess.stderr }).on('line', (line) => {
       if (!/is not in the project directory and will not be watched/.test(line)) console.error(line)
     })
+    // Antes do tsc, que lê o que ele escreve.
+    const stopRoutes = watchRouteTypes(pluginsConfig.rscEnabled && buildConfig.build.typedLinks)
     const stopTypes = watchTypes()
 
     const enabled = !isProduction() && securityCheckEnabled(buildConfig.build.securityCheck)
@@ -125,6 +128,7 @@ export const devCommand: CLICommand = {
     process.on('SIGINT', stop).on('SIGTERM', stop)
 
     devProcess.on('close', (code) => {
+      stopRoutes()
       stopTypes()
       rmSync(mark, { force: true })
       process.exit(code || 0)

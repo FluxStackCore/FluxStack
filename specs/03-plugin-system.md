@@ -48,6 +48,8 @@ falhava em silêncio. **Todo plugin é importado e passado a `.use()`.**
 | `swagger`         | documentação em `/swagger` (`config/system/swagger.config.ts`) | priority 500                                              |
 | `live-components` | comando `make:live` da CLI                                     | o plugin do servidor está em `core/server/live` (ver 1.5) |
 
+O `proxy` do projeto (`defineProxy`, `core/server/proxy.ts`) tem prioridade 10000: roda antes de todos em `onBeforeRoute`.
+
 `staticFilesPlugin` (`core/server/plugins/`) serve `public/` em `/api/static/*` e `uploads/` em `/api/uploads/*`.
 
 ### 1.4 Hooks de lifecycle (`core/framework/server.ts`)

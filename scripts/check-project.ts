@@ -373,6 +373,19 @@ volumes:
 `
 }
 
+/** A imagem da raiz roda com `docker run`: alcança o Postgres de desenvolvimento pela rede dele, ou o de `--database-url`. */
+function databaseForRootImage(): string[] {
+  if (!postgres) return []
+  const given = options['database-url']
+  if (!given) {
+    const url = 'postgres://fluxstack:fluxstack@postgres:5432/app'
+    return ['--network', `${composeName}-banco_default`, '-e', `DATABASE_URL=${url}`]
+  }
+  const url = new URL(given)
+  if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
+  return ['--add-host', 'host.docker.internal:host-gateway', '-e', `DATABASE_URL=${url.href}`]
+}
+
 /** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
 function addUploadComponent(): void {
   const path = join(project, 'app', 'server', 'live', 'LiveEnsaio.ts')
@@ -396,28 +409,8 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
-/** Dentro da imagem não há a pasta de `--packages`: os pacotes vão junto, e o Dockerfile passa a copiá-los. */
-function packagesIntoImage(dist: string): void {
-  if (!options.packages) return
-  const manifest = join(dist, 'package.json')
-  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  const inImage: Record<string, string> = {}
-  for (const [name, path] of Object.entries(localPackages())) {
-    copyFileSync(path.replace('file:', ''), join(dist, basename(path)))
-    inImage[name] = `file:./${basename(path)}`
-    if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
-  }
-  writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
-  const dockerfile = join(dist, 'Dockerfile')
-  const original = readFileSync(dockerfile, 'utf-8')
-  const changed = original.replace(' package.json ./\n', ' package.json *.tgz ./\n')
-  expect(changed !== original, 'o Dockerfile mudou: não achei onde ele copia o package.json')
-  writeFileSync(dockerfile, changed)
-}
-
 async function docker(): Promise<void> {
   const dist = join(project, 'dist')
-  packagesIntoImage(dist)
   // Só a porta muda; o resto é o compose que o build gerou.
   writeFileSync(
     join(work, 'porta.yml'),
@@ -459,6 +452,78 @@ async function docker(): Promise<void> {
   }
 }
 
+/** A imagem do Dockerfile da raiz, montada do código do projeto, como uma plataforma que publica a partir do Git. */
+async function rootImage(): Promise<void> {
+  if (options.packages) {
+    const manifest = join(project, 'package.json')
+    const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
+    const inImage: Record<string, string> = {}
+    for (const [name, path] of Object.entries(localPackages())) {
+      copyFileSync(path.replace('file:', ''), join(project, basename(path)))
+      inImage[name] = `file:./${basename(path)}`
+      if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
+    }
+    writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
+    rmSync(join(project, 'bun.lock'), { force: true })
+    const dockerfile = join(project, 'Dockerfile')
+    const original = readFileSync(dockerfile, 'utf-8')
+    // O resto do caminho é o de qualquer projeto: o build leva os pacotes locais em dist/vendor.
+    const changed = original.replace('COPY package.json ', 'COPY *.tgz package.json ')
+    expect(changed !== original, 'o Dockerfile da raiz mudou: não achei onde ele copia o package.json')
+    writeFileSync(dockerfile, changed)
+  }
+  const name = `${process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'}-raiz`
+  const volumes = [`${name}-dados`, `${name}-envios`]
+  const start = async () => {
+    const mounts = ['-v', `${volumes[0]}:/app/data`, '-v', `${volumes[1]}:/app/uploads`]
+    await run(project, [
+      'docker',
+      'run',
+      '-d',
+      '--name',
+      name,
+      '-p',
+      `${port}:3000`,
+      '--health-interval=2s',
+      ...mounts,
+      ...databaseForRootImage(),
+      name,
+    ])
+    for (let i = 0; i < 60; i++) {
+      const state = await run(project, ['docker', 'inspect', '-f', '{{.State.Status}} {{.State.Health.Status}}', name])
+      if (state.includes('running healthy')) return
+      if (!state.includes('running')) break
+      await Bun.sleep(1000)
+    }
+    throw new Error(`o contêiner não ficou pronto\n${await run(project, ['sh', '-c', `docker logs ${name} 2>&1`])}`)
+  }
+  let url = ''
+  try {
+    await portMustBeFree()
+    await step('Docker da raiz: monta do código e liga', async () => {
+      const spa = options.mode === 'spa' ? ['--build-arg', 'RSC_ENABLED=false'] : []
+      await run(project, ['docker', 'build', '-t', name, ...spa, '.'])
+      await start()
+    })
+    await step('Docker da raiz: página, API, login, Live por SSE e envio de arquivo', async () => {
+      url = await visit()
+    })
+    await step('Docker da raiz: conta e arquivo continuam lá noutro contêiner', async () => {
+      await run(project, ['docker', 'rm', '-f', name])
+      await start()
+      await comeBack(url)
+    })
+  } finally {
+    for (const command of [
+      ['rm', '-f', name],
+      ['volume', 'rm', '-f', ...volumes],
+      ['rmi', '-f', name],
+    ]) {
+      await run(project, ['docker', ...command]).catch((error) => console.error(reason(error)))
+    }
+  }
+}
+
 let failed = false
 try {
   await step('empacota e cria o projeto', create)
@@ -491,7 +556,10 @@ try {
   await step('ligado de novo: conta e arquivo continuam lá', () =>
     whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
   )
-  if (options.docker) await docker()
+  if (options.docker) {
+    await docker()
+    await rootImage()
+  }
 } catch (error) {
   failed = true
   console.error(`\nO ensaio parou em: ${reason(error)}`)

@@ -36,7 +36,8 @@ dentro de um server component com `'use server'` na primeira linha dela.
 ## Regras de segurança
 
 **Toda ação é um endpoint público.** Qualquer pessoa pode chamá-la com qualquer valor, mesmo que o botão não
-apareça para ela. Os tipos do TypeScript não existem em tempo de execução. Dentro de cada ação:
+apareça para ela. Os tipos do TypeScript não existem em tempo de execução. Ela também é aceita em **qualquer** endereço de página:
+uma [regra de pedido](./request-rules.md#isto-não-é-a-permissão) para `/painel` não protege as ações dessa página. Dentro de cada ação:
 
 1. confira quem é (`currentUser()`) e se ela pode mexer **naquele** registro;
 2. valide a entrada: `parseInput(schema, formData | objeto)` devolve só os campos do schema, já convertidos;

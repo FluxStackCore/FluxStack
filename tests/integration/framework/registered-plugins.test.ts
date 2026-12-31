@@ -32,13 +32,15 @@
  * covered by layer 1.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import { swaggerPlugin } from '@core/plugins/built-in/swagger'
 import { liveComponentsPlugin, liveServer, registerAuthProvider } from '@core/server/live'
 import { DevAuthProvider } from '@server/auth/DevAuthProvider'
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
-import type { Plugin } from '@core/plugins'
+import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+import { logger } from '@core/utils/logger'
+import type { Plugin, PluginContext } from '@core/plugins'
 
 // Register the auth provider once before any live-components plugin
 // tries to read it during setup.
@@ -46,6 +48,8 @@ registerAuthProvider(new DevAuthProvider())
 
 describe('Registered plugins — hook injection', () => {
   let framework: FluxStackFramework
+  let warnings: string[]
+  let left: string | undefined
 
   beforeAll(async () => {
     framework = new FluxStackFramework({
@@ -64,9 +68,28 @@ describe('Registered plugins — hook injection', () => {
       },
     })
 
-    framework.use(swaggerPlugin).use(liveComponentsPlugin).use(csrfProtectionPlugin)
+    framework
+      .use(swaggerPlugin)
+      .use(liveComponentsPlugin)
+      .use(csrfProtectionPlugin)
+      .use({
+        name: 'de-terceiro',
+        // O contexto é o mesmo para todos: o vite deixa nele o servidor que o rsc usa.
+        setup: (context: PluginContext & { deixado?: string }) => {
+          context.deixado = 'x'
+          const { clientHooks } = context
+          clientHooks.register('onEdenInit', 'um()')
+          clientHooks.register('onLiveConnect', 'dois()')
+        },
+        onServerStart: (context: PluginContext & { deixado?: string }) => {
+          left = context.deixado
+        },
+      })
 
+    const warn = vi.spyOn(logger, 'warn')
     await framework.start()
+    warnings = warn.mock.calls.map(([message]) => String(message))
+    warn.mockRestore()
   })
 
   afterAll(async () => {
@@ -75,10 +98,10 @@ describe('Registered plugins — hook injection', () => {
 
   // ─── Layer 1: registry surface ──────────────────────────────
 
-  it('registry contains all three plugins after start()', () => {
+  it('registry contains every plugin after start()', () => {
     const registered = framework.getPluginRegistry().getAll()
     const names = registered.map((p) => p.name).sort()
-    expect(names).toEqual(['csrf-protection', 'live-components', 'swagger'])
+    expect(names).toEqual(['csrf-protection', 'de-terceiro', 'live-components', 'swagger'])
   })
 
   it('registry reports the same plugins that framework.use() added', () => {
@@ -166,6 +189,36 @@ describe('Registered plugins — hook injection', () => {
       expect(response.status).toBeGreaterThanOrEqual(400)
       const body = await response.text()
       expect(body.toUpperCase()).toContain('CSRF')
+    })
+  })
+
+  it('o que um plugin deixa no contexto, no setup, chega aos hooks seguintes', () => {
+    expect(left).toBe('x')
+  })
+
+  describe('código de plugin para o navegador, em texto', () => {
+    it('o de terceiros continua, com um aviso que diz quem é; o do CSRF não vai mais como texto', () => {
+      expect(pluginClientHooks.getHooks()).toEqual({ onEdenInit: ['um()'], onLiveConnect: ['dois()'] })
+      const notices = warnings.filter((message) => message.includes('clientHooks.register'))
+      expect(notices).toHaveLength(1)
+      expect(notices[0]).toContain("'de-terceiro'")
+    })
+  })
+
+  describe('token CSRF', () => {
+    const A = 'a'.repeat(64)
+    const B = 'b'.repeat(64)
+    const post = async (cookie: string, header?: string) => {
+      const headers = { cookie: `XSRF-TOKEN=${cookie}`, ...(header && { 'x-csrf-token': header }) }
+      const response = await framework
+        .getApp()
+        .handle(new Request('http://localhost/api/auth/logout', { method: 'POST', headers }))
+      return { status: response.status, error: ((await response.json()) as { error?: string }).error }
+    }
+    it('sem o header, ou com o token de outra pessoa: 400', async () => {
+      expect(await post(A)).toEqual({ status: 400, error: 'CSRF_TOKEN_MISSING' })
+      expect(await post(A, B)).toEqual({ status: 400, error: 'CSRF_TOKEN_INVALID' })
+      expect((await post(A, A)).error).not.toMatch(/CSRF/)
     })
   })
 

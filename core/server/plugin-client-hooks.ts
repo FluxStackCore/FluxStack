@@ -9,16 +9,21 @@
  * Plugins call `pluginClientHooks.register(hookName, jsCode)` during their
  * setup phase to inject client-side behavior.
  *
+ * Obsoleto: o texto roda com `new Function`, que uma CSP sem 'unsafe-eval' bloqueia. Continua nesta versão, com aviso,
+ * e sai na próxima.
+ *
  * Built-in hook points:
  * - 'onEdenInit'    — runs after the Eden Treaty client is created
  * - 'onLiveConnect'  — runs when the LiveComponents WebSocket connects
  */
 
 import { createHmac, randomBytes } from 'crypto'
+import { logger } from '@core/utils/logger'
 
 class PluginClientHookRegistry {
   private hooks = new Map<string, string[]>()
   private _cachedSignature: string | null = null
+  private warned = new Set<string>()
 
   /**
    * Register a JavaScript code string to be executed on the client
@@ -26,8 +31,21 @@ class PluginClientHookRegistry {
    *
    * @param hookName - The hook point name (e.g., 'onEdenInit', 'onLiveConnect')
    * @param jsCode - JavaScript code string to execute on the client
+   * @param plugin - Nome de quem registra, para o aviso
    */
-  register(hookName: string, jsCode: string): void {
+  register(hookName: string, jsCode: string, plugin?: string): void {
+    // O plugin de CSRF registra o código dele para as versões antigas do framework. Aqui, quem põe o token é
+    // core/client/csrf-fetch.ts.
+    if (plugin === 'csrf-protection' && hookName === 'onEdenInit') return
+    const who = plugin ? `O plugin '${plugin}'` : 'Um plugin'
+    if (!this.warned.has(who)) {
+      this.warned.add(who)
+      logger.warn(
+        `${who} manda código para o navegador como texto (clientHooks.register). Ainda funciona, mas sai na próxima ` +
+          "versão, e uma Content-Security-Policy sem 'unsafe-eval' o bloqueia. Quem mantém o plugin deve publicar esse " +
+          'código como módulo, e o projeto o importa: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+      )
+    }
     const existing = this.hooks.get(hookName)
     if (existing) {
       existing.push(jsCode)
@@ -90,6 +108,7 @@ class PluginClientHookRegistry {
    */
   clear(): void {
     this.hooks.clear()
+    this.warned.clear()
     this._cachedSignature = null
   }
 }

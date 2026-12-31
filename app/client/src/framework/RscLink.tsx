@@ -3,6 +3,7 @@
 // roteador. Cai pra <a> normal em ctrl/cmd-click, `external`, outros sites e
 // endereços que não são páginas (/api, /swagger, arquivos). O link da página atual sai com `aria-current="page"`.
 import { useEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
+import type { Href } from '@core/utils/href'
 import { canonicalPath } from '@core/utils/page-route'
 import { LinkContext, usePathname } from './address'
 import { navigate, pageUrl, prefetch as fetchAhead } from './navigation'
@@ -30,8 +31,9 @@ export function RscLink({
   onFocus,
   onTouchStart,
   ...rest
-}: Omit<ComponentProps<'a'>, 'ref'> & {
-  href: string
+}: Omit<ComponentProps<'a'>, 'ref' | 'href'> & {
+  /** Conferido pelo TypeScript (ver core/utils/href.ts). Endereço que só se conhece ao rodar: `endereco as Href`. */
+  href: Href
   children: ReactNode
   external?: boolean
   /**

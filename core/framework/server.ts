@@ -26,6 +26,7 @@ import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
 import { keepCookiePrivate } from '../server/http/cookie-cache'
+import { applyRule } from '../server/http/rule-headers'
 import { cutOnFailure, watchStream } from '../server/http/stream-guard'
 import {
   elysiaErrorResponse,
@@ -96,7 +97,7 @@ function isUnforgeable(path: string, request: Request): boolean {
 
 /** No terminal do dev, ao lado do pedido recusado. */
 const EXPLAINED: Record<string, string> = {
-  csrf: 'faltou o token CSRF. No site, use o `api` de lib/eden-api; fora dele, mande Authorization: Bearer',
+  csrf: 'faltou o token CSRF. No site, use `fetch` ou o `api` de lib/eden-api; fora dele, mande Authorization: Bearer',
 }
 
 /** Status que a rota devolveu: numa `Response`, em `status(422, …)` ou em `set.status` (número ou nome). */
@@ -112,6 +113,8 @@ export class FluxStackFramework {
   private pluginRegistry: PluginRegistry
   private pluginManager: PluginManager
   private pluginContext: PluginContext
+  /** O plugin cujo `setup` está rodando: o contexto é um só para todos, e os plugins guardam coisas nele. */
+  private settingUp: string | undefined
   private isStarted: boolean = false
   /** GETs que o próprio servidor faz para responder um HEAD: não vão para o log de pedidos. */
   private headProbes = new WeakSet<Request>()
@@ -225,7 +228,7 @@ export class FluxStackFramework {
       app: this.app,
       utils: pluginUtils,
       clientHooks: {
-        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode),
+        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode, this.settingUp),
       },
     }
 
@@ -325,7 +328,8 @@ export class FluxStackFramework {
                 // Depois de tudo: o Elysia já juntou à resposta o que o caminho pôs em `set.headers`.
                 const finish = (response: unknown) => {
                   if (!(response instanceof Response)) return response
-                  return keepCookiePrivate(scope ? cutOnFailure(response, scope) : response)
+                  const ruled = scope?.rule ? applyRule(response, scope.rule) : response
+                  return keepCookiePrivate(scope ? cutOnFailure(ruled, scope) : ruled)
                 }
                 return answer instanceof Promise ? answer.then(finish) : finish(answer)
               },
@@ -541,6 +545,14 @@ export class FluxStackFramework {
           errors: [] as Array<{ field: string; message: string; code: string }>,
           isValid: true,
         })
+        // O navegador manda sempre `X-CSRF-Token`; o plugin procura o nome de CSRF_HEADER_NAME.
+        const csrfHeader = csrfConfig.headerName.toLowerCase()
+        if (csrfHeader !== 'x-csrf-token') {
+          defineLazy(validationContext, 'headers', () => {
+            const { headers } = requestContext
+            return { ...(headers['x-csrf-token'] && { [csrfHeader]: headers['x-csrf-token'] }), ...headers }
+          })
+        }
         // Uma conferência que quebrou não conferiu nada: recusa.
         if (!(await this.runHooks(validationHooks, 'onRequestValidation', validationContext))) {
           this.logEarlyResponse(request, requestContext.path, 500)
@@ -960,9 +972,11 @@ export class FluxStackFramework {
 
         // Call setup hook if it exists and hasn't been called
         if (plugin.setup) {
+          this.settingUp = pluginName
           await plugin.setup(this.pluginContext)
         }
       }
+      this.settingUp = undefined
 
       // Call onBeforeServerStart hooks
       for (const pluginName of loadOrder) {

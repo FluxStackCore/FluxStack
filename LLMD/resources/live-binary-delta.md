@@ -70,7 +70,7 @@ public sendBinaryDelta(
 
 ```typescript
 // app/server/live/LiveTracker.ts
-import { LiveComponent } from '@fluxstack/live'
+import { LiveComponent } from '@core/types/types'
 
 interface Position {
   x: number
@@ -473,7 +473,7 @@ export function decodeGameState(buffer: Uint8Array): Partial<GameState> {
 ### Server Usage (Game Loop)
 
 ```typescript
-import { LiveComponent } from '@fluxstack/live'
+import { LiveComponent } from '@core/types/types'
 import { encodeGameState, type TankDynamic } from '@app/shared/codec/gameCodec'
 
 export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaultState> {

@@ -1,6 +1,10 @@
 /**
  * Plugin Client Hooks
  *
+ * Obsoleto: sai na próxima versão. Um plugin publica o código do navegador como módulo, e o projeto o importa:
+ * https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code
+ * O token CSRF não passa mais por aqui: core/client/csrf-fetch.ts.
+ *
  * Fetches JavaScript hooks registered by server-side plugins
  * and executes them at specific hook points in the client lifecycle.
  *
@@ -145,6 +149,14 @@ export async function executeHook(hookName: string, context?: Record<string, unk
       const fn = new Function(...keys, code)
       fn(...values)
     } catch (e) {
+      if (e instanceof EvalError) {
+        console.error(
+          `[plugin-hooks] A Content-Security-Policy deste site bloqueou o código que um plugin manda como texto ("${hookName}"). ` +
+            "Atualize o plugin para um que publique o código do navegador como módulo, ou acrescente 'unsafe-eval' a script-src: " +
+            'https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+        )
+        return
+      }
       console.warn(`[plugin-hooks] Error executing "${hookName}" hook:`, e)
     }
   }

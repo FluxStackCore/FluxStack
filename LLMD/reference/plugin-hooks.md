@@ -77,7 +77,7 @@ interface PluginContext {
   app: unknown // The Elysia app instance (narrow it with getElysiaApp(context))
   utils: PluginUtils
   registry?: unknown
-  clientHooks: PluginClientHooksAPI // Inject client-side JS
+  clientHooks: PluginClientHooksAPI // Deprecated: client-side JS as text
 }
 
 interface ConfigLoadContext {

@@ -39,6 +39,8 @@ export interface CreateProjectOptions {
   db?: ProjectDatabase | undefined
   /** Sem os exemplos: ver empty-project.ts. */
   empty?: boolean
+  /** Link para página que não existe é erro de tipo (padrão true). O `upgrade` não liga num projeto que não o tinha. */
+  typedLinks?: boolean
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -303,6 +305,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
+    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'config/system/build.config.ts'))
     writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -432,6 +435,13 @@ export function stripMonorepoPaths(tsconfig: string): string {
 function customizeTsconfig(path: string): void {
   if (!existsSync(path)) return
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
+}
+
+/** No código, e não no `.env`: vale também no CI, na imagem e para quem clona o projeto. */
+function turnOnTypedLinks(path: string): void {
+  if (!existsSync(path)) return
+  const source = readFileSync(path, 'utf-8')
+  writeFileSync(path, source.replace("config.boolean('TYPED_LINKS', false)", "config.boolean('TYPED_LINKS', true)"))
 }
 
 interface DatabaseWiring {
@@ -613,6 +623,11 @@ function specsUrl(repoUrl: string | undefined, file = ''): string | undefined {
   return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/specs/${file}` : undefined
 }
 
+/** Os guias (`LLMD/`) não são copiados para o projeto: ele os alcança por link. */
+function guideUrl(repoUrl: string | undefined, file: string): string | undefined {
+  return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/LLMD/${file}` : undefined
+}
+
 const DATABASE_ROWS: Record<ProjectDatabase | 'memory', string> = {
   sqlite:
     '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db`. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
@@ -634,6 +649,7 @@ export interface ClaudeMdInput {
 /** CLAUDE.md curto e correto para o projeto novo (substitui o do repo, defasado). */
 export function renderClaudeMd(input: ClaudeMdInput): string {
   const fluxSpecs = specsUrl(input.repoUrl, 'README.md')
+  const guides = guideUrl(input.repoUrl, 'INDEX.md')
   const modeLine =
     input.mode === 'ssr'
       ? 'RSC/SSR (`RSC_ENABLED=true`, padrão) — páginas são React Server Components.'
@@ -677,7 +693,8 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
 | Scripts de terceiros (analytics, chat) | \`<Script src>\` ou \`<Script id>{codigo}</Script>\` de \`framework/Script\`; um \`<script>\` com código só roda na primeira visita |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
-| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\` |
+| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\`. Link para página que não existe é erro de tipo; o que só se conhece ao rodar: \`endereco as Href\`, de \`@core/utils/href\` |
+| Redirecionar, levar ao login, cabeçalhos | \`app/server/proxy.ts\` com \`defineProxy\` de \`@core/server/proxy\`, e \`.use(proxy)\` em \`app/server/index.ts\`. Não é a permissão: ela se confere na página, na Server Action, na rota e no Live Component |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
@@ -766,7 +783,13 @@ bun run cli upgrade              # atualiza num branch novo e roda tipos, testes
 - \`dev\` e \`build\` avisam, uma vez por dia, de falha de segurança conhecida nas dependências. Só nome e versão do que veio do npm público saem da máquina; \`SECURITY_CHECK=false\` desliga.
 
 ## Documentação
-- Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
+${
+  guides
+    ? `- Tutorial, do zero ao deploy: ${guideUrl(input.repoUrl, 'guides/tutorial.md')}
+- Guias por assunto (páginas, cache, Server Actions, banco, tarefas, publicação): ${guides}
+`
+    : ''
+}- Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
 `
 }
 
@@ -833,7 +856,13 @@ their state across a deploy.
 ## 📖 Learn More
 
 - **AI assistants**: \`CLAUDE.md\` has a concise, up-to-date project map
-- **Live Components**: ${LIVE_SPECS_URL}${fluxSpecs ? `\n- **FluxStack specs**: ${fluxSpecs}` : ''}${repoUrl ? `\n- **FluxStack repository**: ${repoUrl}` : ''}
+${
+  repoUrl
+    ? `- **Tutorial**: ${guideUrl(repoUrl, 'guides/tutorial.md')}
+- **Guides**: ${guideUrl(repoUrl, 'INDEX.md')}
+`
+    : ''
+}- **Live Components**: ${LIVE_SPECS_URL}${fluxSpecs ? `\n- **FluxStack specs**: ${fluxSpecs}` : ''}${repoUrl ? `\n- **FluxStack repository**: ${repoUrl}` : ''}
 
 ---
 

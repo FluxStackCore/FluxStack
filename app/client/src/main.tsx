@@ -1,3 +1,4 @@
+import '@core/client/csrf-fetch' // primeiro: ver o arquivo
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'

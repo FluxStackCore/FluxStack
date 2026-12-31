@@ -89,6 +89,22 @@ projeto e copie-o depois do build.
 [troca de versão](#trocar-de-versão): salas e Live Components, `revalidateTag` com o cache na memória, e os arquivos de
 `/app/uploads`, que precisam de um volume compartilhado.
 
+## Content-Security-Policy
+
+O framework não manda este cabeçalho: ele depende dos serviços que o seu site usa. Ponha-o no proxy. Este serve ao projeto novo, sem
+`'unsafe-eval'`; acrescente os endereços de fora (fontes, analytics, imagens):
+
+```
+# Caddyfile
+header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'"
+```
+
+- Com `RSC_ENABLED=false`, tire o `'unsafe-inline'` de `script-src`. Com páginas no servidor ele é necessário: o conteúdo da página vai
+  em `<script>` no HTML, que é igual para todos e fica em cache.
+- `/swagger` carrega a tela dele de `cdn.jsdelivr.net`; com esta política, ela não abre.
+- Um plugin que ainda manda código como texto é bloqueado: o servidor avisa ao ligar e diz qual é.
+- Comece com `Content-Security-Policy-Report-Only` e olhe o console do navegador nas suas páginas.
+
 ## Variáveis que são do build
 
 O que o navegador recebe é gravado no build. Definir só ao rodar não muda nada. O `Dockerfile` já aceita, com `--build-arg`:

@@ -20,7 +20,7 @@
 core/
 ├── framework/      # Core framework server and lifecycle
 ├── plugins/        # Plugin types and built-in plugins (rsc, vite, swagger, ...)
-├── server/         # Server utilities (live components, middleware)
+├── server/         # Server utilities (live components, jobs, monitoring, migrations)
 ├── client/         # Client-side framework utilities
 ├── config/         # defineConfig, validation
 ├── build/          # Build system and bundling

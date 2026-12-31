@@ -291,6 +291,31 @@ export const myPlugin: FluxStack.Plugin = {
 }
 ```
 
+## Browser Code
+
+Publish it as a module (`exports['./client']`) and let the project import it:
+
+```tsx
+// app/client/src/components/MyPlugin.tsx, used in pages/_layout.tsx
+'use client'
+import { useEffect } from 'react'
+import { startMyPlugin } from 'my-plugin/client'
+
+export function MyPlugin() {
+  useEffect(() => startMyPlugin(), [])
+  return null
+}
+```
+
+With `RSC_ENABLED=false`, import it in `app/client/src/main.tsx`. What needs the Live connection reads it from `useLiveComponents()`.
+
+**Deprecated:** `context.clientHooks.register('onEdenInit' | 'onLiveConnect', code)`, which sends the code as text. It still runs in
+1.26, with a warning at startup that names the plugin, and is removed in the next version. The text runs with `new Function`, so a
+Content-Security-Policy without `'unsafe-eval'` blocks it; the browser console says so. Inside the text, `eden` was the API client:
+import `api` from `@client/src/lib/eden-api` in the project instead and pass it to the plugin.
+
+The CSRF token needs none of this: every `fetch` that writes to this site already carries it (`core/client/csrf-fetch.ts`).
+
 ## Adding CLI Commands
 
 ```typescript
@@ -533,7 +558,7 @@ describe('MyPlugin', () => {
 ## Real Examples
 
 - [`core/plugins/built-in/swagger`](../../core/plugins/built-in/swagger): mounts routes from `setup`
-- `@fluxstack/plugin-csrf-protection`: request validation, cookie and client hook
+- `@fluxstack/plugin-csrf-protection`: request validation and cookie
 - `@fluxstack/plugin-crypto-auth`: login with Ed25519 signatures. Optional: `bun run cli plugin:add @fluxstack/plugin-crypto-auth`
 
 ## Plugin Registration
