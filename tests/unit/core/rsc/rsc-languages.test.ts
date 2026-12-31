@@ -73,6 +73,10 @@ it('os links ficam no idioma, e cada página aponta para ela mesma no outro', ()
   }
 })
 
+it('usePathname() traz o idioma, como a barra de endereços', () => {
+  for (const path of ['/', '/en', '/sobre', '/en/sobre']) expect(page(path)).toContain(`aqui: ${path}<`)
+})
+
 it('página que só existe em alguns idiomas não aponta para os outros', () => {
   expect(page('/lei')).toContain('<link rel="canonical" href="https://site.com/lei"/>')
   expect(page('/lei')).toContain('hrefLang="pt-BR" href="https://site.com/lei"')

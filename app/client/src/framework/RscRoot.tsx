@@ -6,11 +6,12 @@
 import '../index.css' // Tailwind + temas
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '@config'
+import { AddressProvider } from './address'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
 import { MetadataTags, readMetadata, withLanguages } from './metadata'
 import { RscNav } from './RscNav'
 import { withDefaultScreens } from './route-table'
-import type { ResolvedPage, Segment } from './routes'
+import { addressOf, type ResolvedPage, type Segment } from './routes'
 
 /**
  * O que a página resultou. 404 e 500 são desenhados na barreira de índice
@@ -90,10 +91,12 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
 /** Conteúdo da rota (nav + página). */
 export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcome }) {
   return (
-    <RedirectBoundary>
-      <RscNav active={page.pathname} lang={page.lang} />
-      {renderSegments(page, outcome)}
-    </RedirectBoundary>
+    <AddressProvider pathname={addressOf(page)} params={page.params}>
+      <RedirectBoundary>
+        <RscNav active={page.pathname} lang={page.lang} />
+        {renderSegments(page, outcome)}
+      </RedirectBoundary>
+    </AddressProvider>
   )
 }
 

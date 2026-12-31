@@ -1,5 +1,6 @@
 import { RscLink } from '@client/src/framework/RscLink'
 import type { LayoutProps } from '@client/src/framework/routes'
+import { Menu } from './_menu'
 import { Counter } from './_widgets'
 
 const LINKS = [
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps) {
           </li>
         ))}
       </ul>
+      <Menu />
       <main>{children}</main>
     </div>
   )

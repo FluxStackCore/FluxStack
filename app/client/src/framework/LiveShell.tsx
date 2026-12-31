@@ -19,7 +19,7 @@ function Loading() {
 }
 
 export interface LiveShellProps {
-  params: RouteParams
+  params?: RouteParams
   ssr: boolean
   /** Componentes client dos children. Não é lido: recebê-los faz o React esperar o código deles (ver LivePage). */
   preload: ComponentType[]
@@ -27,16 +27,15 @@ export interface LiveShellProps {
 }
 
 export function LiveShell({ params, ssr, children }: LiveShellProps) {
-  return (
-    <ParamsProvider params={params}>
-      <LiveConnection>
-        <LiveErrorBoundary>
-          {/* Erro no servidor: o React manda o fallback deste trecho e o navegador tenta de novo. */}
-          <Suspense fallback={<Loading />}>
-            {ssr ? <KeepTyped>{children}</KeepTyped> : <ClientOnly fallback={<Loading />}>{children}</ClientOnly>}
-          </Suspense>
-        </LiveErrorBoundary>
-      </LiveConnection>
-    </ParamsProvider>
+  const live = (
+    <LiveConnection>
+      <LiveErrorBoundary>
+        {/* Erro no servidor: o React manda o fallback deste trecho e o navegador tenta de novo. */}
+        <Suspense fallback={<Loading />}>
+          {ssr ? <KeepTyped>{children}</KeepTyped> : <ClientOnly fallback={<Loading />}>{children}</ClientOnly>}
+        </Suspense>
+      </LiveErrorBoundary>
+    </LiveConnection>
   )
+  return params ? <ParamsProvider params={params}>{live}</ParamsProvider> : live
 }

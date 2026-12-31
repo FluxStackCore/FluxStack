@@ -13,8 +13,19 @@ export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
 export interface NavigateOptions {
   /** Troca a entrada atual do histórico em vez de criar outra. */
   replace?: boolean
+  /** `false`: a página nova aparece na altura em que a pessoa está, em vez de no topo. */
+  scroll?: boolean
   /** Continuação de um redirect() (conta para o limite que evita laços). */
   redirect?: boolean
+  /** O link clicado: só ele mostra que está abrindo (useLinkStatus). */
+  link?: Element | undefined
+}
+
+/** A página que está sendo aberta. */
+export interface Opening {
+  /** Como foi pedida, mesmo que um redirect() leve a outra: `/busca?q=pão`. */
+  href: string
+  link?: Element | undefined
 }
 
 export interface RscRouter {
@@ -25,6 +36,9 @@ export interface RscRouter {
   nearby(url: URL, visible: boolean): void
   /** Os dados mudaram: as páginas buscadas antes não valem mais. */
   forget(): void
+  /** Avisa quando uma navegação começa ou termina. */
+  subscribe(notify: () => void): () => void
+  opening(): Opening | null
   /** Alguém entrou ou saiu, nesta aba ou em outra: o que era de quem estava antes sai da tela. */
   loginChanged(): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */

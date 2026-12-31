@@ -218,7 +218,65 @@ minutos. Uma Server Action ou uma gravação pelo cliente `api` descarta as cóp
 chame `refresh()`. O JavaScript da outra página só vem com o mouse no link ou o clique. Para uma página estar sempre pronta, dê a
 ela `cache = { tags: [...] }`: sem isso a cópia vence em 60 s e só volta com uma visita.
 
-Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
+Em código client: `navigate('/x')`, `navigate('/x', { replace: true, scroll: false })` e `refresh()`, de `framework/navigation`.
+
+`RscLink` aceita os atributos de `<a>`, e mais:
+
+- `replace`: "voltar" não passa pela página de agora. Bom para abas e filtros.
+- `scroll={false}`: a página nova aparece na altura em que a pessoa está, em vez de no topo.
+- `onClick`: roda antes de navegar; `event.preventDefault()` impede. Como todo evento, só num arquivo `'use client'`.
+
+### Onde a pessoa está e para onde vai
+
+```tsx
+'use client'
+import { useLinkStatus, useNavigating, useParams, usePathname, useSearchParams } from '../framework/address'
+```
+
+| Função              | Devolve                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `usePathname()`     | O caminho, como na barra de endereços (`/en/sobre`). Já sai certo no HTML                            |
+| `useParams()`       | Os `params` da página                                                                                |
+| `useSearchParams()` | A busca (`.get('q')`). Vazia no HTML, que é igual para todos; a do endereço logo depois              |
+| `useNavigating()`   | O endereço que está abrindo, ou `null`                                                               |
+| `useLinkStatus()`   | `{ pending }`, dentro de um `RscLink`: a página dele está abrindo? Só o link clicado responde `true` |
+
+Para marcar o item atual de um menu, nem é preciso: o `RscLink` da página que está na tela já sai com `aria-current="page"`,
+também num `_layout.tsx`, que continua montado ao navegar. Com o Tailwind: `className="aria-[current=page]:font-bold"`. Para outra
+regra (a seção inteira, por exemplo), use `usePathname()` e passe o seu `aria-current`.
+
+```tsx
+// pages/_navigation.tsx
+'use client'
+
+/** `<RscLink href="/relatorio">Relatório <Spinner /></RscLink>` */
+export function Spinner() {
+  return useLinkStatus().pending ? <span className="animate-pulse">…</span> : null
+}
+
+/** Barra de progresso, no `_layout.tsx` da raiz. */
+export function Progress() {
+  return useNavigating() ? <div role="progressbar" aria-label="Abrindo a página" className="barra" /> : null
+}
+```
+
+Busca que vai para o endereço, sem recarregar:
+
+```tsx
+const search = useSearchParams()
+<form
+  onSubmit={(event) => {
+    event.preventDefault()
+    const q = String(new FormData(event.currentTarget).get('q'))
+    navigate(`/busca?${new URLSearchParams({ q })}`)
+  }}
+>
+  <input key={search.get('q')} name="q" defaultValue={search.get('q') ?? ''} />
+</form>
+```
+
+- `history.pushState` chamado à mão não muda o que estas funções devolvem: use `navigate()`.
+- Não valem no modo SPA (`RSC_ENABLED=false`): lá, use as de mesmo papel do React Router.
 
 ## Formulários
 
@@ -226,7 +284,7 @@ Use Server Actions: [`../resources/server-actions.md`](../resources/server-actio
 
 ## Páginas com Live Components
 
-Envolva com `LivePage` (conexão Live + `ParamsProvider` + isolamento de erro). O HTML já
+Envolva com `LivePage` (conexão Live + isolamento de erro). O HTML já
 sai com o estado inicial; no navegador o componente conecta e assume o estado do servidor.
 
 ```tsx

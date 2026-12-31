@@ -2,6 +2,14 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Páginas
+
+- Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
+- O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
+- `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`; `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

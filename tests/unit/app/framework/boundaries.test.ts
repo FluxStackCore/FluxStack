@@ -51,6 +51,8 @@ it('redirect() tardio navega substituindo a entrada atual', () => {
     forget: vi.fn(),
     act: vi.fn(),
     loginChanged: vi.fn(),
+    subscribe: () => () => {},
+    opening: () => null,
   }
   const view = render(
     tree(

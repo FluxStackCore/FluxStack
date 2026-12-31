@@ -1,6 +1,6 @@
 // LivePage — wrapper de página que usa Live Components.
 //
-// Esconde a cerimônia: cabeçalho + conexão Live + params. O dev só escreve
+// Esconde a cerimônia: cabeçalho + conexão Live. O dev só escreve
 // <LivePage><MeuDemoLive/></LivePage>: o HTML já sai com o estado inicial
 // (defaultState + initialState) e, no navegador, o componente conecta e assume o
 // estado do servidor. A conexão é única e continua entre as páginas (./LiveConnection.tsx).
@@ -33,13 +33,13 @@ function clientComponents(node: ReactNode, found = new Set<ComponentType>()): Co
 export function LivePage({
   title,
   description,
-  params = {},
+  params,
   ssr = true,
   children,
 }: {
   title?: string
   description?: string
-  /** params da rota — repasse o `params` que a página recebeu, p/ useParams() funcionar */
+  /** Só para trocar o que useParams() devolve aqui dentro; os da rota ele já conhece. */
   params?: RouteParams
   /** `false`: os children só renderizam no navegador (o HTML traz um placeholder). */
   ssr?: boolean
@@ -55,7 +55,7 @@ export function LivePage({
             {description && <p className="mt-1 text-sm text-gray-400">{description}</p>}
           </div>
         )}
-        <LiveShell params={params} ssr={ssr} preload={ssr ? clientComponents(children) : []}>
+        <LiveShell {...(params && { params })} ssr={ssr} preload={ssr ? clientComponents(children) : []}>
           {children}
         </LiveShell>
       </div>

@@ -50,6 +50,9 @@ tratados no navegador por `boundaries.tsx`.
 - `navigation.ts`: `navigate()`, `refresh()`, regras de URL. O roteador fica em `window.__rscRouter`.
 - `router.ts`: só a navegação mais recente mexe na tela e no histórico; a URL muda quando a página
   aparece; falha no fetch vira carregamento normal; laço de redirect para em 20.
+- `address.tsx`: `usePathname()` e `useParams()` vêm de um contexto do `RscRoot`, junto com a página; a busca vem do `Screen`
+  (`entry.browser`), porque a página nova é desenhada antes de a barra de endereços mudar. `useNavigating()` e `useLinkStatus()` leem
+  `router.opening()`, que guarda o pedido (link e endereço) até o fim, também num `redirect()`.
 - `scroll.ts`: posição por entrada do histórico (`history.state.rscKey`), guardada em `sessionStorage`.
 - `prefetch.ts`: páginas buscadas por `RscLink` antes do clique (30 s, 20 entradas, uso único). `refresh()` esvazia;
   resposta 5xx não é guardada.

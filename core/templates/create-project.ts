@@ -565,6 +565,7 @@ bun run make:component # scaffold de Live Component
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
 | Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
+| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |

@@ -87,6 +87,8 @@ describe('RscLink na tela', () => {
       nearby,
       act: vi.fn(),
       loginChanged: vi.fn(),
+      subscribe: () => () => {},
+      opening: () => null,
     }
   })
   afterEach(() => {

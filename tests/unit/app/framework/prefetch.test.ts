@@ -64,6 +64,8 @@ describe('RscLink', () => {
       forget: vi.fn(),
       act: vi.fn(),
       loginChanged: vi.fn(),
+      subscribe: () => () => {},
+      opening: () => null,
     }
   })
   afterEach(() => {
