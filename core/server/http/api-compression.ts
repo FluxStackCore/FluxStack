@@ -10,10 +10,8 @@
  */
 import { brotliCompressSync, constants, gzipSync } from 'zlib'
 import { ElysiaCustomStatusResponse, type Context } from 'elysia'
-import { MIN_BYTES, compressStream, isText, pickEncoding, varyOn, type Encoding } from './compression'
+import { MAX_AT_ONCE, MIN_BYTES, compressStream, isText, pickEncoding, varyOn, type Encoding } from './compression'
 
-/** Acima disso, em pedaços e fora da linha principal: não segura os outros pedidos. */
-const MAX_AT_ONCE = 64 * 1024
 const SECRET = /^[^?]*\/api\/(?:auth\/|__csrf)/
 
 // Leve de propósito: custa cerca de 20 µs numa lista de 6 KB e já tira quase 90%.

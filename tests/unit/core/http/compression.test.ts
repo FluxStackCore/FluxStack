@@ -110,6 +110,37 @@ describe('compressResponse', () => {
     const unpack = accept === 'br' ? brotliDecompressSync : gunzipSync
     expect(unpack(Buffer.concat(parts)).toString()).toBe('<h1>começo</h1><p>fim</p>')
   })
+  it.each(['gzip', 'br'])('%s: a página que já terminou sai de uma vez', async (accept) => {
+    const half = PAGE.length / 2
+    const source = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const part of [PAGE.slice(0, half), PAGE.slice(half)]) controller.enqueue(new TextEncoder().encode(part))
+        controller.close()
+      },
+    })
+    const response = await compressResponse(
+      req({ 'accept-encoding': accept }),
+      new Response(source, { headers: { 'Content-Type': 'text/html' } }),
+    )
+    const { value } = await response.body!.getReader().read() // aos pedaços, o primeiro não traria tudo
+    expect((accept === 'br' ? brotliDecompressSync : gunzipSync)(value!).toString()).toBe(PAGE)
+  })
+  it('o que já saiu chega antes do erro que veio depois', async () => {
+    let send!: ReadableStreamDefaultController<Uint8Array>
+    const source = new ReadableStream<Uint8Array>({ start: (controller) => void (send = controller) })
+    send.enqueue(new TextEncoder().encode('começo'))
+    const response = await compressResponse(
+      req({ 'accept-encoding': 'gzip' }),
+      new Response(source, { headers: { 'Content-Type': 'text/html' } }),
+    )
+    const reader = response.body!.getReader()
+    expect((await reader.read()).value!.length).toBeGreaterThan(0)
+    send.error(new Error('caiu'))
+    const readAll = async () => {
+      while (!(await reader.read()).done);
+    }
+    await expect(readAll()).rejects.toThrow('caiu')
+  })
   it('quem fecha a página no meio cancela o render', async () => {
     let cancelled = false
     const source = new ReadableStream<Uint8Array>({

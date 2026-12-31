@@ -6,7 +6,7 @@
  * Para deixar tudo com ele, HTTP_COMPRESSION=false.
  */
 import { promisify } from 'util'
-import { brotliCompress, constants, createBrotliCompress, createGzip, gzip } from 'zlib'
+import { brotliCompress, brotliCompressSync, constants, createBrotliCompress, createGzip, gzip, gzipSync } from 'zlib'
 import { changeHeaders } from './change-headers'
 
 export type Encoding = 'br' | 'gzip'
@@ -14,6 +14,8 @@ const ENCODINGS: readonly Encoding[] = ['br', 'gzip']
 
 /** Abaixo disso o ganho não paga o trabalho. */
 export const MIN_BYTES = 1024
+/** Acima disso, em pedaços e fora da linha principal: não segura os outros pedidos. */
+export const MAX_AT_ONCE = 64 * 1024
 const TEXT = /^(text\/(?!event-stream)|application\/(json|javascript|manifest\+json|xml|wasm)|image\/svg\+xml)/
 
 export const isText = (contentType: string | null) => TEXT.test(contentType ?? '')
@@ -108,6 +110,44 @@ export function compressStream(source: ReadableStream<Uint8Array>, encoding: Enc
   })
 }
 
+/** Página montada para uma pessoa: compactada uma vez e jogada fora. Leve, para custar menos que o render. */
+const quick: Record<Encoding, (body: Uint8Array) => Uint8Array> = {
+  br: (body) => brotliCompressSync(body, { params: { [constants.BROTLI_PARAM_QUALITY]: 3 } }),
+  gzip: (body) => gzipSync(body, { level: 3 }),
+}
+
+/**
+ * O corpo inteiro, se já está pronto: compactar e enviar de uma vez custa bem menos que aos pedaços. O que ainda está
+ * sendo montado volta como stream, sem esperar por ele nem perder o que já saiu.
+ */
+async function takeReady(body: ReadableStream<Uint8Array>): Promise<Uint8Array | ReadableStream<Uint8Array>> {
+  const reader = body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  const late = new Promise<null>((resolve) => setImmediate(resolve, null))
+  let next: ReturnType<typeof reader.read> | undefined
+  while (size <= MAX_AT_ONCE) {
+    next = reader.read()
+    const step = await Promise.race([next.catch(() => null), late]) // uma falha é de quem ler o stream
+    if (!step) break
+    if (step.done) return Buffer.concat(chunks)
+    chunks.push(step.value)
+    size += step.value.byteLength
+    next = undefined
+  }
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const early = chunks.shift()
+      if (early) return controller.enqueue(early)
+      const { done, value } = await (next ?? reader.read())
+      next = undefined
+      if (done) controller.close()
+      else controller.enqueue(value)
+    },
+    cancel: (reason) => reader.cancel(reason),
+  })
+}
+
 /** A mesma resposta, compactada se o cliente aceita e se vale a pena. */
 export async function compressResponse(request: Request, response: Response): Promise<Response> {
   if (response.headers.has('content-encoding')) return response
@@ -131,8 +171,13 @@ export async function compressResponse(request: Request, response: Response): Pr
     body = (await zipped) as Uint8Array<ArrayBuffer>
     // Outro conteúdo, outro ETag: um cache no caminho não pode misturar os dois.
     headers.set('ETag', etag.replace(/"$/, `-${encoding}"`))
-  } else if (response.body) body = compressStream(response.body, encoding)
-  else return varying
+  } else if (response.body) {
+    const page = await takeReady(response.body)
+    if (page instanceof ReadableStream) body = compressStream(page, encoding)
+    else if (page.byteLength < MIN_BYTES)
+      return new Response(page as Uint8Array<ArrayBuffer>, { status, statusText, headers })
+    else body = quick[encoding](page) as Uint8Array<ArrayBuffer>
+  } else return varying
   headers.set('Content-Encoding', encoding)
   headers.delete('content-length')
   return new Response(body, { status, statusText, headers })
