@@ -23,7 +23,8 @@ Quem reclamar de um erro pode mandar o id, e você acha tudo com um `grep`. Se h
 ```
 
 O log tem o caminho pedido e o IP, nunca a busca (`?token=...`), os cookies ou o corpo. O que o seu código passa ao `console.log`
-sai como texto comum: use o `logger` de `@core/utils/logger`.
+sai como texto comum: use o `logger` de `@core/utils/logger`. Ele também impede que uma quebra de linha num texto do navegador
+pareça outro registro: no formato de texto, o que passa da primeira linha vai recuado.
 
 ## Métricas
 

@@ -6,6 +6,7 @@ import { DirectoryRoom } from './rooms/DirectoryRoom'
 import type { ChatMessage } from './rooms/ChatRoom'
 import type { DirectoryEntry } from './rooms/DirectoryRoom'
 import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
+import { logger } from '@core/utils/logger'
 
 // Componente Cliente (Ctrl+Click para navegar)
 import type { RoomChatDemo as _Client } from '@client/src/live/RoomChatDemo'
@@ -46,7 +47,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
         this.setState({ customRooms: dir.state.rooms || [] })
       })
       .catch((error: unknown) => {
-        console.error('[LiveRoomChat] failed to join directory room:', error)
+        logger.error('[LiveRoomChat] failed to join directory room:', error)
       })
 
     // Listen for directory events with safe cleanup on error
@@ -96,7 +97,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
       try {
         await this.enterRoom(id, name)
       } catch (error) {
-        console.error(`[LiveRoomChat] failed to rejoin room '${id}':`, error)
+        logger.error(`[LiveRoomChat] failed to rejoin room '${id}':`, error)
       }
     }
     // Só se o usuário não abriu outra sala enquanto isso.

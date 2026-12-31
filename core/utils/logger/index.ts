@@ -13,6 +13,7 @@ import { getLoggerForModule, clearLoggerCache } from './winston-logger'
 import { canUseFastRequestLog, isRequestLevelEnabled, writeRequestLine } from './request-writer'
 import {
   formatMessage,
+  indentRecord,
   formatSection,
   formatImportant,
   formatOperationStart,
@@ -72,7 +73,7 @@ function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown
   )
 
   // Format the message
-  const finalMessage = formatMessage(message, args)
+  const finalMessage = indentRecord(formatMessage(message, args))
 
   // Log with appropriate level
   logger.log({

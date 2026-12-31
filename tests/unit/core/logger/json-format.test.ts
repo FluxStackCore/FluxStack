@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { LOGGER_CONFIG, logger } from '@core/utils/logger'
 import { flushRequestLog, setRequestLogSink } from '@core/utils/logger/request-writer'
+import { indentRecord } from '@core/utils/logger/formatter'
 import { formatJsonLine } from '@core/utils/logger/json'
 import { newScope, runInScope } from '@core/utils/request-scope'
 
@@ -40,6 +41,17 @@ describe('id do pedido e LOG_FORMAT=json', () => {
     const text = formatJsonLine('error', '\u001b[31mErro\u001b[39m\n  linha 2', { module: 'x' })
     expect(text).not.toContain('\n')
     expect(JSON.parse(text)).toMatchObject({ level: 'error', message: 'Erro\n  linha 2', module: 'x' })
+  })
+
+  it('texto do navegador numa mensagem não parece outro registro', () => {
+    const forged = '[2026-12-31 00:00:00] INFO  POST /login → 200'
+    const text = indentRecord(`Erro em sala x\n${forged}\r${forged}\u2028${forged}\u001b[2K\u001b[31mcor\u001b[39m\n`)
+    expect(text.split(/[\r\n\u2028]/)).toEqual([
+      'Erro em sala x',
+      `    ${forged}`,
+      `    ${forged}`,
+      `    ${forged}\\x1b[2K\u001b[31mcor\u001b[39m`,
+    ])
   })
 
   it('texto: o id vai no fim da linha do pedido', async () => {
