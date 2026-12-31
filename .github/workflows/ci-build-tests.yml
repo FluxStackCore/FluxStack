@@ -66,6 +66,8 @@ jobs:
         rsc: ['true', 'false']
     env:
       RSC_ENABLED: ${{ matrix.rsc }}
+      # Em produção /swagger fica fechado; o teste abaixo o pede.
+      SWAGGER_ENABLED: 'true'
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
