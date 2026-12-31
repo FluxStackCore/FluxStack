@@ -263,13 +263,17 @@ export function buildRouteTable(files: PageFiles) {
     }
     if (!isPageFile(parts)) continue
     warnings.push(...misspelledExports(file, module))
-    if ('nav' in module && isClientComponent(module.nav)) {
-      const name = file.replace(/^(?:\.\.\/)+/, '')
+    // Num arquivo 'use client', cada export chega aqui como uma função que lança se for chamada.
+    const unreadable = Object.entries(module).filter(([name, value]) => name !== 'default' && isClientComponent(value))
+    const ignored = unreadable.map(([name]) => name).filter((name) => PAGE_EXPORTS.includes(name))
+    if (ignored.length > 0) {
       warnings.push(
-        `${name}: \`nav\` não funciona num arquivo 'use client'; deixe a tela em outro arquivo e a página no servidor`,
+        `${file.replace(/^(?:\.\.\/)+/, '')}: \`${ignored.join('`, `')}\` não vale num arquivo 'use client'; ` +
+          'deixe a tela em outro arquivo e a página no servidor',
       )
     }
-    pages.push({ parts: pageParts(parts), folder, module: module as PageModule })
+    const readable = { ...module, ...Object.fromEntries(unreadable.map(([name]) => [name, undefined])) } as PageModule
+    pages.push({ parts: pageParts(parts), folder, module: readable })
   }
 
   /** Pastas com telas especiais em `folder` e acima, da raiz para baixo. */
@@ -296,7 +300,7 @@ export function buildRouteTable(files: PageFiles) {
         description: module.description,
         metadata: module.metadata,
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
-        navLabel: typeof module.nav === 'boolean' || isClientComponent(module.nav) ? label : (module.nav ?? label),
+        navLabel: typeof module.nav === 'boolean' ? label : (module.nav ?? label),
         cache: module.cache,
         staticParams: module.staticParams,
         prerender: module.prerender,

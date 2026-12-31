@@ -52,6 +52,22 @@ describe('páginas', () => {
     expect(warnings.join()).toContain('pages/painel.tsx')
   })
 
+  it('título, cache e o resto num arquivo client: a página abre sem eles, com aviso', () => {
+    const reference = Object.assign(
+      () => {
+        throw new Error('client reference')
+      },
+      { $$typeof: Symbol.for('react.client.reference') },
+    ) as never
+    const exported = { title: reference, metadata: reference, cache: reference, staticParams: reference }
+    const { routes, warnings } = buildRouteTable({ '../pages/painel.tsx': { default: reference, ...exported } })
+    for (const name of Object.keys(exported)) expect(routes[0]).toHaveProperty(name, undefined)
+    expect(routes[0]!.Component).toBe(reference)
+    expect(warnings).toEqual([
+      expect.stringContaining('pages/painel.tsx: `title`, `metadata`, `cache`, `staticParams`'),
+    ])
+  })
+
   it('o menu usa o título de `metadata`', () => {
     const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, metadata: { title: 'Quem somos' } } })
     expect(routes[0]).toMatchObject({ navLabel: 'Quem somos' })
