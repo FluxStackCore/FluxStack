@@ -236,6 +236,18 @@ function TokenLogin() {
   const [token, setToken] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
   const [refused, setRefused] = useState(false)
+  const [wasAuthenticated, setWasAuthenticated] = useState(authenticated)
+
+  // Quem entrou, por aqui ou pelo site em outra aba, já resolveu: o aviso não volta quando sair.
+  if (authenticated !== wasAuthenticated) {
+    setWasAuthenticated(authenticated)
+    if (authenticated) setRefused(false)
+  }
+
+  const changeToken = (value: string) => {
+    setToken(value)
+    setRefused(false)
+  }
 
   const handleLogin = async () => {
     if (!token.trim()) return
@@ -247,8 +259,7 @@ function TokenLogin() {
   }
 
   const handleLogout = () => {
-    setToken('')
-    setRefused(false)
+    changeToken('')
     // Credenciais vazias = logout. Reconectar não serve: a conexão entra de novo com o último token aceito.
     void authenticate({})
   }
@@ -258,7 +269,7 @@ function TokenLogin() {
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           value={token}
-          onChange={(e) => setToken(e.target.value)}
+          onChange={(e) => changeToken(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           placeholder={DEV_TOKENS.join(', ')}
           aria-label="Token"
@@ -295,7 +306,7 @@ function TokenLogin() {
         {DEV_TOKENS.map((value) => (
           <button
             key={value}
-            onClick={() => setToken(value)}
+            onClick={() => changeToken(value)}
             className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-gray-300 transition hover:bg-white/[0.06]"
           >
             {value}

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Demos do modelo contra um LiveServer real em memória: vão para os projetos criados.
 import { createElement, type ComponentType } from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveServer } from '@fluxstack/live'
 import { LiveComponentsProvider, useLiveComponents } from '@fluxstack/live-react'
@@ -104,6 +104,33 @@ it('autenticação: token recusado mostra o motivo, e o aviso some ao entrar', a
   await until(() => connection.authenticated, 'login')
   expect(screen.queryByRole('alert')).toBeNull()
   await screen.findByText('Alice')
+})
+
+it('autenticação: o aviso de token recusado não volta depois de entrar e sair, e some ao mudar o texto', async () => {
+  show(AuthDemo)
+  await until(() => connection?.connected, 'conectar')
+  const field = screen.getByLabelText('Token')
+  const refuse = async () => {
+    fireEvent.change(field, { target: { value: 'token-errado' } })
+    fireEvent.click(button('Entrar'))
+    await screen.findByRole('alert')
+  }
+  await refuse()
+  // Entra e sai por fora da tela, como o login do site em outra aba.
+  await act(() => connection.authenticate({ token: 'admin-token' }))
+  await screen.findByText('Alice')
+  await act(() => connection.authenticate({}))
+  await screen.findByText('Painel de admin trancado')
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  await refuse()
+  fireEvent.change(field, { target: { value: 'outro' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // Quem já está dentro e erra o token cai para anônimo, e precisa ver por quê.
+  await act(() => connection.authenticate({ token: 'admin-token' }))
+  await refuse()
+  expect(connection.authenticated).toBe(false)
 })
 
 // O servidor de produção não registra o DevAuthProvider: a tela não pode oferecer os tokens dele (#176).
