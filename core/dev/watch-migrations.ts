@@ -17,7 +17,7 @@ function readMigrations(dir: string): Map<string, string> {
 const editedNotice = (name: string) =>
   `${MIGRATIONS_DIR}/${name} já foi aplicada neste banco e não roda de novo: o que você mudou nela não vale. ` +
   'Escreva a mudança num arquivo novo. Se ela ainda não saiu da sua máquina, também dá para apagar o banco de ' +
-  'desenvolvimento e ligar de novo. Guia: LLMD/resources/database.md#migrações'
+  'desenvolvimento e ligar de novo. Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/database.md#migrações'
 
 /**
  * Migração criada ou corrigida vale ao salvar: ninguém importa um `.sql`, então o `bun --watch` não o vê. Funciona também
