@@ -70,7 +70,8 @@
 - **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). O IP é o do socket;
   `x-forwarded-for`/`x-real-ip` só contam com `TRUST_PROXY=true` (`core/utils/client-ip.ts`).
 - **`DevAuthProvider`** — provider de **desenvolvimento** com tokens hardcoded
-  (`admin-token`/`user-token`/`mod-token`). Nunca é registrado com `NODE_ENV=production`.
+  (`admin-token`/`user-token`/`mod-token`). Nunca é registrado com `NODE_ENV=production`. A demonstração `/auth` só os
+  oferece no build de desenvolvimento; no de produção mostra o login do site.
 - **`InMemoryProvider`** — provider demo de usuários. `toJSON()` devolve só id, nome, e-mail e data; usuário
   inexistente gasta o mesmo tempo de hash (`Hash.checkNothing`).
 - **`auth/live.ts`** — `SessionLiveAuth`: o login do site nos Live Components. `GET /api/auth/live-ticket` troca a sessão por um

@@ -63,3 +63,17 @@ it.each([
 it('o painel protegido não mostra os usuários antes de montar', () => {
   expect(html(AuthDemo)).not.toContain('Alice')
 })
+
+it('auth: o HTML de produção não traz o campo nem os nomes dos tokens', () => {
+  vi.stubEnv('DEV', false)
+  try {
+    const out = html(AuthDemo)
+    expect(out).toContain('Autentique a conexão Live')
+    expect(out).toContain('só valem em desenvolvimento')
+    expect(out).not.toContain('-token')
+    expect(out).not.toContain('<input')
+    expect(html(AuthDemo)).toBe(out)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})

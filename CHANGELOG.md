@@ -2,6 +2,17 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Live Components
+
+- Em produção, a demonstração `/auth` mostra o login do site no lugar dos tokens `admin-token`, `user-token` e `mod-token`, que o servidor só aceita em desenvolvimento (#176). Antes o campo e os botões continuavam na tela, e "Entrar" não fazia nada. Com as páginas no servidor é o link para `/entrar`, que a página passa na prop nova `siteLogin` de `AuthDemo`; no SPA, a rota `POST /api/auth/login`. Quem escolhe é o build (`import.meta.env.DEV`), e não o pedido: o HTML continua igual para todos.
+- Em desenvolvimento, um token recusado em `/auth` mostra o motivo; antes a tela ficava como estava (#176).
+
+### Testes
+
+- O teste de `/auth` no navegador entra com `admin-token` e confere que o painel protegido montou e que a ação com permissão roda; o anterior só achava um rótulo da própria tela (#176). A tela de produção é conferida num Chrome, com páginas no servidor e no SPA, em `tests/integration/live/auth-demo-production.test.ts`.
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.

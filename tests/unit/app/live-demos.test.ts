@@ -38,6 +38,7 @@ beforeEach(async () => {
   server.useAuth(new DevAuthProvider())
 })
 afterEach(async () => {
+  vi.unstubAllEnvs()
   cleanup()
   await sleep(80)
   await ctx.server.shutdown()
@@ -88,4 +89,31 @@ it('autenticação: Logout desloga, também depois de uma reconexão', async () 
   await until(() => connection.connected, 'voltar')
   await sleep(200)
   expect(connection.authenticated).toBe(false)
+})
+
+it('autenticação: token recusado mostra o motivo, e o aviso some ao entrar', async () => {
+  show(AuthDemo)
+  await until(() => connection?.connected, 'conectar')
+  fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'token-errado' } })
+  fireEvent.click(button('Entrar'))
+  expect((await screen.findByRole('alert')).textContent).toContain('Token recusado')
+  expect(connection.authenticated).toBe(false)
+
+  fireEvent.click(button('admin-token'))
+  fireEvent.click(button('Entrar'))
+  await until(() => connection.authenticated, 'login')
+  expect(screen.queryByRole('alert')).toBeNull()
+  await screen.findByText('Alice')
+})
+
+// O servidor de produção não registra o DevAuthProvider: a tela não pode oferecer os tokens dele (#176).
+it('autenticação: em produção, o login do site no lugar dos tokens', async () => {
+  vi.stubEnv('DEV', false)
+  const siteLogin = createElement('a', { href: '/entrar' }, 'Entrar no site')
+  show(() => createElement(AuthDemo, { siteLogin }))
+  await screen.findByText('Painel de admin trancado')
+  expect(screen.queryByLabelText('Token')).toBeNull()
+  expect(document.body.textContent).not.toContain('-token')
+  expect(document.body.textContent).toContain('só valem em desenvolvimento')
+  expect(screen.getByRole('link', { name: 'Entrar no site' }).getAttribute('href')).toBe('/entrar')
 })

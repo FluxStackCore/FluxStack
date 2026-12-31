@@ -332,8 +332,10 @@ function LoginForm() {
   const { authenticated, authenticate, $auth } = useLiveComponents()
 
   const handleLogin = async () => {
-    const success = await authenticate({ token })
-    // Components with AUTH_DENIED auto re-mount
+    const accepted = await authenticate({ token })
+    // Accepted: components with AUTH_DENIED auto re-mount.
+    // Refused: `false`, and the connection is now anonymous. Tell the user.
+    if (!accepted) setError('Token recusado')
   }
 
   // Session data from the server
@@ -442,6 +444,8 @@ await authenticate({ token: 'mod-token' }) // moderator
 ```
 
 > **WARNING:** DevAuthProvider is for development only. In production the only login is the one of the site, unless you register another provider.
+
+**The `/auth` demo** (`app/client/src/live/AuthDemo.tsx`) offers these tokens only in the development build (`import.meta.env.DEV`), and shows a message when the server refuses one. In the production build it shows the login of the site in their place: the link the page passes in `siteLogin` (`pages/auth.tsx` passes `/entrar`), or the API route (`POST /api/auth/login`) in SPA mode, which has no login page. The choice comes from the build and not from the request, so the HTML is the same for every visitor and can stay in the shared page cache.
 
 ### Creating a Custom Provider
 
@@ -687,7 +691,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
 ### Testing Auth with DevAuthProvider
 
-To test these components in the browser:
+To test these components in the browser, in development (`bun run dev`):
 
 ```tsx
 // 1. Authenticate as admin (has all permissions)
