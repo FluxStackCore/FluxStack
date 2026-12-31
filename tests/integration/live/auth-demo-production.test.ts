@@ -8,6 +8,7 @@ import { startProductionServer, type ProductionServer } from '../../fixtures/pro
 
 // Sem o Chromium do Playwright (`bunx playwright install chromium`) não há como testar.
 const installed = existsSync(chromium.executablePath())
+if (!installed && process.env.CI) throw new Error('[auth-demo] o CI precisa do Chromium do Playwright')
 if (!installed) console.warn('[auth-demo] Chromium do Playwright não instalado: testes pulados')
 
 let ssr: ProductionServer

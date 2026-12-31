@@ -16,7 +16,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Testes
 
-- O teste de `/auth` no navegador entra com `admin-token` e confere que o painel protegido montou e que a ação com permissão roda; o anterior só achava um rótulo da própria tela (#176). A tela de produção é conferida num Chrome, com páginas no servidor e no SPA, em `tests/integration/live/auth-demo-production.test.ts`.
+- O teste de `/auth` no navegador entra com `admin-token` e confere que o painel protegido montou e que a ação com permissão roda; o anterior só achava um rótulo da própria tela (#176). A tela de produção é conferida num Chrome, com páginas no servidor e no SPA, em `tests/integration/live/auth-demo-production.test.ts`; o CI instala o Chromium do Playwright, e sem ele esse teste falha em vez de ser pulado.
 
 ## [1.26.0]
 
