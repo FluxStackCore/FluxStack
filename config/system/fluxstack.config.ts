@@ -38,12 +38,6 @@ const client = {
   },
 }
 
-const monitoring = {
-  ...monitoringConfig.monitoring,
-  metrics: monitoringConfig.metrics,
-  profiling: monitoringConfig.profiling,
-}
-
 const environments = {
   development: {
     logging: { level: 'debug', format: 'pretty' },
@@ -51,7 +45,6 @@ const environments = {
   },
   production: {
     logging: { level: 'warn', format: 'json' },
-    monitoring: { enabled: true },
   },
   test: {
     logging: { level: 'error', format: 'pretty' },
@@ -89,7 +82,7 @@ export const fluxStackConfig = {
   // Logging, plugins, monitoring
   logging: loggerConfig,
   plugins: pluginsConfig,
-  monitoring,
+  monitoring: monitoringConfig,
 
   // System
   system: systemConfig,

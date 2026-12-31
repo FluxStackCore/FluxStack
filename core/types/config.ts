@@ -21,9 +21,6 @@ export type {
   LoggerConfig,
   PluginsConfig,
   MonitoringConfig,
-  MetricsConfig,
-  ProfilingConfig,
-  MonitoringFullConfig,
   SystemConfig,
   SystemRuntimeInfo,
 } from '@config'

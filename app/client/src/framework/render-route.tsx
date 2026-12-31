@@ -4,6 +4,7 @@ import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 import { outsideAction, pageRequest, type Visitor } from '@core/plugins/built-in/rsc/action-context'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
+import { reportError } from '@core/server/monitoring/errors'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
 import { embedPayload, type RscPayload } from './payload'
 import { RscDocument, segmentChain, type Outcome } from './RscRoot'
@@ -46,18 +47,11 @@ export function publicError(error: unknown, generic = 'Não foi possível montar
   return { message: detail || generic, digest: errorDigest(error) }
 }
 
-/** Texto para o log. No build, o `stack` pode vir sem a mensagem (ou vazio). */
-function describe(error: unknown): string {
-  if (!(error instanceof Error)) return String(error)
-  const { stack = '' } = error
-  return stack.includes(error.message) ? stack : `${String(error)}\n${stack}`
-}
-
-/** O erro vai inteiro para o log; o código devolvido é o que o navegador recebe. */
-export function logError(error: unknown, where: string): string {
-  const code = crypto.randomUUID().slice(0, 8)
-  console.error(`[RSC] erro ${code} em ${where}: ${describe(error)}`)
-  return code
+/** O erro vai inteiro para o log e o `onError`; o código devolvido é o que o navegador recebe. */
+export function logError(error: unknown, name: string, source: 'page' | 'action' = 'page'): string {
+  const digest = crypto.randomUUID().slice(0, 8)
+  reportError(error, { source, name, digest })
+  return digest
 }
 
 /** Uma tentativa. Rejeita se a parte da página fora de <Suspense> falhar. */
@@ -68,7 +62,7 @@ async function attempt(
 ): Promise<ReadableStream<Uint8Array>> {
   const abort = new AbortController()
 
-  const report = (error: unknown): string => errorDigest(error) ?? logError(error, page.pathname)
+  const report = (error: unknown): string => errorDigest(error) ?? logError(error, page.route?.path ?? page.pathname)
   // Mesmo depois do início do envio: a página não serve para o cache.
   const onError = (error: unknown): string => {
     if (abort.signal.aborted) return ''

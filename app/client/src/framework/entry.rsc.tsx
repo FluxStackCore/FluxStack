@@ -14,6 +14,9 @@ export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route
 /** A página é montada para cada pessoa? O rscPlugin nem consulta o cache para ela. */
 export const isPersonal = (path: string) => matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.cache === false
 
+/** O padrão da rota da página (`/blog/:slug`), para as métricas. */
+export const pagePattern = (path: string) => matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.path
+
 /** `/assets/index-CuVjIh3l.js`: identifica o JavaScript deste build. */
 export async function clientBuild(): Promise<string | undefined> {
   const script = await import.meta.viteRsc.loadBootstrapScriptContent('index')

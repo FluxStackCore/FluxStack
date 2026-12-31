@@ -23,6 +23,10 @@ export const swaggerTags = [
       'Falar com as salas dos Live Components a partir de outro sistema (webhook, bot). Em produção exige `Authorization: Bearer <LIVE_API_TOKEN>`',
   },
   { name: 'Live', description: 'Usadas pelo cliente dos Live Components; não é preciso chamá-las à mão' },
+  {
+    name: 'Monitoring',
+    description: 'Métricas e tarefas em segundo plano. Em produção exige `Authorization: Bearer <MONITORING_TOKEN>`',
+  },
   { name: 'Security', description: 'Token CSRF' },
   { name: 'Plugins', description: 'Código que os plugins mandam para o navegador' },
 ]
@@ -34,5 +38,9 @@ export const swaggerSecuritySchemes = {
     name: 'fluxstack_session',
     description: 'Gravado por `POST /api/auth/login`',
   },
-  bearer: { type: 'http' as const, scheme: 'bearer', description: 'Token devolvido no login, ou `LIVE_API_TOKEN`' },
+  bearer: {
+    type: 'http' as const,
+    scheme: 'bearer',
+    description: 'Token devolvido no login, `LIVE_API_TOKEN` ou `MONITORING_TOKEN`',
+  },
 }

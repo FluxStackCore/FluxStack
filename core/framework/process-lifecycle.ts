@@ -2,6 +2,7 @@
  * O processo em produção: erros que ninguém tratou e o desligamento a cada deploy.
  */
 import { describeError } from '@core/utils/describe-error'
+import { reportError } from '@core/server/monitoring'
 import { logger } from '@core/utils/logger'
 
 export interface ProcessLifecycleOptions {
@@ -49,11 +50,11 @@ export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
 
   // Uma promessa esquecida estraga um pedido, não o servidor inteiro.
   process.on('unhandledRejection', (reason) => {
-    logger.error(`Unhandled promise rejection (missing await or catch?): ${describeError(reason)}`)
+    reportError(reason, { source: 'process', name: 'promise without await or catch' })
   })
   // Aqui o estado do processo é incerto: sai em ordem, e o Docker ou o supervisor liga outro.
   process.on('uncaughtException', (error) => {
-    logger.error(`Uncaught exception, shutting down: ${describeError(error)}`)
+    reportError(error, { source: 'process', name: 'uncaught exception, shutting down' })
     void shutdown(1)
   })
 }

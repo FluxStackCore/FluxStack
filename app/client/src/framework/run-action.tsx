@@ -46,7 +46,7 @@ async function findAction(id: string): Promise<Action | Response> {
     return typeof action === 'function' ? (action as Action) : refuse(404, UNKNOWN_ACTION)
   } catch (error) {
     if (/server reference/.test(String(error))) return refuse(404, UNKNOWN_ACTION)
-    logError(error, 'carregar uma ação')
+    logError(error, 'carregar uma ação', 'action')
     return refuse(500, GENERIC_ERROR)
   }
 }
@@ -116,7 +116,7 @@ async function answerCall(
     if (!isControlFlow(settled.thrown)) {
       const { message } = publicError(settled.thrown, GENERIC_ERROR)
       const failure: ActionFailure = {
-        error: { message, digest: logError(settled.thrown, `ação de ${page.pathname}`) },
+        error: { message, digest: logError(settled.thrown, page.route?.path ?? page.pathname, 'action') },
       }
       return new Response(renderToReadableStream(failure), {
         status: 500,
@@ -155,7 +155,7 @@ async function answerForm(
     state.failure = isControlFlow(settled.thrown)
       ? settled.thrown
       : Object.assign(new Error(publicError(settled.thrown, GENERIC_ERROR).message), {
-          digest: logError(settled.thrown, `ação de ${page.pathname}`),
+          digest: logError(settled.thrown, page.route?.path ?? page.pathname, 'action'),
         })
   }
   const result = await renderRoute(page, { ...options, ...state })

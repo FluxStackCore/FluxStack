@@ -90,10 +90,7 @@ describe('Backward Compatibility', () => {
     })
 
     it('should maintain monitoring config structure', () => {
-      expect(typeof fluxStackConfig.monitoring.enabled).toBe('boolean')
-      expect(typeof fluxStackConfig.monitoring.metrics).toBe('object')
-      expect(typeof fluxStackConfig.monitoring.profiling).toBe('object')
-      expect(Array.isArray(fluxStackConfig.monitoring.exporters)).toBe(true)
+      expect(typeof fluxStackConfig.monitoring.slowRequestMs).toBe('number')
     })
   })
 

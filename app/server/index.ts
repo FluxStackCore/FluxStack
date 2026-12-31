@@ -33,6 +33,9 @@ import { DevAuthProvider, shouldEnableDevAuth } from './auth/DevAuthProvider'
 import { initAuth } from '@server/auth'
 import { SessionLiveAuth } from '@server/auth/live'
 
+// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts
+import '@server/jobs'
+
 // Provider de desenvolvimento (tokens estáticos admin-token/user-token/mod-token).
 // NUNCA em produção (NODE_ENV=production desliga sem override); em dev/test pode
 // ser desligado com DEV_AUTH_ENABLED=false. Projetos gerados pelo create-fluxstack
@@ -45,6 +48,10 @@ if (shouldEnableDevAuth()) {
 // Contas e sessões ficam na memória e somem ao reiniciar. Para guardar: initAuth({ provider, sessionStore })
 // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/database.md
 initAuth()
+
+// Mandar os erros do servidor a um serviço (Sentry etc.):
+//   import { onError } from '@core/server/monitoring'
+//   onError((error, { source, name, requestId }) => Sentry.captureException(error, { tags: { source, name, requestId } }))
 
 const framework = new FluxStackFramework()
   .use(swaggerPlugin)

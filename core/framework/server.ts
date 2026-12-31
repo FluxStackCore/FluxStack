@@ -20,6 +20,11 @@ import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
+import { currentScope } from '@core/utils/request-scope'
+import { serverLog } from '@core/utils/server-log'
+import { afterTasks } from '@core/server/after'
+import { jobs } from '@core/server/jobs'
+import { errorsSent, observeRequest, reportError } from '@core/server/monitoring'
 import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
 import type { Plugin } from '@core/plugins'
 
@@ -89,13 +94,6 @@ export class FluxStackFramework {
   private pluginManager: PluginManager
   private pluginContext: PluginContext
   private isStarted: boolean = false
-  /**
-   * Início de cada requisição (performance.now), por objeto Request. WeakMap: o
-   * GC limpa sozinho — o Map antigo vazava toda requisição respondida cedo
-   * (onBeforeRoute: páginas RSC, Vite, static) ou com erro, e ainda expunha a
-   * chave interna como header `x-request-timing-key` na resposta.
-   */
-  private requestStarts = new WeakMap<Request, number>()
   /** GETs que o próprio servidor faz para responder um HEAD: não vão para o log de pedidos. */
   private headProbes = new WeakSet<Request>()
   /** Plugins que implementam cada hook, na ordem de carga. Recalculado ao registrar plugins. */
@@ -227,6 +225,10 @@ export class FluxStackFramework {
       app: this.app,
     })
 
+    serverLog.warn = (message) => logger.warn(message)
+    serverLog.error = (message) => logger.error(message)
+
+    this.setupRequestScope()
     this.setupCors()
     this.setupSecurityHeaders()
     this.setupHeadHandler()
@@ -286,6 +288,17 @@ export class FluxStackFramework {
     }
   }
 
+  /** Por fora de tudo: id, tempo e `after()` valem também para páginas, recusas e erros. */
+  private setupRequestScope() {
+    this.app.wrap(((handle: (request: Request) => unknown, request: Request) =>
+      // O GET que responde um HEAD já está dentro do pedido.
+      this.headProbes.has(request)
+        ? handle
+        : (received: Request) => observeRequest(received, () => handle(received))) as unknown as Parameters<
+      Elysia['wrap']
+    >[0])
+  }
+
   private setupCors() {
     const cors = this.cfg.cors
 
@@ -325,6 +338,8 @@ export class FluxStackFramework {
       set.headers['X-Frame-Options'] = 'DENY'
       set.headers['X-XSS-Protection'] = '0' // Deprecated, CSP is better
       set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
+      const id = currentScope()?.id
+      if (id) set.headers['X-Request-Id'] = id
     })
   }
 
@@ -451,8 +466,6 @@ export class FluxStackFramework {
 
   private setupHooks() {
     this.app.onRequest(async ({ request }) => {
-      this.requestStarts.set(request, performance.now())
-
       const requestHooks = this.hooksFor('onRequest')
       const validationHooks = this.hooksFor('onRequestValidation')
       const routeHooks = this.hooksFor('onBeforeRoute')
@@ -506,13 +519,15 @@ export class FluxStackFramework {
       return undefined
     })
 
-    this.app.onAfterHandle(async ({ request, response, set, path }) => {
+    this.app.onAfterHandle(async ({ request, response, set, path, route }) => {
+      const scope = currentScope()
+      if (scope) scope.route ??= route // um HEAD já traz a do GET
+
       // O cookie da rota do plugin CSRF sai com os mesmos atributos do cookie das páginas.
       const csrfCookie = set.cookie?.[csrfConfig.cookieName]
       if (csrfCookie) Object.assign(csrfCookie, csrfCookieOptions(request))
 
-      const start = this.requestStarts.get(request)
-      const duration = start === undefined ? 0 : Math.round(performance.now() - start)
+      const duration = this.elapsed()
 
       const afterRouteHooks = this.hooksFor('onAfterRoute')
       const beforeResponseHooks = this.hooksFor('onBeforeResponse')
@@ -580,16 +595,22 @@ export class FluxStackFramework {
     })
   }
 
+  /** Ms desde a chegada do pedido em andamento. */
+  private elapsed(): number {
+    const start = currentScope()?.startedAt
+    return start === undefined ? 0 : Math.round(performance.now() - start)
+  }
+
   /** Log do que não passa pelo `onAfterHandle`: páginas, recusas e erros. */
   private logEarlyResponse(request: Request, path: string, status: number): void {
     if (this.cfg.server.enableRequestLogging === false || this.headProbes.has(request)) return
-    const start = this.requestStarts.get(request)
-    const duration = start === undefined ? 0 : Math.round(performance.now() - start)
-    logger.request(request.method, path, status, duration, this.getClientIP(request))
+    logger.request(request.method, path, status, this.elapsed(), this.getClientIP(request))
   }
 
   private setupErrorHandling() {
-    this.app.onError(async ({ error, request, code, set }) => {
+    this.app.onError(async ({ error, request, code, set, route }) => {
+      const scope = currentScope()
+      if (scope && code !== 'NOT_FOUND') scope.route ??= route
       const url = this.parseRequestURL(request)
 
       // Let plugins handle errors first (e.g. Vite SPA fallback)
@@ -621,6 +642,7 @@ export class FluxStackFramework {
 
       // For FluxStackErrors, use their status code and message
       if (error instanceof FluxStackError) {
+        if (error.statusCode >= 500) reportError(error, { source: 'route' })
         set.status = error.statusCode
         this.logEarlyResponse(request, url.pathname, error.statusCode)
         return {
@@ -630,11 +652,7 @@ export class FluxStackFramework {
         }
       }
 
-      // Log unexpected errors (actual 500s)
-      logger.error(`Unhandled error: ${describeError(error)}`, {
-        path: url.pathname,
-        method: request.method,
-      })
+      reportError(error, { source: 'route' })
 
       set.status = 500
       this.logEarlyResponse(request, url.pathname, 500)
@@ -645,6 +663,7 @@ export class FluxStackFramework {
             ? error.message
             : String(error)
           : 'An unexpected error occurred',
+        requestId: scope?.id,
       }
     })
   }
@@ -887,8 +906,12 @@ export class FluxStackFramework {
       return
     }
 
+    // Nenhuma tarefa nova; as que estão rodando têm quase todo o prazo do desligamento.
+    const jobsDone = jobs.stop(Math.max(0, (this.cfg.server.shutdownTimeoutMs ?? 8000) - 1500))
     await this.runStopHook('onBeforeServerStop')
     await drained?.()
+    await Promise.all([afterTasks(), jobsDone])
+    await errorsSent()
     await this.runStopHook('onServerStop')
 
     this.isStarted = false
@@ -941,7 +964,8 @@ export class FluxStackFramework {
     this.app.listen(
       { port, maxRequestBodySize, reusePort: this.cfg.server.reusePort ?? false, ...(hostname && { hostname }) },
       () => {
-        const showBanner = this.cfg.server.showBanner !== false // default: true
+        // Em JSON, uma linha que não é JSON atrapalha quem lê o log.
+        const showBanner = this.cfg.server.showBanner !== false && this.cfg.logging.format !== 'json'
         const vitePluginActive = this.pluginRegistry.has('vite')
 
         // Prepare startup info for banner or callback.
@@ -967,6 +991,8 @@ export class FluxStackFramework {
         if (showBanner) {
           displayStartupBanner(startupInfo)
         }
+
+        jobs.start()
 
         // Call user callback with startup info
         callback?.()

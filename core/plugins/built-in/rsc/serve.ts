@@ -46,6 +46,7 @@ import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope } from './scope'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
+import { untilSent } from '@core/utils/request-scope'
 import { WHOLE_HEADER } from '@core/utils/rsc-action'
 
 export type RscHandler = (request: Request) => Promise<Response>
@@ -121,7 +122,8 @@ const pageCookie = (request: Request): string | null =>
 
 /** Resposta feita só para este visitante, com o cookie CSRF se faltar. */
 export function serveDynamic(request: Request, response: Response): Response {
-  const result = toPrivateResponse(response)
+  const { body } = response
+  const result = toPrivateResponse(body ? new Response(untilSent(body), response) : response)
   const cookie = pageCookie(request)
   if (cookie) result.headers.append('Set-Cookie', cookie)
   return result

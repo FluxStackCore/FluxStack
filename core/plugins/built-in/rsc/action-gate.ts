@@ -12,6 +12,7 @@
  *
  * Quem a pessoa é e o que ela pode fazer é a própria ação que decide.
  */
+import { reportError } from '@core/server/monitoring/errors'
 import { isPageRoute } from '@core/utils/page-route'
 import { ACTION_HEADER } from '@core/utils/rsc-action'
 import { serveDynamic } from './serve'
@@ -100,7 +101,7 @@ export async function serveAction(request: Request, run: ActionRunner, options: 
     const { url, headers } = request
     return serveDynamic(request, await run(new Request(url, { method: 'POST', headers, body })))
   } catch (error) {
-    console.error('[RSC] falha ao atender uma ação:', error)
+    reportError(error, { source: 'action' })
     return refuse(500, 'Erro interno do servidor')
   }
 }

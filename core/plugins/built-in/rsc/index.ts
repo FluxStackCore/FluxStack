@@ -37,6 +37,9 @@ import { hasRoute, ownsPath } from './app-routes'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
 import { pageCacheRegistry } from './revalidate'
 import { newScope, runInScope } from './scope'
+import { currentScope as currentRequest } from '@core/utils/request-scope'
+import { reportError } from '@core/server/monitoring/errors'
+import { errorDigest } from '@core/utils/control-flow'
 import { devErrorPage } from './dev-error'
 import { robotsTxt, sitemapXml } from './sitemap'
 import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
@@ -157,6 +160,7 @@ interface RscEntry {
   sitemapPaths?: () => Promise<string[]>
   hasPage?: (path: string) => boolean
   isPersonal?: (path: string) => boolean
+  pagePattern?: (path: string) => string | undefined
   clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
 }
@@ -238,6 +242,12 @@ const visitorIP = (request: Request) =>
     socketAddress: host?.server?.requestIP(request)?.address,
   })
 
+/** O nome da página nas métricas e nos erros: o padrão da rota, não o endereço. */
+async function nameRequest(path: string): Promise<void> {
+  const request = currentRequest()
+  if (request) request.route = (await getEntry())?.pagePattern?.(path)
+}
+
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
   const ip = visitorIP(ctx.request)
@@ -302,7 +312,7 @@ async function seoFile(ctx: RequestContext): Promise<Response> {
     const pages = (await (await getEntry())?.sitemapPaths?.()) ?? []
     return new Response(await sitemapXml(base, pages), { headers: { ...headers, 'Content-Type': 'application/xml' } })
   } catch (error) {
-    console.error('[RSC] sitemap.xml:', error)
+    reportError(error, { source: 'page', name: '/sitemap.xml' })
     return new Response(null, { status: 500 })
   }
 }
@@ -375,6 +385,7 @@ export const rscPlugin: Plugin = {
     if (!(pluginsConfig as Record<string, unknown>).rscEnabled) return
     if (ctx.method === 'POST' && claimsAction(ctx.request, ctx.path, hasPostRoute, await isPage(ctx.path))) {
       ctx.handled = true
+      await nameRequest(ctx.path)
       ctx.response = await withBuild(ctx.path, await respondToAction(ctx))
       return
     }
@@ -410,6 +421,7 @@ export const rscPlugin: Plugin = {
       }
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
+      await nameRequest(ctx.path)
 
       const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
       const options = pageOptions()
@@ -419,8 +431,8 @@ export const rscPlugin: Plugin = {
       ctx.handled = true
       ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err)
-      console.error(`[RSC] render failed for ${ctx.path}: ${msg}`)
+      // Com digest, o render já o registrou.
+      if (!errorDigest(err)) reportError(err, { source: 'page' })
       ctx.handled = true
       // Em produção, sem detalhes do erro para o visitante.
       ctx.response = IS_DEV
