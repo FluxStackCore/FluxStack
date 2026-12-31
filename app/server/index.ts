@@ -65,7 +65,7 @@ const framework = new FluxStackFramework()
 // exemplos prontos: MemoryCacheDriver, FileCacheDriver, HybridCacheDriver.
 //
 //   import { HybridCacheDriver } from '@server/cache'
-//   setRscCacheDriver(new HybridCacheDriver({ dir: '.cache/pages' }))
+//   setRscCacheDriver(new HybridCacheDriver({ dir: '.cache/pages', maxEntries: 50_000 }))
 //
 setRscCacheDriver(cacheManager.driver())
 

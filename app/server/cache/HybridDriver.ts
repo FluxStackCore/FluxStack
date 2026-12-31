@@ -22,7 +22,7 @@
 
 import { createHash, randomBytes } from 'crypto'
 import { join } from 'path'
-import { mkdirSync, readdirSync, readFileSync } from 'fs'
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'fs'
 import { readFile, writeFile, rename, unlink, rm } from 'fs/promises'
 import { cacheConfig } from '@config/system/cache.config'
 import type { CacheDriver } from './contracts'
@@ -43,12 +43,18 @@ export interface HybridCacheOptions {
   hotMaxBytes?: number
   /** Intervalo do GC do índice/disco em ms. Default: 60000. */
   gcIntervalMs?: number
+  /**
+   * Teto de entradas no disco. Ao passar, sai a gravada há mais tempo. Sem isto (ou 0) não há teto: o que
+   * vence é apagado, mas entradas sem prazo, ou com prazo longo e chaves demais, se acumulam.
+   */
+  maxEntries?: number
 }
 
 export class HybridCacheDriver implements CacheDriver {
   private dir: string
   private hotSize: number
-  /** Índice leve em RAM: keyHash → expiração (null = sem expiração). */
+  private maxEntries: number
+  /** Índice leve em RAM: keyHash → expiração (null = sem expiração), da gravada há mais tempo à mais recente. */
   private index = new Map<string, number | null>()
   /** Janela quente (LRU): keyHash → valor já lido do disco. */
   private hot: LruMap<unknown>
@@ -58,9 +64,11 @@ export class HybridCacheDriver implements CacheDriver {
   constructor(opts: HybridCacheOptions = {}) {
     this.dir = opts.dir ?? join(process.cwd(), '.cache', 'hybrid')
     this.hotSize = opts.hotSize ?? 100
+    this.maxEntries = opts.maxEntries ?? 0
     this.hot = new LruMap(this.hotSize, opts.hotMaxBytes ?? cacheConfig.maxBytes)
     mkdirSync(this.dir, { recursive: true })
     this.rebuildIndex() // recupera o índice de um cache em disco preexistente (sync, 1x no boot)
+    this.trim().catch(() => {})
     this.gcTimer = setInterval(() => {
       this.gc().catch(() => {})
     }, opts.gcIntervalMs ?? 60_000)
@@ -83,15 +91,32 @@ export class HybridCacheDriver implements CacheDriver {
     } catch {
       return
     }
+    const found: { hash: string; expiresAt: number | null; writtenAt: number }[] = []
     for (const f of files) {
       if (!f.endsWith('.json')) continue
       try {
-        const entry = JSON.parse(readFileSync(join(this.dir, f), 'utf8')) as DiskEntry
-        this.index.set(f.slice(0, -5), entry.expiresAt) // nome do arquivo = keyHash
+        const file = join(this.dir, f)
+        const entry = JSON.parse(readFileSync(file, 'utf8')) as DiskEntry
+        // nome do arquivo = keyHash
+        found.push({ hash: f.slice(0, -5), expiresAt: entry.expiresAt, writtenAt: statSync(file).mtimeMs })
       } catch {
         /* ignora arquivo inválido */
       }
     }
+    // Na ordem em que foram gravadas: é a que o teto usa para escolher quem sai.
+    for (const { hash, expiresAt } of found.sort((a, b) => a.writtenAt - b.writtenAt)) this.index.set(hash, expiresAt)
+  }
+
+  /**
+   * Acima do teto, apaga as gravadas há mais tempo (índice, janela quente e arquivo). Por ordem de gravação, uma
+   * marca de invalidação (`rsc:tag:*`) só sai depois de tudo o que foi gravado antes dela, e nada velho volta a valer.
+   */
+  private async trim(): Promise<void> {
+    if (this.maxEntries <= 0) return
+    const excess = this.index.size - this.maxEntries
+    if (excess <= 0) return
+    const oldest = [...this.index.keys()].slice(0, excess)
+    await Promise.all(oldest.map((h) => this.dropHash(h)))
   }
 
   /** Promove um valor à janela quente. */
@@ -159,8 +184,11 @@ export class HybridCacheDriver implements CacheDriver {
       await unlink(tmp).catch(() => {})
       throw err
     }
+    // Regravada, volta para o fim da fila: o teto tira primeiro quem foi gravada há mais tempo.
+    this.index.delete(h)
     this.index.set(h, expiresAt)
     this.touchHot(h, value)
+    await this.trim()
   }
 
   async has(key: string): Promise<boolean> {

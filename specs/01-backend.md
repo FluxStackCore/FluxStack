@@ -69,7 +69,7 @@
 ### 1.3 Cache — `app/server/cache/`
 
 `CacheManager` (factory `driver()`, extensível via `extend()`) e três drivers: `MemoryDriver` (padrão; até
-10.000 entradas e `CACHE_MAX_BYTES`, sai a usada há mais tempo; `LruMap`), `FileDriver` e `HybridDriver` (memória na frente do disco). Interface em
+10.000 entradas e `CACHE_MAX_BYTES`, sai a usada há mais tempo; `LruMap`), `FileDriver` e `HybridDriver` (memória na frente do disco; `maxEntries` põe teto no disco, saindo a gravada há mais tempo). Interface em
 `contracts.ts`; um driver próprio (Redis etc.) implementa a mesma. Em memória, as sessões e tokens (até 100.000)
 e o RateLimiter têm cada um o seu espaço; com outro driver, dividem o dele. Usado também, via `setRscCacheDriver`, pelo cache de páginas e de `cached()` (`02` 1.9).
 

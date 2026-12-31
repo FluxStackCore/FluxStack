@@ -134,6 +134,45 @@ describe('HybridCacheDriver — index in RAM, content on disk', () => {
     expect(d.hotCount).toBeLessThanOrEqual(2) // never grows past hotSize
   })
 
+  it('maxEntries: ao passar do teto sai a mais antiga, do índice e do disco', async () => {
+    const d = new HybridCacheDriver({ dir: TMP, maxEntries: 3 })
+    for (const k of ['a', 'b', 'c', 'd']) await d.set(k, k) // sem prazo: o gc nunca as apagaria
+    expect(d.indexSize).toBe(3)
+    expect(readdirSync(TMP)).toHaveLength(3)
+    expect(await d.get('a')).toBeNull()
+    expect(await d.get('d')).toBe('d')
+
+    // Gravar de novo conta como nova: quem sai agora é a `c`.
+    await d.set('b', 'b2')
+    await d.set('e', 'e')
+    expect(await d.get('b')).toBe('b2')
+    expect(await d.get('c')).toBeNull()
+    expect(readdirSync(TMP)).toHaveLength(3)
+    d.destroy()
+  })
+
+  it('maxEntries: vale para o que já estava no disco ao ligar, pela data do arquivo', async () => {
+    const before = new HybridCacheDriver({ dir: TMP })
+    for (const k of ['a', 'b', 'c', 'd']) {
+      await before.set(k, k)
+      await new Promise((resolve) => setTimeout(resolve, 15))
+    }
+    before.destroy()
+    const d = new HybridCacheDriver({ dir: TMP, maxEntries: 2 })
+    await d.set('e', 'e')
+    expect(readdirSync(TMP)).toHaveLength(2)
+    expect([await d.get('a'), await d.get('b'), await d.get('c')]).toEqual([null, null, null])
+    expect([await d.get('d'), await d.get('e')]).toEqual(['d', 'e'])
+    d.destroy()
+  })
+
+  it('sem maxEntries não há teto', async () => {
+    const d = new HybridCacheDriver({ dir: TMP })
+    for (let i = 0; i < 50; i++) await d.set(`k${i}`, i)
+    expect(d.indexSize).toBe(50)
+    d.destroy()
+  })
+
   it('persists: a fresh instance rebuilds its index from disk', async () => {
     const a = new HybridCacheDriver({ dir: TMP })
     await a.set('keep', { v: 1 })
