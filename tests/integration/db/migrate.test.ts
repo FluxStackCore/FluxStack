@@ -254,3 +254,53 @@ it('SQLITE_FILE sem pasta (copia.sqlite) abre na pasta do projeto', () => {
     for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
   }
 }, 60_000)
+
+// Os dois arquivos abaixo saíram do `drizzle-kit generate` (0.31), sem mudança: crases, `--> statement-breakpoint`,
+// numeração a partir de 0000 e, no segundo, a receita de recriar a tabela com os PRAGMA dele.
+const DRIZZLE_0000 = [
+  'CREATE TABLE `comments` (',
+  '\t`id` integer PRIMARY KEY NOT NULL,',
+  '\t`body` text NOT NULL,',
+  '\t`task_id` integer NOT NULL,',
+  '\tFOREIGN KEY (`task_id`) REFERENCES `tasks`(`id`) ON UPDATE no action ON DELETE cascade',
+  ');',
+  '--> statement-breakpoint',
+  'CREATE TABLE `tasks` (',
+  '\t`id` integer PRIMARY KEY NOT NULL,',
+  '\t`title` text NOT NULL,',
+  '\t`done` integer DEFAULT false NOT NULL,',
+  '\t`user_id` integer NOT NULL',
+  ');',
+].join('\n')
+const DRIZZLE_0001 = [
+  'PRAGMA foreign_keys=OFF;--> statement-breakpoint',
+  'CREATE TABLE `__new_tasks` (',
+  '\t`id` integer PRIMARY KEY NOT NULL,',
+  '\t`title` text,',
+  '\t`due` text,',
+  '\t`done` integer DEFAULT false NOT NULL,',
+  '\t`user_id` integer NOT NULL',
+  ');',
+  '--> statement-breakpoint',
+  'INSERT INTO `__new_tasks`("id", "title", "due", "done", "user_id") SELECT "id", "title", "due", "done", "user_id" FROM `tasks`;--> statement-breakpoint',
+  'DROP TABLE `tasks`;--> statement-breakpoint',
+  'ALTER TABLE `__new_tasks` RENAME TO `tasks`;--> statement-breakpoint',
+  'PRAGMA foreign_keys=ON;',
+].join('\n')
+
+it('migrações geradas pelo drizzle-kit são aplicadas sem adaptação, uma vez, e sem perder as linhas dependentes', () => {
+  const app = project('drizzle', {
+    '0000_far_reaper.sql': DRIZZLE_0000,
+    '0000_z_dados.sql':
+      "INSERT INTO tasks (title, user_id) VALUES ('a', 1); INSERT INTO comments (body, task_id) VALUES ('x', 1), ('y', 1);",
+    '0001_contas.sql': 'CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY);',
+  })
+  expect(app.migrate().applied).toEqual(['app/0000_far_reaper.sql', 'app/0000_z_dados.sql', 'app/0001_contas.sql'])
+
+  app.write({ '0001_dry_yellow_claw.sql': DRIZZLE_0001 })
+  const after = app.migrate('SELECT (SELECT count(*) FROM tasks) AS tasks, (SELECT count(*) FROM comments) AS comments')
+  expect(after.applied).toEqual(['app/0001_dry_yellow_claw.sql'])
+  expect(after.rows).toEqual([{ tasks: 1, comments: 2 }])
+  expect(after.foreignKeys).toBe(1)
+  expect(app.migrate().applied).toEqual([])
+}, 60_000)

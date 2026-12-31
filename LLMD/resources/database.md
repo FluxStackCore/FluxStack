@@ -181,6 +181,85 @@ Um script de manutenção, uma importação ou um console aberto no banco de pro
 
 Mudança grande de estrutura é caso de [migração](#migração-demorada), que tem espera própria.
 
+## Drizzle (opcional)
+
+O framework não usa ORM: contas, sessões e tarefas são SQL direto. Para consultas tipadas nas **suas** tabelas, o Drizzle roda
+sobre a conexão que o projeto já tem. As tabelas do framework (`users`, `sessions`, `jobs`, `migrations`) **não entram no schema
+do Drizzle**: ele tentaria criá-las de novo.
+
+```bash
+bun add drizzle-orm && bun add -d drizzle-kit
+```
+
+```ts
+// app/server/db/orm.ts
+import { drizzle } from 'drizzle-orm/bun-sqlite'
+import { processSingleton } from '@core/utils/process-singleton'
+import { db } from '@server/db'
+
+/** O Drizzle sobre a conexão do app: não abre outra. */
+export const orm = () => processSingleton('drizzle', () => drizzle({ client: db() }))
+```
+
+```ts
+// app/server/db/schema.ts
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+export const tasks = sqliteTable('tasks', {
+  id: integer().primaryKey(),
+  title: text().notNull(),
+  done: integer({ mode: 'boolean' }).notNull().default(false),
+  userId: integer('user_id').notNull(),
+})
+```
+
+```ts
+// drizzle.config.ts, na raiz: a saída é a pasta de migrações do projeto
+import { defineConfig } from 'drizzle-kit'
+
+export default defineConfig({
+  dialect: 'sqlite',
+  schema: './app/server/db/schema.ts',
+  out: './app/server/db/migrations',
+})
+```
+
+```ts
+import { eq } from 'drizzle-orm'
+import { orm } from '@server/db/orm'
+import { tasks } from '@server/db/schema'
+
+const open = orm().select().from(tasks).where(eq(tasks.done, false)).all()
+```
+
+A cada mudança no schema, `bunx drizzle-kit generate` escreve um `.sql` novo na pasta, e ele é aplicado ao ligar o servidor,
+como qualquer [migração](#migrações). O que um lado grava o outro lê: é a mesma conexão.
+
+- **Não use `drizzle-kit migrate` nem `push`.** Eles têm um registro próprio do que já rodou, separado da tabela `migrations`.
+- **Leia o `.sql` gerado antes de ligar o servidor:** é ele que roda em produção. Num teste com o drizzle-kit 0.31, uma coluna
+  nova criada no mesmo passo em que a tabela foi recriada veio preenchida com o próprio nome (`'due'`) em todas as linhas.
+- A pasta `migrations/meta/` é do drizzle-kit (ele compara o schema com ela) e vai para o Git. O servidor a ignora.
+- A numeração dele começa em `0000`, então os arquivos dele podem rodar antes do `0001` do framework num banco novo. Não há
+  conflito: o registro é pelo nome do arquivo, e as suas tabelas não dependem das do framework para serem criadas.
+- Quando o Drizzle recria uma tabela, as linhas das que apontam para ela continuam lá: vale o que está em
+  [Mudar ou tirar uma coluna](#mudar-ou-tirar-uma-coluna).
+- Para ler `users` com tipos (um `join` com o dono da tarefa), declare a tabela num arquivo **fora** do `schema` do
+  `drizzle.config.ts`, só com as colunas que você lê. O drizzle-kit não a vê, e nenhuma migração é gerada:
+
+```ts
+// app/server/db/framework-tables.ts
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core'
+
+export const users = sqliteTable('users', {
+  id: integer().primaryKey(),
+  name: text().notNull(),
+  email: text().notNull(),
+})
+```
+
+Prisma tem gerador de código e motor próprios: siga a documentação dele, apontando para o mesmo arquivo. Nesse caso, deixe as
+migrações das suas tabelas com ele e as do framework com a pasta `migrations/`.
+
 ## Outro banco
 
 `provider` implementa `UserProvider` e `sessionStore` implementa `CacheDriver` (`app/server/auth/contracts.ts` e
