@@ -75,9 +75,8 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     return { success: true, count }
   }
 
-  destroy() {
+  protected onDestroy() {
     this.counterUnsub?.()
     this.presenceUnsub?.()
-    super.destroy()
   }
 }

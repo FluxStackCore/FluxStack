@@ -33,6 +33,11 @@ describe('flux make:live', () => {
       expect(list('publicActions')).not.toContain('setValue')
       for (const field of fields) expect(list('updatableFields')).toContain(`'${field}'`)
       expect(server).toContain('static updatableFields')
+      // Um jeito só de mexer no estado, e as actions só depois de montar.
+      expect(server).not.toMatch(/\bdeclare\b/)
+      expect(client).not.toContain('initialState')
+      expect(client).toContain('.$ready')
+      expect(client).not.toContain('.$connected')
     },
   )
 })

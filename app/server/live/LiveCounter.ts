@@ -65,9 +65,8 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
     return { success: true, count }
   }
 
-  destroy() {
+  protected onDestroy() {
     this.unsubscribeCounter?.()
     this.unsubscribePresence?.()
-    super.destroy()
   }
 }

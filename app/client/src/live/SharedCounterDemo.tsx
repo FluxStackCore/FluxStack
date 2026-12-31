@@ -58,7 +58,7 @@ export function SharedCounterDemo() {
 
   const count = counter.$state.count
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
-  const mounted = counter.$componentId !== null
+  const ready = counter.$ready
   const onlineCount = counter.$state.onlineCount
   const lastUpdatedBy = counter.$state.lastUpdatedBy
 
@@ -114,14 +114,14 @@ export function SharedCounterDemo() {
         <button
           onClick={() => counter.decrement()}
           aria-label="Diminuir"
-          disabled={!mounted}
+          disabled={!ready}
           className="w-14 h-14 rounded-2xl bg-red-500/20 border border-red-500/30 text-red-300 text-2xl font-bold hover:bg-red-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
           -
         </button>
         <button
           onClick={() => counter.reset()}
-          disabled={!mounted}
+          disabled={!ready}
           className="px-6 h-14 rounded-2xl bg-white/10 border border-white/20 text-gray-300 text-sm font-medium hover:bg-white/20 active:scale-95 disabled:opacity-50 transition-all"
         >
           Reset
@@ -129,7 +129,7 @@ export function SharedCounterDemo() {
         <button
           onClick={() => counter.increment()}
           aria-label="Aumentar"
-          disabled={!mounted}
+          disabled={!ready}
           className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-2xl font-bold hover:bg-emerald-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
           +

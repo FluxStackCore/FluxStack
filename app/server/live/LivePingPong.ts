@@ -62,9 +62,8 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     return { success: true, total }
   }
 
-  destroy() {
+  protected onDestroy() {
     this.unsubs.forEach((fn) => fn())
     this.unsubs = []
-    super.destroy()
   }
 }

@@ -38,21 +38,19 @@ export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
     count: 0
   }
 
-  // Declarar propriedades do estado (criadas dinamicamente)
-  declare count: number
 ${constructorBlock}
   async increment() {
-    this.count++
-    return { success: true, count: this.count }
+    this.state.count++
+    return { success: true, count: this.state.count }
   }
 
   async decrement() {
-    this.count--
-    return { success: true, count: this.count }
+    this.state.count--
+    return { success: true, count: this.state.count }
   }
 
   async reset() {
-    this.count = 0
+    this.state.count = 0
     return { success: true }
   }
 }
@@ -143,19 +141,16 @@ export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
     count: 0
   }
 
-  // Declarar propriedades do estado (criadas dinamicamente)
-  declare message: string
-  declare count: number
 ${constructorBlock}
   async updateMessage(payload: { message: string }) {
     if (!payload.message?.trim()) throw new Error('Message cannot be empty')
-    this.message = payload.message.trim()
+    this.state.message = payload.message.trim()
     return { success: true }
   }
 
   async increment() {
-    this.count++
-    return { success: true, count: this.count }
+    this.state.count++
+    return { success: true, count: this.state.count }
   }
 
   async reset() {
@@ -178,11 +173,9 @@ import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
 export function ${name}Demo() {
-  const counter = Live.use(${name}, {
-    initialState: ${name}.defaultState
-  })
+  const counter = Live.use(${name})
 
-  if (!counter.$connected) return <div className="p-8 text-center text-gray-500">Conectando...</div>
+  if (!counter.$ready) return <div className="p-8 text-center text-gray-500">Conectando...</div>
 
   return (
     <div className="p-6 bg-white rounded-xl shadow-sm border">
@@ -205,11 +198,9 @@ import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
 export function ${name}Demo() {
-  const form = Live.use(${name}, {
-    initialState: ${name}.defaultState
-  })
+  const form = Live.use(${name})
 
-  if (!form.$connected) return <div className="p-8 text-center text-gray-500">Conectando...</div>
+  if (!form.$ready) return <div className="p-8 text-center text-gray-500">Conectando...</div>
 
   if (form.submitted) {
     return (
@@ -246,14 +237,12 @@ import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
 export function ${name}Demo() {
-  const chat = Live.use(${name}, {
-    initialState: ${name}.defaultState
-  })
+  const chat = Live.use(${name})
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [chat.messages])
 
-  if (!chat.$connected) return <div className="p-8 text-center text-gray-500">Conectando...</div>
+  if (!chat.$ready) return <div className="p-8 text-center text-gray-500">Conectando...</div>
 
   if (!chat.username) {
     return (
@@ -295,11 +284,9 @@ import { Live } from '@/core/client'
 import { ${name} } from '@server/live/${name}'
 
 export function ${name}Demo() {
-  const component = Live.use(${name}, {
-    initialState: ${name}.defaultState
-  })
+  const component = Live.use(${name})
 
-  if (!component.$connected) return <div className="p-8 text-center text-gray-500">Conectando...</div>
+  if (!component.$ready) return <div className="p-8 text-center text-gray-500">Conectando...</div>
 
   return (
     <div className="p-6 bg-white rounded-xl shadow-sm border">
@@ -402,6 +389,6 @@ export const createLiveComponentCommand: CliCommand = {
     context.logger.info(`   const x = Live.use(${name}, { ... })  // com override parcial`)
     context.logger.info(`   x.property    // estado`)
     context.logger.info(`   x.action()    // ação`)
-    context.logger.info(`   x.$connected  // status`)
+    context.logger.info(`   x.$ready      // montado: dá para chamar actions`)
   },
 }
