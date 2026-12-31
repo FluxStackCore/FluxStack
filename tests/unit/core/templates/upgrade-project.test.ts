@@ -95,6 +95,21 @@ function fingerprint(dir: string): string {
 
 // Cada caso são dezenas de comandos do Git, lentos no Windows.
 describe('upgradeProject', { timeout: 120_000 }, () => {
+  it.each([
+    [{ empty: true }, true],
+    [undefined, false],
+  ])('projeto com fluxstack: %j compara com os modelos do mesmo tipo (#127)', async (fluxstack, empty) => {
+    const pkg = { name: 'loja', dependencies: { react: '^19.2.0' }, ...(fluxstack && { fluxstack }) }
+    const asked: boolean[] = []
+    const { run } = upgrade(project({ 'package.json': JSON.stringify(pkg) }), {
+      dryRun: true,
+      createOld: (request) => (asked.push(request.empty), write(request.path, OLD)),
+      createNew: (request) => (asked.push(request.empty), write(request.path, NEXT)),
+    })
+    expect(await run()).toBe('planned')
+    expect(asked).toEqual([empty, empty])
+  })
+
   it('traz a versão nova num branch, com as mudanças do dono, e o branch original fica como estava', async () => {
     const dir = project(
       {
@@ -419,7 +434,9 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(existsSync(join(dir, 'app/usa-a-pagina.ts'))).toBe(false)
     expect(existsSync(join(dir, 'tests/demo.test.ts'))).toBe(false)
     expect(existsSync(join(dir, 'app/client/src/pages/preco.tsx'))).toBe(true)
-    expect(output.join('\n')).toMatch(/usam um exemplo que você apagou:\n(?: {2}\S+\n)* {2}app\/client\/src\/pages\/demo\.tsx/)
+    expect(output.join('\n')).toMatch(
+      /usam um exemplo que você apagou:\n(?: {2}\S+\n)* {2}app\/client\/src\/pages\/demo\.tsx/,
+    )
   })
 
   it('SPA sem RSC_ENABLED no .env: avisa também no fim', async () => {

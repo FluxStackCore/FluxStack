@@ -3,7 +3,7 @@ import { Elysia, status, t } from 'elysia'
 import { beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import { onError } from '@core/server/monitoring'
-import { FluxStackError, NotFoundError } from '@core/utils/errors'
+import { FluxStackError, ForbiddenError, NotFoundError } from '@core/utils/errors'
 import { serverLog } from '@core/utils/server-log'
 
 class Chaleira extends Error {
@@ -23,6 +23,10 @@ beforeAll(() => {
       .get('/proibido', () => {
         throw status(403, { success: false, error: 'Sem permissão' })
       })
+      .onRequest(({ request }) => {
+        if (request.url.endsWith('/bloqueado')) throw new ForbiddenError('interno-7', { id: 'interno-7' })
+      })
+      .get('/bloqueado', () => 'não devia chegar aqui')
       .get('/chaleira', () => {
         throw new Chaleira('x')
       })
@@ -52,6 +56,14 @@ it('`throw status()` responde com o status e o corpo pedidos, e não conta como 
   expect(response.status).toBe(403)
   expect(await response.json()).toEqual({ success: false, error: 'Sem permissão' })
   expect(seen).toEqual([])
+})
+
+it('FluxStackError lançado num `onRequest` do app sai com o status e o formato dele', async () => {
+  const response = await send('/bloqueado')
+  expect(response.status).toBe(403)
+  const text = await response.text()
+  expect(JSON.parse(text)).toMatchObject({ success: false, error: 'FORBIDDEN' })
+  expect(text).not.toContain('interno-7')
 })
 
 const ELYSIA_CODES = ['NOT_FOUND', 'PARSE', 'VALIDATION', 'INVALID_FILE_TYPE', 'INVALID_COOKIE_SIGNATURE', 'UNKNOWN']

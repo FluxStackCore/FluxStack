@@ -42,6 +42,7 @@ All notable changes to FluxStack will be documented in this file.
 - `bun run start` passa pelo `core/cli`. Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`, que continua igual (#154).
 - `make:component` passa a se chamar `make:live`. O nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
 - (SPA) Ligar as páginas no servidor (`RSC_ENABLED=true`) tira de uso as rotas de `App.tsx`, e a página inicial passa a ser `pages/index.tsx`. O `dev` e o `build` listam as rotas que ainda não têm página (#152).
+- `FluxStackError` não tem mais o método `toResponse()`, nem o tipo `ErrorSerializedResponse`: era ele que fazia o erro sair com 200. Se o seu código o chamava, use os campos do erro (`code`, `statusCode`, `userMessage`).
 - Precisa do `@fluxstack/live` 0.13.0.
 - No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
 - Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
@@ -93,6 +94,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
 - Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
+- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200, e com os detalhes internos (`context`) no corpo.
 
 ### Páginas
 
@@ -117,6 +119,7 @@ All notable changes to FluxStack will be documented in this file.
 - `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
 - `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
 - Guia para páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build: `LLMD/resources/mdx.md` (#143).
+- Guia de fontes: como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
 - As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
 - Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
 - O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
@@ -131,7 +134,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright.
 - A mensagem de quem chama a ação direto no teste diz o que usar. Antes mandava pôr `cache = false` numa página (#129).
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133).
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127).
 
 ### `upgrade`
 
@@ -140,6 +143,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Linha de comando
 
+- `bunx create-fluxstack meu-app --empty` cria o projeto sem os exemplos: ficam a página inicial, o login pela API (`/api/auth`) e as rotas de saúde. Combina com `--db sqlite` e `--mode spa`, e o `upgrade` não traz os exemplos de volta. Sem a opção, nada muda (#127).
 - `bun run start` sem build diz para rodar o `bun run build`; antes era `Module not found "dist/index.js"` (#154).
 - `create-fluxstack upgrad` pergunta se você quis dizer `upgrade`, em vez de criar um projeto com esse nome. Para criar mesmo: `create-fluxstack ./upgrad` (#154).
 - `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).

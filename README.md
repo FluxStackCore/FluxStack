@@ -35,7 +35,7 @@ The generator asks how to render: server-rendered pages (the default) or a plain
 
 Accounts and sessions live in memory unless you ask for a database: `bunx create-fluxstack my-app --db sqlite` keeps them in a file, with nothing to install.
 
-The demos are yours to delete: [starting from an empty app](./LLMD/patterns/project-structure.md#starting-from-an-empty-app).
+`--empty` leaves the demos out: you get a home page, the login API and the health routes. In a project that already has them, they are yours to delete: [starting from an empty app](./LLMD/patterns/project-structure.md#starting-from-an-empty-app).
 
 ## A live poll in three files
 

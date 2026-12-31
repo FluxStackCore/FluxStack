@@ -22,6 +22,7 @@ import { basename, join, resolve } from 'path'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { FLUXSTACK_VERSION } from '../utils/version'
+import { removeExamples, withoutExampleLinks } from './empty-project'
 
 /** Modo de renderização do projeto criado. */
 export type RenderMode = 'spa' | 'ssr'
@@ -36,6 +37,8 @@ export interface CreateProjectOptions {
   mode?: RenderMode
   /** Sem ele, contas e sessões ficam na memória. */
   db?: ProjectDatabase | undefined
+  /** Sem os exemplos: ver empty-project.ts. */
+  empty?: boolean
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -275,6 +278,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     if (options.db === 'sqlite') connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
     else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
+    if (options.empty) removeExamples(projectPath, packageName)
 
     const pluginsDir = join(projectPath, 'plugins')
     mkdirSync(pluginsDir, { recursive: true })
@@ -286,9 +290,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
-    if (mode === 'ssr') writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
+    if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
-    customizePackageJson(join(projectPath, 'package.json'), packageName)
+    customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
     writeEnvFiles(projectPath, packageName, mode)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
@@ -296,10 +300,15 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (!existing.has('README.md')) {
       writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
     }
-    writeFileSync(
-      join(projectPath, 'CLAUDE.md'),
-      renderClaudeMd({ packageName, mode, db: options.db, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
-    )
+    const claudeMd = renderClaudeMd({
+      packageName,
+      mode,
+      db: options.db,
+      frameworkVersion: FLUXSTACK_VERSION,
+      liveVersion,
+      repoUrl,
+    })
+    writeFileSync(join(projectPath, 'CLAUDE.md'), options.empty ? withoutExampleLinks(claudeMd) : claudeMd)
 
     reporter.succeed('Project structure created!')
   } catch (error) {
@@ -370,7 +379,7 @@ function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
   return typeof version === 'string' ? version : undefined
 }
 
-function customizePackageJson(path: string, packageName: string): void {
+function customizePackageJson(path: string, packageName: string, empty: boolean): void {
   if (!existsSync(path)) return
   const pkg = readJson(path)
   pkg.name = packageName
@@ -381,6 +390,8 @@ function customizePackageJson(path: string, packageName: string): void {
   delete pkg.bin
   delete pkg.homepage
   delete pkg.repository
+  // Para o `upgrade` não trazer os exemplos de volta.
+  if (empty) pkg.fluxstack = { empty }
   if (isJsonObject(pkg.scripts)) {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]

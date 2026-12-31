@@ -226,6 +226,7 @@ bunx create-fluxstack my-app
 bunx create-fluxstack my-app --no-git
 bunx create-fluxstack my-app --no-install
 bunx create-fluxstack my-app --db sqlite  # Accounts and sessions kept in SQLite (default: in memory)
+bunx create-fluxstack my-app --empty      # Without the demos; combines with the other options
 bunx create-fluxstack my-app --mode spa   # React SPA; the default is ssr (RSC pages)
 ```
 
