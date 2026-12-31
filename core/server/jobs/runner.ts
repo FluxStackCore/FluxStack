@@ -1,6 +1,6 @@
 /** Pega as tarefas da fila e as executa neste processo. */
 import { describeError } from '@core/utils/describe-error'
-import { closeScope, newScope, runInScope } from '@core/utils/request-scope'
+import { closeScope, newScope, outsideRequests, runInScope } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
 import { reportError } from '../monitoring/errors'
 import { metrics } from '../monitoring/metrics'
@@ -101,8 +101,11 @@ export class JobRunner {
     return {
       name,
       enqueue: async (payload?: unknown, { delay = 0, at }: EnqueueOptions = {}) => {
+        const runAt = at?.getTime() ?? Date.now() + delay * 1000
+        // No banco ela viraria uma tarefa sem hora, que nunca roda e não aparece entre as que falharam.
+        if (!Number.isFinite(runAt)) throw new Error(`Tarefa ${name}: \`at\` ou \`delay\` inválido`)
         // Até o `add` sem nenhum `await`: dentro de uma transação do SQLite, a tarefa entra junto com os dados.
-        const id = this.store.add(name, JSON.stringify(payload ?? null), at?.getTime() ?? Date.now() + delay * 1000)
+        const id = this.store.add(name, JSON.stringify(payload ?? null), runAt)
         this.wake()
         return id
       },
@@ -174,7 +177,7 @@ export class JobRunner {
   private sleepFor(ms: number): void {
     clearTimeout(this.timer)
     if (this.state !== 'on') return
-    this.timer = setTimeout(() => void this.fill(), Math.min(Math.max(ms, 0), MAX_SLEEP_MS))
+    this.timer = setTimeout(() => void outsideRequests(() => this.fill()), Math.min(Math.max(ms, 0), MAX_SLEEP_MS))
     this.timer.unref?.()
   }
 

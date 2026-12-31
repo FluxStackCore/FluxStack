@@ -10,12 +10,16 @@ export interface RequestScope {
   readonly startedAt: number
   /** Padrão da rota (`/users/:id`), nunca o endereço pedido. */
   route?: string | undefined
+  /** Já está no log de pedidos. */
+  logged?: boolean
   /** A resposta já saiu. */
   sent: boolean
   /** O que roda depois dela. */
   readonly waiting: Array<() => void>
   /** Página enviada aos poucos: termina junto com o envio. */
   body?: Promise<void> | undefined
+  /** Encerra o envio: quem pediu foi embora. */
+  giveUp?: (() => void) | undefined
 }
 
 const storage = processSingleton('request-scope', () => new AsyncLocalStorage<RequestScope>())
@@ -29,6 +33,12 @@ export const newScope = (id = newId()): RequestScope => ({
   sent: false,
   waiting: [],
 })
+
+/**
+ * Roda fora de qualquer pedido. Use no timer que atende a todos (fila, limpeza): um timer enxerga o login e o id de
+ * quem o ligou, e o trabalho de uma pessoa rodaria com o login de outra.
+ */
+export const outsideRequests = processSingleton('outside-requests', () => AsyncLocalStorage.snapshot())
 
 export const currentScope = (): RequestScope | undefined => storage.getStore()
 
@@ -52,6 +62,10 @@ export function untilSent(body: ReadableStream<Uint8Array>): ReadableStream<Uint
   const { promise, resolve: ended } = Promise.withResolvers<void>()
   scope.body = promise
   const reader = body.getReader()
+  scope.giveUp = () => {
+    ended()
+    void reader.cancel().catch(() => {})
+  }
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {

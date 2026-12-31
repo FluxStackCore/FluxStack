@@ -44,8 +44,11 @@ function open(): Database {
   const file = databaseConfig.sqliteFile
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true })
   const database = new Database(file, { create: true, strict: true })
-  database.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;')
-  database.exec(SCHEMA)
+  database.exec('PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;')
+  // Dois servidores ligando juntos num arquivo novo: um cria as tabelas, e o outro espera. O WAL vem depois: a troca
+  // de modo com os dois disputando o arquivo falha sem esperar.
+  database.transaction(() => database.exec(SCHEMA)).immediate()
+  database.exec('PRAGMA journal_mode = WAL')
   return database
 }
 

@@ -14,6 +14,7 @@ import { writeLiveRoomsFile } from '@core/build/live-rooms-file'
 import { findRoomClasses } from './room-classes'
 import { setLiveServer } from './live-server'
 import { observeAction } from '@core/server/monitoring'
+import { logger } from '@core/utils/logger'
 
 /** Só neste módulo, no processo do servidor. No app, use `getLiveServer()`, que vale também em Server Actions. */
 export let liveServer: LiveServer | null = null
@@ -81,6 +82,7 @@ export const liveComponentsPlugin: Plugin = {
       rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
       wrapAction: observeAction,
+      logger,
     })
 
     setLiveServer(liveServer)

@@ -78,7 +78,8 @@ export class SessionLiveAuth implements LiveAuthProvider {
     const manager = getAuthManager()
     const provider = manager.getProvider(manager.getConfig().guards.session?.provider ?? 'users')
     const user = provider && (await sessionUser(getSessionManager(), provider, sessionId, usedAt))
-    if (!user) return null
+    // Saiu enquanto a conta era lida: o aviso do logout já passou, e esta conexão ainda não tinha login.
+    if (!user || !(await getSessionManager().read(sessionId))) return null
     const context = new AuthenticatedContext({
       ...user.toJSON(),
       id: String(user.getAuthId()),

@@ -296,9 +296,18 @@ export class FluxStackFramework {
       // O GET que responde um HEAD já está dentro do pedido.
       this.headProbes.has(request)
         ? handle
-        : (received: Request) => observeRequest(received, () => handle(received))) as unknown as Parameters<
-      Elysia['wrap']
-    >[0])
+        : (received: Request) =>
+            observeRequest(
+              received,
+              () => handle(received),
+              (response) => this.logMissed(received, response),
+            )) as unknown as Parameters<Elysia['wrap']>[0])
+
+    // Antes da validação e do `auth()`: o que eles recusam não chega ao `onAfterHandle`.
+    this.app.onTransform(({ route }) => {
+      const scope = currentScope()
+      if (scope && route !== '*') scope.route ??= route
+    })
   }
 
   private setupCors() {
@@ -523,7 +532,10 @@ export class FluxStackFramework {
 
     this.app.onAfterHandle(async ({ request, response, set, path, route }) => {
       const scope = currentScope()
-      if (scope) scope.route ??= route // um HEAD já traz a do GET
+      if (scope) {
+        scope.route ??= route // um HEAD já traz a do GET
+        scope.logged = true
+      }
 
       // O cookie da rota do plugin CSRF sai com os mesmos atributos do cookie das páginas.
       const csrfCookie = set.cookie?.[csrfConfig.cookieName]
@@ -603,8 +615,17 @@ export class FluxStackFramework {
     return start === undefined ? 0 : Math.round(performance.now() - start)
   }
 
+  /** O 401 do `auth()`: o Elysia responde direto, sem passar por hook nenhum daqui. */
+  private logMissed(request: Request, response: unknown): void {
+    const scope = currentScope()
+    if (scope?.route === undefined || scope.logged || !(response instanceof Response)) return
+    this.logEarlyResponse(request, this.parseRequestURL(request).pathname, response.status)
+  }
+
   /** Log do que não passa pelo `onAfterHandle`: páginas, recusas e erros. */
   private logEarlyResponse(request: Request, path: string, status: number): void {
+    const scope = currentScope()
+    if (scope) scope.logged = true
     if (this.cfg.server.enableRequestLogging === false || this.headProbes.has(request)) return
     logger.request(request.method, path, status, this.elapsed(), this.getClientIP(request))
   }

@@ -161,15 +161,15 @@ export class SessionManager {
   }
 
   /**
-   * Regenera o ID da sessão (mantém os dados).
+   * Regenera o ID da sessão (mantém os dados; os prazos recomeçam, porque é um login novo).
    * Importante após login para prevenir session fixation.
    */
   async regenerate(oldSessionId: string): Promise<string> {
-    const data = await this.read(oldSessionId)
+    const { _createdAt, _loginAt, _usedAt, ...data } = (await this.read(oldSessionId)) ?? {}
     await this.destroy(oldSessionId)
 
     // A antiga pode já ter vencido: a nova precisa existir assim mesmo, senão o login se perde.
-    return this.create(data ?? {})
+    return this.create(data)
   }
 
   /** Retorna a configuração de sessão */

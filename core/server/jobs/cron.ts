@@ -26,7 +26,12 @@ function parseField(text: string, [name, min, max]: (typeof FIELDS)[number], cro
 const MINUTE = 60_000
 const YEARS_AHEAD = 5
 
-/** O próximo horário depois de `from`, na hora do servidor (variável `TZ`). */
+/**
+ * O próximo horário depois de `from`, na hora do servidor (variável `TZ`).
+ *
+ * Na mudança do horário de verão, quem tem hora marcada (`30 2 * * *`) roda uma vez por dia: a hora que não existiu passa
+ * para uma hora depois, e a que se repete vale só na primeira. Com `*` na hora, vale o tempo corrido.
+ */
 export function nextRun(cron: string, from: Date): Date {
   const parts = cron.trim().split(/\s+/)
   if (parts.length !== FIELDS.length) {
@@ -44,18 +49,35 @@ export function nextRun(cron: string, from: Date): Date {
   const either = parts[2] !== '*' && parts[4] !== '*'
   const isDay = (date: Date) => {
     const [byMonth, byWeek] = [days.has(date.getDate()), weekdays.has(date.getDay())]
-    return either ? byMonth || byWeek : byMonth && byWeek
+    return months.has(date.getMonth() + 1) && (either ? byMonth || byWeek : byMonth && byWeek)
   }
+  const anyHour = parts[1]!.startsWith('*')
 
-  let date = new Date(Math.floor(from.getTime() / MINUTE) * MINUTE + MINUTE)
-  const limit = from.getFullYear() + YEARS_AHEAD
-  while (date.getFullYear() <= limit) {
-    if (!months.has(date.getMonth() + 1)) date = new Date(date.getFullYear(), date.getMonth() + 1, 1)
-    else if (!isDay(date)) date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)
-    // Soma em vez de trocar a hora do relógio: na mudança do horário de verão ela pode voltar.
-    else if (!hours.has(date.getHours())) date = new Date(date.getTime() + (60 - date.getMinutes()) * MINUTE)
-    else if (!minutes.has(date.getMinutes())) date = new Date(date.getTime() + MINUTE)
-    else return date
+  const [year, month, today] = [from.getFullYear(), from.getMonth(), from.getDate()]
+  for (let i = 0; i <= 366 * YEARS_AHEAD; i++) {
+    const day = new Date(year, month, today + i)
+    if (!isDay(day)) continue
+    const times = anyHour
+      ? minutesOf(day, new Date(year, month, today + i + 1), hours, minutes)
+      : timesOf(day, hours, minutes)
+    const next = times.filter((time) => time > from.getTime())
+    if (next.length > 0) return new Date(Math.min(...next))
   }
   throw new Error(`cron "${cron}": esse dia nunca chega.`)
+}
+
+/** Uma vez para cada hora marcada. O `Date` já leva a que não existe para depois, e escolhe a primeira das repetidas. */
+const timesOf = (day: Date, hours: Set<number>, minutes: Set<number>): number[] =>
+  [...hours].flatMap((hour) =>
+    [...minutes].map((minute) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute).getTime()),
+  )
+
+/** Minuto a minuto pelo tempo corrido: numa hora que se repete, as duas valem. */
+function minutesOf(day: Date, end: Date, hours: Set<number>, minutes: Set<number>): number[] {
+  const times: number[] = []
+  for (let time = day.getTime(); time < end.getTime(); time += MINUTE) {
+    const date = new Date(time)
+    if (hours.has(date.getHours()) && minutes.has(date.getMinutes())) times.push(time)
+  }
+  return times
 }

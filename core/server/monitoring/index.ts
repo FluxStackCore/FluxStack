@@ -45,6 +45,9 @@ function finishRequest(request: Request, scope: RequestScope, response: unknown)
   metrics.record('http', { method, route }, String(response instanceof Response ? response.status : 101), ms)
   // O long polling dos Live Components espera de propósito.
   if (isSlow(ms) && !route.startsWith('/api/live/')) runInScope(scope, () => warnSlow(`${method} ${route}`, ms))
+  // Se a pessoa sai antes de a página começar a chegar, o Bun não lê nem cancela o corpo: só o `signal` avisa.
+  if (scope.giveUp && request.signal.aborted) scope.giveUp()
+  else if (scope.giveUp) request.signal.addEventListener('abort', scope.giveUp, { once: true })
   closeScope(scope)
 }
 
@@ -63,10 +66,15 @@ export async function metricsText(): Promise<string> {
   })
 }
 
-/** Atende um pedido com id, medindo o tempo até a resposta começar a sair. */
-export function observeRequest(request: Request, handle: () => unknown): unknown {
+/** Atende um pedido com id, medindo o tempo até a resposta começar a sair. `answered` ainda roda dentro do pedido. */
+export function observeRequest(
+  request: Request,
+  handle: () => unknown,
+  answered: (response: unknown) => void = () => {},
+): unknown {
   const scope = newScope(proxyRequestId(request.headers))
   const finish = (response: unknown) => {
+    runInScope(scope, () => answered(response))
     finishRequest(request, scope, response)
     return response
   }

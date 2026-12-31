@@ -25,6 +25,9 @@
  * só para o processo que chamou.
  */
 import { everyLanguage } from '@core/utils/page-language'
+import { describeError } from '@core/utils/describe-error'
+import { outsideRequests } from '@core/utils/request-scope'
+import { serverLog } from '@core/utils/server-log'
 import { outsideAction } from './action-context'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
 import {
@@ -234,7 +237,7 @@ export class PageCacheRegistry {
       const entry = await this.readFresh<DataEntry>(store, key)
       if (entry && !entry.tags?.some((tag) => track.tags.has(tag))) return { entry, stored: true }
     } catch (err) {
-      console.error('[cache] driver indisponível, calculando sem cache:', err)
+      serverLog.error(`[cache] driver indisponível, calculando sem cache: ${describeError(err)}`)
       const data = await outsideAction(run) // dividido com quem pediu junto
       return { entry: { data, tags: request.tags, createdAt: Date.now(), ttl: 0 }, stored: false }
     }
@@ -298,7 +301,7 @@ export class PageCacheRegistry {
         try {
           await store.set<E>(key, entry, shorterTtl(result.ttl, scope.ttl) ?? 0)
         } catch (err) {
-          console.error(`[cache] não foi possível guardar ${key}:`, err)
+          serverLog.error(`[cache] não foi possível guardar ${key}: ${describeError(err)}`)
           return { entry, stored: false }
         }
         if (!changed()) return { entry, stored: true }
@@ -359,7 +362,7 @@ export class PageCacheRegistry {
     if (this.timer || this.running) return
     this.timer = setTimeout(() => {
       this.timer = null
-      this.running = this.drain().finally(() => {
+      this.running = outsideRequests(() => this.drain()).finally(() => {
         this.running = null
         if (this.queue.size > 0) this.arm()
       })
@@ -381,7 +384,7 @@ export class PageCacheRegistry {
           if (current && result instanceof Response && result.status < 500) await this.store.delete(key)
         } catch (err) {
           // A cópia velha já saiu: a próxima visita tenta de novo.
-          console.error(`[RSC] falha ao remontar ${key}: ${err instanceof Error ? err.message : String(err)}`)
+          serverLog.error(`[RSC] falha ao remontar ${key}: ${err instanceof Error ? err.message : String(err)}`)
         }
       }
     }
