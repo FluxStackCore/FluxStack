@@ -1,6 +1,6 @@
 // Quais endereços são páginas, e a escrita única de cada um.
 import { describe, expect, it } from 'vitest'
-import { canonicalPath, isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
+import { canonicalPath, encodeSegment, isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
 import { normalizeCacheKey } from '@core/plugins/built-in/rsc/cache'
 
 describe('isPageRoute', () => {
@@ -28,6 +28,13 @@ describe('canonicalPath', () => {
   ])('%s → %s', (path, expected) => {
     expect(canonicalPath(path)).toBe(expected)
     if (expected) expect(canonicalPath(expected)).toBe(expected)
+  })
+  it('o atalho dos endereços comuns só vale para letra que sairia igual', () => {
+    for (let code = 0x20; code < 0x7f; code++) {
+      const char = String.fromCharCode(code)
+      const long = char === '%' ? null : char === '/' ? '/a//b' : `/a${encodeSegment(char)}b`
+      expect(canonicalPath(char === '/' ? '/a//b' : `/a${char}b`), char).toBe(long)
+    }
   })
   it('todas as escritas de um endereço dão a mesma chave de cache', () => {
     const keys = ['/preços', '/pre%c3%a7os', '/pre%C3%A7os/'].map((path) => normalizeCacheKey(path).key)
