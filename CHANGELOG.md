@@ -154,6 +154,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Testes
 
+- Num projeto `--db sqlite`, `runAction` cria a conta no banco dos testes. Com ela só na memória, a ação que gravava numa tabela com `REFERENCES users (id)` falharia com `FOREIGN KEY constraint failed` (#129).
 - O que `saveUpload` grava num `bun test` vai para uma pasta temporária, apagada no fim, e não para `uploads/`. O projeto novo traz `bunfig.toml` e `tests/setup.ts` para isso.
 - `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
 - `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127) e ao lado de uma pasta `fluxstack-live` (#170).

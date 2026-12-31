@@ -278,6 +278,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     if (options.db === 'sqlite') {
       connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
+      connectSqliteToTests(join(projectPath, 'app', 'server', 'testing.ts'))
     } else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
     if (options.empty) removeExamples(projectPath, packageName)
 
@@ -449,6 +450,28 @@ function connectSqlite(entry: string): void {
     throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
   }
   writeFileSync(entry, wired)
+}
+
+/** `runAction` cria a conta na tabela `users`: uma tabela do app que aponta para ela aceita a gravação da ação. */
+function connectSqliteToTests(file: string): void {
+  const source = readFileSync(file, 'utf-8').replace(/\r\n/g, '\n')
+  const wired = source
+    .replace(
+      '/** Contas e sessões na memória, a não ser que',
+      '/** Contas e sessões no SQLite, que nos testes fica na memória, a não ser que',
+    )
+    .replace(
+      'return initAuth().authManager',
+      'return initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() }).authManager',
+    )
+    .replace(
+      /^import \{ ACTION_GUARD, actionGuard \} from '\.\/auth\/action'\n/m,
+      `$&import { SqliteUserProvider } from './db/accounts'\nimport { SqliteSessionStore } from './db/sessions'\n`,
+    )
+  if (!["'./db/accounts'", 'new SqliteUserProvider()'].every((text) => wired.includes(text))) {
+    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/testing.ts')
+  }
+  writeFileSync(file, wired)
 }
 
 function setEnvVar(env: string, key: string, value: string, comment?: string): string {

@@ -199,6 +199,14 @@ describe('createProject', () => {
       'db()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
     )
     expect(entry(stored)).toContain("import { db } from '@server/db'\n")
+    // `runAction` cria a conta na tabela `users`: sem isso, uma tabela que aponta para ela recusa o que a ação grava.
+    const testing = (dir: string) => readFileSync(join(dir, 'app/server/testing.ts'), 'utf-8')
+    expect(testing(stored)).toContain(
+      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() }).authManager',
+    )
+    expect(testing(stored)).toContain("import { SqliteUserProvider } from './db/accounts'\n")
+    expect(testing(plain)).toContain('return initAuth().authManager')
+    expect(testing(plain)).not.toMatch(/sqlite/i)
     // Os envios feitos nos testes somem no fim deles.
     expect(readFileSync(join(plain, 'bunfig.toml'), 'utf-8')).toContain('preload = ["./tests/setup.ts"]')
     expect(readFileSync(join(plain, 'tests/setup.ts'), 'utf-8')).toContain('afterAll(removeTestUploads)')
