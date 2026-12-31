@@ -37,6 +37,8 @@ beforeAll(async () => {
     ['public/foto nova.png', 'x'],
     ['public/ação 100%.png', 'x'],
     ['uploads/relatório.png', 'x'],
+    ['public/privado/a.txt', 'x'],
+    ['uploads/privado/a.txt', 'x'],
     ['fora/foto.png', 'x'],
     ['fora/.env', 'SEGREDO=1'],
   ] as const) {
@@ -111,6 +113,32 @@ it('pasta pública que é um link continua servida', async () => {
 it.runIf(process.platform === 'win32')('nome curto do Windows não alcança arquivo oculto', async (test) => {
   if (!existsSync(join(dir, 'public', 'ENV~1'))) test.skip()
   for (const path of ['ENV~1', 'GIT~1/config', 'env%7E1', 'midia/ENV~1']) {
+    expect((await get('/api/static/*', path)).status, path).toBe(404)
+  }
+})
+
+// Outra escrita do mesmo arquivo passaria por uma regra do `proxy` feita para `privado`.
+it('só abre com o nome exato que está no disco, também atrás de um link', async () => {
+  for (const route of ['/api/static/*', '/api/uploads/*']) {
+    expect((await get(route, 'privado/a.txt')).status).toBe(200)
+    for (const path of [
+      'PRIVADO/a.txt',
+      'Privado/a.txt',
+      'privado/A.TXT',
+      'privado/a.txt::$DATA',
+      'privado::$INDEX_ALLOCATION/a.txt',
+      'privado:$I30:$INDEX_ALLOCATION/a.txt',
+      'privado/a.txt.',
+      'privado/a.txt%20',
+      'privado./a.txt',
+      'privado%20/a.txt',
+      'PRIVAD~1/a.txt',
+      'privado%5Ca.txt',
+    ]) {
+      expect((await get(route, path)).status, `${route} ${path}`).toBeGreaterThanOrEqual(400)
+    }
+  }
+  for (const path of ['MIDIA/foto.png', 'midia/FOTO.PNG', 'Midia/foto.png']) {
     expect((await get('/api/static/*', path)).status, path).toBe(404)
   }
 })

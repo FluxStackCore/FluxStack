@@ -133,6 +133,12 @@ describe('o endereço que a regra vê', () => {
       expect([path, status]).toEqual([path, 307])
       expect(text).not.toContain('arquivo de privado')
     }
+    // Outra escrita do mesmo nome, que o Windows e o macOS aceitam: a regra não a reconhece, e o arquivo não sai.
+    for (const path of ['PRIVADO/a.txt', 'privado::$INDEX_ALLOCATION/a.txt', 'PRIVAD~1/a.txt']) {
+      const { status, text } = await raw(`/api/uploads/${path}`)
+      expect([path, status]).toEqual([path, 404])
+      expect(text).not.toContain('arquivo de privado')
+    }
     // Pelo caminho completo no disco.
     const full = `${server.dir.replaceAll('\\', '/')}/uploads/privado/a.txt`
     expect((await raw(`/api/uploads/${encodeURIComponent(full)}`)).text).not.toContain('arquivo de privado')

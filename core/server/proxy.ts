@@ -97,7 +97,7 @@ export function rulePath(pathname: string, isPage: boolean): Pick<ProxyRequest, 
     return { path: tidy(readable(pagePath(path) ?? path)), lang }
   }
   const isFile = FILES.test(plain) || mayBePage(plain)
-  const path = isFile ? posix.normalize(decodePath(plain) ?? plain) : readable(plain)
+  const path = isFile ? posix.normalize(decodePath(plain) ?? plain).normalize() : readable(plain)
   return { path: tidy(path), lang: undefined }
 }
 

@@ -100,8 +100,9 @@ endereço.
 - Um POST sem token CSRF é recusado antes da regra.
 - A regra roda em **todo** pedido e segura a resposta. Consulte o banco só nos endereços que precisam: `path.startsWith(...) &&
   !(await ...)`, nessa ordem.
-- No Windows e no macOS o disco não diferencia maiúsculas: `/api/uploads/PRIVADO/a.pdf` abre o mesmo arquivo. Compare em
-  minúsculas se for publicar num deles.
+- Um arquivo enviado só abre com o nome exato que está no disco. No Windows e no macOS, `/api/uploads/PRIVADO/a.pdf` e as outras escritas
+  do mesmo nome respondem 404. Falta um caso: Linux com a pasta num disco que não diferencia maiúsculas (um volume do Docker Desktop, por
+  exemplo).
 - No modo SPA (`RSC_ENABLED=false`) a troca de tela acontece no navegador, sem pedido: a regra só vale na primeira visita e na API.
 
 ## Com o cache de página
