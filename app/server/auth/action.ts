@@ -6,10 +6,12 @@
  */
 import { currentRequest } from '@core/plugins/built-in/rsc/action-context'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
+import * as emails from './accountEmails'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
 
 export { ACCOUNT_LIMITS }
+export { canSendEmails, linkWorks, resetPassword, verifyEmail } from './accountEmails'
 
 /** A requisição da ação, ou da página por pessoa, no formato que o auth usa (guards e `accounts.ts`). */
 export function actionContext(): RequestContext {
@@ -53,6 +55,16 @@ export function login(credentials: Parameters<typeof attemptLogin>[0]): Promise<
 /** Cria a conta e já entra nela, com limite de contas por endereço. */
 export function register(data: Parameters<typeof registerUser>[0]): Promise<RegisterResult> {
   return registerUser(data, actionContext(), ACTION_GUARD)
+}
+
+/** "Esqueci a senha": manda o link. Responde igual, exista a conta ou não. */
+export function requestPasswordReset(email: string): Promise<emails.EmailRequest> {
+  return emails.requestPasswordReset(email, currentRequest().ip)
+}
+
+/** Manda o link que confirma o e-mail da conta ou, com `newEmail`, o que o troca. */
+export function requestEmailVerification(user: Authenticatable, newEmail?: string): Promise<emails.EmailRequest> {
+  return emails.requestEmailVerification(user, currentRequest().ip, newEmail)
 }
 
 /**

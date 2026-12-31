@@ -16,6 +16,13 @@ const defaultsSchema = {
   guard: config.enum('AUTH_DEFAULT_GUARD', ['session', 'token'] as const, 'session'),
 } as const
 
+// ===== Contas =====
+
+const accountsSchema = {
+  /** `closed`: ninguém cria conta pelo site. A primeira sai de `bun run cli make:admin <email>`. */
+  registration: config.enum('AUTH_REGISTRATION', ['open', 'closed'] as const, 'open'),
+} as const
+
 // ===== Password Hashing =====
 
 const passwordsSchema = {
@@ -32,6 +39,8 @@ const rateLimitSchema = {
   failuresPerHour: integerBetween('AUTH_FAILED_LOGINS_PER_HOUR', 100, 1),
   // Contas criadas por hora a partir do mesmo IP. 0 = ninguém se cadastra.
   registrationsPerHour: integerBetween('AUTH_REGISTRATIONS_PER_HOUR', 20, 0),
+  // Mensagens de cada tipo ("esqueci a senha", confirmar e-mail) por hora para o mesmo endereço. Um IP pede até dez vezes isso.
+  emailsPerHour: integerBetween('AUTH_EMAILS_PER_HOUR', 5, 1),
 } as const
 
 // ===== Token Guard =====
@@ -52,6 +61,7 @@ const sessionsSchema = {
 
 export const authConfig = defineNestedConfig({
   defaults: defaultsSchema,
+  accounts: accountsSchema,
   passwords: passwordsSchema,
   rateLimit: rateLimitSchema,
   token: tokenSchema,

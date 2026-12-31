@@ -1,0 +1,67 @@
+/**
+ * Os e-mails das contas: por onde saem, o que dizem e a página que cada um abre. Este arquivo é seu.
+ *
+ * Em desenvolvimento, sem `mailer`, o link aparece no terminal. Em produção são precisos o `mailer` e o APP_URL:
+ *
+ *   // null sem a chave, que vem de um arquivo seu em config/: o build e os testes também leem este arquivo
+ *   export const mailer: Mailer | null = mailConfig.key ? async ({ to, subject, text, html }) => { ... } : null
+ *
+ * Guia, com Resend e SMTP prontos: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/account-emails.md
+ */
+import { appConfig } from '@config/system/app.config'
+import type { Mailer, MailMessage } from './contracts'
+
+export const mailer: Mailer | null = null
+
+/** A página que recebe `?token=...`. Ela chama `resetPassword(token, senha)` ou `verifyEmail(token)`. */
+export const pages = { reset: '/entrar/nova-senha', verify: '/entrar/confirmar-email' }
+
+/** Nada aqui vem de quem pediu: o nome da conta, por exemplo, levaria o texto de um estranho a qualquer endereço. */
+export const messages: Record<keyof typeof pages, (link: string) => Omit<MailMessage, 'to'>> = {
+  reset: (link) =>
+    message(link, {
+      subject: `Troque sua senha em ${appConfig.name}`,
+      intro: `Recebemos um pedido para trocar a senha da sua conta em ${appConfig.name}.`,
+      button: 'Criar senha nova',
+      note: 'O link vale por 1 hora e só funciona uma vez. Se não foi você, ignore esta mensagem: a senha continua a mesma.',
+    }),
+  verify: (link) =>
+    message(link, {
+      subject: `Confirme seu e-mail em ${appConfig.name}`,
+      intro: `Falta confirmar que este é o e-mail da sua conta em ${appConfig.name}.`,
+      button: 'Confirmar e-mail',
+      note: 'O link vale por 24 horas e só funciona uma vez. Se não foi você, ignore esta mensagem.',
+    }),
+}
+
+interface Words {
+  subject: string
+  intro: string
+  button: string
+  note: string
+}
+
+function message(link: string, { subject, intro, button, note }: Words): Omit<MailMessage, 'to'> {
+  const paragraph = (text: string, style: string) => `<p style="margin:0 0 24px;${style}">${escapeHtml(text)}</p>`
+  return {
+    subject,
+    text: `${intro}\n\n${button}: ${link}\n\n${note}\n`,
+    html: `<!doctype html>
+<html lang="pt-BR">
+<body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Arial,sans-serif;color:#18181b">
+<div style="max-width:480px;margin:0 auto;padding:32px;background:#ffffff;border-radius:12px">
+<h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(subject)}</h1>
+${paragraph(intro, 'font-size:16px;line-height:24px')}
+<p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;background:#18181b;border-radius:8px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(button)}</a></p>
+${paragraph(note, 'font-size:14px;line-height:20px;color:#52525b')}
+<p style="margin:0;font-size:12px;line-height:18px;color:#52525b">Se o botão não abrir, copie este endereço:<br><span style="word-break:break-all">${escapeHtml(link)}</span></p>
+</div>
+</body>
+</html>
+`,
+  }
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`)
+}

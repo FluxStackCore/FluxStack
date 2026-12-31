@@ -14,7 +14,7 @@
 
 | Variable             | Type    | Default                     | Description                                                                               | Config File   |
 | -------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
-| `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap | app.config.ts |
+| `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap, and goes in the links of [account e-mails](../resources/account-emails.md), which production does not send without it | app.config.ts |
 | `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages; unused with [several languages](../resources/i18n.md)                                                              | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
 | `APP_VERSION`        | string  | `'1.0.0'`                   | Application version, shown in `/swagger`                                                  | app.config.ts |
@@ -173,6 +173,8 @@ In MB. A component can ask for less with `static upload = { maxSize }`, never fo
 | Variable                        | Type   | Default     | Description                                  | Config File    |
 | ------------------------------- | ------ | ----------- | -------------------------------------------- | -------------- |
 | `AUTH_DEFAULT_GUARD`            | enum   | `'session'` | Auth guard: `session`, `token`               | auth.config.ts |
+| `AUTH_REGISTRATION`             | enum   | `'open'`    | `closed`: nobody signs up. The first account comes from `bun run cli make:admin <email>` | auth.config.ts |
+| `AUTH_EMAILS_PER_HOUR`          | number | `5`         | "Forgot password" and confirmation messages per hour to one address, each kind. One IP can ask 10x that | auth.config.ts |
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |

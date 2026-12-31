@@ -15,7 +15,7 @@
  * ```
  */
 
-import type { Authenticatable, UserProvider } from '../contracts'
+import type { AccountChanges, Authenticatable, UserProvider } from '../contracts'
 import { AuthValidationError } from '../errors'
 import { Hash } from '../HashManager'
 
@@ -29,6 +29,7 @@ export class InMemoryUser implements Authenticatable {
   rememberToken: string | null = null
   createdAt: Date
   roles: string[] = []
+  emailVerified = false
 
   constructor(data: {
     id: number
@@ -52,6 +53,10 @@ export class InMemoryUser implements Authenticatable {
     return this.roles
   }
 
+  isEmailVerified(): boolean {
+    return this.emailVerified
+  }
+
   getAuthIdField(): string {
     return 'id'
   }
@@ -73,6 +78,7 @@ export class InMemoryUser implements Authenticatable {
       id: this.id,
       name: this.name,
       email: this.email,
+      emailVerified: this.emailVerified,
       createdAt: this.createdAt.toISOString(),
     }
   }
@@ -154,6 +160,23 @@ export class InMemoryUserProvider implements UserProvider {
 
     this.users.push(user)
     return user
+  }
+
+  async updateAccount(user: Authenticatable, changes: AccountChanges): Promise<boolean> {
+    // `user` pode ser a própria conta guardada, que muda: os valores de agora ficam à parte.
+    const { passwordHash, email } = user as InMemoryUser
+    const newHash = changes.password === undefined ? passwordHash : await Hash.make(changes.password)
+    // Daqui até o fim, sem nenhum `await`: dois pedidos simultâneos não passam juntos.
+    const account = this.users.find(({ id }) => id === user.getAuthId())
+    if (!account || account.passwordHash !== passwordHash || account.email !== email) return false
+    if (this.users.some((other) => other !== account && other.email === changes.email)) {
+      throw new AuthValidationError('Email already in use', 'email')
+    }
+    account.passwordHash = newHash
+    account.email = changes.email ?? email
+    account.emailVerified = changes.emailVerified ?? account.emailVerified
+    if (changes.role !== undefined) account.roles = [changes.role]
+    return true
   }
 
   /** Para testes: reset completo */

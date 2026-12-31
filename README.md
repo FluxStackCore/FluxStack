@@ -139,6 +139,7 @@ This poll lives in memory and starts over when the last visitor leaves. To keep 
 
 - Elysia routes validated by schema. [Eden Treaty](https://elysiajs.com/eden/overview) turns them into a typed client, with no code generation.
 - Session or bearer token login, with a limit on attempts, and Swagger for all of it.
+- Forgot password, e-mail confirmation and change of e-mail, with the screens ready. You write the function that sends: [accounts](./LLMD/resources/account-emails.md).
 
 **Around it**
 
@@ -315,13 +316,14 @@ Variables you are likely to touch:
 | `SWAGGER_ENABLED`     | on in development                               | `true` publishes `/swagger` in production; add `SWAGGER_AUTH_ENABLED` and a password |
 | `MAX_REQUEST_BODY_BYTES` | `10485760`                                   | Larger uploads through your own routes                                              |
 | `SHUTDOWN_TIMEOUT_MS` | `8000`                                          | How long a deploy waits for requests in progress                                    |
+| `AUTH_REGISTRATION`   | `open`                                          | `closed` when nobody should sign up. `bun run cli make:admin <email>` creates the first account |
 | `LIVE_API_TOKEN`      | empty                                           | Opens `/api/rooms/*` and `/api/live/stats` to your bots and webhooks                |
 | `MONITORING_TOKEN`    | empty                                           | Opens `/api/metrics` (Prometheus) and `/api/jobs` to your monitoring                |
 | `LOG_FORMAT`          | `pretty`                                        | `json` for a log collector                                                          |
 | `VITE_LIVE_TRANSPORT` | `sse`                                           | `websocket` for the lowest latency                                                  |
 | `HTTP_COMPRESSION`    | `true`                                          | `false` when nginx or a CDN in front should compress. Leaving it on is safe: a proxy passes on what is already compressed |
 | `RSC_ENABLED`         | `true`                                          | `false` turns the app into an SPA                                                   |
-| `APP_URL`             | empty                                           | Public address of the site, for canonical links, social previews and `/sitemap.xml` |
+| `APP_URL`             | empty                                           | Public address of the site, for canonical links, social previews, `/sitemap.xml` and the links sent by e-mail |
 | `APP_LANG`            | `pt-BR`                                         | Language of the pages (`<html lang>`). For a site in [several languages](./LLMD/resources/i18n.md), add `app/client/src/messages/` |
 | `RSC_PRERENDER`       | `true`                                          | `false` when the build cannot reach your database                                   |
 | `RSC_CACHE_TTL`       | `60`                                            | Seconds a CDN in front may keep a page after you invalidate it                      |

@@ -1,0 +1,131 @@
+# Contas: "esqueci a senha", confirmar e-mail, cadastro fechado e administrador
+
+As telas vêm prontas. Para pôr no ar faltam duas coisas: dizer por onde o e-mail sai e qual é o endereço do site.
+
+## Pôr no ar
+
+**1. O envio**, em `app/server/auth/mail.ts`. É uma função sua, e nada no framework depende de um serviço:
+
+```ts
+// config/mail.config.ts
+import { config, defineConfig } from '@core/config/define'
+export const mailConfig = defineConfig({ key: config.string('RESEND_API_KEY', '') })
+```
+
+```ts
+// app/server/auth/mail.ts
+import { mailConfig } from '@config/mail.config'
+
+const send: Mailer = async ({ to, subject, text, html }) => {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${mailConfig.key}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: 'Meu site <oi@meusite.com>', to, subject, text, html }),
+  })
+  if (!response.ok) throw new Error(`O envio respondeu ${response.status}`)
+}
+
+export const mailer: Mailer | null = mailConfig.key ? send : null
+```
+
+O `null` quando falta a chave importa: o build, os testes e o desenvolvimento também leem este arquivo, sem o segredo.
+
+Com SMTP (`bun add nodemailer` e `bun add -d @types/nodemailer`), e `url: config.string('SMTP_URL', '')` na configuração:
+
+```ts
+import { createTransport } from 'nodemailer'
+
+// SMTP_URL=smtps://usuario:senha@smtp.exemplo.com
+const send: Mailer = (message) =>
+  createTransport(mailConfig.url).sendMail({ from: 'Meu site <oi@meusite.com>', ...message })
+
+export const mailer: Mailer | null = mailConfig.url ? send : null
+```
+
+**2. O endereço do site**, no ambiente do servidor (o do build não basta): `APP_URL=https://meusite.com`.
+
+Sem um dos dois, em produção, o servidor liga com um aviso, e quem pede um link lê que o site não consegue enviar e-mail (a API responde
+503). O motivo vai para o log. Em desenvolvimento não falta nada: **o link aparece no terminal**.
+
+Se a função lançar, a [tarefa](./background-jobs.md) tenta de novo: 10 s, 40 s, 2 min 40 s e 10 min 40 s depois. Com as tarefas só na memória, um
+reinício nesse intervalo perde a mensagem; com `--db sqlite`, não.
+
+## O que vem pronto
+
+| Tela                              | O que faz                                                                    |
+| --------------------------------- | ---------------------------------------------------------------------------- |
+| `/entrar`                         | entrar e criar conta; quem se cadastra recebe o link de confirmação          |
+| `/entrar/esqueci`                 | pede o link para trocar a senha                                              |
+| `/entrar/nova-senha?token=`       | aberta pelo link: troca a senha e encerra as sessões em todos os aparelhos   |
+| `/entrar/confirmar-email?token=`  | aberta pelo link: um botão confirma o e-mail                                 |
+| `/conta`                          | e-mail confirmado ou não, pedir o link de novo, trocar o e-mail              |
+
+São suas: ficam em `app/client/src/pages/entrar/` e `pages/conta/`, e funcionam sem JavaScript. Os textos dos e-mails e o endereço das
+duas páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as telas: crie as duas páginas, ou mude `pages` em `mail.ts`.
+
+Nas suas Server Actions, de `@server/auth/action`:
+
+```ts
+await requestPasswordReset(email)             // { ok: true }, exista a conta ou não, ou { ok: false, retryAfter }
+await resetPassword(token, senha)             // true, ou false se o link não vale mais
+await requestEmailVerification(user)          // link que confirma o e-mail da conta
+await requestEmailVerification(user, novo)    // link que troca o e-mail: só vale depois de aberto
+await verifyEmail(token)                      // { ok: true, email } ou { ok: false, reason: 'invalid' | 'taken' }
+await linkWorks('reset', token)               // para a página avisar antes; não gasta o link
+```
+
+Antes de trocar o e-mail de alguém, confira a senha atual, como faz `pages/conta/actions.ts`.
+
+Pela API (SPA, celular): `POST /api/auth/password/forgot` `{ email }`, `/password/reset` `{ token, password }`, `/email/verification` (logado) e
+`/email/verify` `{ token }`. Numa SPA, aponte `pages`, em `mail.ts`, para as rotas do seu `App.tsx`.
+
+**Exigir e-mail confirmado** é decisão de cada página ou ação: `if (!user.isEmailVerified?.()) return { error: 'Confirme seu e-mail.' }`. Num Live
+Component, `this.$auth.session?.emailVerified`.
+
+## Regras que o código já cumpre
+
+- O link leva o endereço de `APP_URL`, nunca o `Host` do pedido: quem pede não escolhe para onde a vítima vai.
+- O código do link tem 32 bytes aleatórios, vale uma vez e tem prazo (1 hora para a senha, 24 horas para o e-mail). Só o hash dele é guardado,
+  junto das sessões. Ele não passa pela fila nem pelo log de produção.
+- O link vale enquanto a conta for a do pedido: se a senha ou o e-mail mudar antes, por qualquer caminho, ele deixa de valer.
+- Um código de confirmar e-mail não troca senha, nem o contrário.
+- A resposta de "esqueci a senha" é a mesma com e sem conta, e a conta só é procurada depois dela.
+- `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora para o mesmo endereço, e dez vezes isso em pedidos de um IP. Atrás de um proxy,
+  `TRUST_PROXY=true`.
+- Quem confirma é o botão, e não a visita: programas de e-mail abrem os links para examiná-los.
+
+## Fechar o cadastro
+
+`AUTH_REGISTRATION=closed`: o formulário some de `/entrar`, e a API responde 403. Quem já tem conta continua entrando.
+
+## O primeiro administrador
+
+Com banco (`--db sqlite`):
+
+```bash
+bun run cli make:admin ana@meusite.com
+```
+
+Dá o papel `admin` à conta. Se ela não existe, pergunta nome e senha e cria, mesmo com o cadastro fechado. O papel vale em
+`static auth = { roles: ['admin'] }` dos Live Components e em `user.getRoles?.()`; um servidor ligado o vê em até um minuto.
+
+O contêiner não tem a linha de comando. Crie a conta pelo site (feche o cadastro depois) e rode:
+
+```bash
+docker exec meu-app bun -e "new (require('bun:sqlite').Database)('data/app.sqlite').run('UPDATE users SET role = ? WHERE email = ?', ['admin', 'ana@meusite.com'])"
+```
+
+## Com outro banco
+
+O `provider` de contas precisa de um método a mais, `updateAccount(user, { password, email, emailVerified, role })`, e a conta, de
+`isEmailVerified()`. Os dois estão em `app/server/auth/contracts.ts`; parta de `app/server/db/accounts.ts`. O que não pode faltar:
+
+- a gravação só acontece se a senha e o e-mail ainda são os de `user` (`WHERE id = ? AND password = ? AND email = ?`), e devolve `false` se não;
+- e-mail de outra conta vira `AuthValidationError`, conferido pelo índice único;
+- o arquivo exporta `userProvider()`, que o `make:admin` usa.
+
+O `sessionStore` não muda: o `delete` precisa dizer se foi ele que apagou, porque é isso que faz o link valer uma vez.
+
+## O que não vem
+
+Dois fatores, passkeys, organizações e SSO. Para isso, use uma biblioteca de contas, como o [Better Auth](https://better-auth.com), no lugar destas.

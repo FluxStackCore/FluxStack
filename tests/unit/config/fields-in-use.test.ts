@@ -22,6 +22,7 @@ const READ_AS: Record<string, string[]> = {
   jobs: ['options', 'config', 'settings'],
   database: ['databaseConfig'],
   'auth.defaults': ['authConfig.defaults'],
+  'auth.accounts': ['authConfig.accounts'],
   'auth.passwords': ['authConfig.passwords'],
   'auth.rateLimit': ['authConfig.rateLimit'],
   'auth.token': ['authConfig.token'],

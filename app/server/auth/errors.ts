@@ -41,6 +41,13 @@ export class AuthenticationError extends Error {
 }
 
 /**
+ * The site cannot send e-mail (503): no `mailer`, or no APP_URL in production.
+ */
+export class MailUnavailableError extends Error {
+  readonly name = 'MailUnavailableError' as const
+}
+
+/**
  * Classify an unknown error into a typed auth error.
  */
 export function classifyAuthError(error: unknown): {
@@ -62,6 +69,11 @@ export function classifyAuthError(error: unknown): {
       error: 'AuthenticationFailed',
       message: error.message,
     }
+  }
+
+  // O motivo é para quem cuida do site, e vai no log.
+  if (error instanceof MailUnavailableError) {
+    return { status: 503, error: 'MailUnavailable', message: 'This site cannot send e-mail right now.' }
   }
 
   if (error instanceof AuthServerError) {

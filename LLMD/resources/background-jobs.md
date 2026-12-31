@@ -86,7 +86,7 @@ Guarde o que já foi feito, ou use a chave de idempotência do serviço.
 
 - **SQLite** (`create-fluxstack --db sqlite`): já vem ligado, na tabela `jobs` de `data/app.sqlite`. `enqueue` dentro de
   `db().transaction()` entra ou é desfeita junto com os seus dados: chame-o sem `await`.
-- **Memória** (sem banco): funciona igual, mas **o que estiver na fila se perde quando o servidor reinicia**. O servidor avisa no log.
+- **Memória** (sem banco): funciona igual, mas **o que estiver na fila se perde quando o servidor reinicia**. O servidor avisa no log, na primeira tarefa.
 - **Outro banco:** implemente `JobStore` (`core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
   `app/server/index.ts`, `jobs.use(new MinhaFila())`.
 
