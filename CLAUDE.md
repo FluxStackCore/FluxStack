@@ -62,6 +62,7 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
   `RSC_ENABLED=false` volta para SPA.
 - **HTML igual para todos:** as páginas ficam em cache compartilhado. Dado do usuário logado não entra no HTML: a tela
   o pede depois (`useSessionUser`), ou a página declara `export const cache = false` e usa `currentUser()` (`@server/page`).
+  Com `export const cache = { tags }` a cópia serve também a quem está logado; quem grava chama `revalidateTag`.
 - **API:** rotas Elysia em `app/server/routes/`, consumidas com `api` de `app/client/src/lib/eden-api.ts`.
 - **Login no Live:** quem entrou no site está em `this.$auth` (`app/server/auth/live.ts`).
 - **Tempo real:** Live Components por SSE, com queda para HTTP. `VITE_LIVE_TRANSPORT=websocket` dá a menor latência.
