@@ -155,7 +155,12 @@ const pageCookie = (request: Request): string | null =>
 
 /** Resposta feita só para este visitante, com o cookie CSRF se faltar. */
 export async function serveDynamic(request: Request, response: Response): Promise<Response> {
-  const body = response.body && (await takeReady(response.body))
+  return sendDynamic(request, response, response.body && (await takeReady(response.body)))
+}
+
+type ReadyBody = Awaited<ReturnType<typeof takeReady>>
+
+function sendDynamic(request: Request, response: Response, body: ReadyBody | null): Response {
   const result = toPrivateResponse(
     body ? new Response(body instanceof ReadableStream ? untilSent(body) : body, response) : response,
   )
@@ -231,14 +236,19 @@ async function servePersonal(
 ): Promise<Response> {
   const { renderParts } = opts
   if (!page.body || !renderParts || !isHtml(page.headers.get('content-type'))) return serveDynamic(request, page)
-  const visitor = asVisitor(request, opts)
-  const personal = new Response(
-    appendParts(page.body, find, (parts) => renderParts(visitor, parts, true)),
-    page,
-  )
+  const html = await takeReady(page.body)
+  const whole = !(html instanceof ReadableStream)
+  let result: Response
+  // Página pronta e sem parte: sai como está. Passar pelo stream que junta as partes custava caro para não juntar nada.
+  if (whole && find().length === 0) result = sendDynamic(request, page, html)
+  else {
+    const source = whole ? new Blob([html]).stream() : html
+    const render = (parts: PagePart[]) => renderParts(asVisitor(request, opts), parts, true)
+    result = await serveDynamic(request, new Response(appendParts(source, find, render), page))
+  }
   // Um ETag diria que a resposta é a mesma para todos: é por ele que se responde 304 e se guarda a cópia compactada.
-  personal.headers.delete('etag')
-  return serveDynamic(request, personal)
+  result.headers.delete('etag')
+  return result
 }
 
 /** Só as partes pessoais, para a navegação sem recarregar: a página guardada já está na tela. */

@@ -29,7 +29,6 @@ import { compressResponse, withPlainEtag } from '../../../server/http/compressio
 import type { ViteDevServer } from 'vite'
 import { dirname, join } from 'path'
 import { existsSync } from 'fs'
-import { createHash } from 'crypto'
 import type { Elysia } from 'elysia'
 import { pluginClientHooks } from '../../../server/plugin-client-hooks'
 // O contrato do cache de página mora no core; o app injeta o storage via setRscCacheDriver().
@@ -69,10 +68,7 @@ export {
  * letting the RSC entry read the singleton. Must match the client's
  * computeHooksHash (sha256 of JSON.stringify(hooks)).
  */
-function pluginHooksHash(): string {
-  const canonical = JSON.stringify(pluginClientHooks.getHooks())
-  return 'sha256-' + createHash('sha256').update(canonical).digest('hex')
-}
+const pluginHooksHash = () => pluginClientHooks.getHash()
 
 type Plugin = FluxStack.Plugin
 

@@ -17,12 +17,13 @@
  * - 'onLiveConnect'  — runs when the LiveComponents WebSocket connects
  */
 
-import { createHmac, randomBytes } from 'crypto'
+import { createHash, createHmac, randomBytes } from 'crypto'
 import { logger } from '../utils/logger/index'
 
 class PluginClientHookRegistry {
   private hooks = new Map<string, string[]>()
   private _cachedSignature: string | null = null
+  private _cachedHash: string | null = null
   private warned = new Set<string>()
 
   /**
@@ -53,6 +54,7 @@ class PluginClientHookRegistry {
       this.hooks.set(hookName, [jsCode])
     }
     this._cachedSignature = null // invalidate on change
+    this._cachedHash = null
   }
 
   /**
@@ -90,6 +92,12 @@ class PluginClientHookRegistry {
     return this._cachedSignature
   }
 
+  /** Resumo do que está registrado: vai em toda página montada, e só é refeito quando algo muda. */
+  getHash(): string {
+    this._cachedHash ??= `sha256-${createHash('sha256').update(JSON.stringify(this.getHooks())).digest('hex')}`
+    return this._cachedHash
+  }
+
   /** @internal Per-process secret for HMAC signing */
   private _secret: Buffer | null = null
 
@@ -110,6 +118,7 @@ class PluginClientHookRegistry {
     this.hooks.clear()
     this.warned.clear()
     this._cachedSignature = null
+    this._cachedHash = null
   }
 }
 

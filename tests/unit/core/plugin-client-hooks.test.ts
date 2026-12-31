@@ -2,7 +2,8 @@
  * Tests for Plugin Client Hooks system
  * Server-side: registry, signature, endpoint
  */
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { hashPluginHooks } from '@client/src/framework/pluginHooksHash'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 
 describe('PluginClientHookRegistry', () => {
@@ -31,6 +32,33 @@ describe('PluginClientHookRegistry', () => {
       expect(Object.keys(hooks)).toHaveLength(2)
       expect(hooks.onEdenInit).toEqual(['eden()'])
       expect(hooks.onLiveConnect).toEqual(['live()'])
+    })
+  })
+
+  describe('getHash()', () => {
+    it('é o resumo que o navegador calcula, e acompanha o que foi registrado', () => {
+      const seen = new Set<string>()
+      for (const change of [
+        () => {},
+        () => pluginClientHooks.register('onLiveConnect', 'a()'),
+        () => pluginClientHooks.register('onLiveConnect', 'b()'),
+      ]) {
+        change()
+        expect(pluginClientHooks.getHash()).toBe(hashPluginHooks(pluginClientHooks.getHooks()))
+        seen.add(pluginClientHooks.getHash())
+      }
+      expect(seen.size).toBe(3)
+      pluginClientHooks.clear()
+      expect(seen).toContain(pluginClientHooks.getHash())
+    })
+
+    it('não refaz a conta a cada página (#175)', () => {
+      pluginClientHooks.register('onLiveConnect', 'a()')
+      pluginClientHooks.getHash()
+      const read = vi.spyOn(pluginClientHooks, 'getHooks')
+      pluginClientHooks.getHash()
+      expect(read).not.toHaveBeenCalled()
+      read.mockRestore()
     })
   })
 
