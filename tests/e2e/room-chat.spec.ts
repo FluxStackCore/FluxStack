@@ -5,7 +5,7 @@ test.describe('Room Chat', () => {
     await page.goto('/room-chat')
 
     // Sidebar de salas
-    await expect(page.getByRole('heading', { name: 'Salas' })).toBeVisible({ timeout: 25_000 })
+    await expect(page.getByRole('heading', { name: 'Salas', exact: true })).toBeVisible({ timeout: 25_000 })
 
     // Salas padrão
     await expect(page.getByText('Geral').first()).toBeVisible()

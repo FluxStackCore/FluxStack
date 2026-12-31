@@ -10,7 +10,7 @@ test.describe('SSR (RSC)', () => {
     // Conteúdo da home já no HTML (não um <div id="root"></div> vazio de SPA).
     expect(html).toContain('TypeScript full stack.')
     expect(html).toContain('Runtime rápido')
-    expect(html).toContain('Server Rendered (RSC)')
+    expect(html).toContain('Renderizado no servidor (RSC)')
   })
 
   for (const [path, text] of [

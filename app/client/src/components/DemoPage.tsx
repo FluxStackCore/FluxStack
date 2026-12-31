@@ -30,7 +30,7 @@ const demoMeta: Record<string, { title: string; description: string; note?: Reac
   },
 
   '/shared-counter': {
-    title: 'Contador compartilhado',
+    title: 'Sala global',
     description: 'Uma sala global sincroniza pessoas, eventos e estado entre abas abertas ao mesmo tempo.',
     note: (
       <>

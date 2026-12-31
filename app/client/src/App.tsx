@@ -134,7 +134,7 @@ function AppContent() {
           path="/shared-counter"
           element={
             <DemoPage
-              title="Contador compartilhado"
+              title="Sala global"
               description="Uma sala global sincroniza pessoas, eventos e estado entre abas abertas ao mesmo tempo."
               note={
                 <>

@@ -16,7 +16,7 @@ test.describe('Auth Demo', () => {
     await page.goto('/auth')
 
     await expect(page.getByPlaceholder('admin-token, user-token, mod-token')).toBeVisible({ timeout: 25_000 })
-    await expect(page.getByRole('button', { name: 'Entrar' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Entrar', exact: true })).toBeVisible()
   })
 
   test('should fill token and click login', async ({ page }) => {
@@ -28,7 +28,7 @@ test.describe('Auth Demo', () => {
     await tokenInput.fill('admin-token')
     await expect(tokenInput).toHaveValue('admin-token')
 
-    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.getByRole('button', { name: 'Entrar', exact: true }).click()
 
     // Após autenticar, o status "Authenticated" aparece.
     await expect(page.getByText('Autenticado').first()).toBeVisible({ timeout: 15_000 })

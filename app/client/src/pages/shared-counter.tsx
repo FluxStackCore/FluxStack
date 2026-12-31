@@ -6,7 +6,7 @@ export const title = 'Compartilhado'
 
 export default function SharedCounterPage() {
   return (
-    <LivePage title="Contador compartilhado" description="Uma sala global sincroniza pessoas e estado entre abas.">
+    <LivePage title="Sala global" description="Uma sala global sincroniza pessoas e estado entre abas.">
       <SharedCounterDemo />
     </LivePage>
   )
