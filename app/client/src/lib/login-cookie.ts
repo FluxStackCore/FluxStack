@@ -1,11 +1,12 @@
 // Saber, no navegador, que alguém entrou ou saiu, nesta aba ou em outra. A sessão é httpOnly; o servidor grava
 // ao lado dela uma marca que muda a cada login e some ao sair (app/shared/login-cookie.ts).
+import { cookieValue } from '@core/utils/cookie-value'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 
 /** Vazia se ninguém entrou. Ter uma não garante que a sessão ainda vale: isso só o servidor sabe. */
 export function loginMark(): string {
   const cookie = document.cookie.split('; ').find((part) => part.startsWith(`${LOGIN_COOKIE}=`))
-  return cookie?.slice(LOGIN_COOKIE.length + 1) ?? ''
+  return cookieValue(cookie?.slice(LOGIN_COOKIE.length + 1) ?? '')
 }
 
 const listeners = new Set<() => void>()

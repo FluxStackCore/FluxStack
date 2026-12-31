@@ -129,8 +129,8 @@ export interface RegistryOptions {
  * Roda o que vai ser guardado para todos (página, `cached()`, `cachedComponent()`) sem nada de quem disparou o
  * cálculo. Não basta esconder a requisição: o render do React de quem pediu também é um contexto, e nele o
  * `cache()` do React devolveria o que essa pessoa já leu; e o app pode ter o seu próprio `AsyncLocalStorage` em
- * volta do pedido. Por isso sai de TODOS os contextos, e só volta ao pedido em si (id nos logs, `after()`), que
- * não diz quem a pessoa é.
+ * volta do pedido. Por isso sai de TODOS os contextos, e só volta ao pedido em si, pelo id nos logs e pelo `after()`.
+ * O escopo dele é interno: `rule`, o que o `proxy` pôs na resposta, pode ser de quem pediu, e nada aqui o deve ler.
  */
 function forEveryone<T>(run: () => T): T {
   const request = currentRequest()
