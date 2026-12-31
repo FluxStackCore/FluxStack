@@ -312,28 +312,8 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
-/** Dentro da imagem não há a pasta de `--packages`: os pacotes vão junto, e o Dockerfile passa a copiá-los. */
-function packagesIntoImage(dist: string): void {
-  if (!options.packages) return
-  const manifest = join(dist, 'package.json')
-  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  const inImage: Record<string, string> = {}
-  for (const [name, path] of Object.entries(localPackages())) {
-    copyFileSync(path.replace('file:', ''), join(dist, basename(path)))
-    inImage[name] = `file:./${basename(path)}`
-    if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
-  }
-  writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
-  const dockerfile = join(dist, 'Dockerfile')
-  const original = readFileSync(dockerfile, 'utf-8')
-  const changed = original.replace(' package.json ./\n', ' package.json *.tgz ./\n')
-  expect(changed !== original, 'o Dockerfile mudou: não achei onde ele copia o package.json')
-  writeFileSync(dockerfile, changed)
-}
-
 async function docker(): Promise<void> {
   const dist = join(project, 'dist')
-  packagesIntoImage(dist)
   // Só a porta muda; o resto é o compose que o build gerou.
   writeFileSync(join(work, 'porta.yml'), `services:\n  fluxstack:\n    ports: !override\n      - "${port}:3000"\n`)
   const name = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'
@@ -378,13 +358,9 @@ async function rootImage(): Promise<void> {
     rmSync(join(project, 'bun.lock'), { force: true })
     const dockerfile = join(project, 'Dockerfile')
     const original = readFileSync(dockerfile, 'utf-8')
-    const changed = original
-      .replace('COPY package.json ', 'COPY *.tgz package.json ')
-      .replace('cp dist/package.json /runtime/', 'cp dist/package.json *.tgz /runtime/')
-    expect(
-      changed.match(/\*\.tgz/g)?.length === 2,
-      'o Dockerfile da raiz mudou: não achei onde ele copia o package.json',
-    )
+    // O resto do caminho é o de qualquer projeto: o build leva os pacotes locais em dist/vendor.
+    const changed = original.replace('COPY package.json ', 'COPY *.tgz package.json ')
+    expect(changed !== original, 'o Dockerfile da raiz mudou: não achei onde ele copia o package.json')
     writeFileSync(dockerfile, changed)
   }
   const name = `${process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'}-raiz`

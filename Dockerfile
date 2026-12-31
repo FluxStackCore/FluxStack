@@ -27,7 +27,7 @@ ARG BUILD_TYPE_CHECK
 RUN bun run build && mkdir -p public app/client/dist dist/app/server/db
 
 # Só as bibliotecas que o servidor pronto importa (o build escreve a lista em dist/package.json)
-RUN mkdir /runtime && cp dist/package.json /runtime/ && cd /runtime && bun install --production
+RUN mkdir /runtime && cp -r dist/package.json dist/vendor /runtime/ && cd /runtime && bun install --production
 
 # ===== Roda =====
 FROM oven/bun:1.4-alpine AS runner

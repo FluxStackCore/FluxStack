@@ -17,7 +17,7 @@ import type { BuildResult, BundleResult } from '../types/build'
 import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
 import { startTypeCheck } from './type-check'
 import { writeRouteTypes } from './route-types'
-import { runtimeDependencies } from './runtime-dependencies'
+import { runtimeManifest } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
 import { missingPagesNotice } from './app-routes'
 import { assertOnePagePerAddress } from '../utils/page-files'
@@ -204,6 +204,7 @@ WORKDIR /app
 # Only what the built server imports, at the exact versions used in the build.
 # Files are created with the right owner: a chown later would store them twice.
 COPY --chown=fluxstack:fluxstack package.json ./
+COPY --chown=fluxstack:fluxstack vendor ./vendor
 RUN bun install --production && rm -rf ~/.bun
 
 # Copy built application
@@ -350,15 +351,16 @@ LOG_LEVEL=info
     const { name = 'fluxstack-app', version = '1.0.0' } = existsSync('package.json')
       ? (JSON.parse(readFileSync('package.json', 'utf-8')) as { name?: string; version?: string })
       : {}
-    const dependencies = runtimeDependencies(
+    const needed = runtimeManifest(
+      distDir,
       [distDir, join(CLIENT_DIST, 'rsc'), join(CLIENT_DIST, 'ssr')],
       BUILD_ONLY_PACKAGES,
     )
     writeFileSync(
       join(distDir, 'package.json'),
-      `${JSON.stringify({ name, version, private: true, type: 'module', dependencies }, null, 2)}\n`,
+      `${JSON.stringify({ name, version, private: true, type: 'module', ...needed }, null, 2)}\n`,
     )
-    buildLogger.success(`package.json: ${Object.keys(dependencies).length} runtime dependencies`)
+    buildLogger.success(`package.json: ${Object.keys(needed.dependencies).length} runtime dependencies`)
 
     buildLogger.success('Docker configuration completed')
   }

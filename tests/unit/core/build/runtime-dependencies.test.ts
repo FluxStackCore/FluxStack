@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { spawnSync } from 'child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { afterAll, expect, it } from 'vitest'
@@ -76,4 +76,47 @@ it('leva o pacote de build que o servidor importa no topo', () => {
   )
   expect(run.status, run.stderr).toBe(0)
   expect(JSON.parse(run.stdout)).toEqual({ tailwindcss: '4.1.0' })
+}, 60_000)
+
+// O nome e a versão sozinhos mandariam buscar no npm: 404, ou o pacote de outra pessoa com o mesmo nome.
+it('pacote que não veio do npm continua vindo de onde veio, e os `overrides` valem na imagem', () => {
+  rmSync(join(project, 'dist'), { recursive: true, force: true })
+  write('package.json', {
+    dependencies: {
+      local: 'file:../etiqueta',
+      repo: 'github:gente/repo#v2',
+      apelido: 'npm:de-verdade@^4.0.0',
+      comum: '^1.0.0',
+    },
+    overrides: { fundo: '1.0.9', comum: 'file:./comum.tgz', 'so-no-dev': 'file:../x' },
+  })
+  install('local', '1.0.0', { main: 'index.js' })
+  write('node_modules/local/index.js', 'export const a = 1')
+  write('node_modules/local/node_modules/dentro/index.js', 'não vai')
+  install('repo', '2.0.0')
+  install('apelido', '4.2.0', { name: 'de-verdade' })
+  install('comum', '1.5.0')
+  write('dist/index.js', 'import "local"; import "repo"; import "apelido"; import "comum"')
+
+  const module = JSON.stringify(join(process.cwd(), 'core/build/runtime-dependencies.ts'))
+  const run = spawnSync(
+    'bun',
+    [
+      '-e',
+      `const { runtimeManifest } = await import(${module}); console.log(JSON.stringify(runtimeManifest('dist', ['dist'], [])))`,
+    ],
+    { cwd: project, encoding: 'utf-8', timeout: 60_000 },
+  )
+  expect(run.status, run.stderr).toBe(0)
+  expect(JSON.parse(run.stdout)).toEqual({
+    dependencies: {
+      apelido: 'npm:de-verdade@4.2.0',
+      comum: 'file:./vendor/comum',
+      local: 'file:./vendor/local',
+      repo: 'github:gente/repo#v2',
+    },
+    overrides: { fundo: '1.0.9', comum: 'file:./vendor/comum' },
+  })
+  expect(existsSync(join(project, 'dist/vendor/local/index.js'))).toBe(true)
+  expect(existsSync(join(project, 'dist/vendor/local/node_modules'))).toBe(false)
 }, 60_000)
