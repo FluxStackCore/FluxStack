@@ -36,6 +36,10 @@ const TYPED_LINKS_SINCE = '1.26.0'
 /** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
 const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
 
+const GENERATED_LISTS = ['core', 'app'].flatMap((dir) =>
+  ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
+)
+
 const GENERATED_UNTRACKED = /^\?\? (.*\/)?(core|app)\/server\/live\/auto-generated-(components|rooms)\.ts$/
 
 const isPublished = (version: string) => isVersion(version) && compareVersions(version, OLDEST_SUPPORTED) >= 0
@@ -518,6 +522,8 @@ const undoLines = (origin: string, branch: string) => [
   `  git reset --hard`,
   `  git switch ${origin}`,
   `  git branch -D ${branch}`,
+  // As listas que o dev da versão nova gera, e que o .gitignore da antiga pode não conhecer
+  `  git clean -fq -- ${GENERATED_LISTS.join(' ')}`,
   '  bun install',
 ]
 
@@ -732,9 +738,7 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
  * build refazem as de core/; a de app/ ninguém mais usa.
  */
 function removeStaleLists(path: string): void {
-  for (const name of ['core', 'app'].flatMap((dir) =>
-    ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
-  )) {
+  for (const name of GENERATED_LISTS) {
     if (!tryGit(path, ['ls-files', '--error-unmatch', '--', name]).ok) rmSync(join(path, name), { force: true })
   }
 }

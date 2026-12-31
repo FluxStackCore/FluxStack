@@ -248,6 +248,8 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const commit = git(dir, 'rev-parse', 'HEAD')
     const { run, output } = upgrade(dir)
     await run()
+    // O dev da versão nova gera esta lista, que o .gitignore antigo não conhece
+    write(dir, { 'core/server/live/auto-generated-rooms.ts': 'gerado\n' })
     const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
     for (const command of undo.filter((line) => line.startsWith('  git '))) {
       git(dir, ...command.trim().split(' ').slice(1))
