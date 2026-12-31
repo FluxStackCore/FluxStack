@@ -247,7 +247,7 @@ import type { {Nome}Demo as _Client } from '@client/src/live/{Nome}Demo'
 export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
   static componentName = 'Live{Nome}'
   static publicActions = ['increment', 'addItem', 'reset'] as const  // OBRIGATÓRIO: só estas actions são chamáveis pelo client
-  static updatableFields = []  // campos que o client grava direto ($field, $set, initialState); sem isto, nenhum
+  static updatableFields = [] as const  // campos que o client grava direto ($field, $set, initialState): nenhum
   static logging = ['lifecycle', 'messages'] as const  // opcional
 
   static defaultState = {
@@ -257,22 +257,17 @@ export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
     lastUpdated: null as string | null
   }
 
-  // Declarar propriedades para TypeScript
-  declare count: number
-  declare items: string[]
-  declare lastUpdated: string | null
-
   // Ações chamadas pelo client
   async increment() {
-    this.count++  // Auto-sync via Proxy
-    this.lastUpdated = new Date().toISOString()
-    return { success: true, count: this.count }
+    this.state.count++  // mudar o campo já sincroniza
+    this.state.lastUpdated = new Date().toISOString()
+    return { success: true, count: this.state.count }
   }
 
   async addItem(payload: { text: string }) {
-    // Batch update (single STATE_DELTA)
+    // Vários campos de uma vez (um STATE_DELTA só)
     this.setState({
-      items: [...this.items, payload.text],
+      items: [...this.state.items, payload.text],
       lastUpdated: new Date().toISOString()
     })
     return { success: true }
@@ -294,14 +289,11 @@ import { Live } from '@/core/client'
 import { Live{Nome} } from '@server/live/Live{Nome}'
 
 export function {Nome}Demo() {
-  const component = Live.use(Live{Nome}, {
-    room: 'default-room',  // opcional: para multi-user sync
-    initialState: Live{Nome}.defaultState
-  })
+  const component = Live.use(Live{Nome})
 
   const { count, items, lastUpdated } = component.$state
   const isConnected = component.$connected
-  const isLoading = component.$loading || component.$componentId === null // ainda não montou
+  const isLoading = !component.$ready // ainda não conectou e montou: as actions falhariam
 
   return (
     <div>
@@ -310,7 +302,7 @@ export function {Nome}Demo() {
       <button onClick={() => component.increment()} disabled={isLoading}>
         Incrementar
       </button>
-      <button onClick={() => component.addItem({ text: 'Novo' })}>
+      <button onClick={() => component.addItem({ text: 'Novo' })} disabled={isLoading}>
         Adicionar Item
       </button>
       <ul>
@@ -340,48 +332,10 @@ export default function {Nome}Page() {
 }
 ```
 
-**Com Room Events (multi-usuário):**
-
-```typescript
-// Server: sincronizar entre usuários
-import { LiveComponent, type FluxStackWebSocket } from '@core/types/types'
-
-export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
-  static componentName = 'LiveChat'
-  static publicActions = ['sendMessage'] as const
-  static updatableFields = [] as const
-  static defaultState = {
-    messages: [] as { user: string; text: string; ts: number }[],
-  }
-
-  constructor(
-    initialState: Partial<typeof LiveChat.defaultState> = {},
-    ws: FluxStackWebSocket,
-    options?: { room?: string; userId?: string },
-  ) {
-    super(initialState, ws, options)
-
-    // Escutar eventos de OUTROS usuários
-    this.onRoomEvent<{ user: string; text: string; ts: number }>('NEW_MSG', (msg) => {
-      this.setState({
-        messages: [...this.state.messages, msg],
-      })
-    })
-  }
-
-  async sendMessage(payload: { user: string; text: string }) {
-    const msg = { ...payload, ts: Date.now() }
-
-    // 1. Atualizar MEU estado
-    this.setState({ messages: [...this.state.messages, msg] })
-
-    // 2. Notificar OUTROS na sala
-    this.emitRoomEvent('NEW_MSG', msg)
-
-    return { success: true }
-  }
-}
-```
+**Vários usuários na mesma sala (chat, placar, presença):** use uma sala tipada, `LiveRoom`, com estado, eventos e métodos
+próprios, e `this.$room(MinhaSala, id)` no componente. O modelo traz `ChatRoom`, `CounterRoom` e `DirectoryRoom` em
+`app/server/live/rooms/`; o guia é [Live Rooms](./resources/live-rooms.md). `onRoomEvent`/`emitRoomEvent`, de salas sem tipo,
+continuam funcionando em código antigo.
 
 ---
 
@@ -688,7 +642,7 @@ export class {Recurso}Controller {
 ### Template: Teste Unitário
 
 ```typescript
-// tests/unit/{recurso}.test.ts
+// tests/{recurso}.test.ts
 import { describe, it, expect, beforeEach } from 'bun:test'
 import { {Recurso}Controller } from '@app/server/controllers/{recurso}.controller'
 
@@ -793,11 +747,11 @@ bun run cli plugin:remove nome-plugin # Remover plugin
 4. **Usar `as const`** em schemas e respostas para preservar tipos literais
 5. **Definir `static componentName`** em todo Live Component
 6. **Definir `static defaultState`** dentro da classe do Live Component
-7. **Usar `declare`** para propriedades de state (TypeScript hint)
+7. **Declarar `static updatableFields`** em todo Live Component: sem a lista, o navegador não grava campo nenhum
 8. **Adicionar client link** nos Live Components server-side
 9. **Validar input** com schemas `t.Object()` do Elysia
 10. **Retornar `{ success: true, ... }` ou `{ success: false, error }`** com o status HTTP certo
-11. **Nunca pôr dado do usuário logado no HTML** da página: ela fica em cache compartilhado (ver [Page Cache](./resources/page-cache.md))
+11. **Página em cache não leva dado de quem está logado:** a tela o pede depois (`useSessionUser`). Para uma página montada para cada pessoa, `export const cache = false` (ver [Page Cache](./resources/page-cache.md#página-por-pessoa))
 12. **Conferir login, permissão e entrada dentro de cada Server Action** - ela é um endpoint público
 
 ---
@@ -869,8 +823,8 @@ Build falha?
 ### Quando usar setState vs acesso direto
 
 ```typescript
-// 1 propriedade → acesso direto (1 STATE_DELTA)
-this.count++
+// 1 propriedade → direto no campo (1 STATE_DELTA)
+this.state.count++
 
 // Múltiplas propriedades → setState (1 STATE_DELTA total)
 this.setState({ count: newCount, lastUpdated: now })
@@ -911,8 +865,7 @@ Antes de finalizar qualquer implementação, verificar:
 - [ ] Tipos usam `as const` onde necessário
 - [ ] Nenhum arquivo em `core/` foi modificado
 - [ ] Path aliases usados (sem `../../../`)
-- [ ] Live Components tem `static componentName` e `static defaultState`
-- [ ] `declare` usado para propriedades de state
+- [ ] Live Components têm `static componentName`, `static defaultState`, `publicActions` e `updatableFields`
 - [ ] Erros tratados com classes de erro do framework
 - [ ] `bun run dev` funciona após as mudanças
 - [ ] `bunx tsc --noEmit`, `bun run lint` e `bun test` passam sem erros

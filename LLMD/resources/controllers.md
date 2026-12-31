@@ -398,7 +398,7 @@ app/server/
 ## Testing Controllers
 
 ```typescript
-// tests/unit/app/controllers/users.controller.test.ts
+// tests/users.controller.test.ts
 import { describe, it, expect, beforeEach } from 'bun:test'
 import { UsersController } from '@app/server/controllers/users.controller'
 
