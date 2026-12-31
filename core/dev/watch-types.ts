@@ -25,7 +25,9 @@ export function typeReporter(write: (text: string) => void): (output: string) =>
     rest = lines.pop() ?? ''
     for (const line of lines) {
       const [, file = '', row, column, code = '', message] = ERROR.exec(line) ?? []
-      if (file && !SYNTAX.test(code)) {
+      // A lista que o `@fluxstack/live` escreve em app/server/live é regravada sozinha: por um instante cita um
+      // arquivo que acabou de sair.
+      if (file && !SYNTAX.test(code) && !file.includes('auto-generated-')) {
         const place = chalk.cyan(`${file.replace(/\\/g, '/')}:${row}:${column}`)
         errors.push(`  ${chalk.yellow('⚠')} Tipo: ${message} ${chalk.dim(code)}\n    ${place}`)
       }
