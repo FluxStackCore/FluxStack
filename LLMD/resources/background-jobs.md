@@ -90,7 +90,7 @@ Guarde o que já foi feito, ou use a chave de idempotência do serviço.
 - **Outro banco:** implemente `JobStore` (`core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
   `app/server/index.ts`, `jobs.use(new MinhaFila())`.
 
-Num projeto que já tem `app/server/db/`, traga `jobs.ts` e a tabela `jobs` do `index.ts` dessa pasta, e ponha
+Num projeto que já tem `app/server/db/`, traga `jobs.ts`, crie a tabela `jobs` numa migração (copie-a de `migrations/0001_contas_sessoes_tarefas.sql`) e ponha
 `jobs.use(new SqliteJobStore())` depois do `initAuth()`.
 
 ### Queda, desligamento e limite

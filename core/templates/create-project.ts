@@ -414,11 +414,11 @@ function connectSqlite(entry: string): void {
   const wired = source
     .replace(
       /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
-      `// Contas, sessões e tarefas no SQLite: ver app/server/db\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())\n`,
+      `// Contas, sessões e tarefas no SQLite: ver app/server/db. O banco abre já, e não no primeiro pedido: uma migração com\n// erro impede o servidor de ligar.\ndb()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())\n`,
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
-      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+      `$&import { db } from '@server/db'\nimport { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
     )
     .replace(
       '// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts',
@@ -574,7 +574,7 @@ bun run make:component # scaffold de Live Component
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 ${
   input.db === 'sqlite'
-    ? '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db` |'
+    ? '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db`. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |'
     : '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |'
 }
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |

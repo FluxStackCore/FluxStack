@@ -2,6 +2,16 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0002_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
+
+### Banco de dados
+
+- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

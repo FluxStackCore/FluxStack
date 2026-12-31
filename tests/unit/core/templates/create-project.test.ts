@@ -191,10 +191,13 @@ describe('createProject', () => {
 
     expect(existsSync(join(plain, 'app/server/db'))).toBe(false)
     expect(entry(plain)).toMatch(/^initAuth\(\)$/m)
+    // O banco abre ao ligar: uma migração com erro não pode esperar o primeiro pedido para aparecer.
     expect(entry(stored)).toContain(
-      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
+      'db()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
     )
+    expect(entry(stored)).toContain("import { db } from '@server/db'\n")
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
+    expect(existsSync(join(stored, 'app/server/db/migrations/0001_contas_sessoes_tarefas.sql'))).toBe(true)
     expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
     expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
   }, 60_000)

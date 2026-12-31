@@ -19,6 +19,7 @@ import { startTypeCheck } from './type-check'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
 import { assertOnePagePerAddress } from '../utils/page-files'
+import { MIGRATIONS_DIR } from '../server/db/migrate'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
 import type { PluginRegistry } from '@fluxstack/plugin-kit'
@@ -337,6 +338,14 @@ coverage
       rmSync(target, { recursive: true, force: true })
       cpSync(CLIENT_DIST, target, { recursive: true })
       buildLogger.success('Client build and prerendered pages copied')
+    }
+
+    // As migrações são lidas do disco ao abrir o banco: vão para o mesmo caminho dentro do build.
+    if (existsSync(MIGRATIONS_DIR)) {
+      const target = join(distDir, MIGRATIONS_DIR)
+      rmSync(target, { recursive: true, force: true })
+      cpSync(MIGRATIONS_DIR, target, { recursive: true })
+      buildLogger.success('Database migrations copied')
     }
 
     // Copiar .env ou criar um de exemplo
