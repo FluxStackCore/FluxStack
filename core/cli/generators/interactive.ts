@@ -53,7 +53,7 @@ export const interactiveGenerateCommand: CliCommand = {
         { name: 'Functional - Component with hooks', value: 'functional' },
         { name: 'Page - The file name becomes the route', value: 'page' },
         { name: 'Form - Form component with validation', value: 'form' },
-        { name: 'Full - Complete with tests and stories', value: 'full' },
+        { name: 'Full - Component with a test', value: 'full' },
       ])) as string | undefined
     } else if (selectedType === 'service') {
       template = (await promptSystem.select('Choose service template:', [
@@ -103,66 +103,9 @@ export const interactiveGenerateCommand: CliCommand = {
       await generator.generate(generatorContext, generatorOptions)
 
       buildLogger.success(`Successfully generated ${selectedType}: ${name}`)
-
-      // Ask if user wants to generate related files
-      await suggestRelatedGenerations(selectedType, name, generatorContext)
     } catch (error) {
       buildLogger.error(`Failed to generate ${selectedType}: ${error instanceof Error ? error.message : String(error)}`)
       throw error
     }
   },
-}
-
-async function suggestRelatedGenerations(
-  generatedType: string,
-  name: string,
-  context: GeneratorContext,
-): Promise<void> {
-  const suggestions: Array<{ type: string; description: string }> = []
-
-  switch (generatedType) {
-    case 'controller':
-      suggestions.push({ type: 'service', description: `Generate ${name} service for business logic` })
-      break
-    case 'service':
-      suggestions.push({ type: 'controller', description: `Generate ${name} controller to use this service` })
-      break
-  }
-
-  if (suggestions.length === 0) {
-    return
-  }
-
-  buildLogger.info('\n💡 Suggested next steps:')
-  for (const suggestion of suggestions) {
-    buildLogger.info(`   • ${suggestion.description}`)
-  }
-
-  const generateRelated = await promptSystem.confirm('\nWould you like to generate related files now?', false)
-
-  if (!generateRelated) {
-    return
-  }
-
-  for (const suggestion of suggestions) {
-    const shouldGenerate = await promptSystem.confirm(`Generate ${suggestion.type} for ${name}?`, true)
-
-    if (shouldGenerate) {
-      const generator = generatorRegistry.get(suggestion.type)
-      if (generator) {
-        try {
-          await generator.generate(context, {
-            name,
-            force: false,
-            dryRun: false,
-          })
-          buildLogger.success(`Generated ${suggestion.type}: ${name}`)
-        } catch (error) {
-          buildLogger.error(
-            `Failed to generate ${suggestion.type}: ${error instanceof Error ? error.message : String(error)}`,
-          )
-        }
-      }
-    }
-  }
 }

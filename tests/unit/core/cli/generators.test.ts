@@ -30,6 +30,13 @@ beforeAll(async () => {
   await generate('route', 'blog-post', undefined, true)
   await generate('route', 'tag', 'minimal')
   await generate('component', 'AboutUs', 'page')
+  for (const template of ['basic', 'functional', 'form', 'full'])
+    await generate('component', `Tela-${template}`, template)
+  await generate('component', 'ContactForm', 'form')
+  await generate('controller', 'pedido')
+  await generate('service', 'cliente')
+  await generate('controller', 'nota', 'minimal')
+  for (const template of ['minimal', 'repository']) await generate('service', `svc-${template}`, template)
 })
 afterAll(() => rmSync(project, { recursive: true, force: true }))
 
@@ -84,10 +91,35 @@ describe('flux generate', () => {
     expect(table.routes.map((route) => route.path)).toEqual(['/about-us'])
   })
 
+  it('controller CRUD cria também o que importa, e grava', () => {
+    const script = `
+      const { PedidoController } = await import('./app/server/controllers/pedido.controller.ts')
+      const app = new PedidoController().routes()
+      const send = (method, path, body) => app.handle(new Request('http://localhost/pedidos' + path, {
+        method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).then((r) => r.json())
+      const { data } = await send('POST', '', { name: 'a' })
+      console.log(JSON.stringify((await send('PUT', '/' + data.id, { name: 'b' })).data.name))`
+    const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
+    expect(run.stdout.trim().split('\n').at(-1), run.stderr).toBe('"b"')
+  }, 60_000)
+
+  it('form não repete o sufixo, e tela com estado é client component', () => {
+    const file = join(project, 'app/client/src/components/ContactForm/ContactForm.tsx')
+    expect(readFileSync(file, 'utf-8')).toMatch(/^'use client'/)
+  })
+
+  it('arquivos que já existem são erro, e não "criado"', async () => {
+    await expect(generate('component', 'AboutUs', 'page')).rejects.toThrow('--force')
+  })
+
   it('o código gerado passa no tsc do projeto', () => {
     writeFileSync(
       join(project, 'tsconfig.json'),
-      JSON.stringify({ extends: '../../../tsconfig.json', include: ['app/**/*'], exclude: [] }),
+      JSON.stringify({
+        extends: '../../../tsconfig.json',
+        include: ['app/**/*', '../../../app/client/src/vite-env.d.ts'],
+        exclude: [],
+      }),
     )
     const run = spawnSync('bunx', ['tsc', '--noEmit', '-p', project], { encoding: 'utf-8', shell: true })
     expect(run.stdout).toBe('')

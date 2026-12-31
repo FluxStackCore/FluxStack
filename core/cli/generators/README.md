@@ -85,7 +85,7 @@ Generates React components with TypeScript.
 - `functional` - Component with hooks and state management
 - `page` - Page: only `app/client/src/pages/{name}.tsx`, whose file name is the route
 - `form` - Form component with validation
-- `full` - Complete component with tests and Storybook stories
+- `full` - Component with a test (`bun test`)
 
 **Usage:**
 
@@ -101,7 +101,6 @@ flux generate component AboutUs --template page
 - `app/client/src/components/{Name}/{Name}.css` - Component styles
 - `app/client/src/components/{Name}/index.ts` - Export file
 - `app/client/src/components/{Name}/{Name}.test.tsx` - Tests (full template)
-- `app/client/src/components/{Name}/{Name}.stories.tsx` - Storybook stories (full template)
 
 ### 4. Route Generator
 

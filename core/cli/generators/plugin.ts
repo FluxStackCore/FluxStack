@@ -26,6 +26,7 @@ import { buildLogger } from '@core/utils/build-logger'
 export class PluginGenerator implements Generator {
   name = 'plugin'
   description = 'Generate a new FluxStack plugin'
+  templates = ['basic', 'full', 'server', 'client'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
     const template = this.getTemplate(options.template)
