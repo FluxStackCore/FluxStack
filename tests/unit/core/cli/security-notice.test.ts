@@ -73,7 +73,12 @@ describe('aviso de segurança', () => {
   })
 
   it('só nome e versão do que veio do npm público saem da máquina', async () => {
-    const expected = { react: ['19.0.0', '18.2.0'], 'is-odd': ['3.0.1'], '@babel/core': ['7.0.0-beta.1'] }
+    const expected = {
+      react: ['19.0.0', '18.2.0'],
+      '@scalar/types': ['0.1.7'],
+      'is-odd': ['3.0.1'],
+      '@babel/core': ['7.0.0-beta.1'],
+    }
     expect(publicPackages(LOCK)).toEqual(expected)
     await start().ready
     expect(sent.map((body) => JSON.parse(body))).toEqual([expected])
