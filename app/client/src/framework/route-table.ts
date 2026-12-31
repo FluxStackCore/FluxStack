@@ -327,7 +327,8 @@ export function buildRouteTable(files: PageFiles) {
 
   function resolvePage(path: string): ResolvedPage {
     const match = matchRoute(path)
-    const pathname = canonicalPath(path) ?? '/'
+    // `/sobre/` e `/sobre` dividem a mesma cópia no cache: a página não pode sair diferente.
+    const pathname = (canonicalPath(path) ?? '/').replace(/(.)\/$/, '$1')
     if (match) return { pathname, ...match, segments: match.route.segments }
     for (const folder of nearestFolders) {
       const params = readParams(folder, pathname)

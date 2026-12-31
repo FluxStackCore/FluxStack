@@ -87,6 +87,13 @@ describe('páginas', () => {
     expect(resolvePage('/tag/a%2Fb').params).toEqual({ nome: 'a/b' })
   })
 
+  it('a barra no fim não muda a página: as duas formas dividem a mesma cópia no cache', () => {
+    const { resolvePage } = table('index', 'blog/[slug]')
+    expect(resolvePage('/blog/ola/')).toEqual(resolvePage('/blog/ola'))
+    expect(resolvePage('/blog/nao/existe/').pathname).toBe('/blog/nao/existe')
+    expect(resolvePage('/').pathname).toBe('/')
+  })
+
   it('codificação quebrada ou disfarçada não chega a página nenhuma', () => {
     const { resolvePage } = table('admin', 'tag/[nome]', 'tag/_not-found')
     for (const path of ['/tag/x%', '/%61dmin', '/tag/%E0%A4%A']) expect(resolvePage(path).route).toBeUndefined()
