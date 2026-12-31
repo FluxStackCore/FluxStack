@@ -20,13 +20,10 @@ export function SiteHeader() {
           <img src={FluxStackLogo} alt="FluxStack" className="h-6 w-6" />
           <span className="font-semibold text-white">FluxStack</span>
         </RscLink>
-        <nav className="order-last flex w-full items-center gap-1 overflow-x-auto lg:order-none lg:w-auto lg:flex-wrap lg:overflow-visible">
+        {/* `*:` é o estilo de cada link. Escrito uma vez só: no link, iria repetido no HTML de toda página. */}
+        <nav className="order-last flex w-full items-center gap-1 overflow-x-auto *:shrink-0 *:rounded-lg *:px-3 *:py-1.5 *:text-sm *:text-gray-400 *:transition *:hover:bg-white/[0.05] *:hover:text-white *:aria-[current=page]:bg-white/10 *:aria-[current=page]:text-white lg:order-none lg:w-auto lg:flex-wrap lg:overflow-visible">
           {navItems.map((item) => (
-            <RscLink
-              key={item.path}
-              href={localPath(item.path, lang)}
-              className="shrink-0 rounded-lg px-3 py-1.5 text-sm text-gray-400 transition hover:bg-white/[0.05] hover:text-white aria-[current=page]:bg-white/10 aria-[current=page]:text-white"
-            >
+            <RscLink key={item.path} href={localPath(item.path, lang)}>
               {typeof item.navLabel === 'function' ? item.navLabel() : item.navLabel}
             </RscLink>
           ))}
