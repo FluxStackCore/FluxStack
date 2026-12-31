@@ -145,7 +145,6 @@ graph TD
 - `liveComponentsPlugin`: from `@core/server/live`
 - `staticFilesPlugin`: from `@core/server`
 - Registered via `.use()`
-- `core/plugins/built-in/monitoring` exists but is not registered in the app and does not count requests
 
 **Project Plugins** (`plugins/`):
 

@@ -8,12 +8,10 @@
 // Import all built-in plugins
 import { swaggerPlugin } from './swagger'
 import { vitePlugin } from './vite'
-import { monitoringPlugin } from './monitoring'
 
 // Export individual plugins
 export { swaggerPlugin } from './swagger'
 export { vitePlugin } from './vite'
-export { monitoringPlugin } from './monitoring'
 
 // Deprecated: staticPlugin is now merged into vitePlugin (auto-detects dev/prod)
 /** @deprecated Use vitePlugin instead - it now handles both dev and prod */
@@ -24,18 +22,16 @@ export const builtInPlugins = {
   swagger: swaggerPlugin,
   vite: vitePlugin,
   static: staticPlugin,
-  monitoring: monitoringPlugin,
 } as const
 
 // Export as an array for easy registration
-export const builtInPluginsList = [swaggerPlugin, vitePlugin, staticPlugin, monitoringPlugin] as const
+export const builtInPluginsList = [swaggerPlugin, vitePlugin, staticPlugin] as const
 
 // Plugin categories
 export const pluginCategories = {
   core: [vitePlugin], // vitePlugin now handles both dev (Vite) and prod (static)
   development: [vitePlugin],
   documentation: [swaggerPlugin],
-  monitoring: [monitoringPlugin],
 } as const
 
 // Default plugin configuration
@@ -64,27 +60,6 @@ export const defaultPluginConfig = {
       fallback: 'index.html',
     },
   },
-  monitoring: {
-    enabled: false, // Disabled by default to avoid overhead
-    httpMetrics: true,
-    systemMetrics: true,
-    customMetrics: true,
-    collectInterval: 5000,
-    retentionPeriod: 300000,
-    exporters: [
-      {
-        type: 'console',
-        interval: 30000,
-        enabled: false,
-      },
-    ],
-    thresholds: {
-      responseTime: 1000,
-      errorRate: 0.05,
-      memoryUsage: 0.8,
-      cpuUsage: 0.8,
-    },
-  },
 } as const
 
 /**
@@ -96,9 +71,9 @@ export function getDefaultPlugins(environment: 'development' | 'production' | 't
 
   switch (environment) {
     case 'development':
-      return [...basePlugins, swaggerPlugin, monitoringPlugin]
+      return [...basePlugins, swaggerPlugin]
     case 'production':
-      return [...basePlugins, monitoringPlugin]
+      return basePlugins
     case 'test':
       return [] // Minimal plugins for testing
     default:

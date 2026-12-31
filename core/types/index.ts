@@ -90,15 +90,6 @@ export type {
   ServiceUnavailableError,
 } from '../utils/errors'
 
-export type {
-  Metric,
-  Counter,
-  Gauge,
-  Histogram,
-  SystemMetrics,
-  HttpMetrics,
-} from '../utils/monitoring'
-
 // Legacy configuration interface for backward compatibility
 export interface LegacyFluxStackConfig {
   port?: number
