@@ -17,11 +17,9 @@ All notable changes to FluxStack will be documented in this file.
 - Guia novo, `LLMD/resources/deploy.md`: volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
 - `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
 - O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
-
 - Aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova. Antes mostrava a tela de erro (#145).
 - Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave. Não impede de ligar (#145).
 - O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
-
 - Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
 - `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
 
