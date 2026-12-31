@@ -10,15 +10,11 @@
  * 3. POST /logout → logout() → destroi sessão → remove cookie
  */
 
-import { createHash } from 'node:crypto'
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import { Hash } from '../HashManager'
+import { passwordMark } from '../passwordMark'
 import type { SessionManager } from '../sessions/SessionManager'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
-
-/** Muda quando a senha muda. Não é a senha nem o hash dela, que não precisam ir para o storage das sessões. */
-const passwordMark = (user: Authenticatable) =>
-  createHash('sha256').update(`sessão:${user.getAuthPassword()}`).digest('hex').slice(0, 32)
 
 /**
  * Quem está numa sessão, ou null se ela venceu, se a conta foi apagada ou se a senha mudou depois do login.
