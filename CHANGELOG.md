@@ -2,6 +2,18 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- O CSS importado numa página ou num `_layout.tsx` só vai para ela, ou para as páginas daquela pasta. Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`.
+- `RSC_PRERENDER=false` não deixa mais passar uma página que importa uma biblioteca de tela no servidor: o build para, com o nome do arquivo. Em produção ela responderia 500.
+
+### Páginas
+
+- Uma página não derruba nem pesa nas outras. Cada uma é carregada por si também no build e em produção: a que falha ao ser importada responde 500 sozinha, e o build diz o arquivo de cada uma. Antes o site inteiro respondia 500 (#165).
+- O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois (#165).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

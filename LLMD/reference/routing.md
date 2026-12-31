@@ -116,6 +116,13 @@ import capa from './capa.jpg?image'
   e `<img>`. Imagem enviada por alguém vai como está, e o tipo pede `width` e `height`.
 - Em dev nada é convertido. As conversões ficam em `node_modules/.cache/fluxstack/images`.
 
+## CSS
+
+- `app/client/src/index.css` vale no site todo.
+- CSS importado num `_layout.tsx` vai com as páginas daquela pasta; numa página, só com ela; num componente, com quem o usa.
+- Depois de navegar, o CSS da página anterior continua carregado na aba: use nomes próprios ou CSS Modules, e não uma regra que mude o
+  `body` numa página só.
+
 ## Fontes
 
 O modelo usa a fonte do sistema, que não pesa nada. Para outra, sirva-a pelo próprio site:

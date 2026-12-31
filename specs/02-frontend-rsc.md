@@ -32,10 +32,14 @@ layout > erro > loading > 404 > conteúdo.
 
 ### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
 
-`routes.ts` só faz o `import.meta.glob`; a lógica pura está em `route-table.ts` (testada sem Vite).
+`routes.ts` faz o `import.meta.glob` e carrega cada página por si (`loadPages`): um arquivo por página no build, com o CSS dela, e a que
+falha vira uma tela que lança o erro, anotada em `brokenPages`. O CSS vem de um `PageStyles` que o `pageStylesPlugin` (`core/build/vite-plugins.ts`) acrescenta a cada página do servidor; o plugin de RSC só cuida de componente com nome, e `export default () => ...` sairia sem estilo. Não use `?vite-rsc-css-export` no lugar: ele embrulha também arquivos `'use client'`, e um `_error.tsx` deixa de ser reconhecido. O `await loadPages()` fica no `entry.rsc.tsx`, e não no topo de `routes.ts`:
+uma página pode importar algo de `routes.ts`, e pela regra do ESM os dois esperariam um pelo outro para sempre (o Bun tolera, o Node sai com
+o código 13). Todas as páginas são importadas ao ligar, porque o menu e o cache leem os exports delas. A lógica pura está em
+`route-table.ts` (testada sem Vite).
 `index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Pasta `(nome)` é um grupo:
 tem telas próprias e não entra no endereço (`core/utils/page-files.ts`, que também recusa duas páginas no mesmo endereço; o build confere
-antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas). Telas especiais:
+antes de tudo). Telas especiais:
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
 
 `notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um

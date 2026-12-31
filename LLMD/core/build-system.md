@@ -450,6 +450,8 @@ bun run start   # NODE_ENV=production bun dist/index.js, from the project root
 ### Build Fails
 
 - A page failed to generate: the message says which one and why. Use `RSC_PRERENDER=false` if the build has no database access
+- "não puderam ser carregadas": the file throws while being imported. If it imports a screen library (charts, editors, maps), move that part to a
+  file that starts with `'use client'`. With `RSC_PRERENDER=false` this case still stops the build; other import errors become warnings
 - Verify all dependencies installed
 - Check TypeScript errors
 - Validate configuration

@@ -8,7 +8,7 @@ export interface HintContext {
 
 /** O React do servidor não tem contexto, hooks de estado nem componente de classe: quem os usa só roda no navegador. */
 export const BROWSER_ONLY =
-  /^(?:[\w$]+\.)?(createContext|useState|useEffect|useLayoutEffect|useRef|useReducer|useContext|useSyncExternalStore) is not a function|^Class extends value undefined/
+  /^(?:\(0, ?)?(?:[\w$]+\.)?(createContext|useState|useEffect|useLayoutEffect|useRef|useReducer|useContext|useSyncExternalStore)\)? is not a function|^Class extends value undefined/
 
 type Hint = [pattern: RegExp, hint: (match: RegExpExecArray, context: HintContext) => string | undefined]
 

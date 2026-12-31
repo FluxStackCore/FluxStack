@@ -139,13 +139,10 @@ export class FluxStackBuilder {
   private async prerender(): Promise<string | null> {
     // SPA: a pasta pode ser sobra de um build com RSC.
     if (!pluginsConfig.rscEnabled || !existsSync(join(CLIENT_DIST, 'rsc', 'index.js'))) return null
-    if (!pluginsConfig.rscPrerender) {
-      buildLogger.step('Páginas não geradas (RSC_PRERENDER=false)')
-      return null
-    }
-    buildLogger.step('Gerando páginas...')
+    const generate = pluginsConfig.rscPrerender
+    buildLogger.step(generate ? 'Gerando páginas...' : 'Conferindo páginas...')
     const child = Bun.spawn({
-      cmd: [process.execPath, join(import.meta.dirname, 'prerender.ts')],
+      cmd: [process.execPath, join(import.meta.dirname, 'prerender.ts'), ...(generate ? [] : ['--check'])],
       cwd: process.cwd(),
       stdout: 'pipe',
       stderr: 'pipe',
@@ -159,6 +156,10 @@ export class FluxStackBuilder {
     const message = stdout.split(RESULT_MARK)[1]?.trim()
     if (exitCode === 0 && message) {
       buildLogger.success(message)
+      return null
+    }
+    if (!generate && !message) {
+      buildLogger.warn('Páginas não geradas (RSC_PRERENDER=false), nem conferidas: uma delas encerrou o processo.')
       return null
     }
     const error = message || stderr.trim() || `geração de páginas terminou com código ${exitCode}`
