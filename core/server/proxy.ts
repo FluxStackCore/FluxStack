@@ -26,6 +26,7 @@ import { isPageAddress } from '@core/plugins/built-in/rsc'
 import { reportError } from '@core/server/monitoring/errors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { isDevelopment } from '@core/utils/helpers'
+import type { Href } from '@core/utils/href'
 import { localPath, splitLanguage } from '@core/utils/page-language'
 import { isPageRoute, mayBePage, pagePath, undisguisedPath } from '@core/utils/page-route'
 import { currentScope, type RuleOutcome } from '@core/utils/request-scope'
@@ -57,7 +58,7 @@ export interface ProxyRequest {
    * Leva a outro endereço: na primeira visita, na navegação pelo link e na resposta a uma Server Action. Um endereço
    * daqui continua no idioma de quem pediu, a não ser que já traga um. Sem `status`: 307, ou 303 se o pedido grava.
    */
-  redirect(to: string, status?: RedirectStatus): Redirect
+  redirect(to: Href, status?: RedirectStatus): Redirect
   /** Segue para a página ou a rota. `headers` vão na resposta, seja ela qual for. */
   next(options?: { headers?: HeadersInit }): Next
 }

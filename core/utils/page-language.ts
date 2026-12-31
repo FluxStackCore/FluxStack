@@ -4,6 +4,7 @@
  * Só no servidor. A lista vem de `createI18n` (app/client/src/framework/i18n.tsx); vazia, nada aqui muda nada.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
+import type { Href } from './href'
 import { isPageRoute, mayBePage } from './page-route'
 import { processSingleton } from './process-singleton'
 import { LANGUAGE_COOKIE } from './rsc-action'
@@ -38,13 +39,13 @@ export function splitLanguage(address: string): { lang: string | undefined; path
 }
 
 /** O endereço de uma página daqui em outro idioma; o que não é página fica como está. */
-export function localPath(address: string, lang: string | undefined): string {
+export function localPath(address: string, lang: string | undefined): Href {
   const bare = address.replace(/[?#].*/, '')
   const isPage =
     /^\/(?!\/)/.test(address) && (isPageRoute(bare) || (mayBePage(bare) && site.hasPage(splitLanguage(bare).path)))
-  if (!isPage || lang === undefined) return address
+  if (!isPage || lang === undefined) return address as Href
   const { path } = splitLanguage(address)
-  return lang === site.langs[0] ? path : `/${lang}${path.replace(/^\/(?=$|[?#])/, '')}`
+  return (lang === site.langs[0] ? path : `/${lang}${path.replace(/^\/(?=$|[?#])/, '')}`) as Href
 }
 
 /** A mesma página em todos os idiomas. */

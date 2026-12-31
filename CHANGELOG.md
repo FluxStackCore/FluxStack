@@ -133,6 +133,7 @@ All notable changes to FluxStack will be documented in this file.
   ```
 - `metadata`, `title` e `description` num `_layout.tsx` valem para as páginas de dentro: nome do site, imagem de prévia e modelo de título (`{ template: '%s | Minha loja', default: 'Minha loja' }`) são escritos uma vez só (#142). A 1.25 avisava que não valiam.
 - `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
+- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
 - `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
 - Guia para páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build: `LLMD/resources/mdx.md` (#143).
 - Guia de fontes: como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).

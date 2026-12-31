@@ -16,6 +16,7 @@ import { RESULT_MARK } from './prerender'
 import type { BuildResult, BundleResult } from '../types/build'
 import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
 import { startTypeCheck } from './type-check'
+import { writeRouteTypes } from './route-types'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
 import { missingPagesNotice } from './app-routes'
@@ -41,6 +42,7 @@ interface BuildConfigRuntime {
   external: string[]
   optimize: boolean
   typeCheck: boolean
+  typedLinks: boolean
   optimization: {
     compress: boolean
     bundleAnalyzer: boolean
@@ -394,6 +396,7 @@ LOG_LEVEL=info
       await this.executePluginHooks('onBuild', buildContext)
 
       this.bundler.writeLiveLists()
+      writeRouteTypes(pluginsConfig.rscEnabled && this.config.build.typedLinks)
       const typeErrors = this.startTypeCheck(typeCheck)
 
       // Build client and server

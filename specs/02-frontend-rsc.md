@@ -238,7 +238,14 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 - **Com um `proxy` no projeto**, o `redirect()` de uma ação não traz a página de destino junto (`requestRules`): ela é pedida, para
   passar pela regra.
 
-### 1.12 Regras de pedido — `core/server/proxy.ts`
+### 1.12 Links tipados — `core/build/route-types.ts`, `core/utils/href.ts`
+
+Uso: `LLMD/reference/routing.md`. O arquivo gerado preenche a interface global `FluxStackPages`; `Href` a lê e, vazia, é `string`. Por
+isso projeto sem o arquivo não muda. O `tsconfig.json` precisa citar `.fluxstack/*.d.ts`: `**/*` não entra em pasta com ponto. O `dev`
+vigia `pages/` no processo da CLI, que não religa. O gerador de projetos troca o padrão de `TYPED_LINKS` para `true`; o `upgrade` de
+uma versão anterior à 1.26, não. Neste repositório fica desligado: as páginas de `tests/fixtures` têm outros endereços.
+
+### 1.13 Regras de pedido — `core/server/proxy.ts`
 
 Uso: `LLMD/resources/request-rules.md`. Plugin que o projeto registra (`defineProxy`), com `onBeforeRoute` e prioridade 10000.
 
