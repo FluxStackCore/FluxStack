@@ -1,6 +1,6 @@
 # 00 — Overview da app FluxStack
 
-**Versão:** **v1.23.0** · conferido em **2026-12-27**
+**Versão:** **v1.25.0** · conferido em **2026-12-31**
 
 ## Stack
 
@@ -11,7 +11,7 @@
 | Frontend    | **React 19** + **Vite 8** + **Tailwind 4**                | RSC por padrão; SPA com `RSC_ENABLED=false`    |
 | SSR         | **RSC** (`@vitejs/plugin-rsc`)                            | 3 ambientes rsc/ssr/client                     |
 | Type-safety | **Eden Treaty**                                           | server → client                                |
-| Realtime    | `@fluxstack/live` **0.11.0**                              | via `liveComponentsPlugin` + `ElysiaTransport` |
+| Realtime    | `@fluxstack/live` **0.12.2**                              | via `liveComponentsPlugin` + `ElysiaTransport` |
 | Auth (REST) | Guards + Providers (Laravel-inspired)                     | SessionGuard + TokenGuard                      |
 | Plugins     | `@fluxstack/plugin-kit` **0.5.0**                         | registro manual `.use()`                       |
 | Qualidade   | **Biome** 2, **TypeScript 6.0**, **Vitest 5**, Playwright | `bun run lint` / `format`                      |
@@ -22,7 +22,7 @@ Via `FLUXSTACK_MODE` / `appConfig.mode`:
 
 - **full-stack** (padrão) — Backend + Vite + RSC + LiveComponents, tudo pela porta 3000.
 - **backend-only** — Backend + LiveComponents (sem Vite/RSC).
-- **frontend-only** — roda do core (`core/client/standalone-entry.ts`).
+- **frontend-only** — só o Vite, a partir do core (`core/client/standalone-entry.ts`). Serve ao modo SPA: com RSC as páginas respondem 404.
 
 Bootstrap (`app/server/index.ts`):
 
