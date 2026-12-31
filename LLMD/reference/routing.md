@@ -20,6 +20,7 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 - A rota mais específica vence (fixa, depois `[param]`, depois `[...resto]`); o server component recebe `{ params }`.
 - `(loja)/carrinho.tsx` → `/carrinho`: pasta entre parênteses é um [grupo](#grupos-de-páginas).
 - Duas páginas no mesmo endereço são erro, no dev e no build, com o nome dos dois arquivos.
+- Só `.tsx` vira página. Textos em Markdown: [`../resources/mdx.md`](../resources/mdx.md).
 - Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
 - O menu do cabeçalho (`components/SiteHeader.tsx`, que é do projeto) sai das rotas descobertas.
 - Navegação sem recarregar via `RscLink` (ver "Navegação").
