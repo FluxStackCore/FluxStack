@@ -60,8 +60,7 @@ it('no primeiro mount', async () => {
   const view = render(tree(true))
   await until(() => members() === 1, 'entrar')
   view.rerender(tree(false))
-  await sleep(80)
-  expect([mounted(), members()]).toEqual([0, 0])
+  await until(() => mounted() === 0 && members() === 0, 'sair')
 })
 
 // A janela é de um microtask entre a resposta do mount e o render: varre em volta dela.
@@ -76,8 +75,7 @@ it.each([0, 1, 2, 3, 4, 5, 6])('%i microtasks depois da resposta do mount', asyn
   }
   await until(() => closed, 'fechar')
   onServerMessage = () => {}
-  await sleep(80)
-  expect([mounted(), members()]).toEqual([0, 0])
+  await until(() => mounted() === 0 && members() === 0, 'sair')
 })
 
 it('na re-hidratação (F5 ou volta da conexão)', async () => {
