@@ -370,6 +370,7 @@ bun run format           # Biome, writes the formatting
 bun run check:any        # Fails if a new `any` appears (framework repository)
 bun run check:strict     # Stricter types in core/ and tests/unit (framework repository)
 bun run check:project    # Creates a project from the package and uses it, dev to production (framework repository)
+bun run check:speed      # Pages and build against the last npm release, side by side (framework repository)
 
 # Generators & Utilities
 bun run make:live        # Create a Live Component

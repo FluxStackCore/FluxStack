@@ -2,6 +2,17 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Desempenho
+
+- O build ficou mais rápido (#175). A tela do `/swagger` era compactada no máximo a cada build, o que sozinho levava de 2 a 6 segundos, sem aparecer no tempo das fases. Agora usa um nível abaixo do máximo, umas 15 vezes mais rápido; o arquivo dela, que só quem abre a tela baixa, passa de 368 KB para 402 KB. Os arquivos do site continuam na compressão máxima. O build também diz quanto levou em "Arquivos do Docker".
+- Página montada para quem entrou: a que já está pronta e não tem parte pessoal, que é o caso comum, sai sem passar pelo stream que junta as partes no fim (#175).
+
+### Desenvolvimento
+
+- `bun run check:speed` (neste repositório): cria um projeto com este código e outro com a última versão do npm e mede os dois lado a lado, build e páginas, para uma versão não ficar mais lenta sem ninguém ver (#175).
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.
