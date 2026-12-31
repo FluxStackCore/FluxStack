@@ -56,11 +56,15 @@ type Current = { by: 'action' | 'page'; request: ActionRequest }
 
 const storage = processSingleton('action-request', () => new AsyncLocalStorage<Current | undefined>())
 
+const IN_TESTS = ' Num teste, chame a Server Action com `runAction`, de @server/testing.'
+
 /** A requisição da ação em andamento. Lança fora de uma. */
 export function actionRequest(): ActionRequest {
   const current = storage.getStore()
   if (current?.by !== 'action')
-    throw new Error('actionRequest() só funciona dentro de uma Server Action, não no render nem em cached().')
+    throw new Error(
+      'actionRequest() só funciona dentro de uma Server Action, não no render nem em cached().' + IN_TESTS,
+    )
   return current.request
 }
 
@@ -79,7 +83,8 @@ export function currentRequest(): ActionRequest {
   if (!current) {
     throw new Error(
       'Sem acesso à requisição: esta página (ou cached()) é igual para todos e fica em cache. ' +
-        'Para montar a página para cada pessoa, ponha nela `export const cache = false`.',
+        'Para montar a página para cada pessoa, ponha nela `export const cache = false`.' +
+        IN_TESTS,
     )
   }
   return current.request

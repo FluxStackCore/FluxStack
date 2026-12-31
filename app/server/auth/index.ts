@@ -165,7 +165,11 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
 }
 
 function initialized<T>(instance: T | undefined): T {
-  if (!instance) throw new Error('Auth not initialized. Call initAuth() first.')
+  if (!instance) {
+    throw new Error(
+      'Auth not initialized. Call initAuth() first. Num teste de Server Action, use `runAction`, de @server/testing.',
+    )
+  }
   return instance
 }
 

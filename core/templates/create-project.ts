@@ -283,6 +283,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
+    if (mode === 'ssr') writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
@@ -591,6 +592,7 @@ ${
 - Client component não importa valor de \`app/server/\`, \`config/\` nem de \`bun:*\`/\`node:*\`: o build recusa. Use \`import type\`, props, a API ou uma Server Action. Exceção: Live Components.
 
 ## Server Actions
+Num teste: \`runAction(acao, { user: { email }, args: [...] })\`, de \`@server/testing\` (exemplo em \`tests/blog.test.ts\`).
 \`\`\`ts
 'use server'
 import { parseInput, t } from '@server/action'      // também: actionRequest() (cookies, IP)
@@ -818,6 +820,32 @@ it('a API responde', async () => {
   const response = await appInstance.handle(new Request('http://localhost/api/health'))
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ status: 'ok' })
+})
+`
+
+/** Num arquivo só dele: some junto com o blog de exemplo. */
+const ACTION_TEST = `// Server Action do blog de exemplo (app/client/src/pages/blog). Apagou o blog? Apague também este arquivo.
+import { expect, it } from 'bun:test'
+import { addComment } from '@client/src/pages/blog/actions'
+import { getComments } from '@client/src/pages/blog/comments'
+import { runAction } from '@server/testing'
+
+const comment = (text: string) => {
+  const form = new FormData()
+  form.set('slug', 'hello-world')
+  form.set('text', text)
+  return form
+}
+
+it('comentar pede login', async () => {
+  const { value } = await runAction(addComment, { args: [{}, comment('Oi')] })
+  expect(value).toMatchObject({ needsLogin: true, text: 'Oi' })
+})
+
+it('o comentário sai com o nome de quem entrou', async () => {
+  const user = { name: 'Ana', email: 'ana@exemplo.com' }
+  expect(await runAction(addComment, { user, args: [{}, comment('Belo post')] })).toEqual({ value: {} })
+  expect((await getComments('hello-world')).at(-1)).toMatchObject({ author: 'Ana', text: 'Belo post' })
 })
 `
 

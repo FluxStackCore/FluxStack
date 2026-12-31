@@ -411,13 +411,15 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
           ...NEXT,
           'app/client/src/pages/demo.tsx': `import { Demo } from '../../../demo'\n`,
           'app/usa-a-pagina.ts': `export * from '@client/src/pages/demo'\n`,
+          'tests/demo.test.ts': `import { Demo } from '@app/demo'\n`,
         }),
     })
     expect(await run()).toBe('done')
     expect(existsSync(join(dir, 'app/client/src/pages/demo.tsx'))).toBe(false)
     expect(existsSync(join(dir, 'app/usa-a-pagina.ts'))).toBe(false)
+    expect(existsSync(join(dir, 'tests/demo.test.ts'))).toBe(false)
     expect(existsSync(join(dir, 'app/client/src/pages/preco.tsx'))).toBe(true)
-    expect(output.join('\n')).toMatch(/usam um exemplo que você apagou:\n {2}app\/client\/src\/pages\/demo\.tsx/)
+    expect(output.join('\n')).toMatch(/usam um exemplo que você apagou:\n(?: {2}\S+\n)* {2}app\/client\/src\/pages\/demo\.tsx/)
   })
 
   it('SPA sem RSC_ENABLED no .env: avisa também no fim', async () => {

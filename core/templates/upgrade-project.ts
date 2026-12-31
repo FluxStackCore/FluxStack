@@ -302,13 +302,13 @@ const ALIASES: [string, string][] = [
 const withoutExtension = (path: string) => path.replace(/(\/index)?\.tsx?$/, '')
 
 /**
- * Tira da versão nova os arquivos de app/ que ela acrescenta e que importam um exemplo que o dono apagou (ou outro
- * tirado aqui): sem o exemplo, nem os tipos passariam.
+ * Tira da versão nova os arquivos de app/ e tests/ que ela acrescenta e que importam um exemplo que o dono apagou (ou
+ * outro tirado aqui): sem o exemplo, nem os tipos passariam.
  */
 function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): string[] {
   const gone = new Set(deleted.map(withoutExtension))
   const old = new Set(listFiles(dirs.old))
-  const added = listFiles(dirs.next).filter((path) => /^app\/.*\.tsx?$/.test(path) && !old.has(path))
+  const added = listFiles(dirs.next).filter((path) => /^(app|tests)\/.*\.tsx?$/.test(path) && !old.has(path))
   const dropped: string[] = []
   const usesGone = (path: string) =>
     [...readFileSync(join(dirs.next, path), 'utf-8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].some(

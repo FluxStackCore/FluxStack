@@ -250,7 +250,7 @@ import type { User } from '@shared/types'
 
 The demos can go. Delete:
 
-- in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`
+- in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`, with its test, `tests/blog.test.ts`
 - the files in `app/client/src/live/` and `app/server/live/`, and `app/shared/chat-rooms.ts`
 - only if you will not use the SPA mode: `App.tsx`, `main.tsx`, `pages/HomePage.tsx`, `pages/ApiTestPage.tsx`, `components/AppLayout.tsx` and `components/DemoPage.tsx`
 
