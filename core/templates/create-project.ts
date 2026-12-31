@@ -283,12 +283,13 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (options.db === 'postgres') {
       installPostgresVariant(database)
       connectPostgres(entry)
+      connectDatabaseToTests(join(projectPath, 'app', 'server', 'testing.ts'), POSTGRES)
       writeFileSync(join(projectPath, 'docker-compose.dev.yml'), POSTGRES_DEV_COMPOSE)
     } else {
       rmSync(join(database, 'postgres'), { recursive: true, force: true })
       if (options.db === 'sqlite') {
         connectSqlite(entry)
-        connectSqliteToTests(join(projectPath, 'app', 'server', 'testing.ts'))
+        connectDatabaseToTests(join(projectPath, 'app', 'server', 'testing.ts'), SQLITE)
       } else rmSync(database, { recursive: true, force: true })
     }
     if (options.empty) removeExamples(projectPath, packageName)
@@ -303,7 +304,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
-    writeFileSync(join(projectPath, 'tests', 'setup.ts'), TEST_SETUP)
+    writeFileSync(join(projectPath, 'tests', 'setup.ts'), options.db === 'postgres' ? POSTGRES_TEST_SETUP : TEST_SETUP)
     if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
@@ -458,6 +459,8 @@ interface DatabaseWiring {
   open: string
   /** O que `/api/ready` roda para saber se o banco responde. */
   check: string
+  /** Onde ficam as contas nos testes, para o comentário de app/server/testing.ts. */
+  tests: string
 }
 
 const SQLITE: DatabaseWiring = {
@@ -466,6 +469,7 @@ const SQLITE: DatabaseWiring = {
   imports: 'db',
   open: '// Contas, sessões e tarefas no SQLite: ver app/server/db. O banco abre já, e não no primeiro pedido: uma migração com\n// erro impede o servidor de ligar.\ndb()',
   check: "db().query('SELECT 1').get()",
+  tests: 'SQLite, que nos testes fica na memória',
 }
 
 const POSTGRES: DatabaseWiring = {
@@ -474,6 +478,7 @@ const POSTGRES: DatabaseWiring = {
   imports: 'migrate, sql',
   open: '// Contas, sessões e tarefas no Postgres (DATABASE_URL): ver app/server/db. As migrações rodam já: com erro numa delas,\n// ou com o banco fora do ar, o servidor não liga.\nawait migrate()',
   check: 'sql`SELECT 1`',
+  tests: 'Postgres dos testes (tests/setup.ts)',
 }
 
 /** Liga o banco de app/server/db ao login, à fila de tarefas e ao `/api/ready`. */
@@ -550,23 +555,21 @@ volumes:
 `
 
 /** `runAction` cria a conta na tabela `users`: uma tabela do app que aponta para ela aceita a gravação da ação. */
-function connectSqliteToTests(file: string): void {
+function connectDatabaseToTests(file: string, { label, prefix, tests }: DatabaseWiring): void {
   const source = readFileSync(file, 'utf-8').replace(/\r\n/g, '\n')
   const wired = source
-    .replace(
-      '/** Contas e sessões na memória, a não ser que',
-      '/** Contas e sessões no SQLite, que nos testes fica na memória, a não ser que',
-    )
+    .replace('/** Contas e sessões na memória, a não ser que', `/** Contas e sessões no ${tests}, a não ser que`)
     .replace(
       'return initAuth().authManager',
-      'return initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() }).authManager',
+      `return initAuth({ provider: new ${prefix}UserProvider(), sessionStore: new ${prefix}SessionStore() }).authManager`,
     )
     .replace(
       /^import \{ ACTION_GUARD, actionGuard \} from '\.\/auth\/action'\n/m,
-      `$&import { SqliteUserProvider } from './db/accounts'\nimport { SqliteSessionStore } from './db/sessions'\n`,
+      (line) =>
+        `${line}import { ${prefix}UserProvider } from './db/accounts'\nimport { ${prefix}SessionStore } from './db/sessions'\n`,
     )
-  if (!["'./db/accounts'", 'new SqliteUserProvider()'].every((text) => wired.includes(text))) {
-    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/testing.ts')
+  if (!["'./db/accounts'", `new ${prefix}UserProvider()`, `no ${tests}`].every((text) => wired.includes(text))) {
+    throw new CreateProjectError(`Não foi possível ligar o ${label} em app/server/testing.ts`)
   }
   writeFileSync(file, wired)
 }
@@ -658,7 +661,7 @@ const DATABASE_ROWS: Record<ProjectDatabase | 'memory', string> = {
   sqlite:
     '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db`. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
   postgres:
-    '| Banco Postgres: tabelas, contas, sessões e tarefas | `app/server/db/` — endereço em `DATABASE_URL`; para desenvolver, `bun run db:up` liga o do `docker-compose.dev.yml`. Consultas com `` await sql`SELECT ...` `` de `@server/db` (valores sempre interpolados no template, nunca concatenados; `BIGINT` volta como texto). Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
+    '| Banco Postgres: tabelas, contas, sessões e tarefas | `app/server/db/` — endereço em `DATABASE_URL`; para desenvolver, `bun run db:up` liga o do `docker-compose.dev.yml`. Consultas com `` await sql`SELECT ...` `` de `@server/db` (valores sempre interpolados no template, nunca concatenados; `BIGINT` volta como texto). `bun test` usa o banco `app_test`, criado vazio a cada execução, e precisa do Postgres no ar. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
   memory:
     '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |',
 }
@@ -991,6 +994,20 @@ preload = ["./tests/setup.ts"]
 const TEST_SETUP = `// Roda antes dos testes (bunfig.toml). O banco deles é novo e fica na memória, e os envios, numa pasta temporária.
 import { afterAll } from 'bun:test'
 import { removeTestUploads } from '@core/utils/test-uploads'
+
+afterAll(removeTestUploads)
+`
+
+const POSTGRES_TEST_SETUP = `// Roda antes dos testes (bunfig.toml). O banco deles é o de DATABASE_URL com _test no nome (app_test), criado vazio a cada
+// execução: nunca o do desenvolvimento. Precisa do Postgres no ar (bun run db:up). Os envios vão para uma pasta temporária.
+import { afterAll } from 'bun:test'
+import { prepareTestDatabase } from '@core/testing/postgres'
+import { removeTestUploads } from '@core/utils/test-uploads'
+
+// Antes de qualquer import do app: é aqui que DATABASE_URL passa a apontar para o banco dos testes.
+await prepareTestDatabase()
+const { migrate } = await import('@server/db')
+await migrate()
 
 afterAll(removeTestUploads)
 `

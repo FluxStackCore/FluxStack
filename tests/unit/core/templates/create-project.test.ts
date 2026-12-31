@@ -253,6 +253,16 @@ describe('createProject', () => {
     for (const file of ['.env', '.env.example']) {
       expect(read(file)).toMatch(/^DATABASE_URL=postgres:\/\/fluxstack:fluxstack@localhost:5432\/app$/m)
     }
+    // Os testes criam as contas no Postgres dos testes, e não na memória nem no banco do desenvolvimento.
+    expect(read('app/server/testing.ts')).toContain(
+      'initAuth({ provider: new PostgresUserProvider(), sessionStore: new PostgresSessionStore() }).authManager',
+    )
+    expect(read('app/server/testing.ts')).toContain("import { PostgresUserProvider } from './db/accounts'\n")
+    expect(read('tests/setup.ts')).toMatch(
+      /await prepareTestDatabase\(\)\nconst \{ migrate \} = await import\('@server\/db'\)/,
+    )
+    expect(read('tests/setup.ts')).toContain('afterAll(removeTestUploads)')
+    expect(read('tests/setup.ts', sqlite)).not.toContain('prepareTestDatabase')
     expect(read('docker-compose.dev.yml')).toContain('POSTGRES_USER: fluxstack')
     expect(read('docker-compose.dev.yml')).toContain('POSTGRES_PORT:-5432}:5432"')
     expect(JSON.parse(read('package.json')).scripts['db:up']).toContain('docker-compose.dev.yml')

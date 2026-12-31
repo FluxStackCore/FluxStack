@@ -196,8 +196,9 @@ expect(await runAction(addTask, { args: [{}, form] })).toEqual({ redirect: '/ent
 
 - O resultado é `{ value }`, `{ redirect: '/destino' }` ou `{ notFound: true }`. Um erro comum sobe: `await expect(...).rejects`.
 - `url`, `headers`, `cookies` e `ip` mudam o que `actionRequest()` mostra. Num site com idiomas, `url: '/en/blog'`.
-- Contas e sessões ficam na memória ou, num projeto `--db sqlite`, no banco dos testes, que é novo a cada execução: uma tabela com
-  `REFERENCES users (id)` funciona. Para outras, chame `initAuth({ provider, sessionStore })` antes. Um e-mail que já existe entra na
+- Contas e sessões ficam na memória ou, num projeto `--db sqlite` ou `--db postgres`, no banco dos testes, que é novo a cada
+  execução: uma tabela com `REFERENCES users (id)` funciona. No Postgres ele é o `app_test`, e precisa do servidor do banco no ar:
+  ver [Postgres pronto](./database.md#postgres-pronto). Para outras, chame `initAuth({ provider, sessionStore })` antes. Um e-mail que já existe entra na
   conta dele: crie-a antes se ela precisa de um papel.
 - **Não defina `SQLITE_FILE` no `.env`**: o `bun test` lê esse arquivo, e os testes gravariam no banco do seu dia a dia. O mesmo vale
   para `STATIC_UPLOADS_DIR`: sem ela, o que `saveUpload` grava nos testes vai para uma pasta temporária, apagada no fim.

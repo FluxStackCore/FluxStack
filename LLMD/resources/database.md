@@ -98,9 +98,12 @@ await sql.begin(async (tx) => {
   aceita 100 por padrão.
 - **`bun run build`** monta as páginas de endereço fixo lendo o banco de `DATABASE_URL` na máquina do build. Se ele não é
   alcançado dali, use `export const prerender = false` na página ou `RSC_PRERENDER=false`.
-- **`bun test`** usa o banco de `DATABASE_URL`. Para não misturar com os dados do desenvolvimento, crie outro banco
-  (`docker compose -f docker-compose.dev.yml exec postgres createdb -U fluxstack app_test`) e ponha o endereço dele num
-  `.env.test`, que o Bun lê nos testes. Os testes que vêm no projeto não tocam no banco.
+- **`bun test`** nunca usa o banco do desenvolvimento: `tests/setup.ts` troca `DATABASE_URL` pelo mesmo endereço com `_test` no
+  nome do banco (`app` → `app_test`), apaga esse banco, cria de novo e aplica as migrações. Cada execução começa vazia, e as contas
+  que o `runAction` cria ficam nele: uma tabela com `REFERENCES users (id)` funciona. O Postgres precisa estar no ar
+  (`bun run db:up`); sem ele, os testes param com o endereço que tentaram. Para os testes em outro servidor, ponha o
+  `DATABASE_URL` dele num `.env.test`, que o Bun lê nos testes: o `_test` é acrescentado do mesmo jeito, a não ser que o nome já
+  termine assim. O usuário precisa poder criar bancos. Duas execuções ao mesmo tempo no mesmo servidor disputam o mesmo banco.
 - **Tarefa junto com os dados:** `enqueue()` grava por outra conexão e não entra no seu `sql.begin`. Chame-o depois que a
   transação terminar. No SQLite ele entra na transação; no Postgres, não.
 
@@ -229,7 +232,8 @@ CREATE TABLE tasks (
   trancada até acabar.
 - **`CREATE INDEX CONCURRENTLY` não roda numa transação**, e por isso não cabe num arquivo de migração. Numa tabela grande, crie o
   índice à mão antes (`psql`) e deixe no arquivo um `CREATE INDEX IF NOT EXISTS`, que só registra.
-- **Do zero em `bun test`:** não há banco na memória. Os testes usam o banco de `DATABASE_URL`, já migrado.
+- **Do zero em `bun test`:** não há banco na memória, mas o banco dos testes é criado de novo a cada execução, e todos os
+  arquivos são aplicados nele.
 - **Com os dados de verdade:** restaure uma [cópia](#cópia-de-segurança-no-postgres) num banco à parte e ligue o servidor nele:
   `DATABASE_URL=postgres://.../copia bun run dev`.
 
