@@ -2,12 +2,15 @@
  * Migrações: arquivos `.sql` aplicados em ordem de nome, uma vez cada, com registro na tabela `migrations`.
  *
  *   migrateSqlite(database, { app: MIGRATIONS_DIR })
+ *   await migratePostgres(sql, { app: MIGRATIONS_DIR })
  *
- * Cada arquivo roda numa transação própria, com a escrita do banco reservada: dois servidores ligando juntos não
- * aplicam duas vezes, e um arquivo com erro não deixa nada pela metade. Não há "down": corrige-se com um arquivo novo.
+ * Cada arquivo roda numa transação própria, com a escrita do banco reservada (no Postgres, uma trava só das migrações):
+ * dois servidores ligando juntos não aplicam duas vezes, e um arquivo com erro não deixa nada pela metade. Não há
+ * "down": corrige-se com um arquivo novo.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import type { SQL } from 'bun'
 import type { Database } from 'bun:sqlite'
 import { serverLog } from '../../utils/server-log'
 
@@ -17,7 +20,7 @@ export const MIGRATIONS_DIR = 'app/server/db/migrations'
 const TABLE = 'CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY, applied_at TEXT NOT NULL)'
 
 export interface MigrateOptions {
-  /** Quanto esperar por outro processo que está com a escrita do banco (outra instância migrando). Padrão: 10 min. */
+  /** Quanto esperar por outra instância que está migrando. Padrão: 10 min. */
   lockTimeoutMs?: number
 }
 
@@ -139,6 +142,84 @@ export function migrateSqlite(db: Database, sources: Record<string, string>, opt
     }
   } finally {
     db.exec(`PRAGMA foreign_keys = ${foreignKeys ? 'ON' : 'OFF'}; PRAGMA busy_timeout = ${busyTimeout}`)
+  }
+  return applied
+}
+
+/** Um número só deste uso, para `pg_advisory_xact_lock`: a trava vale no banco inteiro, e sai sozinha se a conexão cair. */
+const POSTGRES_LOCK = 7203116
+
+const UNREACHABLE = /^(?:28|3D|08|57P03)/
+
+/** Banco desligado, endereço, senha ou nome errados: o que se resolve no `.env`, e não no SQL. */
+function isUnreachable(error: unknown): boolean {
+  if (!(error instanceof Error)) return false
+  const { code, errno } = error as Error & { code?: unknown; errno?: unknown }
+  return String(code).startsWith('ERR_POSTGRES_CONNECTION') || UNREACHABLE.test(String(errno))
+}
+
+/** Postgres (cliente SQL do Bun): roda ao ligar o servidor, antes de atender. Devolve as que aplicou agora. */
+export async function migratePostgres(
+  sql: SQL,
+  sources: Record<string, string>,
+  options: MigrateOptions = {},
+): Promise<string[]> {
+  const deadline = Date.now() + (options.lockTimeoutMs ?? 600_000)
+  const all = list(sources)
+  let done: Set<string>
+  try {
+    // Sem a trava: um servidor em dia liga mesmo com outro no meio de uma migração demorada.
+    const [{ exists } = { exists: false }]: { exists: boolean }[] =
+      await sql`SELECT to_regclass('migrations') IS NOT NULL AS exists`
+    const rows: { name: string }[] = exists ? await sql`SELECT name FROM migrations` : []
+    done = new Set(rows.map((row) => row.name))
+  } catch (error) {
+    if (!isUnreachable(error)) throw error
+    const { hostname, port, database } = sql.options
+    throw new Error(
+      `Não foi possível conectar ao Postgres em ${hostname}:${port}/${database}: ${reason(error)}. Confira DATABASE_URL e se o banco está ligado.`,
+    )
+  }
+
+  let warned = false
+  const applied: string[] = []
+  for (const { name, file } of all.filter((migration) => !done.has(migration.name))) {
+    let ran = false
+    try {
+      ran = await sql.begin(async (tx) => {
+        for (;;) {
+          const [lock]: { mine: boolean }[] = await tx`SELECT pg_try_advisory_xact_lock(${POSTGRES_LOCK}) AS mine`
+          if (lock?.mine) break
+          if (Date.now() >= deadline) {
+            throw new Error('outra instância continua migrando. Espere ela terminar e ligue de novo.')
+          }
+          if (!warned) serverLog.warn('Outra instância está migrando o banco: esperando a vez.')
+          warned = true
+          await Bun.sleep(200)
+        }
+        await tx.unsafe(TABLE)
+        // Conferido de novo com a trava: enquanto este processo esperava, outro pode ter aplicado.
+        const [found]: unknown[] = await tx`SELECT 1 FROM migrations WHERE name = ${name}`
+        if (found) return false
+        const transaction = async (): Promise<string | undefined> => {
+          const [row]: { id: string }[] = await tx`SELECT txid_current() AS id`
+          return row?.id
+        }
+        const before = await transaction()
+        await tx.unsafe(readFileSync(file, 'utf8'))
+        if ((await transaction()) !== before) {
+          throw new Error('o arquivo não pode ter BEGIN, COMMIT nem ROLLBACK: ele já roda numa transação')
+        }
+        await tx`INSERT INTO migrations (name, applied_at) VALUES (${name}, ${new Date().toISOString()})`
+        return true
+      })
+    } catch (error) {
+      throw new Error(`Migração ${name} falhou e foi desfeita: ${reason(error)}`)
+    }
+    if (ran) {
+      applied.push(name)
+      serverLog.info(`Migração aplicada: ${name}`)
+    }
   }
   return applied
 }

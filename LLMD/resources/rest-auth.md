@@ -17,6 +17,10 @@
 | ------ | -------------------- | -------- | ---------------------------------------------------------------------------------------- |
 | `POST` | `/api/auth/register` | Pública  | Criar conta e auto-login                                                                 |
 | `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password                                                          |
+| `POST` | `/api/auth/password/forgot` | Pública | Manda o link para trocar a senha. Responde 200 exista a conta ou não                  |
+| `POST` | `/api/auth/password/reset` | Pública | `{ token, password }`: troca a senha e encerra as sessões. 400 se o link não vale mais  |
+| `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo                              |
+| `POST` | `/api/auth/email/verification` | Required | Manda o link que confirma o e-mail                                                 |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
 | `GET`  | `/api/auth/live-ticket` | Pública | Bilhete de uso único que leva o login à conexão Live; as páginas pedem sozinhas ([Live Auth](./live-auth.md)) |
 | `GET`  | `/api/auth/me`       | Required | Retorna usuário autenticado                                                              |
@@ -24,6 +28,8 @@
 
 Erros: `{ "success": false, "error": "InvalidCredentials", "message": "..." }`. Dados fora do schema respondem 422
 com o campo: `{ "success": false, "error": "Property 'email' should be email", "type": "validation", "property": "/email", "errors": [...] }`.
+
+"Esqueci a senha", confirmação de e-mail, cadastro fechado e o primeiro administrador: [Contas](./account-emails.md).
 
 ### Token CSRF
 
@@ -294,6 +300,8 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não
 | Variável                        | Tipo    | Default             | Descrição                          |
 | ------------------------------- | ------- | ------------------- | ---------------------------------- |
 | `AUTH_DEFAULT_GUARD`            | enum    | `session`           | Guard padrão: `session` ou `token` |
+| `AUTH_REGISTRATION`             | enum    | `open`              | `closed`: ninguém cria conta pelo site (403) |
+| `AUTH_EMAILS_PER_HOUR`          | number  | `5`                 | Mensagens de cada tipo por hora para o mesmo endereço; um IP pede até dez vezes isso |
 | `AUTH_HASH_ALGORITHM`           | enum    | `bcrypt`            | Hash: `bcrypt` ou `argon2id`       |
 | `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
@@ -317,6 +325,8 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não
 | `app/server/routes/auth.routes.ts`              | Endpoints de autenticação                        |
 | `app/server/auth/accounts.ts`                   | Entrar e criar conta (rotas e Server Actions)    |
 | `app/server/auth/action.ts`                     | Login dentro de Server Actions                   |
+| `app/server/auth/accountEmails.ts`              | "Esqueci a senha" e confirmação de e-mail         |
+| `app/server/auth/mail.ts`                       | Por onde o e-mail sai e o que ele diz            |
 | `app/server/auth/middleware.ts`                 | Middleware `auth()`, `guest()`, `authOptional()` |
 | `app/server/auth/guards/SessionGuard.ts`        | Lógica do session guard                          |
 | `app/server/auth/guards/TokenGuard.ts`          | Lógica do token guard                            |

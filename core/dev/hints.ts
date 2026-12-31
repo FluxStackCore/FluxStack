@@ -115,8 +115,14 @@ const HINTS: Hint[] = [
       `corrija app/server/db/migrations/${file} e reinicie o \`bun run dev\`: salvar um .sql não religa o servidor.`,
   ],
   [
-    /no such table: (\S+)/,
-    ([, table]) => `a tabela ${table} não foi criada no banco. Crie-a num arquivo novo de app/server/db/migrations.`,
+    /^Não foi possível conectar ao Postgres/,
+    () => 'ligue o banco (`bun run db:up` liga o do docker-compose.dev.yml) ou corrija DATABASE_URL no .env.',
+  ],
+  [
+    // SQLite e Postgres
+    /no such table: (\S+)|relation "([^"]+)" does not exist/,
+    ([, sqlite, postgres]) =>
+      `a tabela ${sqlite ?? postgres} não foi criada no banco. Crie-a num arquivo novo de app/server/db/migrations.`,
   ],
 ]
 

@@ -16,6 +16,7 @@ export interface AuthenticatableJSON {
   id: string | number
   name?: string
   email?: string
+  emailVerified?: boolean
   createdAt?: string
   [key: string]: unknown
 }
@@ -55,11 +56,23 @@ export interface Authenticatable {
   getRoles?(): string[]
   getPermissions?(): string[]
 
+  /** A pessoa provou que recebe mensagens no e-mail da conta. */
+  isEmailVerified?(): boolean
+
   /** Retorna dados serializáveis do usuário (para response da API) */
   toJSON(): AuthenticatableJSON
 }
 
 // ===== UserProvider =====
+
+/** O que muda numa conta. Só o que vier é gravado. */
+export interface AccountChanges {
+  /** Em texto: o provider grava o hash. */
+  password?: string
+  email?: string
+  emailVerified?: boolean
+  role?: string
+}
 
 /**
  * Interface para buscar e validar usuários.
@@ -99,7 +112,25 @@ export interface UserProvider {
 
   /** Cria um novo usuário (para registro) */
   createUser(data: Record<string, unknown>): Promise<Authenticatable>
+
+  /**
+   * Muda a conta, só se ela ainda tem a senha e o e-mail de `user`: `false` se outro pedido os mudou antes, ou se ela
+   * foi apagada. E-mail de outra conta: `AuthValidationError`. Sem este método, não há "esqueci a senha".
+   */
+  updateAccount?(user: Authenticatable, changes: AccountChanges): Promise<boolean>
 }
+
+// ===== E-mail =====
+
+export interface MailMessage {
+  to: string
+  subject: string
+  text: string
+  html: string
+}
+
+/** Entrega um e-mail. Se lançar, a tarefa tenta de novo mais tarde. */
+export type Mailer = (message: MailMessage) => unknown
 
 // ===== Guard =====
 

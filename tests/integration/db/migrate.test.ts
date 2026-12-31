@@ -1,7 +1,7 @@
 // O aplicador de migrações num SQLite de verdade. Cada chamada é um processo do Bun: o Vitest não abre `bun:sqlite`.
 import { spawn, spawnSync } from 'child_process'
 import { once } from 'events'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterAll, expect, it } from 'vitest'
@@ -205,6 +205,8 @@ const SCHEMA_1_25 = `
   CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
 `
 
+const APP_MIGRATIONS = readdirSync('app/server/db/migrations').filter((name) => name.endsWith('.sql'))
+
 it('banco criado pela 1.25, com dados: as migrações do app entram sem tocar em nada', () => {
   const env = { ...process.env, NODE_ENV: 'development', SQLITE_FILE: join(root, 'da-1.25.sqlite') }
   const bun = (script: string) => {
@@ -233,8 +235,10 @@ it('banco criado pela 1.25, com dados: as migrações do app entram sem tocar em
   const child = spawnSync('bun', ['-e', open], { env, encoding: 'utf-8' })
   expect(child.status, child.stderr).toBe(0)
   const lines = child.stdout.trim().split('\n')
-  expect(lines.at(-2)).toBe('[{"name":"app/0001_contas_sessoes_tarefas.sql"}]')
-  expect(lines.at(-1)).toBe(before)
+  expect(JSON.parse(lines.at(-2) ?? '')).toEqual(APP_MIGRATIONS.map((name) => ({ name: `app/${name}` })))
+  // As linhas são as mesmas; `users` só ganhou a coluna do e-mail confirmado, vazia.
+  const [[ana], ...others] = JSON.parse(before)
+  expect(JSON.parse(lines.at(-1) ?? '')).toEqual([[{ ...ana, email_verified_at: null }], ...others])
 }, 60_000)
 
 // No Windows, o `mkdirSync` do Bun recusa '.' e '..' mesmo com `recursive`.
@@ -249,7 +253,7 @@ it('SQLITE_FILE sem pasta (copia.sqlite) abre na pasta do projeto', () => {
       encoding: 'utf-8',
     })
     expect(child.status, child.stderr).toBe(0)
-    expect(child.stdout.trim().split('\n').at(-1)).toBe('1')
+    expect(child.stdout.trim().split('\n').at(-1)).toBe(String(APP_MIGRATIONS.length))
   } finally {
     for (const suffix of ['', '-wal', '-shm']) rmSync(file + suffix, { force: true })
   }

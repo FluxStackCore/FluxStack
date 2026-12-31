@@ -11,7 +11,8 @@
  *   create-fluxstack my-app        → pergunta só o modo
  *   create-fluxstack . --mode ssr  → pasta atual, sem perguntas
  *   sem terminal (CI, agente)      → não pergunta: SSR; sem nome, sai com 1
- *   --db sqlite                    → contas e sessões guardadas em SQLite
+ *   --db sqlite                    → contas, sessões e tarefas guardadas em SQLite
+ *   --db postgres                  → o mesmo, no Postgres de DATABASE_URL
  *   --empty                        → sem os exemplos: a página inicial, o login pela API e /api/health
  *   --no-install / --no-git        → pula `bun install` / `git init`
  *   create-fluxstack upgrade       → atualiza o projeto da pasta atual (core/templates/upgrade-project.ts)
@@ -79,7 +80,10 @@ program
   .option('--no-install', 'Skip dependency installation')
   .option('--no-git', 'Skip git initialization')
   .option('--mode <mode>', 'Render mode: "spa" or "ssr" (skips the prompt)')
-  .option('--db <database>', 'Keep accounts and sessions in a database: "sqlite" (default: in memory)')
+  .option(
+    '--db <database>',
+    'Keep accounts, sessions and jobs in a database: "sqlite" or "postgres" (default: in memory)',
+  )
   .option('--empty', 'Without the demos: a home page, the login API and the health routes')
   .action(async (projectNameArg: string | undefined, options: CliOptions) => {
     console.clear()
@@ -95,7 +99,7 @@ program
         throw new CreateProjectError('--mode must be "ssr" or "spa"')
       }
       if (options.db !== undefined && !isProjectDatabase(options.db)) {
-        throw new CreateProjectError('--db must be "sqlite"')
+        throw new CreateProjectError('--db must be "sqlite" or "postgres"')
       }
       const { projectName, mode } = await promptCreateOptions(
         { projectName: projectNameArg, mode: options.mode },
@@ -123,6 +127,9 @@ program
       console.log(chalk.cyan('\nNext steps:'))
       if (!result.isCurrentDir) console.log(chalk.white(`  ${cdCommand(projectName)}`))
       if (!result.installed) console.log(chalk.white('  bun install'))
+      if (options.db === 'postgres') {
+        console.log(chalk.white('  bun run db:up') + chalk.gray('   # Postgres in Docker, or set DATABASE_URL in .env'))
+      }
       console.log(chalk.white('  bun run dev'))
       console.log(chalk.magenta('\nHappy coding with the divine Bun runtime! ⚡🔥'))
       console.log(chalk.gray('\nVisit http://localhost:3000 when ready!'))

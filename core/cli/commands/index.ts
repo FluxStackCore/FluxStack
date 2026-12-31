@@ -16,6 +16,7 @@ export { startCommand } from './start'
 // Project commands
 export { createCommand } from './create'
 export { upgradeCommand } from './upgrade'
+export { makeAdminCommand } from './make-admin'
 
 // Plugin commands (management)
 export { makePluginCommand } from './make-plugin'
@@ -27,6 +28,7 @@ import { buildCommand } from './build'
 import { startCommand } from './start'
 import { createCommand } from './create'
 import { upgradeCommand } from './upgrade'
+import { makeAdminCommand } from './make-admin'
 import { makePluginCommand } from './make-plugin'
 
 export const builtInCommands = [
@@ -36,5 +38,6 @@ export const builtInCommands = [
   startCommand,
   createCommand,
   upgradeCommand,
+  makeAdminCommand,
   makePluginCommand,
 ]

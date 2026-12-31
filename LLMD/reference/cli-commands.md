@@ -230,6 +230,15 @@ bunx create-fluxstack my-app --empty      # Without the demos; combines with the
 bunx create-fluxstack my-app --mode spa   # React SPA; the default is ssr (RSC pages)
 ```
 
+### make:admin
+
+Give the `admin` role to an account of the project's database (`--db sqlite`). If the account does not exist, asks its name and
+password and creates it, even with `AUTH_REGISTRATION=closed`. See [Contas](../resources/account-emails.md#o-primeiro-administrador).
+
+```bash
+bun run cli make:admin ana@example.com
+```
+
 ### upgrade
 
 Update an existing project to a newer FluxStack.

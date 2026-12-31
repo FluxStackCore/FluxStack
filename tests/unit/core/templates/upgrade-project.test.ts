@@ -111,6 +111,28 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
   })
 
   it.each([
+    ['sqlite', 'new SqliteUserProvider()'],
+    ['postgres', 'new PostgresUserProvider()'],
+    [undefined, ''],
+  ])('projeto com banco %s compara com os modelos do mesmo banco (#122)', async (db, provider) => {
+    const files = { 'package.json': JSON.stringify({ name: 'loja' }), 'app/server/index.ts': `initAuth(${provider})\n` }
+    const asked: unknown[] = []
+    const { run } = upgrade(project(files), {
+      dryRun: true,
+      createOld: (request) => {
+        asked.push(request.db)
+        write(request.path, OLD)
+      },
+      createNew: (request) => {
+        asked.push(request.db)
+        write(request.path, NEXT)
+      },
+    })
+    expect(await run()).toBe('planned')
+    expect(asked).toEqual([db, db])
+  })
+
+  it.each([
     ['1.25.0', false],
     ['1.26.0', true],
   ])('links conferidos não são ligados em quem vem de antes da 1.26: da %s, %s (#141)', async (from, typedLinks) => {

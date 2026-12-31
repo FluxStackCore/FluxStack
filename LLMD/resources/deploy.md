@@ -28,8 +28,9 @@ Na frente, um proxy com HTTPS (Caddy, nginx) e `TRUST_PROXY=true`: em produção
 | Porta               | A de `PORT`; 3000 se ninguém definir                                                                             |
 | Pronto para visitas | `/api/ready`. É por ele que a plataforma decide se a versão nova entra ([detalhes](./monitoring.md#pronto-para-receber-visitas)) |
 | Processo vivo       | `/api/health`                                                                                                  |
-| Volumes             | `/app/data` (banco SQLite) e `/app/uploads` (arquivos recebidos)                                                 |
+| Volumes             | `/app/data` (banco SQLite) e `/app/uploads` (arquivos recebidos). Com Postgres, [só o segundo](#com-postgres)     |
 | Segredos            | Variáveis da plataforma, nunca na imagem nem no Git: o `.env` fica fora dos dois                                 |
+| E-mail das contas   | `APP_URL` ao rodar e o `mailer` de `app/server/auth/mail.ts` ([Contas](./account-emails.md))                          |
 | Tempo para parar    | Mais que `SHUTDOWN_TIMEOUT_MS` (8 s), para os pedidos em andamento terminarem                                    |
 
 **A plataforma só aceita um volume?** Monte-o em `/app/data` e defina `STATIC_UPLOADS_DIR=data/uploads`.
@@ -37,6 +38,56 @@ Na frente, um proxy com HTTPS (Caddy, nginx) e `TRUST_PROXY=true`: em produção
 **O volume precisa aceitar gravação.** O servidor não roda como root (usuário 1001). Um volume do Docker já nasce certo; uma pasta da
 máquina ou o disco de uma plataforma pode ser do root. Com `--db sqlite`, isso aparece logo: `/api/ready` responde 503, e o motivo está no
 log.
+
+## Com Postgres
+
+Projeto criado com `--db postgres`: contas, sessões e tarefas ficam no banco de `DATABASE_URL`, e o servidor não guarda nada
+disso em disco.
+
+| O quê | Valor |
+| --- | --- |
+| `DATABASE_URL` | Segredo da plataforma, com o endereço do banco de produção. O do `.env` do projeto é o do `docker-compose.dev.yml`, só para desenvolver |
+| Volumes | Só `/app/uploads`. `/app/data` é do SQLite e fica vazio |
+| Conexões | `DATABASE_POOL_MAX` (10) por servidor. Some todos, mais o que você usa à mão, e fique abaixo do limite do plano do banco |
+| Ordem de subida | O banco antes do site. Sem ele o servidor não liga, e a plataforma tenta de novo |
+| Build | Só precisa alcançar o banco se alguma página de endereço fixo o lê: ver [Variáveis que são do build](#variáveis-que-são-do-build) |
+| Cópia de segurança | [Do banco](./database.md#cópia-de-segurança-no-postgres), e não mais de um arquivo |
+
+Com o Postgres na mesma máquina, junte-o ao `docker-compose.yml` que o build gera em `dist/`:
+
+```yaml
+# dist/docker-compose.override.yml — o compose o lê sozinho. POSTGRES_PASSWORD vem do ambiente ou de um arquivo .env ao lado
+services:
+  fluxstack:
+    environment:
+      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: app
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 5s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  postgres:
+```
+
+O banco não publica porta: só o site o alcança, pela rede do compose. `bun run build` apaga `dist/`: guarde esse arquivo no
+projeto e copie-o depois do build.
+
+**Mais de um servidor** no mesmo banco funciona para login, sessões, limite de tentativas e tarefas (cada uma roda uma vez; ver
+[Vários servidores](./database.md#vários-servidores-no-mesmo-banco)). Continuam por processo, como na
+[troca de versão](#trocar-de-versão): salas e Live Components, `revalidateTag` com o cache na memória, e os arquivos de
+`/app/uploads`, que precisam de um volume compartilhado.
 
 ## Content-Security-Policy
 
@@ -103,7 +154,7 @@ Linux corta as conexões que a antiga ainda não tinha aceitado.
 Por alguns segundos as duas atendem na mesma porta. Uma visita pode receber a página de uma e pedir o JavaScript à outra, que não o
 tem. Por isso a receita do proxy, em que isso não acontece, vem primeiro.
 
-Enquanto as duas convivem, com o mesmo SQLite:
+Enquanto as duas convivem, com o mesmo SQLite ou o mesmo Postgres:
 
 | Funciona nas duas                                       | Não funciona                                                                      |
 | ------------------------------------------------------- | --------------------------------------------------------------------------------- |
@@ -112,7 +163,7 @@ Enquanto as duas convivem, com o mesmo SQLite:
 | `revalidateTag` com `FileCacheDriver` na mesma pasta     | `revalidateTag` com o cache na memória: vale só no processo que chamou            |
 |                                                         | Live por SSE ou HTTP: o envio pode cair no processo que não tem a conexão         |
 
-Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até a mudança acabar.
+Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até a mudança acabar (no Postgres, só nessa tabela).
 
 ### O que vê quem está com o site aberto
 
@@ -122,7 +173,7 @@ Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até
 | Está numa tela com Live Component            | Reconecta sozinha. Com `LIVE_STATE_SECRET`, volta de onde estava; sem ele, do começo                 |
 | Envia um formulário que já estava aberto     | Funciona. Se a ação usa um valor capturado da página, precisa de `RSC_ACTIONS_KEY`                    |
 | Abre algo carregado só na hora (`import()`)  | O arquivo não existe mais: a página recarrega uma vez, na versão nova                                |
-| Está logada                                  | Continua, se as sessões ficam no banco (`--db sqlite`)                                               |
+| Está logada                                  | Continua, se as sessões ficam no banco (`--db sqlite` ou `--db postgres`)                             |
 
 Gere cada chave uma vez (`openssl rand -base64 32`) e guarde nas variáveis do servidor. Em produção, ele avisa ao ligar se faltar
 uma. Com `RSC_ACTIONS_KEY` só ao rodar, e não no build, as páginas prontas do build são montadas de novo ao ligar.
@@ -137,7 +188,7 @@ O que vem da documentação de cada uma está sem teste nosso: confira ao public
 | Coolify        | não                                  | Build pack *Dockerfile*, *Ports Exposes* 3000 e os dois volumes em *Persistent Storage*. Monta na própria máquina: veja a memória |
 | Railway        | não                                  | Acha o `Dockerfile` sozinho e passa as variáveis aos `ARG`. O volume é do root: a documentação manda definir `RAILWAY_RUN_UID=0` |
 | Render         | não                                  | *Language: Docker*. As variáveis do serviço chegam também como `ARG`. *Health Check Path*: `/api/ready`. |
-| Fly.io         | não                                  | `fly.toml` abaixo. Um volume por máquina, e por isso uma máquina só com SQLite                                    |
+| Fly.io         | não                                  | `fly.toml` abaixo. Um volume por máquina, e por isso uma máquina só com SQLite; com `--db postgres`, o banco é à parte |
 
 Com volume, Railway e Render param a versão antiga antes de ligar a nova: o site fica fora do ar por alguns segundos.
 

@@ -18,6 +18,8 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
+**Forgot Password, E-mail Confirmation, First Admin?** → [resources/account-emails.md](resources/account-emails.md)
+**Login With Google or GitHub?** → [resources/social-login.md](resources/social-login.md)
 **Using MUI, shadcn/ui, TanStack Query, axios...?** → [resources/libraries.md](resources/libraries.md)
 **Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
 **E-mail, Cron, Work After the Response?** → [resources/background-jobs.md](resources/background-jobs.md)
@@ -53,11 +55,13 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Routes with Eden Treaty](resources/routes-eden.md) - Type-safe API routes
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
-- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
+- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite or Postgres ready to use, migrations, backup
 - [Background Jobs](resources/background-jobs.md) - `after()`, `defineJob()`: queue, retries, cron
 - [Deploy](resources/deploy.md) - Docker, Coolify, Railway, Render, Fly.io: volumes, health check, secrets
 - [Monitoring](resources/monitoring.md) - `/api/ready`, `/api/metrics`, request id, JSON logs, slow routes, `onError()`
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
+- [Account e-mails](resources/account-emails.md) - "Esqueci a senha", confirmar e-mail, cadastro fechado, `make:admin`
+- [Social login](resources/social-login.md) - Google e GitHub com `openid-client`, na mesma sessão
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms
 - [Live Logging](resources/live-logging.md) - Per-component logging control

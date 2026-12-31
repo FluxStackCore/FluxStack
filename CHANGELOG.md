@@ -44,6 +44,9 @@ All notable changes to FluxStack will be documented in this file.
 - (SPA) Antes de ligar as páginas no servidor (`RSC_ENABLED=true`), crie um arquivo em `pages/` para cada rota de `App.tsx`: elas deixam de valer, e a página inicial passa a ser `pages/index.tsx` (#152). O `dev` e o `build` listam as rotas que ainda não têm página; o passo a passo está em [Páginas](./LLMD/reference/routing.md#de-spa-para-páginas-no-servidor).
 - Plugin que manda código para o navegador como texto (`context.clientHooks.register`) continua funcionando nesta versão, com um aviso ao ligar que diz qual é, e deixa de funcionar na próxima: publique o código como módulo ([guia](./LLMD/resources/plugins-external.md#browser-code)). O plugin de CSRF não depende mais disso, em nenhuma versão dele (#171).
 - (SPA) Se o `upgrade` apontar conflito em `app/client/src/main.tsx`, fique com a linha `import '@core/client/csrf-fetch'` no topo (#171).
+- Projetos com `--db sqlite`: a migração `0002_email_confirmado.sql` acrescenta a coluna `email_verified_at` a `users`. As contas que já existem começam com o e-mail não confirmado, e nada passa a exigir a confirmação (#123).
+- Um provider de contas seu (`initAuth({ provider })`) continua funcionando. Para "esqueci a senha", ele precisa do método novo `updateAccount`: [Contas com outro banco](./LLMD/resources/account-emails.md#com-outro-banco) (#123).
+- Em produção, o servidor avisa ao ligar se não consegue enviar e-mail. Se o seu site não usa "esqueci a senha", o aviso não muda nada (#123).
 
 ### Segurança no navegador
 
@@ -103,8 +106,16 @@ All notable changes to FluxStack will be documented in this file.
 - `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
 
+### Contas
+
+- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
+- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
+- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
+
 ### Banco de dados
 
+- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
 - Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
 - Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
 - Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
@@ -153,7 +164,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Testes
 
 - `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127) e ao lado de uma pasta `fluxstack-live` (#170).
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127), com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122), e ao lado de uma pasta `fluxstack-live` (#170).
 
 ### Documentação
 
