@@ -30,7 +30,8 @@
   `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403. `/api/metrics` e `/api/jobs*`: o mesmo, com
   `MONITORING_TOKEN` (`core/server/http/service-token.ts`).
 - As rotas do app respondem erro com `{ success: false, error }`; entrada fora do schema é 422 com `property` e `errors`
-  (`core/framework/validation-error.ts`). Um `FluxStackError` lançado sai como `{ error: código, message }`, sem `success`.
+  (`core/framework/validation-error.ts`). O resto sai no mesmo formato, com `message`:
+  `FluxStackError`, 404, JSON malformado, recusa de plugin e o 500.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os

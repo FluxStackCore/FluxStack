@@ -208,7 +208,16 @@ const { data } = await api.posts.get({
 
 ### Handling Errors
 
-The error body is in `error.value`, typed by `error.status`:
+Every error of the API is JSON in one format, also for an unknown address, malformed JSON and an unexpected failure:
+
+```typescript
+{ success: false, error: string, message?: string } // plus own fields, such as `errors` in a 422
+```
+
+`error` is a short name (`NOT_FOUND`) or the sentence itself; when it is a name, `message` has the sentence.
+`getErrorMessage(error)` from `eden-api.ts` picks the right one. Answer errors of your routes in the same format.
+
+The body is in `error.value`, typed by `error.status`:
 
 ```typescript
 const { data, error } = await api.users.post({ name, email })

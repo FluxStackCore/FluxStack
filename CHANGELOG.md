@@ -2,6 +2,16 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
+
+### API
+
+- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

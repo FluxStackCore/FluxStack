@@ -21,7 +21,13 @@ import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
-import { fileTypeResponse, hasOwnResponse, responseSchemaError, validationResponse } from './validation-error'
+import {
+  elysiaErrorResponse,
+  fileTypeResponse,
+  hasOwnResponse,
+  responseSchemaError,
+  validationResponse,
+} from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { currentScope } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
@@ -531,10 +537,11 @@ export class FluxStackFramework {
         if (!validationContext.isValid && errors.length > 0) {
           devTools.current?.note(errors.map(({ field, message }) => EXPLAINED[field] ?? message).join('; '))
           this.logEarlyResponse(request, requestContext.path, 400)
-          return new Response(JSON.stringify({ success: false, errors }), {
-            status: 400,
-            headers: { 'Content-Type': 'application/json' },
-          })
+          const [first] = errors
+          return Response.json(
+            { success: false, error: first?.code || 'INVALID_REQUEST', message: first?.message, errors },
+            { status: 400 },
+          )
         }
       }
 
@@ -699,10 +706,11 @@ export class FluxStackFramework {
         return fileTypeResponse(error)
       }
 
-      // Not found and parse: Elysia sets proper status codes and messages natively
+      // Sem isto o Elysia responde em texto puro.
       if (fromElysia && (code === 'PARSE' || code === 'NOT_FOUND')) {
         this.logEarlyResponse(request, url.pathname, error.status)
-        return
+        set.status = error.status
+        return elysiaErrorResponse(code, error, request)
       }
 
       // `throw status(403, ...)`: quem monta a resposta é o Elysia.
@@ -717,6 +725,7 @@ export class FluxStackFramework {
         set.status = error.statusCode
         this.logEarlyResponse(request, url.pathname, error.statusCode)
         return {
+          success: false,
           error: error.code,
           message: error.userMessage || error.message,
           ...(this.showsDetails(request) && { stack: error.stack }),
@@ -735,6 +744,7 @@ export class FluxStackFramework {
       set.status = 500
       this.logEarlyResponse(request, url.pathname, 500)
       return {
+        success: false,
         error: 'INTERNAL_SERVER_ERROR',
         message: this.showsDetails(request)
           ? failure instanceof Error

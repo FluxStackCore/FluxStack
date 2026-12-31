@@ -39,6 +39,14 @@ export function fileTypeResponse({ property, expected }: Pick<InvalidFileType, '
   }
 }
 
+/** 404 e corpo que não se lê. O texto de um `throw new NotFoundError('Produto esgotado')` é mantido. */
+export function elysiaErrorResponse(code: 'NOT_FOUND' | 'PARSE', { message }: { message: string }, request: Request) {
+  const json = request.headers.get('content-type')?.includes('json')
+  const parse = json ? 'Invalid JSON body' : 'Invalid request body'
+  const missing = message === code ? 'Route not found' : message
+  return { success: false as const, error: code, message: code === 'PARSE' ? parse : missing }
+}
+
 /** Para o log e o `onError`: o campo e o motivo, sem o valor, que é justo o que o schema não deixou sair. */
 export function responseSchemaError(error: Pick<ValidationError, 'all'>): Error {
   const problems = error.all.map((problem) => {
