@@ -30,6 +30,7 @@ Na frente, um proxy com HTTPS (Caddy, nginx) e `TRUST_PROXY=true`: em produção
 | Processo vivo       | `/api/health`                                                                                                  |
 | Volumes             | `/app/data` (banco SQLite) e `/app/uploads` (arquivos recebidos). Com Postgres, [só o segundo](#com-postgres)     |
 | Segredos            | Variáveis da plataforma, nunca na imagem nem no Git: o `.env` fica fora dos dois                                 |
+| E-mail das contas   | `APP_URL` ao rodar e o `mailer` de `app/server/auth/mail.ts` ([Contas](./account-emails.md))                          |
 | Tempo para parar    | Mais que `SHUTDOWN_TIMEOUT_MS` (8 s), para os pedidos em andamento terminarem                                    |
 
 **A plataforma só aceita um volume?** Monte-o em `/app/data` e defina `STATIC_UPLOADS_DIR=data/uploads`.

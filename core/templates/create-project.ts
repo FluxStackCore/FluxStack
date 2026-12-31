@@ -659,7 +659,9 @@ bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
 bunx tsc --noEmit      # type check
-bun run make:live Nome # cria um Live Component: classe no servidor e tela
+bun run make:live Nome # cria um Live Component: classe no servidor e tela${
+    input.db ? '\nbun run cli make:admin ana@exemplo.com # dá o papel admin à conta, ou a cria' : ''
+  }
 \`\`\`
 
 ## Onde fica cada coisa
@@ -685,6 +687,7 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela
 | Saber se pode receber visitas | \`/api/ready\`: registre com \`ready.check(nome, fn)\` de \`@server/ready\` o que o site não pode ficar sem. \`/api/health\` só diz que o processo está vivo |
 | Acompanhar em produção | \`/api/metrics\` (Prometheus) e \`/api/jobs\` com \`MONITORING_TOKEN\`; \`LOG_FORMAT=json\`; \`onError()\` de \`@core/server/monitoring\` manda os erros a um serviço |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
+| "Esqueci a senha" e confirmar e-mail | \`app/server/auth/mail.ts\`: escreva o \`mailer\` e defina \`APP_URL\`; em dev o link sai no terminal. Funções em \`@server/auth/action\`: \`requestPasswordReset\`, \`resetPassword\`, \`requestEmailVerification\`, \`verifyEmail\`. Cadastro fechado: \`AUTH_REGISTRATION=closed\`; exemplo em \`pages/entrar/\` |
 ${DATABASE_ROWS[input.db ?? 'memory']}
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
 | Framework (não edite) | \`core/\` |

@@ -1,9 +1,9 @@
 /** Contas no Postgres: o `provider` do `initAuth()`. */
-import type { Authenticatable, UserProvider } from '@server/auth/contracts'
+import type { AccountChanges, Authenticatable, UserProvider } from '@server/auth/contracts'
 import { AuthValidationError } from '@server/auth/errors'
 import { Hash } from '@server/auth/HashManager'
 import { accountChanged } from '@server/auth/live'
-import { sql } from './index'
+import { migrate, sql } from './index'
 
 interface UserRow {
   id: number
@@ -11,6 +11,7 @@ interface UserRow {
   email: string
   password: string
   role: string
+  email_verified_at: string | null
   remember_token: string | null
   created_at: string
 }
@@ -22,13 +23,14 @@ class PostgresUser implements Authenticatable {
   getAuthIdField = () => 'id'
   getAuthPassword = () => this.row.password
   getRoles = () => [this.row.role]
+  isEmailVerified = () => this.row.email_verified_at !== null
   getRememberToken = () => this.row.remember_token
   setRememberToken(token: string | null) {
     this.row.remember_token = token
   }
   toJSON() {
     const { id, name, email, role, created_at } = this.row
-    return { id, name, email, role, createdAt: created_at }
+    return { id, name, email, role, emailVerified: this.isEmailVerified(), createdAt: created_at }
   }
 }
 
@@ -68,6 +70,45 @@ export class PostgresUserProvider implements UserProvider {
     if (!user) throw new AuthValidationError('Email already in use', 'email')
     return user
   }
+
+  async updateAccount(user: Authenticatable, { password, email, emailVerified, role }: AccountChanges) {
+    const changes: Record<string, string | null> = {}
+    if (password !== undefined) changes.password = await Hash.make(password)
+    if (email !== undefined) changes.email = email
+    if (emailVerified !== undefined) changes.email_verified_at = emailVerified ? new Date().toISOString() : null
+    if (role !== undefined) changes.role = role
+    if (Object.keys(changes).length === 0) return true
+    try {
+      const found: unknown[] = await sql`
+        UPDATE users SET ${sql(changes)}
+        WHERE id = ${Number(user.getAuthId())} AND password = ${user.getAuthPassword()}
+          AND email = ${String(user.toJSON().email)}
+        RETURNING id`
+      return found.length > 0
+    } catch (error) {
+      // 23505: o índice único do e-mail.
+      if (!(error instanceof Error) || !('errno' in error) || error.errno !== '23505') throw error
+      throw new AuthValidationError('Email already in use', 'email')
+    }
+  }
+}
+
+/**
+ * As contas deste banco, para o `bun run cli make:admin`, que roda sem o servidor: as migrações que faltam são
+ * aplicadas antes da primeira consulta.
+ */
+export function userProvider(): UserProvider {
+  const migrated = migrate()
+  return new Proxy(new PostgresUserProvider(), {
+    get(provider, name) {
+      const method: unknown = Reflect.get(provider, name)
+      if (typeof method !== 'function') return method
+      return async (...args: unknown[]): Promise<unknown> => {
+        await migrated
+        return Reflect.apply(method, provider, args)
+      }
+    },
+  })
 }
 
 /** O papel aparece em `$auth` e em `static auth = { roles: ['admin'] }`. Vale já nas telas que a pessoa tem abertas. */

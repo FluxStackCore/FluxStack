@@ -21,7 +21,7 @@ const EXPECTED = {
     conta: {
       id: ['number', true, true],
       campoDoId: 'id',
-      json: { name: 'Ana', email: 'ana@x.com', role: 'user' },
+      json: { name: 'Ana', email: 'ana@x.com', role: 'user', emailVerified: false },
       criadaEm: true,
       papel: ['user'],
       senhaGuardadaComHash: true,
@@ -34,6 +34,13 @@ const EXPECTED = {
     esquecer: null,
     papelNovo: [['admin'], ['user']],
     senhaTrocada: [false, true],
+    confirmar: [false, false, true, true, true, true, false],
+    nadaAMudar: true,
+    duasTrocasDeSenha: [true, false],
+    senhaQueFicou: [true, false, false],
+    emailDeOutraConta: ['AuthValidationError', 'Ana'],
+    trocaTudo: [true, null, ['editor'], false, 'bia@x.com'],
+    makeAdmin: ['Ana', 'function', 2],
   },
   sessoes: {
     guarda: [{ nome: 'Ação ✓ "aspas"', lista: [1, null, true, { a: 'b' }] }, true, null, false],
@@ -45,6 +52,7 @@ const EXPECTED = {
     contas: [30, 35, 7],
     contagemVencidaRecomeca: 1,
     lembra: [{ valor: 1 }, { valor: 1 }, 1],
+    usoUnico: [1, false],
     esvazia: [0, null],
   },
   fila: {

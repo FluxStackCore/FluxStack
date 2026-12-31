@@ -1,5 +1,6 @@
 /** Contas no SQLite: o `provider` do `initAuth()`. */
-import type { Authenticatable, UserProvider } from '@server/auth/contracts'
+import { SQLiteError } from 'bun:sqlite'
+import type { AccountChanges, Authenticatable, UserProvider } from '@server/auth/contracts'
 import { AuthValidationError } from '@server/auth/errors'
 import { Hash } from '@server/auth/HashManager'
 import { accountChanged } from '@server/auth/live'
@@ -11,6 +12,7 @@ interface UserRow {
   email: string
   password: string
   role: string
+  email_verified_at: string | null
   remember_token: string | null
   created_at: string
 }
@@ -22,13 +24,14 @@ class SqliteUser implements Authenticatable {
   getAuthIdField = () => 'id'
   getAuthPassword = () => this.row.password
   getRoles = () => [this.row.role]
+  isEmailVerified = () => this.row.email_verified_at !== null
   getRememberToken = () => this.row.remember_token
   setRememberToken(token: string | null) {
     this.row.remember_token = token
   }
   toJSON() {
     const { id, name, email, role, created_at } = this.row
-    return { id, name, email, role, createdAt: created_at }
+    return { id, name, email, role, emailVerified: this.isEmailVerified(), createdAt: created_at }
   }
 }
 
@@ -71,7 +74,29 @@ export class SqliteUserProvider implements UserProvider {
     if (!row) throw new AuthValidationError('Email already in use', 'email')
     return new SqliteUser(row)
   }
+
+  async updateAccount(user: Authenticatable, { password, email, emailVerified, role }: AccountChanges) {
+    const changes: Record<string, string | null> = {}
+    if (password !== undefined) changes.password = await Hash.make(password)
+    if (email !== undefined) changes.email = email
+    if (emailVerified !== undefined) changes.email_verified_at = emailVerified ? new Date().toISOString() : null
+    if (role !== undefined) changes.role = role
+    const columns = Object.keys(changes)
+    if (columns.length === 0) return true
+    try {
+      const { changes: found } = db()
+        .query(`UPDATE users SET ${columns.map((name) => `${name} = ?`)} WHERE id = ? AND password = ? AND email = ?`)
+        .run(...Object.values(changes), user.getAuthId(), user.getAuthPassword(), String(user.toJSON().email))
+      return found > 0
+    } catch (error) {
+      if (!(error instanceof SQLiteError) || error.code !== 'SQLITE_CONSTRAINT_UNIQUE') throw error
+      throw new AuthValidationError('Email already in use', 'email')
+    }
+  }
 }
+
+/** As contas deste banco, para o `bun run cli make:admin`, que roda sem o servidor. */
+export const userProvider = (): UserProvider => new SqliteUserProvider()
 
 /** O papel aparece em `$auth` e em `static auth = { roles: ['admin'] }`. Vale já nas telas que a pessoa tem abertas. */
 export async function setRole(userId: string | number, role: string): Promise<void> {

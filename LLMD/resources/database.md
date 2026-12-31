@@ -34,7 +34,7 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | ------------- | --------------------------------------------------------------------------- |
 | `index.ts`    | `db()`: abre o banco e aplica as migrações                                  |
 | `migrations/` | as tabelas, em arquivos `.sql` numerados; as suas entram em arquivos novos  |
-| `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)`   |
+| `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)` |
 | `sessions.ts` | `SqliteSessionStore`: sessões; apaga as vencidas a cada minuto              |
 | `jobs.ts`     | `SqliteJobStore`: a fila das [tarefas em segundo plano](./background-jobs.md) |
 
@@ -130,11 +130,12 @@ Toda mudança no banco é um arquivo `.sql` novo em `app/server/db/migrations/`:
 
 ```
 app/server/db/migrations/0001_contas_sessoes_tarefas.sql   (vem pronto)
-app/server/db/migrations/0002_tarefas.sql                  (o seu)
+app/server/db/migrations/0002_email_confirmado.sql         (vem pronto)
+app/server/db/migrations/0003_tarefas.sql                  (o seu)
 ```
 
 ```sql
--- 0002_tarefas.sql
+-- 0003_tarefas.sql
 CREATE TABLE tasks (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
@@ -143,7 +144,7 @@ CREATE TABLE tasks (
 ```
 
 ```sql
--- 0003_prazo.sql: coluna nova numa tabela que já tem dados
+-- 0004_prazo.sql: coluna nova numa tabela que já tem dados
 ALTER TABLE tasks ADD COLUMN due TEXT;
 ```
 
@@ -169,7 +170,7 @@ O SQLite aceita `ADD COLUMN`, `RENAME COLUMN`, `RENAME TO` e `DROP COLUMN` (este
 o resto (mudar tipo, tirar `NOT NULL`, mexer em chave estrangeira) recrie a tabela no mesmo arquivo:
 
 ```sql
--- 0004_prazo_obrigatorio.sql
+-- 0005_prazo_obrigatorio.sql
 CREATE TABLE tasks_new (
   id INTEGER PRIMARY KEY,
   title TEXT NOT NULL,
@@ -193,7 +194,7 @@ Durante uma migração as chaves estrangeiras ficam **desligadas**, e é isso qu
 
 1. **Do zero:** `bun test` usa um banco novo na memória e aplica todos os arquivos. Um teste que usa a tabela já prova que o SQL roda.
 2. **Com os dados de verdade:** tire uma cópia do banco de produção (veja [Cópia de segurança](#cópia-de-segurança)) e ligue o
-   servidor nela: `SQLITE_FILE=copia.sqlite bun run dev`. O log mostra `Migração aplicada: app/0004_...`; confira as telas e as
+   servidor nela: `SQLITE_FILE=copia.sqlite bun run dev`. O log mostra `Migração aplicada: app/0005_...`; confira as telas e as
    contagens. Deu errado? Apague a cópia, corrija o arquivo e repita.
 
 ### Migração demorada
@@ -238,7 +239,7 @@ Até a 1.25 as tabelas ficavam em `SCHEMA`, dentro de `app/server/db/index.ts`. 
 linha `db()` em `app/server/index.ts` (o banco passa a abrir ao ligar, e não no primeiro pedido) e o `0001`, que usa
 `IF NOT EXISTS`: num banco que já tem `users`, `sessions` e `jobs`, ele só fica registrado, e os dados não mudam.
 Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo. Fique com a versão nova e leve as suas tabelas
-para um `0002_...sql`, mantendo o `IF NOT EXISTS` delas (em produção elas já existem). O que vier depois dispensa o `IF NOT EXISTS`.
+para um `0003_...sql`, mantendo o `IF NOT EXISTS` delas (em produção elas já existem). O que vier depois dispensa o `IF NOT EXISTS`.
 
 ## Cópia de segurança
 
@@ -394,6 +395,8 @@ MySQL, MongoDB ou um serviço de contas: `provider` implementa `UserProvider` e 
   chegar juntos;
 - `getRoles()` da conta alimenta `static auth = { roles: ['admin'] }` dos Live Components; depois de mudar papel, nome ou senha,
   chame `await accountChanged(userId)` (`@server/auth/live`);
+- `updateAccount()` e `isEmailVerified()` são o que "esqueci a senha" e a confirmação de e-mail usam:
+  [Contas com outro banco](./account-emails.md#com-outro-banco);
 - `toJSON()` vai para o navegador da própria pessoa: nunca inclua o hash da senha.
 
 A conexão deve ser uma por processo. Páginas e Server Actions rodam numa cópia própria do código do servidor, então uma variável no

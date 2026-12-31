@@ -12,7 +12,7 @@ All notable changes to FluxStack will be documented in this file.
 - Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
 - Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
 - A primeira visita de um anônimo a uma página pública já guardada sai `Cache-Control: private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF). Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
-- Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0002_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
+- Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0003_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
 - Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
 - `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
 - `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
@@ -49,6 +49,9 @@ All notable changes to FluxStack will be documented in this file.
 - Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
 - O CSS importado numa página ou num `_layout.tsx` só vai para ela, ou para as páginas daquela pasta. Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`.
 - `RSC_PRERENDER=false` não deixa mais passar uma página que importa uma biblioteca de tela no servidor: o build para, com o nome do arquivo. Em produção ela responderia 500.
+- Projetos com `--db sqlite`: a migração `0002_email_confirmado.sql` acrescenta a coluna `email_verified_at` a `users`. As contas que já existem começam com o e-mail não confirmado, e nada passa a exigir a confirmação (#123).
+- Um provider de contas seu (`initAuth({ provider })`) continua funcionando. Para "esqueci a senha", ele precisa do método novo `updateAccount`: [Contas com outro banco](./LLMD/resources/account-emails.md#com-outro-banco) (#123).
+- Em produção, o servidor avisa ao ligar se não consegue enviar e-mail. Se o seu site não usa "esqueci a senha", o aviso não muda nada (#123).
 
 ### Cache
 
@@ -58,6 +61,13 @@ All notable changes to FluxStack will be documented in this file.
 - `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
 - Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
+
+### Contas
+
+- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
+- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
+- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
 
 ### Páginas e formulários
 
@@ -157,6 +167,8 @@ All notable changes to FluxStack will be documented in this file.
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+- O aviso de que as tarefas só ficam na memória sai na primeira que entra na fila, e não mais ao ligar o servidor (#123).
+- `defineJob` aceita um conteúdo com formas alternativas (`{ tipo: 'a' } | { tipo: 'b', id }`): o `enqueue` recusava o tipo (#123).
 - Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
 
 ### Desenvolvimento

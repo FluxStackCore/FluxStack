@@ -13,13 +13,15 @@ interface Variant {
   jobs: JobStore
   setRole(userId: string | number, role: string): Promise<void>
   changePassword(userId: string | number, password: string): Promise<void>
+  /** O que o `make:admin` usa, sem o servidor ligado. */
+  userProvider(): UserProvider
   /** Quantas linhas a tabela tem, contando as vencidas. */
   rows(table: 'users' | 'sessions' | 'jobs'): Promise<number>
 }
 
 async function sqlite(): Promise<Variant> {
   const { db } = await import('@server/db')
-  const { SqliteUserProvider, changePassword, setRole } = await import('@server/db/accounts')
+  const { SqliteUserProvider, changePassword, setRole, userProvider } = await import('@server/db/accounts')
   const { SqliteSessionStore } = await import('@server/db/sessions')
   const { SqliteJobStore } = await import('@server/db/jobs')
   return {
@@ -28,13 +30,14 @@ async function sqlite(): Promise<Variant> {
     jobs: new SqliteJobStore(),
     setRole,
     changePassword,
+    userProvider,
     rows: async (table) => db().query<{ n: number }, []>(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n ?? 0,
   }
 }
 
 async function postgres(): Promise<Variant> {
   const { migrate, sql } = await import('@server/db/postgres')
-  const { PostgresUserProvider, changePassword, setRole } = await import('@server/db/postgres/accounts')
+  const { PostgresUserProvider, changePassword, setRole, userProvider } = await import('@server/db/postgres/accounts')
   const { PostgresSessionStore } = await import('@server/db/postgres/sessions')
   const { PostgresJobStore } = await import('@server/db/postgres/jobs')
   await migrate()
@@ -44,6 +47,7 @@ async function postgres(): Promise<Variant> {
     jobs: new PostgresJobStore(),
     setRole,
     changePassword,
+    userProvider,
     rows: async (table) => {
       const [row]: { n: number }[] = await sql.unsafe(`SELECT COUNT(*)::int AS n FROM ${table}`)
       return row?.n ?? 0
@@ -51,7 +55,7 @@ async function postgres(): Promise<Variant> {
   }
 }
 
-async function accounts({ provider, setRole, changePassword, rows }: Variant) {
+async function accounts({ provider, setRole, changePassword, userProvider, rows }: Variant) {
   const log: Record<string, unknown> = {}
   const ana = { name: 'Ana', email: 'ana@x.com', password: 'segredo1' }
   const name = (user: Authenticatable | null) => (user ? (user.toJSON().name ?? '?') : null)
@@ -121,6 +125,53 @@ async function accounts({ provider, setRole, changePassword, rows }: Variant) {
     await provider.validateCredentials(changed, { password: ana.password }),
     await provider.validateCredentials(changed, { password: 'segredo2' }),
   ]
+
+  // updateAccount: grava só se a senha e o e-mail ainda são os de quem foi lido.
+  const update = async (
+    user: Authenticatable | null,
+    changes: Parameters<NonNullable<UserProvider['updateAccount']>>[1],
+  ) =>
+    user && provider.updateAccount
+      ? provider.updateAccount(user, changes).catch((error: unknown) => (error instanceof Error ? error.name : 'erro'))
+      : 'sem updateAccount'
+  const stale = await provider.retrieveById(id)
+  log.confirmar = [
+    stale?.isEmailVerified?.(),
+    stale?.toJSON().emailVerified,
+    await update(stale, { emailVerified: true }),
+    (await provider.retrieveById(id))?.isEmailVerified?.(),
+    (await provider.retrieveById(id))?.toJSON().emailVerified,
+    await update(await provider.retrieveById(id), { emailVerified: false }),
+    (await provider.retrieveById(id))?.isEmailVerified?.(),
+  ]
+  log.nadaAMudar = await update(stale, {})
+  // Dois pedidos com a mesma leitura da conta: só o primeiro troca a senha (o link de "esqueci a senha" vale uma vez).
+  const [one, two] = [await provider.retrieveById(id), await provider.retrieveById(id)]
+  log.duasTrocasDeSenha = [await update(one, { password: 'segredo3' }), await update(two, { password: 'segredo4' })]
+  const now = await provider.retrieveById(id)
+  log.senhaQueFicou = now && [
+    await provider.validateCredentials(now, { password: 'segredo3' }),
+    await provider.validateCredentials(now, { password: 'segredo4' }),
+    now.getAuthPassword().includes('segredo3'),
+  ]
+  log.emailDeOutraConta = [
+    await update(now, { email: 'bia@x.com' }),
+    name(await provider.retrieveByCredentials({ email: ana.email })),
+  ]
+  log.trocaTudo = [
+    await update(now, { email: 'ana@nova.com', role: 'editor', emailVerified: true }),
+    name(await provider.retrieveByCredentials({ email: ana.email })),
+    (await provider.retrieveByCredentials({ email: 'ana@nova.com' }))?.getRoles?.(),
+    // Quem leu a conta antes da troca do e-mail não grava mais nela.
+    await update(now, { role: 'admin' }),
+    (await provider.retrieveById(bia.getAuthId()))?.toJSON().email,
+  ]
+  const fromCommand = userProvider()
+  log.makeAdmin = [
+    name(await fromCommand.retrieveByCredentials({ email: 'ana@nova.com' })),
+    typeof fromCommand.updateAccount,
+    await rows('users'),
+  ]
   return log
 }
 
@@ -160,6 +211,11 @@ async function sessions({ sessions: store, rows }: Variant) {
   let calls = 0
   const compute = async () => ({ valor: ++calls })
   log.lembra = [await store.remember('conta', 60, compute), await store.remember('conta', 60, compute), calls]
+
+  // O link de uso único: de vinte pedidos juntos com a mesma chave, só um a apaga.
+  await store.set('link', 'uma vez', 60)
+  const used = await Promise.all(Array.from({ length: 20 }, () => store.delete('link')))
+  log.usoUnico = [used.filter(Boolean).length, await store.delete('link')]
 
   await store.flush()
   log.esvazia = [await rows('sessions'), await store.get('longa')]
