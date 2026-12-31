@@ -254,11 +254,6 @@ async function partsAfter(response: Response, find: () => PagePart[]): Promise<P
   return find()
 }
 
-/** Página ainda em render: cada pedaço sai assim que fica pronto. */
-function serveBroadcast(request: Request, broadcast: PageBroadcast): Promise<Response> {
-  return serveDynamic(request, new Response(broadcast.stream(), { headers: { 'Content-Type': broadcast.contentType } }))
-}
-
 /** Serve uma página a partir do valor cacheado (user-agnostic). */
 export function serveCachedPage(
   request: Request,
