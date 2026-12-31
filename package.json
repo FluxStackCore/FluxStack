@@ -104,6 +104,9 @@
     "winston-daily-rotate-file": "^5.0.0",
     "zustand": "^5.1.1"
   },
+  "scarfSettings": {
+    "enabled": false
+  },
   "engines": {
     "bun": ">=1.2.0"
   },
