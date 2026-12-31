@@ -12,6 +12,8 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
 import { boundaryPlugin } from './boundary-plugin'
+import { checkExportsPlugin } from '../dev/check-exports'
+import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
 
@@ -26,6 +28,8 @@ function pagesDirPlugin(dir: string): Plugin {
   return {
     name: 'fluxstack:pages-dir',
     enforce: 'pre',
+    // Fora de app/client o Vite só vigia os arquivos que já leu, e uma página nova não apareceria.
+    configureServer: ({ watcher }) => void watcher.add(resolve(dir)),
     transform(code, id) {
       const file = id.split('?')[0] ?? id
       if (!file.endsWith('/framework/routes.ts')) return null
@@ -72,6 +76,8 @@ export function fluxstackVitePlugins(): PluginOption[] {
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageFilesPlugin(),
+    devErrorsPlugin(),
+    checkExportsPlugin(PROJECT_ROOT),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
     boundaryPlugin(PROJECT_ROOT),
     imagePlugin(PROJECT_ROOT),

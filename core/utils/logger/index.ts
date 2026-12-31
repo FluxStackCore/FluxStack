@@ -5,6 +5,7 @@
 
 import chalk from 'chalk'
 import { currentScope } from '@core/utils/request-scope'
+import { devTools } from '@core/utils/dev-tools'
 import { LOGGER_CONFIG } from './config'
 import { formatJsonLine } from './json'
 import { getCallerInfo, formatCallerInfo, clearCallerCache } from './stack-trace'
@@ -58,6 +59,10 @@ const formatId = (id: string | undefined) => (id ? chalk.dim(` #${id}`) : '')
 function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown, ...args: unknown[]): void {
   const { file: callerFile, line: callerLine, function: callerFunction } = getCallerInfo()
   const logger = getLoggerForModule(callerFile)
+  if (devTools.current?.terminal) {
+    if (logger.isLevelEnabled(level)) devTools.current.log(level, message, args, `${callerFile}:${callerLine}`)
+    return
+  }
   const moduleColor = getColorForModule(callerFile)
 
   const requestId = currentScope()?.id
@@ -162,6 +167,11 @@ export function request(method: string, path: string, status?: number, duration?
   const level = status && status >= 500 ? 'error' : status && status >= 400 ? 'warn' : 'info'
   const fast = canUseFastRequestLog()
   if (fast ? !isRequestLevelEnabled(level) : !getLoggerForModule(REQUEST_LOG_MODULE).isLevelEnabled(level)) return
+
+  if (devTools.current?.terminal) {
+    devTools.current.request(method, path, status ?? 0, duration ?? 0)
+    return
+  }
 
   const requestId = currentScope()?.id
   if (LOGGER_CONFIG.format === 'json') {

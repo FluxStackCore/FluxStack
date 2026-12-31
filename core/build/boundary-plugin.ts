@@ -13,7 +13,7 @@ import type { Plugin } from 'vite'
 const SCRIPT = /\.[cm]?[jt]sx?$/
 
 /** O arquivo começa com `'use client'` (ou `'use server'`)? Comentários antes da linha não contam. */
-function hasDirective(code: string, name: 'client' | 'server'): boolean {
+export function hasDirective(code: string, name: 'client' | 'server'): boolean {
   const head = /^(?:\s|\/\/.*|\/\*[\s\S]*?\*\/|(['"])use \w+\1;?)*/.exec(code)?.[0] ?? ''
   return new RegExp(`['"]use ${name}['"]`).test(head.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, ''))
 }
@@ -108,9 +108,11 @@ export function boundaryPlugin(root: string): Plugin {
         return null
       const found = findClientOnly(code)
       if (!found) return null
+      const steps = chain('rsc', path)
       this.error(
         `${path}:${found.line} usa ${found.name}, que só funciona no navegador, dentro de um server component.\n` +
-          `    ${chain('rsc', path)}\n` +
+          (steps === path ? '' : `    ${steps}\n`) +
+          `    em ${path}:${found.line}:1\n` +
           `O que fazer: comece ${path} com a linha 'use client'.`,
       )
     },

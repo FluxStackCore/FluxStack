@@ -15,7 +15,7 @@ const ALMOST_READY_MS = 10
  */
 export async function renderHtml(
   flight: ReadableStream<Uint8Array>,
-  onError: (error: unknown) => string,
+  onError: (error: unknown, info?: { componentStack?: string }) => string,
   whole = false,
 ): Promise<ReadableStream<Uint8Array>> {
   const { root, formState } = await createFromReadableStream<RscPayload>(flight)

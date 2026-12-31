@@ -2,6 +2,7 @@
  * O processo em produção: erros que ninguém tratou e o desligamento a cada deploy.
  */
 import { describeError } from '@core/utils/describe-error'
+import { devTools } from '@core/utils/dev-tools'
 import { reportError } from '@core/server/monitoring'
 import { logger } from '@core/utils/logger'
 
@@ -43,7 +44,7 @@ export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.on(signal, () => {
       if (stopping) process.exit(1) // segundo Ctrl+C: não quer esperar
-      logger.framework(`Received ${signal}, finishing the requests in progress`)
+      if (!devTools.current) logger.framework(`Received ${signal}, finishing the requests in progress`)
       void shutdown(0)
     })
   }

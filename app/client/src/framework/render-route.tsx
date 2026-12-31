@@ -1,9 +1,11 @@
 // Renderiza uma página e descobre o resultado (200, 404, 500, redirect) ANTES de
 // começar a enviar, para o status HTTP sair certo.
+import * as React from 'react'
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 import { outsideAction, pageRequest, type Visitor } from '@core/plugins/built-in/rsc/action-context'
 import { onPage } from '@core/utils/page-language'
+import { devTools } from '@core/utils/dev-tools'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { reportError } from '@core/server/monitoring/errors'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
@@ -67,13 +69,16 @@ async function attempt(
   // Mesmo depois do início do envio: a página não serve para o cache.
   const onError = (error: unknown): string => {
     if (abort.signal.aborted) return ''
+    // O nome do componente some junto com a pilha: só aqui o React ainda sabe qual era.
+    if (import.meta.env.DEV) devTools.current?.drawing(error, React.captureOwnerStack?.())
     reportRenderError(error)
     return report(error)
   }
   // O que falha só aqui é um client component dentro de <Suspense>: sai o fallback e o
   // navegador tenta de novo. A página continua boa para guardar.
-  const onSsrError = (error: unknown): string => {
+  const onSsrError = (error: unknown, info?: { componentStack?: string }): string => {
     if (abort.signal.aborted) return ''
+    if (import.meta.env.DEV) devTools.current?.drawing(error, info?.componentStack)
     if (isControlFlow(error)) reportRenderError(error)
     return report(error)
   }

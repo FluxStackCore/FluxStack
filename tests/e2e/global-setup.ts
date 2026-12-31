@@ -18,11 +18,13 @@ export default async function globalSetup(config: FullConfig) {
         const context = await browser.newContext({ baseURL })
         const page = await context.newPage()
         const fixtures = (await context.request.get('/lento')).ok() // servidor `rsc`: outras páginas
-        for (const path of fixtures ? ['/', '/artigos/a', '/artigos/erro', '/tardio/ok'] : PAGES) {
+        const written = (await context.request.get('/counter')).status() === 404 // servidor `dev`: só a página inicial
+        const paths = fixtures ? ['/', '/artigos/a', '/artigos/erro', '/tardio/ok'] : written ? ['/'] : PAGES
+        for (const path of paths) {
           await page.goto(path)
           // Criados com a página já hidratada: pela conexão Live ou, sem Live, pelo entry.browser.
           await page
-            .locator(fixtures ? 'body > [aria-live]' : '[data-live-keepalive]')
+            .locator(fixtures || written ? 'body > [aria-live]' : '[data-live-keepalive]')
             .waitFor({ state: 'attached', timeout: 120_000 })
             .catch(() => {
               /* aquecimento é best-effort; o teste acusa se falhar */

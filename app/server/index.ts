@@ -42,7 +42,6 @@ import '@server/jobs'
 // copiam este arquivo, então herdam a mesma trava.
 if (shouldEnableDevAuth()) {
   registerAuthProvider(new DevAuthProvider())
-  console.log('🔓 DevAuthProvider registered (dev only — DEV_AUTH_ENABLED=false desliga)')
 }
 
 // Contas e sessões ficam na memória e somem ao reiniciar. Para guardar: initAuth({ provider, sessionStore })

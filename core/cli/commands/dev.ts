@@ -3,6 +3,10 @@
  * Start full-stack development server with hot reload
  */
 
+import { rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { createInterface } from 'readline'
 import type { CLICommand } from '../command-registry'
 import { buildConfig, serverConfig, clientConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
@@ -69,18 +73,25 @@ export const devCommand: CLICommand = {
       process.exit(1)
     }
 
-    // Determine mode and entry point
-    const mode = frontendOnly ? 'Frontend only' : backendOnly ? 'Backend only' : 'Full-stack'
-
-    // Frontend-only: roda direto do core (não passa pelo app/server/index.ts)
-    const entryPoint = frontendOnly ? 'core/client/standalone-entry.ts' : 'app/server/index.ts'
-
-    buildLogger.info(`⚡ Starting ${mode} development server...`)
+    // Só o Vite: não passa pelo servidor do app.
+    const entryPoint = frontendOnly ? 'core/client/standalone-entry.ts' : 'core/dev/start.ts'
+    // O servidor cria este arquivo ao ligar: se ele já existe, está religando.
+    const mark = join(tmpdir(), `fluxstack-dev-${process.pid}`)
+    rmSync(mark, { force: true })
 
     const devProcess = spawn('bun', ['--watch', entryPoint], {
-      stdio: 'inherit',
+      stdio: ['inherit', 'inherit', 'pipe'],
       cwd: process.cwd(),
-      env: { ...process.env, ...devEnv(options) },
+      env: {
+        ...process.env,
+        ...devEnv(options),
+        FLUXSTACK_DEV_MARK: mark,
+        FLUXSTACK_DEV_STARTED: String(performance.timeOrigin),
+      },
+    })
+    // Ligado ao código dos pacotes `live` (só no repositório do FluxStack), o Bun avisa uma vez por arquivo.
+    createInterface({ input: devProcess.stderr }).on('line', (line) => {
+      if (!/is not in the project directory and will not be watched/.test(line)) console.error(line)
     })
 
     const enabled = !isProduction() && securityCheckEnabled(buildConfig.build.securityCheck)
@@ -88,16 +99,17 @@ export const devCommand: CLICommand = {
       if (notice) buildLogger.warn(notice)
     })
 
-    process.on('SIGINT', () => {
-      buildLogger.info('\n🛑 Shutting down gracefully...')
+    const stop = () => {
       devProcess.kill('SIGTERM')
       setTimeout(() => {
         devProcess.kill('SIGKILL')
         process.exit(0)
       }, 5000)
-    })
+    }
+    process.on('SIGINT', stop).on('SIGTERM', stop)
 
     devProcess.on('close', (code) => {
+      rmSync(mark, { force: true })
       process.exit(code || 0)
     })
 
