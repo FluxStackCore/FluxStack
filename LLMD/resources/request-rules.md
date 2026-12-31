@@ -48,8 +48,8 @@ export async function apagarPedido(id: string) {
 | Rota da API    | `.use(auth())` ([REST Auth](./rest-auth.md))                                                          |
 | Live Component | `static auth` e `static actionAuth` ([Live Auth](./live-auth.md))                                     |
 
-`tests/integration/rsc/proxy.test.ts` envia a ação de uma área fechada para um endereço aberto: a que confere quem é não
-executa; a que confia na regra executa para qualquer pessoa.
+A ação de uma área fechada, enviada para um endereço aberto, mostra a diferença: a que confere quem é não executa; a que
+confia na regra executa para qualquer pessoa.
 
 ## O que a regra recebe
 
