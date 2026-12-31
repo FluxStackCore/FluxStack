@@ -101,6 +101,23 @@ describe('o endereço que a regra vê', () => {
     expect(rule).toBe(`GET ${seen}`)
   })
 
+  // `/painel.parts.rsc` traz as partes pessoais de `/painel`: é a mesma página, e a regra dela vale.
+  it('pedido só das partes pessoais: a regra vê a página', async () => {
+    const parts = { 'x-rsc-parts': '1' }
+    for (const [address, seen] of [
+      ['/aberta.parts.rsc', '/aberta pt-BR'],
+      ['/en/aberta.parts.rsc?a=1', '/aberta en'],
+      ['/.parts.rsc', '/ pt-BR'],
+    ]) {
+      const rule = (await get(address!, { headers: parts })).headers.get('x-regra')
+      expect([address, rule && decodeURIComponent(rule)]).toEqual([address, `GET ${seen}`])
+    }
+    // Sem o header é um endereço qualquer, e não abre a página.
+    expect(decodeURIComponent((await get('/aberta.parts.rsc')).headers.get('x-regra') ?? '')).toBe(
+      'GET /aberta.parts pt-BR',
+    )
+  })
+
   it('arquivo enviado: a regra vê o arquivo que seria entregue', async () => {
     expect((await raw('/api/uploads/fotos/a.txt')).text).toContain('arquivo de fotos')
     for (const path of [

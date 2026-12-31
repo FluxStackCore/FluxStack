@@ -30,7 +30,7 @@ import type { Href } from '@core/utils/href'
 import { localPath, splitLanguage } from '@core/utils/page-language'
 import { isPageRoute, mayBePage, pagePath, undisguisedPath } from '@core/utils/page-route'
 import { currentScope, type RuleOutcome } from '@core/utils/request-scope'
-import { ACTION_HEADER, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
+import { ACTION_HEADER, pageOfParts, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { changeHeaders } from './http/change-headers'
 import { decodePath } from './http/path'
 
@@ -178,6 +178,7 @@ export function defineProxy(rule: ProxyRule): Plugin {
       if (scope) scope.rule = outcome
 
       const url = new URL(ctx.request.url)
+      url.pathname = pageOfParts(url.pathname, ctx.request.headers) ?? url.pathname
       // JavaScript e CSS do site: iguais para todos, e dezenas por página.
       if (url.pathname.startsWith('/assets/') && !isPageRoute(url.pathname)) return
       if (isDevelopment() && VITE_OWN.test(url.pathname)) return

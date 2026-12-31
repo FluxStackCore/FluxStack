@@ -24,12 +24,16 @@ type Row = string | { b64: string }
 declare global {
   interface Window {
     __rscRows?: { push(row: Row): unknown }
+    /** As partes pessoais (./personal.tsx), que chegam do mesmo jeito, depois da página. */
+    __rscParts?: { push(row: Row): unknown }
   }
 }
 
 const TRAILER = '</body></html>'
 
-function rowScript(chunk: Uint8Array): string {
+type RowList = '__rscRows' | '__rscParts'
+
+export function rowScript(chunk: Uint8Array, list: RowList = '__rscRows'): string {
   let row: Row
   try {
     row = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(chunk)
@@ -37,7 +41,7 @@ function rowScript(chunk: Uint8Array): string {
     row = { b64: btoa(Array.from(chunk, (byte) => String.fromCharCode(byte)).join('')) }
   }
   // `<` escapado: o conteúdo da página não consegue fechar a tag <script>.
-  return `<script>(self.__rscRows||=[]).push(${JSON.stringify(row).replace(/</g, '\\u003c')})</script>`
+  return `<script>(self.${list}||=[]).push(${JSON.stringify(row).replace(/</g, '\\u003c')})</script>`
 }
 
 /** Servidor: junta o HTML e o payload num só envio, cada pedaço assim que fica pronto. */
@@ -106,7 +110,7 @@ export function embedPayload(
 }
 
 /** Navegador: o payload embutido no HTML, que continua chegando enquanto a página carrega. */
-export function readEmbeddedPayload(): ReadableStream<Uint8Array> {
+export function readEmbeddedPayload(list: RowList = '__rscRows'): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder()
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -114,14 +118,30 @@ export function readEmbeddedPayload(): ReadableStream<Uint8Array> {
         controller.enqueue(
           typeof row === 'string' ? encoder.encode(row) : Uint8Array.from(atob(row.b64), (char) => char.charCodeAt(0)),
         )
-      const early = window.__rscRows
+      const early = window[list]
       if (Array.isArray(early)) early.forEach(push)
-      window.__rscRows = { push }
+      window[list] = { push }
       if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => controller.close(), { once: true })
       } else {
         controller.close()
       }
     },
+  })
+}
+
+/** Navegador: as partes pessoais que vieram no HTML; null se ele terminou sem nenhuma (o servidor não as montou). */
+export async function readEmbeddedParts(): Promise<ReadableStream<Uint8Array> | null> {
+  const reader = readEmbeddedPayload('__rscParts').getReader()
+  const first = await reader.read()
+  if (first.done) return null
+  return new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(first.value),
+    async pull(controller) {
+      const next = await reader.read()
+      if (next.done) controller.close()
+      else controller.enqueue(next.value)
+    },
+    cancel: (reason) => reader.cancel(reason),
   })
 }

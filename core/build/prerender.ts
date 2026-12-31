@@ -190,10 +190,20 @@ export async function prerenderPages(
           continue
         }
         for (const { url, file, page } of files) {
-          const { html, contentType, tags, createdAt, ttl: pageTtl, dataTtl } = page
+          const { html, contentType, tags, createdAt, ttl: pageTtl, dataTtl, parts } = page
           const { key } = normalizeCacheKey(url)
           await writeFile(join(dir, buildId, file), html)
-          pages.push({ key, file, contentType, tags, createdAt, ttl: pageTtl, dataTtl, maxAge: maxAges.get(key) ?? 0 })
+          pages.push({
+            key,
+            file,
+            contentType,
+            tags,
+            createdAt,
+            ttl: pageTtl,
+            dataTtl,
+            parts,
+            maxAge: maxAges.get(key) ?? 0,
+          })
         }
       } catch (error) {
         failures.push(`  ${path}: ${messageOf(error)}`)

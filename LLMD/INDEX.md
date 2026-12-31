@@ -69,7 +69,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Live Binary Delta](resources/live-binary-delta.md) - High-frequency binary state sync
 - [External Plugins](resources/plugins-external.md) - Plugin development
 - [Routing (file-based RSC)](reference/routing.md) - Pages, layouts, special screens, navigation, SPA mode
-- [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
+- [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`, `personal` (parte de cada pessoa numa página guardada)
 - [Several languages](resources/i18n.md) - Endereço por idioma, textos tipados, hreflang
 - [Markdown pages (MDX)](resources/mdx.md) - Documentação, blog e termos em `.mdx`, com código colorido no build
 - [Bibliotecas](resources/libraries.md) - shadcn/ui, MUI, Mantine, TanStack Query, axios, Drizzle, Sentry...

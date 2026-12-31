@@ -111,6 +111,24 @@ export function RedirectBoundary({ fallback, children }: { fallback?: ReactNode;
   )
 }
 
+/**
+ * Em volta de uma parte pessoal (./personal.tsx): o que falhar nela fica nela. redirect() leva à outra página;
+ * erro e notFound() deixam o `fallback`. `children` tem de ser o que veio do servidor: é a troca dele que desfaz o erro.
+ */
+export function PartBoundary({ fallback, children }: { fallback?: ReactNode; children?: ReactNode }) {
+  return (
+    <Catch
+      handles={() => true}
+      render={(error) => {
+        const target = parseRedirect(error)
+        return target ? <GoTo url={target.url}>{fallback}</GoTo> : fallback
+      }}
+    >
+      {children}
+    </Catch>
+  )
+}
+
 /** Tela de erro usada quando nenhum `_error.tsx` cobre a página. */
 export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
   return (

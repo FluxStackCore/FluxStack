@@ -6,8 +6,9 @@
 // garantido entre eles no browser. O roteador em si está em ./router.ts.
 import type { Href } from '@core/utils/href'
 import { isPageRoute } from '@core/utils/page-route'
+import { PARTS_SUFFIX } from '@core/utils/rsc-action'
 import { loginMark } from '../lib/login-cookie'
-import type { ActionResult, SendAction } from './router'
+import type { ActionResult, PageParts, SendAction } from './router'
 
 export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
 
@@ -40,6 +41,14 @@ export interface RscRouter {
   /** Avisa quando uma navegação começa ou termina. */
   subscribe(notify: () => void): () => void
   opening(): Opening | null
+  /** Muda quando as partes pessoais (./personal.tsx) precisam ser pedidas de novo: outra página, ação, login. */
+  view(): number
+  /** As partes pessoais da página na tela: as que vieram no HTML ou, depois, as que o servidor montar. */
+  parts(): Promise<PageParts>
+  /** A página na tela pede uma parte que o servidor não mandou: é de uma cópia que ele já trocou. */
+  missingPart(): void
+  /** Algo de quem está na tela pode ter mudado (uma gravação pelo `api`): pede as partes de novo. */
+  renewParts(): void
   /** Alguém entrou ou saiu, nesta aba ou em outra: o que era de quem estava antes sai da tela. */
   loginChanged(): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */
@@ -62,6 +71,11 @@ export const browserLoad = {
 /** Endereço do payload de uma página: `/blog?p=2#fim` → `/blog.rsc?p=2`. */
 export function toRscUrl({ pathname, search }: URL): string {
   return `${pathname.replace(/(.)\/$/, '$1')}.rsc${search}`
+}
+
+/** Endereço das partes pessoais de uma página: `/loja?cor=azul` → `/loja.parts.rsc?cor=azul`. */
+export function toPartsUrl({ pathname, search }: URL): string {
+  return `${pathname.replace(/(.)\/$/, '$1')}${PARTS_SUFFIX}${search}`
 }
 
 /** O destino, se for uma página deste site; senão null (o navegador cuida). */

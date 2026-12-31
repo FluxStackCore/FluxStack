@@ -38,6 +38,10 @@ beforeEach(() => {
     loginChanged() {},
     subscribe: () => () => {},
     opening: () => null,
+    view: () => 0,
+    parts: async () => ({}),
+    missingPart() {},
+    renewParts() {},
   }
 })
 afterEach(() => {

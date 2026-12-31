@@ -4,6 +4,7 @@ import { execFileSync, spawn } from 'child_process'
 import { randomBytes } from 'crypto'
 import { mkdtempSync, rmSync } from 'fs'
 import { join, resolve } from 'path'
+import { writeLiveFiles } from '@core/build/live-files'
 
 const ROOT = resolve(__dirname, '../..')
 
@@ -41,6 +42,9 @@ export async function startProductionServer(
     FLUXSTACK_PAGES_DIR: pages,
   }
 
+  // Em produção o servidor não gera as listas de Live Components e de salas: sem isto, o teste só passaria depois
+  // de outro que ligasse o servidor de desenvolvimento.
+  writeLiveFiles(ROOT)
   execFileSync('bun', ['tests/fixtures/build-pages.ts', join(dir, 'app/client/dist')], {
     cwd: ROOT,
     stdio: 'pipe',
@@ -50,6 +54,9 @@ export async function startProductionServer(
     cwd: dir,
     env: {
       ...env,
+      // O build fica fora do projeto: sem isto o Bun buscaria `elysia` e os outros pacotes no cache global dele,
+      // outra cópia, que muda quando qualquer `bun install` roda na máquina.
+      NODE_PATH: join(ROOT, 'node_modules'),
       PORT: String(port),
       HOST: '127.0.0.1',
       SHOW_SERVER_BANNER: 'false',

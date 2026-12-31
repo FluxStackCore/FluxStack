@@ -39,6 +39,9 @@ export { prerenderPaths, sitemapPaths } from './prerender'
 /** Server Actions: o rscPlugin chama depois de conferir origem e tamanho. */
 export { handleAction } from './run-action'
 
+/** Partes pessoais de uma página guardada (ver ./personal.tsx): o rscPlugin diz quais, tiradas da cópia dela. */
+export { renderParts } from './render-route'
+
 /** Regras de cache da página → headers lidos (e removidos) pelo rscPlugin.
  *  x-rsc-cache: 'off' = não cacheia; 'ttl:<n>' = TTL próprio; ausente = padrão.
  *  x-rsc-cache-tags: ver revalidateTag. */

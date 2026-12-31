@@ -90,6 +90,9 @@ export function currentRequest(): ActionRequest {
   return current.request
 }
 
+/** Este render é de uma pessoa só: página com `cache = false`, ou uma parte pessoal. */
+export const seesVisitor = (): boolean => storage.getStore()?.by === 'page'
+
 /** Monta uma página enxergando a requisição. `url`: a da página, se não for a de quem pediu (redirect de uma ação). */
 export type Visitor = <T>(render: () => T, url?: URL) => T
 

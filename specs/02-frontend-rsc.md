@@ -172,6 +172,27 @@ server, cacheadas por page-load e executadas via `new Function()`. Duas defesas:
   ela difere da atual: ao mudar o login, ao mostrar uma página que vinha a caminho e ao ligar, quando alguém saiu entre o HTML
   e o JavaScript. Uma vez por navegação, para não haver laço.
 
+### 1.8.1b Parte pessoal — `framework/personal.tsx`
+
+Uso: `LLMD/resources/page-cache.md`. `personal(nome, Componente)` registra o componente pelo nome e devolve um server
+component que, no render da página (fora do `Visitor`), só anota `{ id, name, props }` no `CacheScope` (`scope.parts`) e
+devolve `<PersonalPart id fallback>` (client). `id` = nome + hash das props; `props` vai como texto JSON. Dentro do
+`Visitor` (`cache = false`, ou outra parte) ele devolve o componente no lugar. Num escopo de dado (`scope.data`, posto por
+`PageCacheRegistry.data`) ele lança.
+
+- A lista vai com a página: `CachedPage.parts`, `PageBroadcast.parts` e o `manifest.json` do build.
+- Quem monta é `renderParts(request, parts, embed)` (`render-route.tsx`, exportado pelo entry), dentro de
+  `pageVisitor(request)` e de um `CacheScope` próprio: um payload RSC `{ [id]: elemento }`.
+- `servePage` (`core/plugins/built-in/rsc/serve.ts`, regra 8) só o usa em dois lugares, os dois `private, no-store`:
+  `servePersonal`, que põe o payload em `<script>(self.__rscParts||=[]).push(...)</script>` antes de `</body></html>`,
+  e `serveParts`, que responde ao pedido `/<página>.parts.rsc` com o header `x-rsc-parts` (`onlyParts`). A lista das
+  partes vem da cópia guardada (ou de um render sem ninguém), nunca do pedido.
+- No navegador, o roteador guarda um pedido de partes por tela (`parts()`), refeito quando `view()` muda: página
+  mostrada, login, gravação pelo `api` do Eden (`renewParts`). Na tela do HTML (`view === 0`) lê `__rscParts`; depois, busca.
+  `PersonalPart` mostra o `fallback` enquanto não há parte ou quando o login mudou desde o pedido, e põe a parte numa
+  `PartBoundary`. Parte que a resposta não trouxe (página de uma cópia que o servidor já trocou): `missingPart()` busca
+  a página de novo, uma vez por navegação.
+
 ### 1.8.2 Vários idiomas — `core/utils/page-language.ts`, `framework/{i18n,translate,LanguageLink}`
 
 Uso: `LLMD/resources/i18n.md`. `routes.ts` procura `messages/index.ts` com `import.meta.glob`: sem o arquivo, `i18n.tsx` e o
