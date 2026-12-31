@@ -131,6 +131,11 @@ Component, `this.$auth.session?.emailVerified`.
 
 `AUTH_REGISTRATION=closed`: o formulário some de `/entrar`, e a API responde 403. Quem já tem conta continua entrando.
 
+**Com o cadastro aberto, qualquer visitante descobre se um e-mail tem conta.** Ao se cadastrar com um e-mail em uso, ele lê "Este e-mail já está em uso" (na API,
+422). É de propósito: quem se cadastra entra na hora, e não há como fazer isso sem dizer que o e-mail já é de alguém. O que limita é
+`AUTH_REGISTRATIONS_PER_HOUR`: dez vezes esse número em perguntas por hora de cada IP. "Esqueci a senha" e o login não contam nada, mas não escondem o que o
+cadastro mostra. Se saber quem é cliente já é um problema no seu caso (saúde, relacionamentos, um painel interno), feche o cadastro e crie as contas por outro caminho.
+
 ## O primeiro administrador
 
 Com banco (`--db sqlite` ou `--db postgres`):
