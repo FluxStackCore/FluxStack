@@ -41,7 +41,8 @@ import { defineJob } from '@server/background'
 export const boasVindas = defineJob({
   name: 'boas-vindas',
   run: async ({ userId }: { userId: number }, { signal }) => {
-    await fetch('https://email.exemplo/enviar', { method: 'POST', body: JSON.stringify({ userId }), signal })
+    const resposta = await fetch('https://email.exemplo/enviar', { method: 'POST', body: JSON.stringify({ userId }), signal })
+    if (!resposta.ok) throw new Error(`E-mail recusado: ${resposta.status}`) // sem isto, um 500 conta como sucesso
   },
 })
 

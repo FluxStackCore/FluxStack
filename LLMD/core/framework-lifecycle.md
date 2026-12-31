@@ -73,10 +73,9 @@ All plugins are registered manually via `.use()` in `app/server/index.ts`. Auto-
 import { FluxStackFramework } from '@core/server'
 import { vitePlugin } from '@core/plugins/built-in/vite'
 import { swaggerPlugin } from '@core/plugins/built-in/swagger'
-import { rscPlugin } from '@core/plugins/built-in/rsc'
+import { rscPlugin, setRscCacheDriver } from '@core/plugins/built-in/rsc'
 import { liveComponentsPlugin } from '@core/server/live'
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
-import { setRscCacheDriver } from '@core/plugins/built-in/rsc/cache'
 import { staticFilesPlugin } from '@core/server'
 import { cacheManager } from '@server/cache'
 import { appInstance } from '@server/app'
@@ -177,9 +176,10 @@ CSRF) and errors skip these hooks. Pages and statuses 400+ are still logged.
 Error Occurs → onError (each plugin) → Plugin Handled? → Return Response or Default Error
 ```
 
-- Elysia validation, parse and not-found errors keep Elysia's own response
-- `FluxStackError` instances use their status code and return `{ error: code, message }`
-- Other errors return 500 `{ error: 'INTERNAL_SERVER_ERROR', message }`, with the message generic in production
+- Data outside the schema: 422 `{ success: false, error, type, on, property, message, summary, errors }`. It never has the value sent
+- Parse and not-found errors keep Elysia's own response
+- `FluxStackError` instances use their status code and return `{ error: code, message }`. `message` is the text of the class for visitors, not the one you passed
+- Other errors return 500 `{ error: 'INTERNAL_SERVER_ERROR', message, requestId }`, with the message generic in production
 - `context.handled = true` in `onError` skips the remaining plugins; the client still gets the error response above
 
 ## Request Lifecycle Details
@@ -203,11 +203,7 @@ The CSRF plugin rejects writes without a token (400). The framework waives the t
 
 ### HEAD Request Handling
 
-Global HEAD handler prevents Elysia bug:
-
-- Returns empty body with appropriate headers
-- API routes: `Content-Type: application/json`
-- Static files: `Content-Type: text/html` or appropriate type
+A HEAD answers what the GET would, without the body: same status and headers, with `content-length` when the size is known.
 
 ### Request Timing
 
@@ -267,8 +263,9 @@ Every plugin receives a `PluginContext` object:
 
 ## Error Recovery
 
-- Failures in request and response hooks are caught and logged, and the request continues
-- `onPluginError` is called on the other plugins
+- Failures in request and response hooks are caught and logged, and the request continues. The exception is `onRequestValidation`: a check that broke refuses the request with 500
+- `onPluginError` is called on the other plugins, except for failures in `onBeforeRoute` and `onError`
+- A failure in `onConfigLoad` is only logged
 - Failures in `setup`, `onBeforeServerStart`, `onServerStart` and `onAfterServerStart` stop the boot
 
 ## Performance Considerations

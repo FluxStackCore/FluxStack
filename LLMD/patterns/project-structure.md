@@ -54,7 +54,11 @@ app/
 │   ├── live/       # Live component implementations (+ live/rooms/)
 │   ├── auth/       # Auth system (guards, providers, sessions)
 │   ├── cache/      # Page and data cache (cached, revalidateTag) and its drivers
+│   ├── jobs/       # Background jobs, exported in index.ts
+│   ├── db/         # SQLite (only with --db sqlite)
 │   ├── action.ts   # Helpers for Server Actions
+│   ├── page.ts     # Helpers for pages with `cache = false`
+│   ├── background.ts # after() and defineJob()
 │   ├── app.ts      # Elysia app configuration
 │   └── index.ts    # Server entrypoint
 ├── client/         # Frontend code
@@ -65,6 +69,7 @@ app/
 │   │   ├── hooks/       # Custom React hooks
 │   │   ├── lib/         # Eden Treaty client (eden-api.ts), plugin hooks
 │   │   ├── framework/   # RSC entries, router, LivePage, ClientOnly
+│   │   ├── messages/    # Texts, only in sites with several languages
 │   │   ├── assets/      # Images and files imported by components
 │   │   ├── App.tsx      # SPA root (only with RSC_ENABLED=false)
 │   │   └── main.tsx     # SPA entrypoint (only with RSC_ENABLED=false)
@@ -240,6 +245,17 @@ import type { User } from '@shared/types'
 4. **Use `@shared/*`** for code used by both client and server
 
 ## Common Patterns
+
+### Starting from an Empty App
+
+The demos can go. Delete:
+
+- in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`
+- the files in `app/client/src/live/` and `app/server/live/`, and `app/shared/chat-rooms.ts`
+- only if you will not use the SPA mode: `App.tsx`, `main.tsx`, `pages/HomePage.tsx`, `pages/ApiTestPage.tsx`, `components/AppLayout.tsx` and `components/DemoPage.tsx`
+
+Start `bun run dev` once before `bun run build`: it rewrites the list of Live Components, and the type check of the build reads that
+list. Then write your home page in `pages/index.tsx`. The top bar is `framework/RscNav.tsx`, and `pages/entrar/` is the login.
 
 ### Creating a New Feature
 

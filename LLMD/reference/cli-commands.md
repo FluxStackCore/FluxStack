@@ -22,7 +22,7 @@ Start full-stack development server with hot reload.
 ```bash
 bun run dev                    # Full-stack: everything at http://localhost:3000
 bun run dev --port 4000        # Custom port (or PORT=4000)
-bun run dev --frontend-only    # Vite only (port 5173)
+bun run dev --frontend-only    # Vite only (port 5173), for SPA projects: with RSC it answers 404
 bun run dev --backend-only     # Elysia only (port 3000)
 bun run dev --frontend-port 8080  # Custom Vite port (or VITE_PORT=8080)
 ```
@@ -44,18 +44,20 @@ Build application for production.
 bun run build                  # Full build (frontend + backend)
 bun run build --frontend-only  # Vite build only
 bun run build --backend-only   # Server bundle only
+bun run build --skip-type-check # Full build, even with type errors
 ```
 
 | Option            | Type    | Default | Description         |
 | ----------------- | ------- | ------- | ------------------- |
 | `--frontend-only` | boolean | false   | Build only frontend |
 | `--backend-only`  | boolean | false   | Build only backend  |
+| `--skip-type-check` | boolean | false | Do not check the types (same as `BUILD_TYPE_CHECK=false`) |
 
 **Output:**
 
 - Pages (RSC): `app/client/dist/`, copied to `dist/app/client/dist/` in the full build
 - Frontend in SPA mode: `dist/client/`
-- Backend: `dist/index.js`
+- Backend: `dist/server.js`, loaded by `dist/index.js`
 - Docker files, `package.json` and `.env` in `dist/` (full build only)
 
 ## Generator Commands
@@ -92,7 +94,7 @@ bun run cli g plugin my-plugin
 Templates: `controller` (`crud`, `minimal`), `route` (`crud`, `minimal`), `component` (`basic`, `functional`, `page`,
 `form`, `full`), `service` (`crud`, `minimal`, `repository`), `plugin` (`basic`, `full`, `server`, `client`).
 
-- `controller crud` expects the service: generate both with the same name.
+- `controller crud` expects the service: generate both with the same name. It also writes `app/server/schemas/`, and `service` writes `app/server/repositories/`.
 - `route` creates only `post.routes.ts`, with in-memory data to replace. Register it with `.use(postRoutes)` in
   `app/server/routes/index.ts` (it answers at `/api/posts`) and describe the group in `config/system/swagger.config.ts`.
 - `component AboutUs --template page` creates `app/client/src/pages/about-us.tsx`, which is already the page `/about-us`.
@@ -225,7 +227,7 @@ Update an existing project to a newer FluxStack.
 bun run cli upgrade --dry-run             # What would change; writes nothing
 bun run cli upgrade                       # Latest version, in the branch fluxstack-upgrade-<version>
 bun run cli upgrade 1.25.0                # A given version
-bunx create-fluxstack@latest upgrade      # Same, for projects older than 1.24 (from 1.20 on)
+bunx create-fluxstack@latest upgrade      # Same, for projects older than 1.25 (from 1.20 on)
 ```
 
 | Option        | Short | Description                                                             |
@@ -316,7 +318,7 @@ Standard npm scripts in `package.json`:
 ```bash
 # Development
 bun run dev              # Full-stack dev (backend + frontend)
-bun run dev:frontend     # Frontend only (Vite, port 5173)
+bun run dev:frontend     # Frontend only (Vite, port 5173; SPA projects)
 bun run dev:backend      # Backend only (Elysia)
 
 # Build
@@ -337,10 +339,10 @@ bun run test:e2e:ui      # Playwright with interactive UI
 bun run test:e2e:headed  # Playwright in headed browser mode
 bun run test:e2e:transport  # Only the Live transports
 bun run test:e2e:install    # Install the Playwright browser
+bun run typecheck:api       # Type-check API routes (tsconfig.api-strict.json)
 
 # Code Quality
 bunx tsc --noEmit        # Types
-bun run typecheck:api    # Type-check API routes (tsconfig.api-strict.json)
 bun run lint             # Biome
 bun run format           # Biome, writes the formatting
 bun run check:any        # Fails if a new `any` appears (framework repository)
@@ -348,7 +350,7 @@ bun run check:strict     # Stricter types in core/ and tests/unit (framework rep
 
 # Generators & Utilities
 bun run make:component   # Create a Live Component (same as make:live)
-bun run sync-version     # Sync version across package.json and version.ts
+bun run sync-version     # Writes version.ts from package.json (framework repository; does nothing in a project)
 bun run cli              # Direct access to FluxStack CLI
 bun run create           # Create new FluxStack project
 ```

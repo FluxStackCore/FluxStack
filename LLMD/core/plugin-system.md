@@ -382,7 +382,8 @@ Available in `context.utils`:
 
 ### Hook Failures
 
-- Request, response and error hooks: caught and logged, the other plugins get `onPluginError`, and the request continues
+- Request, response and error hooks: caught and logged, and the request continues. The other plugins get `onPluginError`, except for `onBeforeRoute` and `onError`
+- `onRequestValidation`: the request is refused with 500
 - `setup` and the server start hooks: the error stops the boot
 
 ### Plugin Errors

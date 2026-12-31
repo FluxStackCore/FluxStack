@@ -854,7 +854,9 @@ The transport comes from `VITE_LIVE_TRANSPORT`: `sse` (default, falls back to HT
 
 ### Using Components
 
-```typescript
+```tsx
+// app/client/src/live/CounterDemo.tsx
+'use client'
 import { Live } from '@/core/client'
 import { LiveCounter } from '@server/live/LiveCounter'
 
@@ -924,11 +926,18 @@ try {
 // State access
 counter.$state.count
 
-// Connection status
+// Connected and mounted: enable buttons with it
+counter.$ready
+
+// Only the connection. An action called before the mount fails
 counter.$connected
 
-// Loading state
-counter.$loading
+// 'connecting' | 'disconnected' | 'reconnecting' | 'loading' | 'mounting' | 'synced' | 'error'
+counter.$status
+
+// Last failure: text and code
+counter.$error
+counter.$errorCode
 
 // Call action
 await counter.increment()
@@ -939,6 +948,12 @@ form.$field('fieldName', options)
 // Manual sync
 await form.$sync()
 ```
+
+Also there: `$call(name, payload)` and `$fire(name, payload)` call an action by name (`$fire` does not wait), and `$mount()`/`$unmount()` give
+manual control. `Live.use()` takes `room`, `initialState`, `persistState`, `persistKey`, `autoMount`, `onMount`, `onError` and `onStateChange`.
+`<Live.Boundary live={counter} loading={...} error={...} offline={...}>` shows its children only when the component is ready, and
+`<Live.Status live={counter} />` is a small connection badge. Details:
+[live-react](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/react#readme).
 
 ## Component Registry
 
@@ -1053,7 +1068,8 @@ export class LiveNotes extends LiveComponent<{ count: number }, {}, { message: {
 ```
 
 ```tsx
-// Client
+// Client: app/client/src/live/Notes.tsx
+'use client'
 import { Live } from '@/core/client'
 import { LiveNotes } from '@server/live/LiveNotes'
 

@@ -35,6 +35,8 @@ The generator asks how to render: server-rendered pages (the default) or a plain
 
 Accounts and sessions live in memory unless you ask for a database: `bunx create-fluxstack my-app --db sqlite` keeps them in a file, with nothing to install.
 
+The demos are yours to delete: [starting from an empty app](./LLMD/patterns/project-structure.md#starting-from-an-empty-app).
+
 ## A live poll in three files
 
 Coffee or tea? Everyone votes, everyone sees the numbers move.
@@ -243,7 +245,7 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 | ----------------------------- | --------------------------------------------------------- |
 | `bun run dev`                 | Pages, API and hot reload on port 3000 (`--port` changes) |
 | `bun run dev:backend`         | API and Live Components only                              |
-| `bun run dev:frontend`        | Vite only, on port 5173                                   |
+| `bun run dev:frontend`        | Vite only, on port 5173. For SPA projects                 |
 | `bun run build`               | Production build in `dist/`, with the generated pages     |
 | `bun run start`               | Runs that build                                           |
 | `bun run make:component Chat` | A new Live Component, server and client                   |
@@ -261,7 +263,7 @@ bunx create-fluxstack@latest upgrade --dry-run   # what would change; writes not
 bunx create-fluxstack@latest upgrade             # updates, in a new branch
 ```
 
-It works from version 1.20 on, with or without the original Git history. From 1.24 on, `bun run cli upgrade` does the same.
+It works from version 1.20 on, with or without the original Git history. In projects from 1.25 on, `bun run cli upgrade` does the same.
 
 The framework lives in your project, so an update is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
 
@@ -299,11 +301,14 @@ docker compose up --build
 
 Compose reads `dist/.env`, a copy of your `.env` made by the build. It holds your secrets, so keep the folder private; the file does not go into the image.
 
+**Serve it over HTTPS.** In production the login cookie is `Secure`, and browsers drop it on plain `http://` (except on `localhost`). Behind a proxy that does the TLS, also set `TRUST_PROXY=true`.
+
 Variables you are likely to touch:
 
 | Variable              | Default                                         | Why you would change it                                                             |
 | --------------------- | ----------------------------------------------- | ----------------------------------------------------------------------------------- |
 | `PORT`                | `3000`                                          | Another port                                                                        |
+| `LIVE_STATE_SECRET`   | random at each start                            | Set it so that open Live Components keep their state across a deploy (`openssl rand -hex 32`) |
 | `CORS_ORIGINS`        | `http://localhost:3000`,`http://localhost:5173` | Sites on other domains that call your API                                           |
 | `TRUST_PROXY`         | `false`                                         | `true` behind a proxy you control, to read the visitor's real IP; `2` with two in a row (Cloudflare and nginx) |
 | `SWAGGER_ENABLED`     | on in development                               | `true` publishes `/swagger` in production; add `SWAGGER_AUTH_ENABLED` and a password |
@@ -342,9 +347,9 @@ Up to you:
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
-## New in 1.23
+## New in 1.25
 
-Page cache by tag, Server Actions, pages generated at build time, SSE and HTTP transports, a security audit and complete typing (not a single `any` in `core/` and `app/`). The request pipeline went from about 2.5k to 8.6k requests per second on simple routes, with the median response from 19 ms to 3 ms, measured on the production backend.
+Background jobs and `after()`, metrics and request ids, sites in several languages, page groups, `<Image>`, compressed API answers, and `upgrade` to update a project you already have.
 
 Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some defaults got stricter.
 

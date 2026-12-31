@@ -6,7 +6,7 @@
 
 - Routes use Elysia with `t.Object()` validation schemas
 - **Response schemas are REQUIRED**: they validate what leaves the server, document the route and describe each error status
-- **`detail` is REQUIRED** (`summary`, `description`, `tags`): `tests/integration/api/documentation.test.ts` fails without it
+- **`detail` is REQUIRED** (`summary`, `description`, `tags`): in the framework repository, `tests/integration/api/documentation.test.ts` fails without it
 - Frontend gets automatic type inference via Eden Treaty
 - Route grouping uses `prefix` option
 - Validation happens automatically via schemas
@@ -79,7 +79,7 @@ const CreateUserRequestSchema = t.Object(
 })
 ```
 
-Without it Eden Treaty still infers the success type from the handler, but nothing checks the response at runtime, Swagger shows no response and the documentation test fails.
+Without it Eden Treaty still infers the success type from the handler, but nothing checks the response at runtime and Swagger shows no response.
 
 ## Multiple Status Code Responses
 
@@ -107,7 +107,7 @@ Use `status()`: TypeScript checks each body against the schema of that status.
 })
 ```
 
-A body that does not match the schema never reaches the handler: Elysia answers 422 by itself.
+A body that does not match the schema never reaches the handler: the answer is 422 with `{ success: false, error, property, errors, ... }`.
 
 ## Compression
 

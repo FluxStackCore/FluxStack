@@ -1,7 +1,7 @@
 # 01 — Backend (Elysia, Auth, Cache, Live, Rooms, Routes)
 
 **Local:** `app/server/`
-**Conferido em:** 2026-12-27 (v1.23.0)
+**Conferido em:** 2026-12-31 (v1.25.0)
 **Cobre:** rotas REST, sistema de auth (Laravel-inspired), cache, Live Components da app, typed rooms.
 
 ---
@@ -29,7 +29,8 @@
 - `/api/rooms/*` e `/api/live/stats` são abertas em desenvolvimento. Em produção exigem
   `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403. `/api/metrics` e `/api/jobs*`: o mesmo, com
   `MONITORING_TOKEN` (`core/server/http/service-token.ts`).
-- Erros vêm como `{ success: false, error }`; entrada fora do schema é 422 do próprio Elysia.
+- As rotas do app respondem erro com `{ success: false, error }`; entrada fora do schema é 422 com `property` e `errors`
+  (`core/framework/validation-error.ts`). Um `FluxStackError` lançado sai como `{ error: código, message }`, sem `success`.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os
@@ -146,7 +147,6 @@ pedidos que gravam) e, sem `sessionStore`, sessões em memória, perdidas ao rei
 | 🟠      | **Audit logging** no AuthManager/guards (login/logout/falhas com ts/IP/userId).                     |
 | 🟡      | **Token rotation** no `TokenGuard` (após N requests/tempo T).                                       |
 | 🟡      | **OAuth2/OIDC guard** via `guard.extend()` (Google/GitHub) — exemplo.                               |
-| 🟡      | **Session activity tracking** + auto-logout por inatividade.                                        |
 | ⚪      | **WebAuthn/FIDO2** guard (passwordless).                                                            |
 
 ---

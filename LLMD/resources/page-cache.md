@@ -134,7 +134,7 @@ export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ 
 | Nenhuma página no build    | `RSC_PRERENDER=false bun run build` (ex.: `docker build` sem acesso ao banco)            |
 | Nunca guardar              | `export const cache = false`                                                             |
 
-O `Dockerfile` do projeto e o gerado em `dist/` levam `app/client/dist`, onde essas páginas ficam.
+O `Dockerfile` gerado em `dist/` leva `app/client/dist`, onde essas páginas ficam.
 
 ## Várias instâncias
 

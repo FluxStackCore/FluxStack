@@ -346,7 +346,7 @@ console.log(data.users) // ← TypeScript error: Property 'users' does not exist
 // No response schema defined
 ```
 
-**Result:** Eden still infers `data` from the handler, but the response is not checked at runtime, Swagger does not describe it and `tests/integration/api/documentation.test.ts` fails. An empty array also becomes `never[]`.
+**Result:** Eden still infers `data` from the handler, but the response is not checked at runtime and Swagger does not describe it. An empty array also becomes `never[]`.
 
 **Solution:** Always define response schema
 

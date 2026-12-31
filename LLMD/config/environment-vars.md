@@ -18,10 +18,9 @@
 | `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages; unused with [several languages](../resources/i18n.md)                                                              | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
 | `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                                                       | app.config.ts |
-| `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                                                   | app.config.ts |
 | `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`                                          | app.config.ts |
 | `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only`                               | app.config.ts |
-| `TRUST_PROXY`        | boolean | `false`                     | How many proxies of yours are in front (`true` = 1). The client IP is counted from the right of `X-Forwarded-For`, since the client can write the left side (`APP_TRUST_PROXY` is the old name and still works) | env only      |
+| `TRUST_PROXY`        | boolean or number | `false`                     | How many proxies of yours are in front (`true` = 1). The client IP is counted from the right of `X-Forwarded-For`, since the client can write the left side (`APP_TRUST_PROXY` is the old name and still works) | env only      |
 | `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                                                | app.config.ts |
 
 ## Server
@@ -30,7 +29,6 @@
 | ------------------------ | ------- | ------------- | ---------------------------------------------------------------- | ---------------- |
 | `PORT`                   | number  | `3000`        | Server port (1-65535)                                            | server.config.ts |
 | `HOST`                   | string  | `'localhost'` | Server host in development. Production listens on all interfaces | server.config.ts |
-| `API_PREFIX`             | string  | `'/api'`      | API route prefix (must start with `/`)                           | server.config.ts |
 | `ENABLE_REQUEST_LOGGING` | boolean | `true`        | Enable request logging                                           | server.config.ts |
 | `SHOW_SERVER_BANNER`     | boolean | `true`        | Show startup banner                                              | server.config.ts |
 
@@ -43,6 +41,17 @@
 | `CORS_HEADERS`     | array   | `['Content-Type', 'Authorization']`                  | Allowed headers                    | server.config.ts |
 | `CORS_CREDENTIALS` | boolean | `false`                                              | Allow credentials                  | server.config.ts |
 | `CORS_MAX_AGE`     | number  | `86400`                                              | Preflight cache duration (seconds) | server.config.ts |
+
+## In the Browser
+
+Only variables that start with `VITE_` reach browser code: `import.meta.env.VITE_MAPS_KEY`. The value is written into the
+JavaScript by `bun run build`, so changing it needs a new build, and anyone can read it: never put a secret there.
+
+## Database
+
+| Variable      | Type   | Default             | Description                                                                                              | Config File        |
+| ------------- | ------ | ------------------- | -------------------------------------------------------------------------------------------------------- | ------------------ |
+| `SQLITE_FILE` | string | `'data/app.sqlite'` | File of the projects created with `--db sqlite`, relative to where the server starts. In memory in tests | database.config.ts |
 
 ## Client (Vite)
 
@@ -127,6 +136,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `VITE_LIVE_TRANSPORT` | string  | `sse`   | Browser transport: `sse` (SSE → HTTP), `websocket` (WS → SSE → HTTP), `http` or `auto`                | env only          |
 | `LIVE_SSE_ENABLED`    | boolean | `true`  | SSE routes on the server                                                                              | plugins.config.ts |
 | `LIVE_HTTP_ENABLED`   | boolean | `true`  | HTTP long-polling routes on the server                                                                | plugins.config.ts |
+| `LIVE_STATE_SECRET`   | string  | random  | Signs the state each browser keeps for reconnecting. Without it a new key is drawn at every start and that state is lost. Generate: `openssl rand -hex 32` | env only          |
 | `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production | plugins.config.ts |
 
 ## Live Component Logging
@@ -188,7 +198,6 @@ A number outside its range stops the server from starting.
 | `LOG_MAX_FILES`    | string  | `'14d'`                 | Max log file retention                      | logger.config.ts |
 | `LOG_TRANSPORTS`   | array   | `['console']`           | Log transports (comma-separated)            | logger.config.ts |
 | `LOG_COLORS`       | boolean | `true`                  | Enable colored output                       | logger.config.ts |
-| `LOG_STACK_TRACE`  | boolean | `true`                  | Show stack traces                           | logger.config.ts |
 
 ## Monitoring and Background Jobs
 
@@ -274,8 +283,9 @@ Setting them does not turn anything on.
 
 | Group             | Variables                                                                                                                                    | Config object                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `SQLITE_FILE` (`data/app.sqlite`), `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
+| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
 | Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
+| Application       | `APP_DESCRIPTION`, `API_PREFIX` (the routes are always under `/api`), `LOG_STACK_TRACE`                                                       | `appConfig`, `serverConfig`, `loggerConfig`                  |
 | JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |
 | Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`             |
 | Plugins           | `FLUXSTACK_PLUGINS_ENABLED`, `FLUXSTACK_PLUGINS_DISABLED`, `LOGGER_PLUGIN_ENABLED`                                                           | `pluginsConfig`                                              |
@@ -304,19 +314,6 @@ Setting them does not turn anything on.
 
 - Must be between 1 and 65535
 - Validated on startup
-
-### Rate Limiting
-
-- `RATE_LIMIT_MAX` must be positive
-
-### API Prefix
-
-- Must start with `/`
-
-### Timeouts
-
-- `REQUEST_TIMEOUT` must be positive
-- `MAX_UPLOAD_SIZE` must be positive
 
 ## Type Casting
 

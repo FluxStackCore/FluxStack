@@ -9,7 +9,7 @@
 - Rate limiting automático no login (5 tentativas / 60s)
 - Password hashing com bcrypt ou argon2id
 - Provider in-memory por padrão: as contas somem quando o servidor reinicia. Para guardar contas e sessões: `initAuth({ provider, sessionStore })`, ver [Banco de dados](./database.md)
-- REST test files disponíveis em `rest-tests/`
+- Arquivos `.http` para teste em `rest-tests/`, só no repositório do framework
 
 ## Endpoints
 
@@ -23,7 +23,7 @@
 | `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token                                                            |
 
 Erros: `{ "success": false, "error": "InvalidCredentials", "message": "..." }`. Dados fora do schema respondem 422
-no formato de validação do Elysia.
+com o campo: `{ "success": false, "error": "Property 'email' should be email", "type": "validation", "property": "/email", "errors": [...] }`.
 
 ### Token CSRF
 
@@ -268,7 +268,7 @@ const LoginResponseSchema = t.Object({
 
 ## REST Test Files
 
-Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
+Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Ficam no repositório do FluxStack e não vão para os projetos criados:
 
 | Arquivo                       | Guard            | Cobertura                           |
 | ----------------------------- | ---------------- | ----------------------------------- |
@@ -282,10 +282,7 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode:
 1. Configure `AUTH_DEFAULT_GUARD=token` no `.env`
 2. `bun run dev`
 3. Abra `rest-tests/auth-token.http` no VSCode
-4. Execute **Register** → **Login** (captura token) → **Me** / **Logout**
-
-As rotas que gravam sem `Authorization` (register e login) são recusadas pelo CSRF: para usar os arquivos, ligue o
-servidor de desenvolvimento com `CSRF_ENABLED=false`.
+4. Execute **Token CSRF** → **Register** → **Login** (captura token) → **Me** / **Logout**
 
 > O token é capturado automaticamente via `@name login` e injetado com `{{login.response.body.token}}`.
 

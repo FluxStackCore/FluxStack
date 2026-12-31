@@ -1,7 +1,7 @@
 # 03 — Sistema de Plugins do FluxStack
 
 **Local:** `core/framework/server.ts`, `core/plugins/`, `core/server/live/`, `core/build/`, `core/cli/`, `config/system/plugins.config.ts`.
-**Conferido em:** 2026-12-27 (v1.23.0)
+**Conferido em:** 2026-12-31 (v1.25.0)
 **Base:** `@fluxstack/plugin-kit` **0.5.0** (ver `../../fluxstack-live/specs/06-plugin-kit.md` para o runtime do toolkit).
 
 Uso para quem escreve plugins: `LLMD/core/plugin-system.md` e `LLMD/resources/plugins-external.md`.
@@ -55,12 +55,12 @@ falhava em silêncio. **Todo plugin é importado e passado a `.use()`.**
 **Boot:** `onConfigLoad` → `setup` → `onBeforeServerStart` → `onServerStart` →
 `onAfterServerStart`, todos **antes** de abrir a porta.
 **Request:** `onRequest` → `onRequestValidation` → `onBeforeRoute` → [handler] →
-`onResponseTransform` → `onResponse`.
+`onAfterRoute` → `onBeforeResponse` → `onResponseTransform` → `onResponse`.
 **Erro:** `onError` (`handled = true` impede os plugins seguintes de rodar; a resposta segue sendo a do erro).
 **Shutdown:** `onBeforeServerStop` → `onServerStop`.
 
 - Erro em hook de início aborta o boot, com o nome do plugin no log (em `onConfigLoad` só é registrado). Erro em hook de requisição, inclusive no
-  próprio `onError`, é registrado e não derruba o servidor.
+  próprio `onError`, é registrado e não derruba o servidor. Em `onRequestValidation`, além disso, o pedido é recusado com 500.
 - Respostas dadas cedo (página RSC, Vite, recusas) e erros não passam por `onResponseTransform`/`onResponse`.
 - `onPluginRegister`/`onPluginUnregister` e os hooks de build existem nos tipos, mas nada os dispara para plugins
   registrados com `.use()`.
