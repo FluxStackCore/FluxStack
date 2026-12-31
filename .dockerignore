@@ -3,6 +3,7 @@
 **/dist/
 **/.vite/
 .cache/
+.fluxstack/
 
 # Segredos entram ao rodar, nunca na imagem
 .env

@@ -141,10 +141,13 @@ chrome_data
 
 # Plugin-local lock files (dependencies resolved from root)
 plugins/*/bun.lock
-core/server/live/auto-generated-components.ts
-core/server/live/auto-generated-rooms.ts
+# Gerados pelo dev e pelo build
+.fluxstack/
 app/server/live/auto-generated-components.ts
 app/client/.live-stubs/
+# Onde as listas de Live Components e de salas eram geradas até a 1.26
+core/server/live/auto-generated-components.ts
+core/server/live/auto-generated-rooms.ts
 Fluxstack-Desktop
 .claude/settings.local.json
 

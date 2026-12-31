@@ -32,9 +32,6 @@ const EXAMPLES = [
   `${CLIENT}/hooks/useThemeClock.ts`,
   `${CLIENT}/lib/live-errors.ts`,
   `${CLIENT}/lib/theme-clock.ts`,
-  // Quem cria a partir do repositório traz as listas do último dev, que importam os exemplos.
-  'core/server/live/auto-generated-components.ts',
-  'core/server/live/auto-generated-rooms.ts',
 ]
 
 /** Das páginas, só a moldura fica. */

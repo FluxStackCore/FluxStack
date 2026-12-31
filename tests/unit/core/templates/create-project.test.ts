@@ -22,9 +22,13 @@ describe('.gitignore do projeto', () => {
     'dist/index.js',
     'app/client/dist/client/assets/index.js',
     'app/client/.live-stubs/LiveCounter.js',
+    '.fluxstack/live-components.ts',
+    '.fluxstack/live-rooms.ts',
+    '.fluxstack/index.ts',
+    'app/server/live/auto-generated-components.ts',
+    // Sobras de um projeto que veio da 1.26 ou de antes
     'core/server/live/auto-generated-components.ts',
     'core/server/live/auto-generated-rooms.ts',
-    'app/server/live/auto-generated-components.ts',
   ])('ignora %s, gerado pelo dev ou pelo build', (path) => {
     const repo = mkdtempSync(join(tmpRoot, 'git-'))
     execFileSync('git', ['init', '-q'], { cwd: repo })
@@ -271,6 +275,31 @@ describe('createProject', () => {
     expect(read('.env', sqlite)).not.toContain('DATABASE_URL')
     expect(JSON.parse(read('package.json', sqlite)).scripts['db:up']).toBeUndefined()
   }, 60_000)
+
+  it('as listas que o dev gera na pasta de quem cria a partir do repositório não vão para o projeto', async () => {
+    const framework = mkdtempSync(join(tmpRoot, 'repositorio-'))
+    const generated = [
+      'app/server/live/auto-generated-components.ts',
+      // Onde ficavam até a 1.26: ainda estão na pasta de quem tinha o repositório antes.
+      'core/server/live/auto-generated-components.ts',
+      'core/server/live/auto-generated-rooms.ts',
+    ]
+    const kept = ['core/server/live/index.ts', 'app/server/live/LiveCounter.ts']
+    for (const file of [...generated, ...kept]) {
+      mkdirSync(join(framework, file, '..'), { recursive: true })
+      writeFileSync(join(framework, file), 'export {}\n')
+    }
+    writeFileSync(join(framework, 'package.json'), '{ "name": "create-fluxstack", "version": "1.0.0" }')
+    const { projectPath: dir } = await createProject({
+      projectName: 'sem-as-listas',
+      cwd: tmpRoot,
+      frameworkRoot: framework,
+      install: false,
+      git: false,
+    })
+    expect(kept.filter((file) => !existsSync(join(dir, file)))).toEqual([])
+    expect(generated.filter((file) => existsSync(join(dir, file)))).toEqual([])
+  })
 
   // Exemplo novo no modelo? Ele aparece aqui: ponha-o na lista de core/templates/empty-project.ts (#127).
   it.each(['ssr', 'spa'] as const)('--empty (%s) não leva exemplo nenhum, nem quem os cite', async (mode) => {

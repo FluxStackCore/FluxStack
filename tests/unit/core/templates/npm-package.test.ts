@@ -20,7 +20,11 @@ describe('pacote create-fluxstack', () => {
 
   it('não leva segredos nem arquivos gerados', () => {
     const unwanted = [...files].filter(
-      (file) => /(^|\/)\.env($|\.(?!example))/.test(file) || /^(dist|tests|uploads|logs)\/|\.live-stubs\//.test(file),
+      (file) =>
+        /(^|\/)\.env($|\.(?!example))/.test(file) ||
+        /^(dist|tests|uploads|logs|\.fluxstack)\/|\.live-stubs\//.test(file) ||
+        // As listas do Live que o dev gera na máquina de quem publica: a 1.26.0 saiu com elas.
+        /auto-generated-(components|rooms)\.ts$/.test(file),
     )
     expect(unwanted).toEqual([])
   })

@@ -110,5 +110,9 @@ uploads/
 # Só para desenvolver o framework
 rest-tests/
 /src/
+# Gerados pelo dev e pelo build, na máquina de quem publica
 app/client/.live-stubs/
+.fluxstack/
+auto-generated-components.ts
+auto-generated-rooms.ts
 .git-blame-ignore-revs
