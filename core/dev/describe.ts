@@ -150,11 +150,13 @@ function configByText(message: string): ConfigProblems | null {
 function badConfig(error: Error, message: string): Known | null {
   const found = configByCode(error) ?? configByText(message)
   if (!found) return null
+  // Dois campos podem ler a mesma variável: no .env ela é uma linha só.
+  const missing = [...new Set(found.missing)]
   return {
     message: found.lines.join('\n'),
     hint:
-      found.missing.length > 0
-        ? `ponha no arquivo .env e ligue de novo:\n${found.missing.map((name) => `${name}=...`).join('\n')}`
+      missing.length > 0
+        ? `ponha no arquivo .env e ligue de novo:\n${missing.map((name) => `${name}=...`).join('\n')}`
         : 'corrija o valor no arquivo .env e ligue de novo.',
   }
 }

@@ -10,7 +10,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Desenvolvimento
 
-- Erro de configuração ao ligar em português, dizendo a variável e o que se espera dela: `PORT precisa ser um número (campo 'server.port'); valor recebido: "abc"`, no lugar de `Field 'port' (from PORT): expected a number (got: "abc")` (#174). O texto vem do `@fluxstack/config` seguinte ao 1.1.0, que também põe um código em cada erro. A tela de erro e o terminal do dev reconhecem o erro por esse código, e não mais pelo texto, e continuam dizendo o que escrever no `.env`. Com o 1.1.0, que projetos já criados podem ter, o erro é reconhecido pelo texto em inglês, como antes.
+- Erro de configuração ao ligar em português, dizendo a variável e o que se espera dela: `PORT precisa ser um número (campo 'server.port'); valor recebido: "abc"`, no lugar de `Field 'port' (from PORT): expected a number (got: "abc")` (#174). O texto vem do `@fluxstack/config` seguinte ao 1.1.0, que também põe um código em cada erro. A tela de erro e o terminal do dev reconhecem o erro por esse código, e não mais pelo texto, e continuam dizendo o que escrever no `.env`. Com o 1.1.0, que projetos já criados podem ter, o erro é reconhecido pelo texto em inglês, como antes. A variável que falta em dois campos aparece uma vez só na lista do `.env`.
 
 ## [1.26.0]
 

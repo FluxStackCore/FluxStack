@@ -188,6 +188,24 @@ describe('configuração inválida', () => {
     expect(error.hint).toBe('corrija o valor no arquivo .env e ligue de novo.')
   })
 
+  it('dois campos com a mesma variável: os dois problemas aparecem, e a linha do .env sai uma vez', () => {
+    const hint = 'ponha no arquivo .env e ligue de novo:\nPAGAMENTO_KEY=...\nPAGAMENTO_URL=...'
+    const other = { ...MISSING, field: 'estorno.chave', message: 'Falta PAGAMENTO_KEY (estorno)' }
+    const url = { ...MISSING, field: 'url', env: 'PAGAMENTO_URL', message: 'Falta PAGAMENTO_URL' }
+    const error = about(coded([MISSING, other, url]))
+    expect(error.message.split('\n')).toHaveLength(3)
+    expect(error.hint).toBe(hint)
+
+    const old = about(
+      new Error(
+        "Configuration validation failed:\n  - Field 'chave' is required: set PAGAMENTO_KEY\n" +
+          "  - Field 'estorno.chave' is required: set PAGAMENTO_KEY\n  - Field 'url' is required: set PAGAMENTO_URL\n",
+      ),
+    )
+    expect(old.message.split('\n')).toHaveLength(3)
+    expect(old.hint).toBe(hint)
+  })
+
   it('o texto do problema pode trazer controles do terminal: saem', () => {
     const error = about(coded([{ ...NOT_A_NUMBER, message: 'PORT\u001b[2J precisa ser um número' }]))
     expect(error.message).toBe('PORT precisa ser um número; valor recebido: "abc"')
