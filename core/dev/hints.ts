@@ -104,7 +104,15 @@ const HINTS: Hint[] = [
     /Unable to connect|ECONNREFUSED|fetch failed|ConnectionRefused/,
     () => 'o serviço chamado não respondeu. Confira se ele está ligado e o endereço no .env.',
   ],
-  [/no such table: (\S+)/, ([, table]) => `a tabela ${table} não foi criada no banco. Veja app/server/db/index.ts.`],
+  [
+    /^Migração \S+?\/(\S+) (?:falhou|não foi aplicada)/,
+    ([, file]) =>
+      `corrija app/server/db/migrations/${file} e reinicie o \`bun run dev\`: salvar um .sql não religa o servidor.`,
+  ],
+  [
+    /no such table: (\S+)/,
+    ([, table]) => `a tabela ${table} não foi criada no banco. Crie-a num arquivo novo de app/server/db/migrations.`,
+  ],
 ]
 
 export function hintFor(message: string, context: HintContext): string | undefined {

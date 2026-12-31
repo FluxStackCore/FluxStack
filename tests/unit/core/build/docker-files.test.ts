@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -11,6 +11,8 @@ describe('arquivos Docker do build', () => {
   it('os segredos do .env ficam fora da imagem e entram ao rodar', () => {
     writeFileSync(join(project, '.env'), 'NODE_ENV=development\nJWT_SECRET=segredo\n')
     writeFileSync(join(project, 'package.json'), '{"name":"x"}')
+    mkdirSync(join(project, 'app/server/db/migrations'), { recursive: true })
+    writeFileSync(join(project, 'app/server/db/migrations/0002_tarefas.sql'), 'CREATE TABLE tasks (id INTEGER);')
     const builder = JSON.stringify(join(process.cwd(), 'core/build/index.ts'))
     const script = `const { FluxStackBuilder } = await import(${builder})
       await new FluxStackBuilder({ app: { name: 'x' }, build: { outDir: 'dist' } }).createDockerFiles()`
@@ -32,5 +34,8 @@ describe('arquivos Docker do build', () => {
       expect(compose).toMatch(new RegExp(`^volumes:\\n(  \\w+:\\n)*  ${volume}:$`, 'm'))
       expect(dockerfile).toMatch(new RegExp(`mkdir -p .*${folder}.*&& chown -R fluxstack:fluxstack /app`))
     }
+
+    // O servidor pronto lê as migrações do disco, no mesmo caminho do projeto.
+    expect(readFileSync(join(project, 'dist/app/server/db/migrations/0002_tarefas.sql'), 'utf-8')).toContain('tasks')
   }, 60_000)
 })

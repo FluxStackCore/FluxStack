@@ -7,12 +7,11 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - `RSC_CACHE_SWR` (60 s) agora vale também no servidor: a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos, e não mais só até o prazo. Para o prazo exato, `RSC_CACHE_SWR=0`. Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado.
-
 - Página que declara `export const cache = { tags }` ou `{ revalidate }` agora serve a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`). O conteúdo é o mesmo de antes; muda a idade: quem grava pela API e contava com o render novo a cada visita logada precisa chamar `revalidateTag`. Página sem `cache` declarado fica como estava.
 - Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
 - Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
-
 - A primeira visita de um anônimo a uma página pública já guardada sai `Cache-Control: private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF). Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
+- Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0002_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
 
 ### Cache
 
@@ -22,6 +21,16 @@ All notable changes to FluxStack will be documented in this file.
 - `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
 - Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
+
+### Páginas e formulários
+
+- `saveUpload(arquivo, { folder })`, de `@server/action` (#120): grava o arquivo de um formulário na pasta de envios, com nome sorteado e extensão de uma lista fixa, e devolve o endereço (`/api/uploads/fotos/3f9c…e1.png`). O [guia de Server Actions](./LLMD/resources/server-actions.md#arquivo-no-formulário) traz o formulário inteiro: validar com `t.File`, limitar tentativas, gravar e mostrar.
+
+### Banco de dados
+
+- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
+- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
+- Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
 
 ## [1.25.0]
 

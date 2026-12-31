@@ -1,0 +1,34 @@
+// `saveUpload` no Bun de verdade: o formulário é validado, o arquivo é gravado e sai pelo endereço devolvido.
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterAll, expect, it } from 'vitest'
+
+const root = mkdtempSync(join(tmpdir(), 'fluxstack-save-upload-'))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+it('formulário com arquivo: grava com nome sorteado, na pasta que o servidor lê, e o endereço devolvido responde', () => {
+  // Outra pasta que não `uploads/`: gravar e servir têm de olhar para a mesma variável.
+  const folder = join(root, 'envios')
+  const output = execFileSync('bun', ['tests/fixtures/save-upload.ts'], {
+    encoding: 'utf-8',
+    timeout: 50_000,
+    env: { ...process.env, NODE_ENV: 'test', STATIC_UPLOADS_DIR: folder },
+  })
+  const result = JSON.parse(output.trim().split('\n').at(-1) ?? '{}')
+
+  expect(result.url).toMatch(/^\/api\/uploads\/fotos\/[0-9a-f]{32}\.png$/)
+  expect(result).toMatchObject({ status: 200, sameBytes: true, nosniff: 'nosniff' })
+  expect(result.onDisk).toEqual([result.url.split('/').at(-1)])
+  expect(result.refused).toEqual({ photo: 'Envie uma imagem de até 2 MB.' })
+
+  expect(new Set(Object.values(result.folders))).toEqual(new Set(['recusada']))
+  expect(existsSync(join(root, 'fora'))).toBe(false)
+
+  expect(result.unknown).toMatch(/^\/api\/uploads\/[0-9a-f]{32}$/)
+  expect(result.odd).toMatch(/^\/api\/uploads\/[0-9a-f]{32}$/)
+  expect(result.withParameter).toMatch(/^\/api\/uploads\/[0-9a-f]{32}\.txt$/)
+  // `fotos/` e os três arquivos sem pasta: nenhuma tentativa recusada deixou arquivo.
+  expect(result.atRoot).toBe(4)
+}, 60_000)

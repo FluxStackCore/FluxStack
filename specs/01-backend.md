@@ -39,7 +39,8 @@
 ### 1.2 Auth (Laravel-inspired) — `app/server/auth/`
 
 - **`initAuth({ provider, sessionStore })`** — contas e sessões; sem eles, na memória. `sessionStore` é um `CacheDriver` e serve
-  também a tokens e ao RateLimiter. `app/server/db/` é a versão em SQLite, que o gerador só copia com `--db sqlite`.
+  também a tokens e ao RateLimiter. `app/server/db/` é a versão em SQLite, que o gerador só copia com `--db sqlite`; as tabelas vêm de
+  `app/server/db/migrations/*.sql`, aplicados ao abrir o banco por `core/server/db/migrate.ts` (uma transação e um registro por arquivo).
 - **`AuthManager`** — factory de guards/providers com cache (até 100; sai o mais antigo). `guard(name?)`, `freshGuard(name?, ctx?)`, `extend(driver, factory)`.
 - **`SessionGuard`** (`guards/SessionGuard.ts`) — sessão via cookie
   (httpOnly/secure/sameSite); **regenera session no login** (anti-fixation); cache por request.

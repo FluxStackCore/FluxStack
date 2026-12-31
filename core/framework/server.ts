@@ -234,6 +234,7 @@ export class FluxStackFramework {
       app: this.app,
     })
 
+    serverLog.info = (message) => logger.info(message)
     serverLog.warn = (message) => logger.warn(message)
     serverLog.error = (message) => logger.error(message)
 

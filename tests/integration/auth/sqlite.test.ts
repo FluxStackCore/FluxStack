@@ -50,7 +50,7 @@ it('banco novo que outro servidor está criando: espera a vez', async () => {
   const closed = once(other, 'exit')
   await once(other.stdout, 'data')
   const output = execFileSync('bun', ['tests/fixtures/sqlite-open.ts', 'abre'], { env, encoding: 'utf-8' })
-  expect(output.trim()).toBe('wal 0')
+  expect(output.trim().split('\n').at(-1)).toBe('wal 0')
   // No Windows, a pasta não pode ser apagada enquanto o outro processo tem o banco aberto.
   await closed
 }, 60_000)
