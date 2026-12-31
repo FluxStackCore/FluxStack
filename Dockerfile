@@ -24,7 +24,7 @@ ARG APP_LANG
 ARG VITE_LIVE_TRANSPORT
 # false: não confere os tipos, que pedem memória. Use se o CI já confere.
 ARG BUILD_TYPE_CHECK
-RUN bun run build && mkdir -p public app/client/dist
+RUN bun run build && mkdir -p public app/client/dist dist/app/server/db
 
 # Só as bibliotecas que o servidor pronto importa (o build escreve a lista em dist/package.json)
 RUN mkdir /runtime && cp dist/package.json /runtime/ && cd /runtime && bun install --production
@@ -48,6 +48,8 @@ COPY --from=builder --chown=fluxstack:fluxstack /app/dist ./dist
 COPY --from=builder --chown=fluxstack:fluxstack /app/package.json ./
 # Arquivos do navegador, render das páginas e páginas geradas no build (vazia no modo SPA: ficam em dist/)
 COPY --from=builder --chown=fluxstack:fluxstack /app/app/client/dist ./app/client/dist
+# Migrações, aplicadas ao ligar (vazia sem banco)
+COPY --from=builder --chown=fluxstack:fluxstack /app/dist/app/server/db ./app/server/db
 # Arquivos servidos em /api/static
 COPY --from=builder --chown=fluxstack:fluxstack /app/public ./public
 COPY --from=builder --chown=fluxstack:fluxstack /app/config ./config
