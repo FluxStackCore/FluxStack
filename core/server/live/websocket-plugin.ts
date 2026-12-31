@@ -8,9 +8,8 @@ import { getElysiaApp } from '@core/plugins/host-app'
 import { canUseLiveApi } from './http-access'
 import { pluginsConfig } from '@config'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
-import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import path from 'path'
-import { writeLiveRoomsFile } from '@core/build/live-rooms-file'
+import { writeLiveFiles } from '@core/build/live-files'
 import { findRoomClasses } from './room-classes'
 import { setLiveServer } from './live-server'
 import { observeAction } from '@core/server/monitoring'
@@ -46,16 +45,7 @@ export const liveComponentsPlugin: Plugin = {
     // Em PROD: o app/server/live não existe no dist — o registro estático já
     // foi gerado no build e bundlado. Pular a geração (evita erro de FS).
     if (!isProd) {
-      generateLiveComponentsFile({
-        componentsDir: componentsPath,
-        outFile: path.join(__dirname, 'auto-generated-components.ts'),
-        importPrefix: '@app/server/live',
-      })
-      writeLiveRoomsFile({
-        roomsDir: path.join(componentsPath, 'rooms'),
-        outFile: path.join(__dirname, 'auto-generated-rooms.ts'),
-        importPrefix: '@app/server/live/rooms',
-      })
+      writeLiveFiles()
     }
     const { liveComponentClasses } = await import('./auto-generated-components')
     const { liveRoomModules } = await import('./auto-generated-rooms')

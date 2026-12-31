@@ -102,7 +102,7 @@ export default function PollPage() {
 }
 ```
 
-Restart `bun run dev` so the server registers the new class, open `/poll` in two browsers and vote.
+Open `/poll` in two browsers and vote.
 
 There is no endpoint, no `fetch`, no socket code and no client store in there. What happened:
 

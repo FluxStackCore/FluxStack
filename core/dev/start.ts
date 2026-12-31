@@ -5,9 +5,11 @@
 import { devTools } from '@core/utils/dev-tools'
 import { createDevTools } from './tools'
 import { serveBootError } from './boot-error'
+import { watchLiveFiles } from './watch-live'
 
 const tools = createDevTools()
 devTools.current = tools
+watchLiveFiles()
 
 try {
   await import('../../app/server/index')
