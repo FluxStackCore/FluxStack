@@ -128,4 +128,6 @@ O `sessionStore` não muda: o `delete` precisa dizer se foi ele que apagou, porq
 
 ## O que não vem
 
+Entrar com Google e GitHub tem [guia próprio](./social-login.md), sobre estas mesmas contas.
+
 Dois fatores, passkeys, organizações e SSO. Para isso, use uma biblioteca de contas, como o [Better Auth](https://better-auth.com), no lugar destas.
