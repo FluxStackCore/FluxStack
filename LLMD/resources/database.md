@@ -25,7 +25,7 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | ------------- | --------------------------------------------------------------------------- |
 | `index.ts`    | `db()`: abre o banco e aplica as migrações                                  |
 | `migrations/` | as tabelas, em arquivos `.sql` numerados; as suas entram em arquivos novos  |
-| `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)` |
+| `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)`, de administrador |
 | `sessions.ts` | `SqliteSessionStore`: sessões; apaga as vencidas a cada minuto              |
 | `jobs.ts`     | `SqliteJobStore`: a fila das [tarefas em segundo plano](./background-jobs.md) |
 

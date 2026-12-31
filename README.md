@@ -139,7 +139,7 @@ This poll lives in memory and starts over when the last visitor leaves. To keep 
 
 - Elysia routes validated by schema. [Eden Treaty](https://elysiajs.com/eden/overview) turns them into a typed client, with no code generation.
 - Session or bearer token login, with a limit on attempts, and Swagger for all of it.
-- Forgot password, e-mail confirmation and change of e-mail, with the screens ready. You write the function that sends: [accounts](./LLMD/resources/account-emails.md).
+- Forgot password, e-mail confirmation, and change of e-mail and password, with the screens ready. You write the function that sends: [accounts](./LLMD/resources/account-emails.md).
 
 **Around it**
 

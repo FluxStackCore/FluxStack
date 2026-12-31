@@ -1,4 +1,4 @@
-# Contas: "esqueci a senha", confirmar e-mail, cadastro fechado e administrador
+# Contas: "esqueci a senha", trocar a senha, confirmar e-mail, cadastro fechado e administrador
 
 As telas vêm prontas. Para pôr no ar faltam duas coisas: dizer por onde o e-mail sai e qual é o endereço do site.
 
@@ -58,10 +58,10 @@ reinício nesse intervalo perde a mensagem; com `--db sqlite`, não.
 | `/entrar/esqueci`                 | pede o link para trocar a senha                                              |
 | `/entrar/nova-senha?token=`       | aberta pelo link: troca a senha e encerra as sessões em todos os aparelhos   |
 | `/entrar/confirmar-email?token=`  | aberta pelo link: um botão confirma o e-mail                                 |
-| `/conta`                          | e-mail confirmado ou não, pedir o link de novo, trocar o e-mail              |
+| `/conta`                          | e-mail confirmado ou não, pedir o link de novo, trocar o e-mail e a senha    |
 
 São suas: ficam em `app/client/src/pages/entrar/` e `pages/conta/`, e funcionam sem JavaScript. Os textos dos e-mails e o endereço das
-duas páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as telas: crie as duas páginas, ou mude `pages` em `mail.ts`.
+páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as telas: crie as três de `pages`, ou mude os endereços ali.
 
 Nas suas Server Actions, de `@server/auth/action`:
 
@@ -72,9 +72,25 @@ await requestEmailVerification(user)          // link que confirma o e-mail da c
 await requestEmailVerification(user, novo)    // link que troca o e-mail: só vale depois de aberto
 await verifyEmail(token)                      // { ok: true, email } ou { ok: false, reason: 'invalid' | 'taken' }
 await linkWorks('reset', token)               // para a página avisar antes; não gasta o link
+await changeOwnPassword(atual, nova)          // { ok: true } ou { ok: false, retryAfter? }; sem retryAfter, a atual está errada
+await checkPassword(user, senha)              // a mesma resposta, sem trocar nada
 ```
 
-Antes de trocar o e-mail de alguém, confira a senha atual, como faz `pages/conta/actions.ts`.
+Antes de algo sensível (trocar o e-mail, apagar a conta), confira a senha com `checkPassword`, como faz `pages/conta/actions.ts`. São cinco
+tentativas por minuto em cada conta, somando todos os usos.
+
+### Trocar a senha estando logado
+
+`changeOwnPassword` pede a senha atual. As outras sessões e tokens da pessoa deixam de valer, e as telas Live abertas neles saem na hora. A sessão de
+quem trocou continua, com um cookie novo: uma cópia roubada do antigo também cai. As telas Live dela refazem o login sozinhas.
+
+Pela API, `POST /api/auth/password/change` `{ current, password }`: 403 (`WrongPassword`) se a atual está errada, 429 depois do limite. Com o guard `token`, a
+resposta traz um `token` novo, e o que foi usado no pedido não vale mais.
+
+### Aviso de senha trocada
+
+Com `mailer`, toda troca de senha (em `/conta`, pela API ou pelo link) manda "Sua senha foi trocada", com um botão para criar outra se não foi a pessoa. O texto
+é `messages.changed`, em `mail.ts`. Sem `mailer`, ou se o envio falhar, a senha é trocada do mesmo jeito.
 
 Pela API (SPA, celular): `POST /api/auth/password/forgot` `{ email }`, `/password/reset` `{ token, password }`, `/email/verification` (logado) e
 `/email/verify` `{ token }`. Numa SPA, aponte `pages`, em `mail.ts`, para as rotas do seu `App.tsx`.
@@ -90,7 +106,7 @@ Component, `this.$auth.session?.emailVerified`.
 - O link vale enquanto a conta for a do pedido: se a senha ou o e-mail mudar antes, por qualquer caminho, ele deixa de valer.
 - Um código de confirmar e-mail não troca senha, nem o contrário.
 - A resposta de "esqueci a senha" é a mesma com e sem conta, e a conta só é procurada depois dela.
-- `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora para o mesmo endereço, e dez vezes isso em pedidos de um IP. Atrás de um proxy,
+- `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora para o mesmo endereço, inclusive o aviso de senha trocada, e dez vezes isso em pedidos de um IP. Atrás de um proxy,
   `TRUST_PROXY=true`.
 - Quem confirma é o botão, e não a visita: programas de e-mail abrem os links para examiná-los.
 

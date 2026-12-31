@@ -65,6 +65,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Contas
 
 - "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
 - `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
 - A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
 - Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.

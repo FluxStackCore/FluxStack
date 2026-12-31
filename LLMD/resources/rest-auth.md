@@ -19,6 +19,7 @@
 | `POST` | `/api/auth/login`    | Pública  | Autenticar com email + password                                                          |
 | `POST` | `/api/auth/password/forgot` | Pública | Manda o link para trocar a senha. Responde 200 exista a conta ou não                  |
 | `POST` | `/api/auth/password/reset` | Pública | `{ token, password }`: troca a senha e encerra as sessões. 400 se o link não vale mais  |
+| `POST` | `/api/auth/password/change` | Required | `{ current, password }`: troca a senha, mantém esta sessão e derruba as outras. 403 se a atual está errada |
 | `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo                              |
 | `POST` | `/api/auth/email/verification` | Required | Manda o link que confirma o e-mail                                                 |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
@@ -85,7 +86,8 @@ SESSION_SAME_SITE=lax
 sessão ainda vale é o servidor, e por isso o cookie não precisa ser regravado a cada uso.
 
 **Trocar a senha** encerra as sessões da pessoa em todos os aparelhos, sem código no app: a sessão guarda uma marca da senha
-com que foi aberta. Para quem trocou continuar no site, chame `actionGuard().login(user)` com a conta já atualizada.
+com que foi aberta. Para a pessoa trocar a própria e continuar no site: `changeOwnPassword(atual, nova)`, de `@server/auth/action`
+([Contas](./account-emails.md#trocar-a-senha-estando-logado)).
 
 ### Token Guard (Bearer)
 

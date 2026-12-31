@@ -7,6 +7,7 @@
  * - POST /api/auth/logout   — Logout (destroi sessão)
  * - POST /api/auth/password/forgot — "Esqueci a senha": manda o link
  * - POST /api/auth/password/reset  — Troca a senha com o código do link
+ * - POST /api/auth/password/change — Troca a senha de quem está logado
  * - POST /api/auth/email/verification — Manda o link que confirma o e-mail
  * - POST /api/auth/email/verify    — Confirma o e-mail com o código do link
  * - GET  /api/auth/me       — Retorna usuário autenticado
@@ -27,6 +28,7 @@ import {
   verifyEmail,
   type EmailRequest,
 } from '@server/auth/accountEmails'
+import { changeOwnPassword } from '@server/auth/ownPassword'
 import { ACTION_GUARD } from '@server/auth/action'
 import { issueLiveTicket } from '@server/auth/live'
 
@@ -402,6 +404,49 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Sair',
         description: 'Encerra a sessão e apaga o cookie, ou invalida o token enviado.',
+        security: [{ sessao: [] }, { bearer: [] }],
+      },
+    },
+  )
+
+  // ───── Trocar a senha ─────
+  .post(
+    '/password/change',
+    async ({ auth: guard, body, set }) => {
+      try {
+        const result = await changeOwnPassword(guard, body.current, body.password)
+        if (result.ok) return { success: true as const, ...issuedToken(guard) }
+        if (result.retryAfter === undefined) {
+          set.status = 403
+          return { success: false as const, error: 'WrongPassword', message: 'The current password is wrong.' }
+        }
+        set.status = 429
+        set.headers['Retry-After'] = String(result.retryAfter)
+        const message = `Too many attempts. Try again in ${result.retryAfter} seconds.`
+        return { success: false as const, error: 'TooManyAttempts', message }
+      } catch (error: unknown) {
+        const classified = failure(error)
+        set.status = classified.status as 422 | 500
+        return { success: false as const, error: classified.error, message: classified.message }
+      }
+    },
+    {
+      body: t.Object({
+        current: t.String({ minLength: 1, maxLength: ACCOUNT_LIMITS.password, description: 'Senha atual' }),
+        password: NewPassword,
+      }),
+      response: {
+        200: t.Object({ success: t.Literal(true), token: LoginResponseSchema.properties.token }),
+        401: AuthErrorResponseSchema,
+        403: AuthErrorResponseSchema,
+        422: AuthErrorResponseSchema,
+        429: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Trocar a senha',
+        description:
+          'Troca a senha de quem está logado. As outras sessões e tokens da pessoa deixam de valer. A sessão de quem pediu continua, com um cookie novo; com o guard `token`, use o `token` da resposta dali em diante. 403 se a senha atual está errada, e 429 depois de cinco tentativas por minuto.',
         security: [{ sessao: [] }, { bearer: [] }],
       },
     },
