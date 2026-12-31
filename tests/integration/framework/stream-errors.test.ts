@@ -26,9 +26,12 @@ afterAll(() => void server.kill())
 const seen = async (): Promise<string[]> => (await fetch(`${ours}/visto`)).json()
 
 it.each(['/gerador', '/funcao', '/sincrono', '/stream'])('%s: erro no meio derruba a conexão', async (path) => {
-  const response = await fetch(ours + path)
-  expect(response.status).toBe(200)
-  await expect(response.text()).rejects.toThrow()
+  // Sem pausa antes do erro, a queda pode chegar antes de o `fetch` ler o cabeçalho: quem baixa também fica sabendo.
+  const response = await fetch(ours + path).catch(() => null)
+  if (response) {
+    expect(response.status).toBe(200)
+    await expect(response.text()).rejects.toThrow()
+  }
   expect(await seen()).toEqual([`route ${path} 12 quebrou no meio`])
 })
 
