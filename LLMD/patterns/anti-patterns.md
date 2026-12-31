@@ -6,7 +6,7 @@
 
 - FluxStack has strict rules to maintain type safety and stability
 - Violations break type inference, cause runtime errors, or introduce security issues
-- Most issues stem from ignoring the core/app separation
+- Most issues stem from ignoring the separation between `core/` and `app/`
 
 ## Core Directory Violations
 
@@ -14,7 +14,7 @@
 
 ```typescript
 // ❌ NEVER do this
-// Editing core/server/framework.ts
+// Editing core/server/index.ts
 // Editing core/plugins/types.ts
 // Editing core/config/define.ts
 

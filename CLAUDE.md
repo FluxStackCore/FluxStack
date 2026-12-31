@@ -12,6 +12,7 @@ Este arquivo e a pasta `LLMD/` não vão para os projetos criados: o gerador
 | Assunto | Arquivo |
 | --- | --- |
 | Índice das docs | [`LLMD/INDEX.md`](./LLMD/INDEX.md) |
+| Tutorial, do zero ao deploy | [`LLMD/guides/tutorial.md`](./LLMD/guides/tutorial.md) |
 | Backend, páginas e plugins, conferidos no código | [`specs/`](./specs/README.md) |
 | Rotas e Eden Treaty | [`LLMD/resources/routes-eden.md`](./LLMD/resources/routes-eden.md) |
 | Cache de página e de dados | [`LLMD/resources/page-cache.md`](./LLMD/resources/page-cache.md) |

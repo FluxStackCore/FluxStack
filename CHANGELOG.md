@@ -138,6 +138,15 @@ All notable changes to FluxStack will be documented in this file.
 - A mensagem de quem chama a ação direto no teste diz o que usar. Antes mandava pôr `cache = false` numa página (#129).
 - `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127).
 
+### Documentação
+
+- Tutorial do zero ao deploy, `LLMD/guides/tutorial.md`: um mural de recados feito com `--empty --db sqlite`, com tabela, página, formulário, login, rota da API, tempo real, teste e Docker. Cada passo foi rodado num projeto criado (#132).
+- Os guias ensinam um jeito só para Live Components, o dos projetos novos: estado em `this.state`, limpeza em `onDestroy()`, botões liberados com `$ready`, salas tipadas, e `mountFields` para o `initialState` que vem da página. Antes mandavam não sobrescrever `destroy()` e faziam isso nos exemplos (#132).
+- De SPA para páginas no servidor, passo a passo, com a troca de cada função do React Router: `LLMD/reference/routing.md` (#131).
+- Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
+- O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias (#132).
+- Um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
+
 ### `upgrade`
 
 - Página de exemplo que você trocou (`pages/index.tsx`) não vira mais conflito quando o modelo também a muda: fica a sua, e o plano diz isso (#128).

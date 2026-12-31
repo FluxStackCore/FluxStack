@@ -73,7 +73,7 @@ It is the `fileUpload` option of `LiveServer`. The FluxStack app sets only `publ
 
 ```typescript
 // app/server/live/LiveUpload.ts
-import { LiveComponent } from '@fluxstack/live'
+import { LiveComponent } from '@core/types/types'
 
 export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
   static componentName = 'LiveUpload'

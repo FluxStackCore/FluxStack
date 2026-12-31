@@ -269,9 +269,9 @@ const LoginResponseSchema = t.Object({
 })
 ```
 
-## REST Test Files
+## REST Test Files (só no repositório do FluxStack)
 
-Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Ficam no repositório do FluxStack e não vão para os projetos criados:
+Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não vão para os projetos criados: copie os que quiser.
 
 | Arquivo                       | Guard            | Cobertura                           |
 | ----------------------------- | ---------------- | ----------------------------------- |

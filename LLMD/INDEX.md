@@ -7,7 +7,8 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 ## Quick Navigation
 
 **AI Agent?** → [agent.md](agent.md) - Guia completo para agentes de IA
-**First Time?** → [core/framework-lifecycle.md](core/framework-lifecycle.md)
+**First Time?** → [guides/tutorial.md](guides/tutorial.md) - Do zero ao deploy, passo a passo
+**How It Starts and Serves?** → [core/framework-lifecycle.md](core/framework-lifecycle.md)
 **Creating Pages?** → [reference/routing.md](reference/routing.md)
 **Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
 **Several Languages?** → [resources/i18n.md](resources/i18n.md)
@@ -27,6 +28,10 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Plugin Development?** → [resources/plugins-external.md](resources/plugins-external.md)
 **Reading a Dev Error?** → [reference/dev-errors.md](reference/dev-errors.md)
 **Errors?** → [reference/troubleshooting.md](reference/troubleshooting.md)
+
+## Start Here
+
+- [Tutorial](guides/tutorial.md) - Um mural de recados, do `create-fluxstack` ao Docker: banco, página, formulário, login, API, tempo real, teste
 
 ## Core Concepts
 
@@ -79,10 +84,11 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 
 **NEVER:**
 
-- Modify files in `core/` (framework is read-only)
+- Modify files in `core/` of a created project (the framework is read-only there)
 - Wrap Eden Treaty in custom functions
 - Omit `response` or `detail` in routes
-- Put data of the logged-in user in the page HTML (it is cached and shared)
+- Put data of the logged-in user in the HTML of a cached page (it is shared). The screen asks for it afterwards (`useSessionUser`);
+  for a page rendered for each person, declare `export const cache = false` ([how](resources/page-cache.md#página-por-pessoa))
 
 **ALWAYS:**
 

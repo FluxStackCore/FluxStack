@@ -67,6 +67,14 @@ describe('create-project helpers', () => {
     }
     expect(md).not.toContain('LLMD')
   })
+
+  // Os guias ficam no repositório do framework: o projeto os alcança por link (FluxStackCore/FluxStack#132).
+  it('renderClaudeMd aponta para o tutorial e para o índice dos guias', () => {
+    const repoUrl = 'https://github.com/FluxStackCore/FluxStack'
+    const md = renderClaudeMd({ packageName: 'x', mode: 'ssr', frameworkVersion: '9.9.9', repoUrl })
+    expect(md).toContain(`${repoUrl}/blob/main/LLMD/guides/tutorial.md`)
+    expect(md).toContain(`${repoUrl}/blob/main/LLMD/INDEX.md`)
+  })
 })
 
 describe('createProject', () => {

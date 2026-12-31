@@ -518,6 +518,11 @@ function specsUrl(repoUrl: string | undefined, file = ''): string | undefined {
   return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/specs/${file}` : undefined
 }
 
+/** Os guias (`LLMD/`) não são copiados para o projeto: ele os alcança por link. */
+function guideUrl(repoUrl: string | undefined, file: string): string | undefined {
+  return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/LLMD/${file}` : undefined
+}
+
 export interface ClaudeMdInput {
   packageName: string
   mode: RenderMode
@@ -530,6 +535,7 @@ export interface ClaudeMdInput {
 /** CLAUDE.md curto e correto para o projeto novo (substitui o do repo, defasado). */
 export function renderClaudeMd(input: ClaudeMdInput): string {
   const fluxSpecs = specsUrl(input.repoUrl, 'README.md')
+  const guides = guideUrl(input.repoUrl, 'INDEX.md')
   const modeLine =
     input.mode === 'ssr'
       ? 'RSC/SSR (`RSC_ENABLED=true`, padrão) — páginas são React Server Components.'
@@ -663,7 +669,13 @@ bun run cli upgrade              # atualiza num branch novo e roda tipos, testes
 - \`dev\` e \`build\` avisam, uma vez por dia, de falha de segurança conhecida nas dependências. Só nome e versão do que veio do npm público saem da máquina; \`SECURITY_CHECK=false\` desliga.
 
 ## Documentação
-- Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
+${
+  guides
+    ? `- Tutorial, do zero ao deploy: ${guideUrl(input.repoUrl, 'guides/tutorial.md')}
+- Guias por assunto (páginas, cache, Server Actions, banco, tarefas, publicação): ${guides}
+`
+    : ''
+}- Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
 `
 }
 
@@ -730,7 +742,13 @@ their state across a deploy.
 ## 📖 Learn More
 
 - **AI assistants**: \`CLAUDE.md\` has a concise, up-to-date project map
-- **Live Components**: ${LIVE_SPECS_URL}${fluxSpecs ? `\n- **FluxStack specs**: ${fluxSpecs}` : ''}${repoUrl ? `\n- **FluxStack repository**: ${repoUrl}` : ''}
+${
+  repoUrl
+    ? `- **Tutorial**: ${guideUrl(repoUrl, 'guides/tutorial.md')}
+- **Guides**: ${guideUrl(repoUrl, 'INDEX.md')}
+`
+    : ''
+}- **Live Components**: ${LIVE_SPECS_URL}${fluxSpecs ? `\n- **FluxStack specs**: ${fluxSpecs}` : ''}${repoUrl ? `\n- **FluxStack repository**: ${repoUrl}` : ''}
 
 ---
 

@@ -147,7 +147,7 @@ mesma tag e busca o dado de novo:
 
 ```ts
 // app/server/live/LiveOrders.ts
-import { LiveComponent } from '@fluxstack/live'
+import { LiveComponent } from '@core/types/types'
 import { cached, onRevalidate, revalidateTag } from '@server/cache'
 
 const getOrders = cached(() => db.query.orders.findMany(), { key: 'orders', tags: ['pedidos'] })

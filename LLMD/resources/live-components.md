@@ -5,7 +5,7 @@
 ## Quick Facts
 
 - Server-side state management with real-time sync (SSE by default; WebSocket or HTTP long-polling)
-- **Direct state access** - `this.count++` auto-syncs via reactive proxy
+- **Reactive state** - `this.state.count++` reaches every screen that shows it; no `setState` needed for one field
 - **Lifecycle hooks** - `onMount()`, `onDestroy()`, `onConnect()`, `onDisconnect()`, and more (all optional)
 - **HMR persistence** - `static persistent` + `this.$persistent` survives hot reloads
 - **Singleton components** - `static singleton = true` for shared server-side instances
@@ -66,10 +66,12 @@ export class LiveLocalCounter extends LiveComponent<typeof LiveLocalCounter.defa
 
 ### Key Patterns
 
-1. **Direct state access** - `this.count++` instead of `this.state.count++`
-2. **`declare` keyword** - TypeScript hint for dynamic state properties
+1. **State lives in `this.state`** - `this.state.count++` triggers the sync. This is the form the other guides and most of the
+   example components use
+2. **`declare count: number`** - optional shorthand: with it, `this.count++` does the same as `this.state.count++`. It is what
+   `make:live` writes and what the example above uses; pick one form per component
 3. **Static `defaultState`** inside the class - no external export needed
-4. **Reactive Proxy** - `this.state.count++` or `this.count++` triggers sync automatically
+4. **Reactive Proxy** - both forms go through the same proxy
 5. **No constructor needed** - Base class handles `defaultState` merge (constructor only needed for room event subscriptions)
 6. **Mandatory `publicActions`** - Components without it deny ALL remote actions (secure by default)
 7. **Client link** - `import type { Demo as _Client }` enables Ctrl+Click in IDE
@@ -143,10 +145,9 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
     return { success: true, count }
   }
 
-  destroy() {
+  protected onDestroy() {
     this.unsubscribeCounter?.()
     this.unsubscribePresence?.()
-    super.destroy()
   }
 }
 ```
@@ -191,6 +192,8 @@ export class CounterRoom extends LiveRoom<CounterState, Record<string, never>, C
     this.emit('counter:updated', { count, updatedBy: username })
     return count
   }
+
+  // decrement() and reset() follow the same shape
 }
 ```
 
@@ -620,7 +623,7 @@ The second generic defaults to `Record<string, unknown>` (every value is `unknow
 
 - Starts as an empty `{}` -- no static default needed
 - Mutations do NOT trigger any WebSocket messages
-- Cleared automatically on `destroy()`
+- Cleared automatically when the component is destroyed
 - Lost on rehydration (re-populate in your action handlers)
 - Blocked from remote access (`$private` and `_privateState` are in BLOCKED_ACTIONS)
 - Optional `TPrivate` generic for full type safety
@@ -649,11 +652,20 @@ Each saved state belongs to one component + room + user + initial state, so
 load (random value, date), nothing would be restored: pass `persistKey: 'my-key'`.
 A state saved while logged in is only restored for the same user.
 
+**Turning it off: `persistState: false`.** `Live.use(Checkout, { persistState: false })` writes nothing to `localStorage` and
+restores nothing from it: after a reload the component starts from `defaultState` and `onMount()`. Use it when the state must not
+outlive the visit (personal data typed on a shared computer) or when `onMount()` loads everything from the database anyway.
+The default is `true`.
+
 **Rooms are not restored.** A rehydrated component is a new instance and is not a
 member of any room. Joins made in the constructor or in `onMount()` run again; rooms
 the user picked later must be joined again in `onRehydrate()` (see `LiveRoomChat`).
 
 ## Room Events System
+
+For shared state between people (chat, presence, a shared counter), write a typed room: [Typed Rooms](#typed-rooms-room) below and
+[Live Rooms](./live-rooms.md). It is what the example components use. `onRoomEvent` and `emitRoomEvent` are the older, untyped
+form, kept for simple events between components mounted with the same `room` option.
 
 ### Subscribe to Room Events
 
@@ -745,10 +757,9 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
     return { success: true, count }
   }
 
-  destroy() {
+  protected onDestroy() {
     this.counterUnsub?.()
     this.presenceUnsub?.()
-    super.destroy()
   }
 }
 ```
@@ -921,6 +932,10 @@ export function Poll({ initial }: { initial: typeof LivePoll.defaultState }) {
 
 Call `revalidateTag('votes')` where the vote is saved; the component's `onMount` reads the same data.
 
+The value comes back from the browser when the component mounts, and the server only takes it for fields the class lists:
+`static mountFields = ['coffee', 'tea'] as const`. Without the list it is ignored (a warning in the dev terminal says so) and the
+screen jumps from the value in the HTML back to `defaultState`.
+
 **2. The value only exists in memory, in a `singleton`: `liveState`.**
 
 ```tsx
@@ -955,19 +970,16 @@ import { LiveCounter } from '@server/live/LiveCounter'
 
 export function CounterDemo() {
   // Mount component with options
-  const counter = Live.use(LiveCounter, {
-    room: 'global-counter',
-    initialState: LiveCounter.defaultState
-  })
+  const counter = Live.use(LiveCounter, { room: 'global-counter' })
 
   // Access state
   const count = counter.$state.count
-  
+
   // Check connection status
   const isConnected = counter.$connected
-  
-  // Check loading state
-  const isLoading = counter.$loading
+
+  // Connected and mounted: an action called before this fails
+  const isReady = counter.$ready
 
   // Call actions
   const handleIncrement = async () => {
@@ -978,7 +990,7 @@ export function CounterDemo() {
     <div>
       <p>Count: {count}</p>
       <p>Status: {isConnected ? 'Connected' : 'Disconnected'}</p>
-      <button onClick={handleIncrement} disabled={isLoading}>
+      <button onClick={handleIncrement} disabled={!isReady}>
         Increment
       </button>
     </div>
@@ -1025,7 +1037,7 @@ What the screen shows, in order, with a slow action:
   catches up when the action ends.
 - A guess that adds (`(n: number) => n + 1`) also works, but shows one extra value (`0, 1, 2, 1`)
   when the state change arrives just before the action's answer.
-- `tests/unit/app/live-optimistic.test.ts` keeps this recipe working.
+- In the framework repository, `tests/unit/app/live-optimistic.test.ts` keeps this recipe working.
 
 In Vue, keep the guess in a local `ref` and clear it when the action ends:
 
@@ -1229,7 +1241,7 @@ const unsub = room.on('presence:changed', (data) => {
 
 ```typescript
 // Server
-import { LiveComponent } from '@fluxstack/live'
+import { LiveComponent } from '@core/types/types'
 
 export class LiveNotes extends LiveComponent<{ count: number }, {}, { message: { text: string } }> {
   static componentName = 'LiveNotes'
@@ -1420,7 +1432,7 @@ it('counts a vote and refuses what is not public', async () => {
 - Define `static publicActions` listing ALL client-callable methods (MANDATORY)
 - Define `static defaultState` inside the class
 - Use `typeof ClassName.defaultState` for type parameter
-- Use `declare` for each state property (TypeScript type hint)
+- Change state through `this.state.field` (or `declare field: T` and `this.field`, consistently within the component)
 - Use `onMount()` for async initialization (rooms, auth, data fetching)
 - Use `onDestroy()` for cleanup (timers, connections) -- sync only
 - Prefer typed `LiveRoom` state/methods for shared state and presence; use `emitRoomEventWithState` only for simple legacy untyped-room events
@@ -1435,7 +1447,7 @@ it('counts a vote and refuses what is not public', async () => {
 - Export separate `defaultState` constant (use static)
 - Create constructor just to call super() (not needed)
 - Forget `static componentName` (breaks minification)
-- Override `destroy()` directly -- use `onDestroy()` instead (prefer lifecycle hooks)
+- Override `destroy()` -- clean up in `onDestroy()`. An override that forgets `super.destroy()` leaks the component's rooms and timers
 - Emit room events without subscribing first
 - Store non-serializable data in state
 - Use reserved names for state properties (id, state, ws, room, userId, $room, $rooms, $private, $persistent, broadcastToRoom, roomType)
@@ -1445,12 +1457,11 @@ it('counts a vote and refuses what is not public', async () => {
 **STATE UPDATES -- all auto-sync via Proxy:**
 
 ```typescript
-// Direct access (1 prop -> 1 STATE_DELTA)
-declare count: number
-this.count++
-
-// Also works (same proxy underneath)
+// One property -> 1 STATE_DELTA
 this.state.count++
+
+// Same thing, when the class has `declare count: number`
+this.count++
 
 // Multiple properties -> use setState (1 STATE_DELTA for all)
 this.setState({ a: 1, b: 2, c: 3 })

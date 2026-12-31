@@ -376,6 +376,7 @@ regra (a seção inteira, por exemplo), use `usePathname()` e passe o seu `aria-
 ```tsx
 // pages/_navigation.tsx
 'use client'
+import { useLinkStatus, useNavigating } from '../framework/address'
 
 /** `<RscLink href="/relatorio">Relatório <Spinner /></RscLink>` */
 export function Spinner() {
@@ -437,9 +438,8 @@ import { LivePlacar } from '@server/live/LivePlacar'
 
 export function Placar({ inicial }: { inicial: number }) {
   const placar = Live.use(LivePlacar, { initialState: { pontos: inicial } })
-  const mounted = placar.$componentId !== null
   return (
-    <button disabled={!mounted} onClick={() => placar.somar()}>
+    <button disabled={!placar.$ready} onClick={() => placar.somar()}>
       {placar.$state.pontos}
     </button>
   )
@@ -449,9 +449,11 @@ export function Placar({ inicial }: { inicial: number }) {
 - **O HTML fica em cache e é igual para todos.** `defaultState` e `initialState` são
   públicos: nada de usuário, token ou dado protegido (carregue no `onMount()` do componente).
 - **Dado do servidor no HTML:** a página passa props (acima) e o demo usa em `initialState`.
-  O valor volta do navegador no mount, então o componente não deve confiar nele.
+  O valor volta do navegador no mount, e o servidor só o aceita se a classe listar o campo:
+  `static mountFields = ['pontos'] as const`. Sem isso ele é ignorado, com um aviso no terminal do dev, e
+  o componente começa do `defaultState`. Aceito, continua sendo um valor que veio de fora: não confie nele.
 - **Antes de montar** as actions rejeitam (`NOT_CONNECTED`/`NOT_MOUNTED`): desabilite os
-  botões com `$componentId === null`. Campos `$field` já aceitam texto e o enviam ao montar.
+  botões com `!placar.$ready`. Campos `$field` já aceitam texto e o enviam ao montar.
 - **Valor só do navegador** (sorteio, `localStorage`, relógio) não pode sair no primeiro
   render: use `useSyncExternalStore` com valor vazio no servidor. Exemplo pronto:
   `hooks/useTabName.ts`.
@@ -475,5 +477,44 @@ entrada é `main.tsx`. `pages/` deixa de gerar rotas, e não há HTML do servido
 Actions. `bun run cli create <nome> --mode spa` cria um projeto já assim. Com o RSC ligado, esses dois arquivos
 não são usados.
 
-No caminho inverso, de SPA para páginas no servidor, as rotas de `App.tsx` deixam de valer: o `dev` e o `build` listam as que
-ainda não têm arquivo em `pages/`, com o arquivo a criar.
+### De SPA para páginas no servidor
+
+O `upgrade` não troca o modo: um projeto SPA continua SPA. A troca é à mão, uma tela por vez, e as telas continuam rodando no
+navegador como antes; o que muda é quem decide a rota.
+
+1. **Ligue o modo.** `RSC_ENABLED=true` no `.env` e, no `Dockerfile` da raiz, `ARG RSC_ENABLED=true`. As rotas de `App.tsx`
+   deixam de valer, e a página inicial passa a ser `pages/index.tsx`.
+2. **Rode `bun run dev`.** Ele lista cada rota de `App.tsx` que ainda não tem página, com o arquivo a criar (o `build` também):
+
+   ```
+   App.tsx tem 2 rotas sem página. Com páginas no servidor, respondem 404:
+     /clientes       crie app/client/src/pages/clientes.tsx
+     /clientes/:id   crie app/client/src/pages/clientes/[id].tsx
+   ```
+
+3. **Crie cada arquivo**, apontando para a tela que já existe:
+
+   ```tsx
+   // app/client/src/pages/clientes/[id].tsx
+   'use client'
+   export { ClientePage as default } from '../../screens/Clientes'
+   ```
+
+4. **Na tela, troque o que vinha do `react-router`:** aqui não há `<Router>`, e a tela que ainda o usa responde 500.
+
+   | React Router                         | Aqui                                                                     |
+   | ------------------------------------ | ------------------------------------------------------------------------ |
+   | `<Link to="/x">`                     | `<RscLink href="/x">`, de `framework/RscLink`                            |
+   | `useNavigate()` e `navigate('/x')`   | `navigate('/x')`, de `framework/navigation` (uma função, não um hook)    |
+   | `useParams()`                        | `useParams()`, de `framework/address`                                    |
+   | `const [search] = useSearchParams()` | `const search = useSearchParams()`, de `framework/address`; para mudar a busca, `navigate()` |
+   | `useLocation().pathname`             | `usePathname()`, de `framework/address`                                  |
+   | `<Route element={<Layout />}>`       | `pages/_layout.tsx`, na pasta das páginas que ele envolve                |
+   | `<Route path="*">`                   | `pages/_not-found.tsx`                                                   |
+
+   Ponha `'use client'` na primeira linha da tela: ela usa hooks.
+5. **Tela com Live Component:** envolva com `<LivePage>` numa página do servidor, como em [Páginas com Live Components](#páginas-com-live-components).
+6. Quando o aviso sumir, `App.tsx`, `main.tsx` e o `react-router` não são mais usados.
+
+A tela migrada assim já sai no HTML do servidor, mas ainda busca os dados no navegador. O ganho seguinte é tirar o
+`'use client'` da página, buscar os dados nela (`async`) e deixar no arquivo client só o que tem evento ou estado.
