@@ -153,6 +153,36 @@ export function liveFieldsPending(root: string): string[] {
   return lines
 }
 
+/** Os arquivos de `config/system` que até a 1.26 declaravam os campos do framework. O dos textos do Swagger é do projeto. */
+export const SYSTEM_CONFIG = /^config\/system\/(?!swagger\.)[^/]+\.config\.ts$/
+
+/**
+ * O dono tinha mudado um padrão em `config/system` e, no conflito, ficou com o arquivo dele: tipos e testes passam, mas
+ * o framework lê os campos de `core/config/system`, e o valor mudado só chega a quem importa aquele arquivo.
+ */
+export function systemConfigPending(root: string): string[] {
+  const kept = sourceFiles(root, 'config/system', /\.config\.ts$/).filter(
+    (file) =>
+      SYSTEM_CONFIG.test(file) &&
+      existsSync(join(root, 'core', file)) &&
+      /\bdefine(?:Nested|Reactive)?Config\s*\(/.test(readFileSync(join(root, file), 'utf-8')),
+  )
+  if (kept.length === 0) return []
+  return [
+    'Arquivos de config/system que ainda declaram os campos. O framework não lê mais deles: lê os de core/config/system,',
+    'e o valor que você mudou só vale para o código que importa o arquivo antigo. Deixe em cada um só as duas linhas:',
+    ...kept.flatMap((file) => {
+      const target = `'../../core/${file.replace(/\.ts$/, '')}'`
+      return [
+        `  ${file} ainda declara os campos`,
+        `    export * from ${target}`,
+        `    export { default } from ${target}`,
+      ]
+    }),
+    '  E leve o que você tinha mudado: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu.',
+  ]
+}
+
 /** Os que vêm no modelo; só o primeiro existe em todo projeto. */
 const MODEL_PROVIDERS = ['InMemoryUserProvider', 'SqliteUserProvider', 'PostgresUserProvider']
 

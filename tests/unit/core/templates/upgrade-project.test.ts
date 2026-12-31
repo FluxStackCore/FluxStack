@@ -435,6 +435,93 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, ...command.split(' '))).toContain('+minha marca')
   })
 
+  describe('config/system foi para core/config/system (#116)', () => {
+    const file = 'config/system/server.config.ts'
+    const fields = (port: number, define = '../../core/config/define') =>
+      `import { config, defineConfig } from '${define}'\n\nexport const serverConfig = defineConfig({\n  port: config.number('PORT', ${port}),\n  host: config.string('HOST', 'localhost'),\n})\n\nexport default serverConfig\n`
+    const pointer = `// Os campos moram em core/${file}.\nexport * from '../../core/${file.replace(/\.ts$/, '')}'\nexport { default } from '../../core/${file.replace(/\.ts$/, '')}'\n`
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, [file]: fields(3000) }),
+      createNew: ({ path }: { path: string }) =>
+        write(path, { ...NEXT, [file]: pointer, [`core/${file}`]: fields(3000, '../define') }),
+    }
+
+    it('quem não mudou nada ali atualiza sem conflito', async () => {
+      const dir = project({ [file]: fields(3000) })
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('done')
+      expect(read(dir, file)).toBe(pointer)
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    it('padrão mudado é conflito, e não vai calado para core/: diz para onde o valor vai e mostra a mudança', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      const text = output.join('\n')
+      expect(text).toContain(`${file} (os dois lados mudaram as mesmas linhas)`)
+      expect(text).toContain(`os campos agora moram em core/${file}`)
+      expect(text).toContain(`git checkout --theirs -- ${file}`)
+      expect(text).toMatch(/valor padrão vai para o \.env/)
+      expect(text).toContain('config/<nome>.config.ts')
+      const [, command = ''] = /a sua mudança: git (diff \S+ main -- \S+)/.exec(text) ?? []
+      expect(git(dir, ...command.split(' '))).toContain("+  port: config.number('PORT', 4000),")
+      expect(read(dir, `core/${file}`)).toContain("'PORT', 3000")
+
+      git(dir, 'checkout', '--theirs', '--', file)
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      expect(read(dir, file)).toBe(pointer)
+      expect(output.join('\n')).toContain('Pronto no branch')
+    })
+
+    it('o --dry-run já diz o que fazer com o conflito', async () => {
+      const { run, output } = upgrade(project({ [file]: fields(4000) }), { ...templates, dryRun: true })
+      expect(await run()).toBe('planned')
+      expect(output.join('\n')).toMatch(
+        /Conflitos, que você resolve:\n {2}config\/system\/server\.config\.ts \(.*\)\n {4}os campos agora moram em core\//,
+      )
+    })
+
+    it('quem fica com o arquivo antigo é avisado no fim: o framework não lê mais dali', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      git(dir, 'checkout', '--ours', '--', file)
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      const text = output.join('\n')
+      expect(text).toContain('Falta você fazer')
+      expect(text).toContain(`${file} ainda declara os campos`)
+      // As duas linhas que o arquivo deve ter, prontas para colar
+      for (const line of pointer.trim().split('\n').slice(1)) expect(text).toContain(`    ${line}`)
+      expect(text).toContain('valor padrão vai para o .env')
+      expect(text).not.toContain('Pronto no branch')
+    })
+
+    it('o arquivo dos textos do Swagger é do projeto: mudado, não é conflito nem pendência', async () => {
+      const swagger = 'config/system/swagger.config.ts'
+      const texts = (...groups: string[]) =>
+        `export const swaggerTags = [\n${groups.map((name) => `  { name: '${name}' },\n`).join('')}]\n`
+      const dir = project({ [file]: fields(3000), [swagger]: texts('Health', 'Produtos') })
+      const { run, output } = upgrade(dir, {
+        createOld: ({ path }) => write(path, { ...OLD, [file]: fields(3000), [swagger]: texts('Health') }),
+        createNew: ({ path }) =>
+          write(path, {
+            ...NEXT,
+            [file]: pointer,
+            [`core/${file}`]: fields(3000, '../define'),
+            [swagger]: texts('Health'),
+          }),
+      })
+      expect(await run()).toBe('done')
+      expect(read(dir, swagger)).toContain('Produtos')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+  })
+
   it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {
     const [before, after] = ['app/client/src/framework/Topo.tsx', 'app/client/src/components/Topo.tsx']
     const files = (path: string, brand: string) => ({ [path]: lines(brand, 'sete', 'oito') })

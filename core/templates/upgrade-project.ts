@@ -27,7 +27,7 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
-import { accountsPending, liveFieldsPending } from './upgrade-pending'
+import { accountsPending, liveFieldsPending, SYSTEM_CONFIG, systemConfigPending } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
@@ -260,6 +260,21 @@ const PAGE = /^app\/client\/src\/pages\/(.+\/)?[^_/][^/]*$/
 /** Arquivos do framework que viraram outro, do projeto, e que o Git não reconhece como o mesmo. */
 const MOVED: Record<string, string> = {
   'app/client/src/framework/RscNav.tsx': 'app/client/src/components/SiteHeader.tsx',
+}
+
+/**
+ * O que dizer a mais de um conflito, pelo arquivo. Os campos da configuração do framework saíram de `config/system` e
+ * foram para `core/config/system` (1.27): o que o dono tinha mudado ali não tem mais onde ficar naquele arquivo.
+ * @param exists se a versão nova tem o arquivo
+ */
+function conflictAdvice(path: string, exists: (path: string) => boolean): string[] {
+  if (SYSTEM_CONFIG.test(path) && exists(`core/${path}`)) {
+    return [
+      `os campos agora moram em core/${path}, que vem com o framework. Fique com o arquivo novo: git checkout --theirs -- ${path}`,
+      'e leve o que você mudou: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu',
+    ]
+  }
+  return []
 }
 
 function pick(cwd: string, commit: string, prefix = ''): Picked {
@@ -520,18 +535,19 @@ const envNames = (dir: string) => {
   return new Set([...text.matchAll(/^#? ?([A-Z][A-Z0-9_]+)=/gm)].map((match) => match[1] ?? ''))
 }
 
+/** @param dryRun lista todos os arquivos e já diz o que fazer em cada conflito: nada vai ser aplicado depois */
 function describePlan(
   plan: Rehearsal,
   dirs: { old: string; next: string },
   mode: RenderMode,
-  everyFile: boolean,
+  dryRun: boolean,
 ): string[] {
   const count = (status: string) => plan.changes.filter(([found]) => found === status).length
   const lines = [`Arquivos: ${count('M')} mudam, ${count('A')} novos, ${count('D')} saem.`]
   const list = (title: string, items: string[]) => {
     if (items.length > 0) lines.push('', title, ...items.map((item) => `  ${item}`))
   }
-  if (everyFile)
+  if (dryRun)
     list(
       'Todos:',
       plan.changes.map(([status, path]) => `${status} ${path}`),
@@ -557,9 +573,13 @@ function describePlan(
     ...(added.length > 0 ? [`novas: ${added.join(', ')}`] : []),
     ...(removed.length > 0 ? [`saíram: ${removed.join(', ')}`] : []),
   ])
+  const inNext = (path: string) => existsSync(join(dirs.next, path))
   list(
     'Conflitos, que você resolve:',
-    plan.conflicts.map(({ path, reason }) => `${path} (${reason})`),
+    plan.conflicts.flatMap(({ path, reason }) => [
+      `${path} (${reason})`,
+      ...(dryRun ? conflictAdvice(path, inNext).map((line) => `  ${line}`) : []),
+    ]),
   )
   return lines
 }
@@ -771,13 +791,19 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       const before = symbolic || origin
       for (const { path, reason } of conflicts) {
         log(`  ${path} (${reason})`)
-        if (!reason.startsWith('você mudou, a versão nova apagou')) continue
-        const moved = MOVED[path]
-        log(
-          `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
-        )
+        const advice = conflictAdvice(path, (file) => existsSync(join(projectPath, file)))
+        for (const line of advice) log(`    ${line}`)
+        const deleted = reason.startsWith('você mudou, a versão nova apagou')
+        if (deleted) {
+          const moved = MOVED[path]
+          log(
+            `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
+          )
+        }
         // Numa subpasta de um repositório maior, os caminhos do modelo e os do projeto não batem
-        if (!source?.prefix) log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+        if ((deleted || advice.length > 0) && !source?.prefix) {
+          log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+        }
       }
       for (const line of [
         '',
@@ -869,6 +895,7 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
   const pending = [
     liveFieldsPending(path),
     tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
+    systemConfigPending(path),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
     log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')
