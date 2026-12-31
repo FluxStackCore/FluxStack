@@ -1,6 +1,7 @@
 // Roteador do navegador: decide QUAL página mostrar, cuida do histórico e da
 // rolagem. Buscar (`load`) e desenhar (`show`) vêm do entry.browser.
-import { browserLoad, pageUrl, toRscUrl, type Opening, type RscRouter } from './navigation'
+import type { ReactNode } from 'react'
+import { browserLoad, pageUrl, toPartsUrl, toRscUrl, type Opening, type RscRouter } from './navigation'
 import type { RscPayload } from './payload'
 import { NearbyPages, type OpenPage } from './nearby'
 import { PrefetchCache } from './prefetch'
@@ -26,7 +27,12 @@ export type ActionReply = Loaded & {
 /** `null` quando a ação não devolveu nada: redirect() ou notFound(). */
 export type ActionResult = { value: unknown } | null
 
+/** Partes pessoais de uma página (./personal.tsx), pelo id que o lugar de cada uma leva. */
+export type PageParts = Record<string, ReactNode>
+
 export interface RouterDeps {
+  /** As partes pessoais: as que vieram no HTML (`embedded`) ou as que o servidor montar agora para `partsUrl`. */
+  loadParts?(partsUrl: string, embedded: boolean): Promise<PageParts>
   /** Busca uma página. Rejeita se a resposta não servir; o roteador recarrega. */
   load(rscUrl: string, signal?: AbortSignal): Promise<Loaded>
   /** O mesmo antes do clique; rejeita também se o servidor falhou, para não guardar o erro. */
@@ -95,6 +101,7 @@ export function createRouter({
   onForget,
   onOutdated,
   onNoAnswer,
+  loadParts,
   initial,
 }: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
@@ -113,6 +120,16 @@ export function createRouter({
     for (const notify of listeners) notify()
   }
   let shown = { payload: initial, url: new URL(window.location.href) }
+  /** 0 enquanto a tela é a do HTML, que já trouxe as partes pessoais. */
+  let view = 0
+  let parts: Promise<PageParts> | null = null
+  /** Uma vez por página: se a cópia nova também não tiver a parte, fica o `fallback`. */
+  let healed = false
+  const renewParts = () => {
+    view++
+    parts = null
+    for (const notify of listeners) notify()
+  }
   let redirects = 0
   /** Cancelado quando o usuário (ou um redirect) muda de página. */
   let visit = new AbortController()
@@ -169,7 +186,9 @@ export function createRouter({
         if (current !== navigation) return
         shown = { payload, url }
         commit(navigation)
-        setCurrent(null)
+        if (mode !== 'refresh') healed = false
+        current = null
+        renewParts()
         // Alguém entrou ou saiu enquanto ela vinha. Uma vez só, para não haver laço.
         if (mode !== 'refresh' && acting === 0 && isForSomeoneElse(payload)) refresh()
       },
@@ -287,6 +306,7 @@ export function createRouter({
   return {
     loginChanged() {
       forget() // buscadas para quem estava antes
+      renewParts()
       // Numa ação, a página que ela devolve já é a de quem entrou.
       if (acting === 0 && isForSomeoneElse(shown.payload)) refresh()
     },
@@ -310,6 +330,14 @@ export function createRouter({
       return () => listeners.delete(notify)
     },
     opening: () => (current && current.mode !== 'refresh' ? current.asked.opening : null),
+    view: () => view,
+    parts: () => (parts ??= loadParts?.(toPartsUrl(shown.url), view === 0) ?? Promise.resolve({})),
+    missingPart() {
+      if (healed || current || acting > 0) return
+      healed = true
+      refresh()
+    },
+    renewParts,
     act(send) {
       acting++
       const result = queue

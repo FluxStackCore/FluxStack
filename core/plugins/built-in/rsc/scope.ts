@@ -11,6 +11,16 @@ import { processSingleton } from '@core/utils/process-singleton'
 
 export { processSingleton }
 
+/**
+ * Uma parte da página montada para cada pessoa (ver framework/personal.tsx). `props` é texto: o que vem da
+ * cópia guardada não é um objeto que o render de uma pessoa possa alterar para a seguinte.
+ */
+export interface PagePart {
+  id: string
+  name: string
+  props: string
+}
+
 export interface CacheScope {
   /** Tags de todos os dados guardados que o render leu. */
   tags: Set<string>
@@ -20,11 +30,21 @@ export interface CacheScope {
   storable: boolean
   /** Erros de server components (o React os esconde dentro do stream) e de `cached()`. */
   errors: unknown[]
+  /** Partes pessoais que o render deixou para depois: não entram no que é guardado. */
+  parts: Map<string, PagePart>
+  /** O que está sendo montado é um dado de `cached()` ou `cachedComponent()`, e não uma página. */
+  data?: boolean
 }
 
 const storage = processSingleton('cache-scope', () => new AsyncLocalStorage<CacheScope>())
 
-export const newScope = (): CacheScope => ({ tags: new Set(), ttl: undefined, storable: true, errors: [] })
+export const newScope = (): CacheScope => ({
+  tags: new Set(),
+  ttl: undefined,
+  storable: true,
+  errors: [],
+  parts: new Map(),
+})
 
 export function runInScope<T>(scope: CacheScope, run: () => T): T {
   return storage.run(scope, run)

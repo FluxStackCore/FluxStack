@@ -37,6 +37,7 @@ O que o navegador e o CDN recebem:
 | cópia guardada, primeira visita de um anônimo (leva o cookie CSRF)   | `private, no-cache`                        |
 | com sessão ou `Authorization`, `cache = false`, Server Action, 404   | `private, no-store`                        |
 | página ainda em envio (sem cópia guardada e render de mais de 10 ms) | `private, no-store`                        |
+| HTML de página com [parte pessoal](#parte-pessoal-personal)          | `private, no-store`                        |
 
 Com `no-cache` a primeira página que a pessoa abre volta na hora no "voltar" do navegador; com `no-store` o Chrome a
 recarregaria. Ela é igual para todos: o que é de quem está logado continua `no-store`.
@@ -91,8 +92,78 @@ export default async function Orders() {
 - O render só lê. Para gravar um cookie, use uma Server Action.
 - **Sem `cache = false`, `currentUser()` e `pageRequest()` lançam**, para todos: a página iria para o cache com o nome de alguém.
   `cached()` também não enxerga quem pediu: passe o id como argumento.
-- Só uma parte da página é da pessoa, e o resto é igual para todos? Deixe a página em cache e peça essa parte no navegador
-  (`useSessionUser()`, uma rota da API ou um Live Component): ela abre mais rápido.
+- Só uma parte da página é da pessoa, e o resto é igual para todos? Deixe a página em cache e use uma parte pessoal,
+  logo abaixo: ela abre mais rápido.
+
+## Parte pessoal: `personal`
+
+A página é igual para todos e fica guardada; um pedaço dela é de quem pediu. A página guardada sai na hora, e o
+servidor monta só esse pedaço, enxergando a pessoa, e o manda no fim da mesma resposta.
+
+```tsx
+// app/client/src/pages/produto/[id].tsx
+import { currentUser } from '@server/page'
+import { personal } from '../../framework/personal'
+import type { PageProps } from '../../framework/routes'
+
+const Cart = personal('cart', async ({ currency }: { currency: string }) => {
+  const user = await currentUser() // só aqui dentro; `pageRequest()` também
+  if (!user) return <a href="/entrar">Entrar</a>
+  return <a href="/carrinho">{await countItems(user.getAuthId(), currency)} itens</a>
+})
+
+export const cache = { tags: ['produtos'] }
+
+export default async function Product({ params }: PageProps) {
+  const product = await getProduct(params.id) // igual para todos: vai para o cache
+  return (
+    <>
+      <h1>{product.name}</h1>
+      <Cart currency="BRL" fallback={<a href="/carrinho">Carrinho</a>} />
+    </>
+  )
+}
+```
+
+- **`fallback`** é o que aparece até a parte chegar, e o que fica sem JavaScript, para um robô e quando a parte falha.
+  Faça dele algo que sirva sozinho: um link para o carrinho, "Entrar". Ele é montado com a página, sem ver ninguém.
+- **O nome** (`'cart'`) é único no app: é ele que a cópia guardada leva. Repetido, o build para.
+- **As props** ficam guardadas com a página, no servidor: o navegador não escolhe a parte nem as props. Por isso só dados
+  simples (texto, número, booleano, `null`, listas e objetos); `children`, funções e datas são recusados. Props
+  diferentes são partes diferentes: `<Favorite productId={1} />` e `<Favorite productId={2} />` na mesma lista funcionam.
+- **Na navegação por link** a página chega do cache (ou do CDN) e as partes vêm num segundo pedido, só de quem pediu:
+  `/produto/7.parts.rsc`. Uma parte no `_layout` continua na tela de uma página para a outra.
+- **Ela se atualiza** quando a página muda, depois de uma Server Action, depois de uma gravação pelo `api` do Eden e quando
+  alguém entra ou sai, em qualquer aba. Gravou com `fetch` puro? Chame `refresh()` (`../framework/navigation`). Na troca de login o que era da outra pessoa some na hora.
+- **Se a parte falha**, ou chama `notFound()`, fica o `fallback` e o erro vai para o log; o resto da página e as outras
+  partes seguem. `redirect()` leva à outra página.
+- **Uma parte que demora** não segura a página nem as outras partes: cada uma aparece quando fica pronta.
+- **Numa página com `cache = false`** a mesma parte é montada no lugar, com a página, sem `fallback` nem segundo pedido.
+- **Dentro de `cachedComponent()` ou `cached()` ela lança**: o trecho guardado é igual para todos. Ponha a parte fora dele.
+  O contrário pode: uma parte chama `cached()` e `cachedComponent()`, que continuam sem enxergar quem pediu.
+
+O que muda no cache:
+
+| Pedido                                  | O servidor                                   | `Cache-Control`     |
+| --------------------------------------- | -------------------------------------------- | ------------------- |
+| HTML da página (`/produto/7`)           | cópia guardada + as partes de quem pediu     | `private, no-store` |
+| página na navegação (`/produto/7.rsc`)  | cópia guardada, igual para todos             | `public`            |
+| partes na navegação (`….parts.rsc`)     | só as partes, montadas para quem pediu       | `private, no-store` |
+
+- O HTML de uma página com parte pessoal **não vai para o CDN nem vira 304**, mesmo para o anônimo: ele leva algo de
+  quem pediu. O servidor continua sem montar a página. Uma parte no `_layout` da raiz faz isso com o site inteiro: se o
+  CDN importa, deixe a moldura sem parte pessoal e peça o dado no navegador (`useSessionUser()`).
+- A parte roda a cada visita, para cada pessoa: o que for caro nela, guarde com `cached()`, passando o id da pessoa
+  como argumento.
+- A troca de login é percebida pelo cookie que o login do modelo grava (`app/shared/login-cookie.ts`). Com um login
+  seu, que não o grave, chame `refresh()` (`../framework/navigation`) depois de entrar e de sair.
+- **Garantia:** o que uma parte devolve só existe na resposta de quem pediu. A cópia guardada, a do build e a que vai
+  para o CDN são montadas sem cookie, sem `Authorization` e sem a query, e levam só o `fallback`.
+  `tests/integration/rsc/personal-leak.test.ts` prova isso com carga, com um CDN que guarda tudo na frente e com uma
+  página de controle que vaza de propósito.
+- Num projeto criado antes da 1.26.0, o `upgrade` traz os arquivos de `app/client/src/framework/` de que a parte
+  pessoal precisa (`personal.tsx`, `PersonalPart.tsx` e as mudanças em `entry.rsc.tsx`, `entry.browser.tsx`,
+  `render-route.tsx`, `router.ts`, `navigation.ts`, `payload.ts` e `boundaries.tsx`).
 
 ## Dado: `cached`
 

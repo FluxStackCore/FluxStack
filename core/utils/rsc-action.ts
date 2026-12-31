@@ -11,6 +11,13 @@ export const WHOLE_HEADER = 'x-rsc-whole'
 /** Pedido antes de qualquer clique: a página só se já houver cópia guardada; senão 204, sem montar nada. */
 export const NEARBY_HEADER = 'x-rsc-nearby'
 
+/**
+ * Só as partes pessoais de uma página (ver framework/personal.tsx), sem ela. Têm endereço próprio, `/loja.parts.rsc`,
+ * para um CDN nunca confundir com a página, e exigem o header, que um `<script src>` de outro site não manda.
+ */
+export const PARTS_SUFFIX = '.parts.rsc'
+export const PARTS_HEADER = 'x-rsc-parts'
+
 /** Id da ação chamada pelo JavaScript. Sem ele, o envio é um formulário comum. */
 export const ACTION_HEADER = 'x-rsc-action'
 /** Endereço da página que veio na resposta, quando a ação fez redirect(). */

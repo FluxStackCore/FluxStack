@@ -2,7 +2,7 @@
 // Roteador do navegador: ordem das respostas, URL, histórico, rolagem e recarga.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRouter, NoAnswer, type ActionReply, type Loaded } from '@client/src/framework/router'
-import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
+import { browserLoad, navigate, prefetch, refresh, toPartsUrl, toRscUrl } from '@client/src/framework/navigation'
 
 const onOutdated = vi.fn()
 const onForget = vi.fn()
@@ -14,6 +14,8 @@ const requests = new Map<
 let screen: string
 let shownSearch: string
 let ahead: string[]
+/** Pedidos das partes pessoais: endereço e se eram as do HTML. */
+let partRequests: [string, boolean][]
 /** Páginas que o servidor tem guardadas. */
 const copies = new Set<string>()
 let settleAhead: { answer: (result: Loaded) => void; reject: (error: Error) => void }
@@ -38,6 +40,7 @@ beforeEach(() => {
   onForget.mockClear()
   onNoAnswer.mockClear()
   ahead = []
+  partRequests = []
   copies.clear()
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
@@ -65,6 +68,10 @@ beforeEach(() => {
       new Promise((answer, reject) => {
         requests.set(url, { answer, fail: (error = new Error('rede')) => reject(error), signal })
       }),
+    loadParts: async (url, embedded) => {
+      partRequests.push([url, embedded])
+      return { cart: `carrinho ${partRequests.length}` }
+    },
     loadCopy: async (url) => (copies.has(url) ? async () => ({ payload: { root: `cópia de ${url}` } }) : null),
     loadAhead: (url) => {
       ahead.push(url)
@@ -320,6 +327,65 @@ describe('pré-carregamento', () => {
     await flush()
     await reply('/a.rsc')
     expect(screen).toBe('/a.rsc')
+  })
+})
+
+describe('partes pessoais', () => {
+  const router = () => window.__rscRouter!
+
+  it.each([
+    ['/', '/.parts.rsc'],
+    ['/loja/', '/loja.parts.rsc'],
+    ['/loja?cor=azul#fim', '/loja.parts.rsc?cor=azul'],
+  ])('endereço próprio: %s → %s', (href, expected) => {
+    expect(toPartsUrl(new URL(href, 'http://x'))).toBe(expected)
+  })
+
+  it('na página que veio no HTML, usa as que vieram nele, e um pedido só para a página inteira', async () => {
+    const [first, second] = await Promise.all([router().parts(), router().parts()])
+    expect(first).toBe(second)
+    expect(partRequests).toEqual([['/inicio.parts.rsc', true]])
+  })
+
+  it('cada página mostrada pede as dela, com a busca, depois de estar na tela', async () => {
+    const seen: number[] = []
+    router().subscribe(() => seen.push(router().view()))
+    navigate('/loja?cor=azul')
+    expect(router().view()).toBe(0)
+    await reply('/loja.rsc?cor=azul')
+    expect(router().view()).toBe(1)
+    expect(seen.at(-1)).toBe(1)
+    await router().parts()
+    expect(partRequests).toEqual([['/loja.parts.rsc?cor=azul', false]])
+  })
+
+  it('alguém entrou ou saiu, ou gravou pela API: pede de novo, sem buscar a página', async () => {
+    await router().parts()
+    router().loginChanged()
+    await router().parts()
+    router().renewParts()
+    await router().parts()
+    expect(partRequests.map(([, embedded]) => embedded)).toEqual([true, false, false])
+    expect(requests.size).toBe(0)
+  })
+
+  it('parte que o servidor não mandou: busca a página de novo uma vez, e não entra em laço', async () => {
+    navigate('/loja')
+    await reply('/loja.rsc')
+    router().missingPart()
+    expect(requests.get('/loja.rsc')).toBeDefined()
+    await reply('/loja.rsc', page('loja nova'))
+    expect(screen).toBe('loja nova')
+    requests.clear()
+    router().missingPart()
+    expect(requests.size).toBe(0)
+
+    // Outra página: vale tentar de novo.
+    navigate('/outra')
+    await reply('/outra.rsc')
+    requests.clear()
+    router().missingPart()
+    expect(requests.get('/outra.rsc')).toBeDefined()
   })
 })
 

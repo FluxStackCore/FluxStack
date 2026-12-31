@@ -3,15 +3,16 @@
 import * as React from 'react'
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
-import { outsideAction, pageRequest, type Visitor } from '@core/plugins/built-in/rsc/action-context'
+import { outsideAction, pageRequest, pageVisitor, type Visitor } from '@core/plugins/built-in/rsc/action-context'
 import { onPage } from '@core/utils/page-language'
 import { devTools } from '@core/utils/dev-tools'
-import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
+import { newScope, reportRenderError, runInScope, type PagePart } from '@core/plugins/built-in/rsc/scope'
 import { reportError } from '@core/server/monitoring/errors'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
-import { embedPayload, type RscPayload } from './payload'
+import { embedPayload, rowScript, type RscPayload } from './payload'
+import { partElement } from './personal'
 import { RscDocument, segmentChain, type Outcome } from './RscRoot'
-import type { ResolvedPage } from './routes'
+import { resolvePage, type ResolvedPage } from './routes'
 
 export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
@@ -131,6 +132,33 @@ export function renderRoute(page: ResolvedPage, options: RenderOptions): Promise
     const login = pageRequest().cookies.get(LOGIN_COOKIE) ?? ''
     return onPage(page, () => render(page, { ...options, extra: { ...extra, login } }))
   }, url)
+}
+
+/**
+ * Só as partes pessoais da página de `request` (./personal.tsx), enxergando quem pediu. Quem diz quais são é a
+ * cópia guardada da página (core/plugins/built-in/rsc/serve.ts). `embed`: em scripts, para o fim do HTML.
+ *
+ * Cada parte é uma entrada do payload: a que falha, ou faz redirect() ou notFound(), não leva as outras junto.
+ * Num escopo próprio: nada do que elas leem ou lançam conta para a página, que pode estar indo para o cache.
+ */
+export function renderParts(request: Request, parts: PagePart[], embed: boolean): ReadableStream<Uint8Array> {
+  const page = resolvePage(new URL(request.url).pathname.replace(/\.rsc$/, '') || '/')
+  const name = `${page.route?.path ?? page.pathname} (parte pessoal)`
+  const onError = (error: unknown): string => errorDigest(error) ?? logError(error, name)
+  const flight = runInScope(newScope(), () =>
+    pageVisitor(request)(() =>
+      onPage(page, () =>
+        renderToReadableStream(Object.fromEntries(parts.map((part) => [part.id, partElement(part)])), { onError }),
+      ),
+    ),
+  )
+  if (!embed) return flight
+  const encoder = new TextEncoder()
+  return flight.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform: (chunk, controller) => controller.enqueue(encoder.encode(rowScript(chunk, '__rscParts'))),
+    }),
+  )
 }
 
 async function render(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {

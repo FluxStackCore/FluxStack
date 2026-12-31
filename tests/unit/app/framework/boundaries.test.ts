@@ -53,6 +53,10 @@ it('redirect() tardio navega substituindo a entrada atual', () => {
     loginChanged: vi.fn(),
     subscribe: () => () => {},
     opening: () => null,
+    view: () => 0,
+    parts: async () => ({}),
+    missingPart() {},
+    renewParts() {},
   }
   const view = render(
     tree(

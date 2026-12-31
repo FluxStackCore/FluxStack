@@ -52,6 +52,21 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Cache
 
+- `personal()`: uma parte de cada pessoa dentro de uma página guardada (#138). A página igual para todos sai do cache na hora, com um `fallback` no lugar da parte, e o servidor monta só a parte, enxergando quem pediu (`currentUser()`, `pageRequest()`), e a manda no fim da mesma resposta. É o que o Next chama de Partial Prerendering.
+
+  ```tsx
+  import { personal } from '../framework/personal'
+  const Cart = personal('cart', async ({ currency }: { currency: string }) => {
+    const user = await currentUser()
+    return <a href="/carrinho">{await countItems(user, currency)} itens</a>
+  })
+  export const cache = { tags: ['produtos'] }
+  export default () => <><Produto /><Cart currency="BRL" fallback={<a href="/carrinho">Carrinho</a>} /></>
+  ```
+
+  Na navegação por link a página vem do cache e as partes chegam num segundo pedido, de endereço próprio (`/produto.parts.rsc`), sempre `private, no-store`. A parte se atualiza depois de uma Server Action, de uma gravação pelo `api` do Eden e quando alguém entra ou sai, em qualquer aba. Se ela falha, fica o `fallback` e o resto da página segue; `redirect()` leva à outra página. Numa página com `cache = false` ela é montada no lugar. Medido no Chromium, num projeto criado e em produção, com uma página cujo conteúdo leva 300 ms para montar e um dado da pessoa de 50 ms: contra a mesma página com `cache = false`, o primeiro conteúdo de quem está logado caiu de 572 para 184 ms e o carrinho dele de 484 para 238 ms. Com conteúdo que não custa nada para montar, o primeiro conteúdo cai de 276 para 176 ms e o dado da pessoa aparece no mesmo tempo (214 e 222 ms): a parte depende do JavaScript da página. Guia em [Cache](./LLMD/resources/page-cache.md#parte-pessoal-personal).
+- O que uma parte pessoal devolve nunca entra na cópia guardada nem chega a outra pessoa, e isso não depende de quem escreve a página: as props vêm da cópia do servidor (o navegador não escolhe a parte nem as props), a resposta que leva uma parte não sai `public` nem vira 304, e `personal()` dentro de `cachedComponent()` lança. `tests/integration/rsc/personal-leak.test.ts` prova com carga: 24 pedidos juntos por rodada, cada um com um segredo, partes que demoram, falham, fazem `redirect()` e `notFound()` e invalidam a própria página enquanto ela vence e é remontada, um CDN na frente que guarda tudo que sai `public`, robôs, e uma página de controle que vaza de propósito e é acusada.
+- O HTML de uma página com parte pessoal sai `private, no-store`, também para o anônimo: não fica no CDN nem vira 304. O servidor continua sem montar a página, e a navegação por link continua usando a cópia `public`. Uma parte no `_layout` da raiz faz isso com todas as páginas.
 - A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
 - Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
 - `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.

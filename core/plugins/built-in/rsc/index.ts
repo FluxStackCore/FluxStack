@@ -18,7 +18,7 @@ import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
 import { preferredHome } from '@core/utils/page-language'
-import { BUILD_HEADER, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
+import { BUILD_HEADER, PARTS_HEADER, PARTS_SUFFIX, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { devTools } from '@core/utils/dev-tools'
 import { isLocalVisitor } from '@core/utils/local-visitor'
@@ -163,6 +163,7 @@ interface RscEntry {
   hasPage?: (path: string) => boolean
   isPersonal?: (path: string) => boolean
   isShared?: (path: string) => boolean
+  renderParts?: ServePageOptions['renderParts']
   pagePattern?: (path: string) => string | undefined
   clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
@@ -436,38 +437,48 @@ export const rscPlugin: Plugin = {
       return
     }
 
+    // `/loja.parts.rsc` com o header: só as partes pessoais de `/loja`. Daqui em diante vale o endereço da página.
+    const onlyParts = ctx.path.endsWith(PARTS_SUFFIX) && ctx.request.headers.has(PARTS_HEADER)
+    const path = onlyParts ? `${ctx.path.slice(0, -PARTS_SUFFIX.length)}.rsc` : ctx.path
+
     try {
-      if (!(await isPage(ctx.path))) return // em dev, vai para o Vite
-      const plain = undisguisedPath(ctx.path)
+      if (!(await isPage(path))) return // em dev, vai para o Vite
+      const url = new URL(absoluteUrl(ctx))
+      if (onlyParts && url.pathname.endsWith(PARTS_SUFFIX)) {
+        url.pathname = `${url.pathname.slice(0, -PARTS_SUFFIX.length)}.rsc`
+      }
+      const plain = undisguisedPath(path)
       if (plain !== null) {
         ctx.handled = true
-        ctx.response = redirectTo(plain, new URL(absoluteUrl(ctx)).search)
+        ctx.response = redirectTo(plain, url.search)
         return
       }
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
-      await nameRequest(ctx.path)
+      await nameRequest(path)
 
-      const home = ctx.path === '/' ? preferredHome(ctx.request.headers) : null
+      const home = path === '/' ? preferredHome(ctx.request.headers) : null
       if (home !== null) {
         ctx.handled = true
         ctx.response = new Response(null, {
           status: 307,
-          headers: { Location: home + new URL(absoluteUrl(ctx)).search, 'Cache-Control': 'private, no-store' },
+          headers: { Location: home + url.search, 'Cache-Control': 'private, no-store' },
         })
         return
       }
 
-      const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
+      const request = withPlainEtag(new Request(url, { method: ctx.method, headers: ctx.request.headers }))
       const options = pageOptions()
       const entry = await getEntry()
-      options.personal = entry?.isPersonal?.(ctx.path) === true
-      options.shared = entry?.isShared?.(ctx.path) === true
+      options.personal = entry?.isPersonal?.(path) === true
+      options.shared = entry?.isShared?.(path) === true
+      if (entry?.renderParts) options.renderParts = entry.renderParts
+      options.onlyParts = onlyParts
       options.handlerHeaders = { ...options.handlerHeaders, [VISITOR_IP_HEADER]: visitorIP(ctx.request) }
       const response = await runInScope(newScope(), () => servePage(request, handler, options))
       ctx.handled = true
       if (IS_DEV) ctx.response = await hideDetails(ctx, response)
-      else ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
+      else ctx.response = await withBuild(path, COMPRESS ? await compressResponse(request, response) : response)
     } catch (err) {
       // Com digest, o render já o registrou.
       if (!errorDigest(err)) reportError(err, { source: 'page' })

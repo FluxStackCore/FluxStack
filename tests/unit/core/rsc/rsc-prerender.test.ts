@@ -12,7 +12,7 @@ import {
   readPrerenderManifest,
 } from '@core/plugins/built-in/rsc/prerender'
 import { PageCacheRegistry, pageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
-import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
+import { currentScope, reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { WHOLE_HEADER } from '@core/utils/rsc-action'
 import { notFoundError } from '@core/utils/control-flow'
@@ -82,6 +82,38 @@ describe('build', () => {
     )
     expect(manifest.pages[0]).toMatchObject({ tags: ['posts'], maxAge: 60 })
     expect(readdirSync(join(prerenderDir(rscDir), manifest.buildId))).toHaveLength(4)
+  })
+
+  it('página com parte pessoal: o build guarda o que falta, e o servidor a serve com a parte de quem pediu', async () => {
+    const part = { id: 'cart:1', name: 'cart', props: '{"currency":"BRL"}' }
+    const withPart = async (request: Request) => {
+      currentScope()?.parts.set(part.id, part)
+      const html = new URL(request.url).pathname.endsWith('.rsc') ? 'payload' : '<html><body>loja</body></html>'
+      return new Response(html, { headers: { 'Content-Type': 'text/html' } })
+    }
+    const { manifest } = await build({ default: withPart, prerenderPaths: async () => ['/loja'] })
+    expect(manifest.pages.map(({ parts }) => parts)).toEqual([[part], [part]])
+
+    const store = createBuildStore(new MemoryPageStore(), { rscDir, manifest, hooksHash: () => HASH })
+    const response = await servePage(new Request('http://localhost/loja', { headers: { cookie: 's=ana' } }), withPart, {
+      store,
+      registry: new PageCacheRegistry(),
+      cacheEnabled: true,
+      shared: true,
+      ttl: 60,
+      swr: 60,
+      browserMaxAge: 0,
+      maxEntryBytes: 1000,
+      sessionCookie: 's',
+      renderParts: (request, parts) =>
+        new Blob([
+          `<script>${parts[0]?.name} ${parts[0]?.props} de ${request.headers.get('cookie')}</script>`,
+        ]).stream(),
+    })
+    expect(await response.text()).toBe(
+      '<html><body>loja<script>cart {"currency":"BRL"} de s=ana</script></body></html>',
+    )
+    expect(response.headers.get('cache-control')).toBe('private, no-store')
   })
 
   it('pede o HTML completo, que se lê sem JavaScript', async () => {
