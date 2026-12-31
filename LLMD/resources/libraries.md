@@ -26,8 +26,8 @@ bunx shadcn@latest add index button dialog   # `index` traz o tema e o `utils`: 
 
 - **Não rode `shadcn init`**: ele troca o `components.json` do projeto por um que grava os arquivos fora do lugar e sem
   `'use client'`.
-- O `index` muda as cores do `body` em `src/index.css`. Para o tema escuro, `className="dark"` no `<html>`, em
-  `app/client/src/framework/RscRoot.tsx`.
+- O `index` muda as cores do `body` em `src/index.css`. Para o tema escuro, em `pages/_layout.tsx`:
+  `export const document: PageDocument = { html: { className: 'dark' } }`.
 - O estilo `base-nova` usa Base UI, e não Radix: no lugar de `asChild`, `render={<Button />}`.
 
 ## MUI 9, Mantine 9 e TanStack Query 5
@@ -51,7 +51,9 @@ export default function Painel() {
 
 - MUI: `bun add @mui/material @emotion/react @emotion/styled`. O tema tem funções, que não passam da página para a tela:
   crie-o com `createTheme` num arquivo com `'use client'` e importe-o na página.
-- Mantine: sem `ColorSchemeScript` no `<head>` (em `framework/RscRoot.tsx`), o botão fica sem cor até o JavaScript carregar.
+- Mantine: em `pages/_layout.tsx`, `export const document: PageDocument = { html: { ...mantineHtmlProps } }`, com `mantineHtmlProps` de
+  `@mantine/core`. Sem isso, o botão fica sem cor até o JavaScript carregar.
+- Instalou uma delas com o `bun run dev` ligado? Reinicie-o: a página pode responder 500 ("Invalid hook call") até lá.
 - TanStack Query com dados do servidor: `QueryClient`, `prefetchQuery` e `<HydrationBoundary state={dehydrate(client)}>` na
   página; `QueryClientProvider` num arquivo com `'use client'`, com `useState(() => new QueryClient())`. A página vai para o
   cache, igual para todos: dado de quem está logado se busca na tela, ou com `export const cache = false`.
@@ -84,7 +86,10 @@ import { processSingleton } from '@core/utils/process-singleton'
 export const orm = () => processSingleton('drizzle', () => drizzle({ client: db(), schema }))
 ```
 
-- **A pasta de migrações não vai no `dist/`.** No Docker, copie-a (`COPY drizzle ./drizzle`), senão a migração falha ao ligar.
+- **Drizzle num projeto `--db sqlite`:** use a conexão e a pasta de migrações que o projeto já tem, como em
+  [Banco de dados](./database.md#drizzle-opcional). O build e o `Dockerfile` levam `app/server/db/migrations`.
+- **Com outra pasta de migrações** (outro banco, ou o migrador do Prisma), ela não vai na imagem: acrescente ao `Dockerfile` uma linha
+  `COPY --from=builder /app/drizzle ./drizzle`, senão a migração falha ao ligar.
 - Prisma com SQLite: `bunx --bun prisma` e `@prisma/adapter-libsql`.
 - A página que lê o banco no build: veja [Page & Data Cache](./page-cache.md).
 
@@ -95,12 +100,7 @@ na fila. Veja [tarefas em segundo plano](./background-jobs.md).
 
 ## MDX
 
-```ts
-// vite.config.ts, antes de react()
-{ enforce: 'pre', ...mdx({ remarkPlugins: [remarkGfm] }) }, // @mdx-js/rollup
-```
-
-Com `/// <reference types="mdx" />` em `vite-env.d.ts`, importe o `.mdx` numa página `.tsx`. Um `.mdx` em `pages/` não vira página.
+`@mdx-js/rollup` no `vite.config.ts`, com título no arquivo e código colorido: [Páginas em Markdown](./mdx.md).
 
 ## Sentry
 
@@ -109,19 +109,12 @@ no topo de um arquivo com `'use client'` que esteja no `_layout.tsx`.
 
 ## Analytics e outros scripts
 
-Um `<script>` escrito na página roda ao carregar, mas não quando se chega nela por um link. Ponha-o por uma tela, uma vez:
+Use o `<Script>`, de `framework/Script`, no `_layout.tsx` da raiz: carrega uma vez, também para quem chega por um link. Um `<script>` com
+código dentro só roda na primeira visita. Exemplos, inclusive o de contar cada página vista:
+[Scripts de terceiros](../reference/routing.md#scripts-de-terceiros).
 
 ```tsx
-'use client'
-import { useEffect } from 'react'
-
-export function Analytics() {
-  useEffect(() => {
-    if (document.getElementById('analytics')) return
-    document.head.append(Object.assign(document.createElement('script'), { id: 'analytics', src: 'https://...', async: true }))
-  }, [])
-  return null
-}
+<Script src="https://exemplo.com/medidor.js" strategy="lazy" />
 ```
 
 ## CSS-in-JS
@@ -133,4 +126,5 @@ projeto, para juntar os estilos com o `ServerStyleSheet` dela.
 ## Bibliotecas feitas para o Next
 
 `next/link`, `next/navigation` e `next/image` só funcionam dentro do Next. Antes de tudo, procure o adaptador da biblioteca para
-React puro. `next-themes` funciona, com `suppressHydrationWarning` no `<html>` (`framework/RscRoot.tsx`).
+React puro. `next-themes` funciona, com `export const document: PageDocument = { html: { suppressHydrationWarning: true } }` no
+`pages/_layout.tsx`.

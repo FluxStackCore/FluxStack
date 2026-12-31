@@ -85,7 +85,7 @@ Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar 
 
 | Componente          | Destaque                                                                         |
 | ------------------- | -------------------------------------------------------------------------------- |
-| `LiveCounter`       | room events `counter:updated`, `presence:changed`; cleanup no `destroy()`        |
+| `LiveCounter`       | room events `counter:updated`, `presence:changed`; cleanup no `onDestroy()`      |
 | `LiveLocalCounter`  | sem room; demonstra proxy reativo (`this.count++`)                               |
 | `LiveSharedCounter` | usa `CounterRoom` tipada + presença                                              |
 | `LiveForm`          | `validate()/reset()/submit()`, `$field` binding                                  |
@@ -106,7 +106,7 @@ Sala nova: basta criar o arquivo em `rooms/`. O dev e o build geram `core/server
 com todas (`core/build/live-rooms-file.ts`); não há lista para manter.
 
 Padrão `$room`: `this.$room(ChatRoom, roomId).join()`; `room.on(event, cb)` retorna
-unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `destroy()`.
+unsubscribe; `room.emit(event, data)`. Unsubs guardados em maps e limpos no `onDestroy()`.
 
 ### 1.6 Eden Treaty (type-safe REST)
 
