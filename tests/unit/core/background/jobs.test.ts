@@ -182,6 +182,23 @@ describe('fila de tarefas', () => {
     expect((await runner.failed())[0]?.error).toContain('5 s')
   })
 
+  it('tarefa longa não é entregue a outro servidor enquanto roda neste', async () => {
+    const run = vi.fn(() => new Promise((resolve) => setTimeout(resolve, 120_000)))
+    // Com todas as vagas ocupadas, ninguém mais olha a fila: só a renovação periódica segura a entrega.
+    const full = new JobRunner({ ...options, concurrency: 1 })
+    const other = new JobRunner(options)
+    for (const server of [full, other]) server.use(store)
+    const job = full.define({ name: 'longa', run })
+    other.define({ name: 'longa', run })
+    full.start()
+    await job.enqueue()
+    await settle()
+    other.start()
+    await vi.advanceTimersByTimeAsync(130_000)
+    expect(run).toHaveBeenCalledOnce()
+    expect(await store.counts(Date.now())).toEqual({ waiting: 0, running: 0, failed: 0 })
+  })
+
   it('parada: espera a que está no meio e não começa outra', async () => {
     const done: string[] = []
     const job = runner.define({

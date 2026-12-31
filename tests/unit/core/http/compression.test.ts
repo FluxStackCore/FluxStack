@@ -196,6 +196,12 @@ describe('arquivos do build', () => {
     expect(off.headers.get('content-encoding')).toBeNull()
     expect(off.headers.get('cache-control')).toContain('immutable')
   })
+  it('pedido de um trecho vale para o arquivo como ele é, não para a versão compactada', () => {
+    const headers = { 'accept-encoding': 'br', range: 'bytes=0-99' }
+    const part = createAssetServer(dir)(req(headers), '/assets/index-BKtMKane.js')!
+    expect(part.headers.get('content-encoding')).toBeNull()
+    expect(part.headers.get('etag')).not.toContain('-br')
+  })
   it('nome com espaço, acento ou %', () => {
     const serve = createAssetServer(dir)
     expect(serve(req(), `/${encodeURIComponent('ação 100%.png')}`)?.status).toBe(200)
