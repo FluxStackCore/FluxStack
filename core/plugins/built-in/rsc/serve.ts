@@ -14,10 +14,14 @@
  *
  * 2. `Set-Cookie` NUNCA sai junto de `Cache-Control: public`. Quando o visitante
  *    ainda não tem o cookie CSRF, servimos o HTML (mesmo cacheado no server) com
- *    `private, no-store` + Set-Cookie; quem já tem o cookie recebe `public`
+ *    `private` + Set-Cookie; quem já tem o cookie recebe `public`
  *    (CDN-cacheável) SEM Set-Cookie. Assim nenhum cache compartilhado armazena
  *    um cookie de outro usuário, e o client continua nascendo com o token (sem
  *    round-trip para /api/__csrf — que segue existindo como fallback).
+ *
+ *    A cópia guardada que só ganhou esse cookie, para um anônimo, sai `private, no-cache`:
+ *    com `no-store` o navegador recarregaria a página de chegada no "voltar". Com sessão ou
+ *    `Authorization`, e em tudo que é montado na hora, continua `private, no-store`.
  *
  * 3. Toda resposta de página leva `Vary: Cookie, Authorization`.
  *
@@ -44,6 +48,7 @@ import {
   makeCachedPage,
   parseCacheDirective,
   parseCacheTags,
+  hasSessionCookie,
   isRequestCacheable,
   isStale,
   type CachedPage,
@@ -147,7 +152,7 @@ function serveBroadcast(request: Request, broadcast: PageBroadcast): Response {
 export function serveCachedPage(
   request: Request,
   entry: CachedPage,
-  opts: Pick<ServePageOptions, 'swr' | 'browserMaxAge'> & { ttl: number },
+  opts: Pick<ServePageOptions, 'swr' | 'browserMaxAge' | 'sessionCookie'> & { ttl: number },
 ): Response {
   const headers = new Headers({
     'Content-Type': entry.contentType,
@@ -158,7 +163,9 @@ export function serveCachedPage(
   // Com Set-Cookie: private, nunca public.
   const cookie = pageCookie(request)
   if (cookie) {
-    headers.set('Cache-Control', NO_STORE)
+    const { headers: sent } = request
+    const known = sent.has('authorization') || hasSessionCookie(sent.get('cookie'), opts.sessionCookie)
+    headers.set('Cache-Control', known ? NO_STORE : 'private, no-cache')
     headers.set('Set-Cookie', cookie)
     return new Response(entry.html, { status: 200, headers })
   }

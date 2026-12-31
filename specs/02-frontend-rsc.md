@@ -113,6 +113,8 @@ que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cooki
   e query (`anonymous`, em `serve.ts`). `tests/integration/rsc/page-leak.test.ts` prova com carga, num servidor de produção.
 - **Prazo vencido:** a página é gravada com `prazo + RSC_CACHE_SWR` e leva `staleAt`. Vencida, `read()` a devolve e agenda
   a remontagem; sai com `s-maxage=1, stale-while-revalidate=0`.
+- **Primeira visita:** a cópia guardada que só ganhou o cookie CSRF, para um anônimo, sai `private, no-cache` (volta pelo
+  cache de voltar e avançar do Chrome). Com sessão ou `Authorization`, e em tudo que é montado na hora, `private, no-store`.
 - **`Set-Cookie` e `public`:** `serve.ts` cuida do cookie CSRF; `keepCookiePrivate` (`core/server/http/cookie-cache.ts`),
   chamado por fora de tudo em `core/framework/server.ts`, cobre o cookie que outro código pôs na resposta.
 - **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`

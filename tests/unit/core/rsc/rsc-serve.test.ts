@@ -59,12 +59,12 @@ describe('isRequestCacheable', () => {
 })
 
 describe('servePage', () => {
-  it('HTML cacheável SEM cookie CSRF: private,no-store + Set-Cookie (nunca public)', async () => {
+  it('HTML cacheável SEM cookie CSRF: private + Set-Cookie (nunca public)', async () => {
     const o = opts()
     const res = await servePage(req('/'), html(), o)
     expect(res.status).toBe(200)
     expect(res.headers.get('set-cookie')).toContain(`${CSRF_COOKIE}=`)
-    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect(res.headers.get('cache-control')).toBe('private, no-cache')
     expect(res.headers.get('vary')).toMatch(/Cookie/)
     expect(res.headers.get('vary')).toMatch(/Authorization/)
     expect(await res.text()).toBe('<html>page</html>')
@@ -294,6 +294,84 @@ describe('página que declara `cache = {...}`: a cópia serve a todos', () => {
       async () => copies.clear(),
     )
     expect(leaks.length).toBeGreaterThan(0)
+  })
+})
+
+describe('primeira visita: a página pública que só ganhou o cookie CSRF pode voltar pelo cache do navegador', () => {
+  const NO_STORE = 'private, no-store'
+  const withCsrf = `${CSRF_COOKIE}=a`
+  /** Deixa a cópia guardada, como depois da primeira visita de alguém. */
+  async function warm(o: ServePageOptions, path = '/loja') {
+    await servePage(req(path, { cookie: withCsrf }), html(), o)
+  }
+
+  it('anônimo sem o cookie, com a cópia guardada: `private, no-cache`, com o cookie e o ETag, nunca `public`', async () => {
+    const o = opts()
+    await warm(o)
+    const res = await servePage(req('/loja'), html(), o)
+    expect(res.headers.get('cache-control')).toBe('private, no-cache')
+    expect(res.headers.get('set-cookie')).toContain(`${CSRF_COOKIE}=`)
+    expect(res.headers.get('etag')).toBeTruthy()
+    expect(res.headers.get('vary')).toBe('Cookie, Authorization')
+  })
+
+  it('segurança: com sessão ou Authorization, a resposta nunca é `no-cache`; com cookie novo, é `no-store`', async () => {
+    const people = [
+      { cookie: 'fluxstack_session=s1' },
+      { cookie: `${withCsrf}; fluxstack_session=s1` },
+      { cookie: 'connect.sid=s1' },
+      { authorization: 'Bearer t' },
+      { cookie: withCsrf, authorization: 'Bearer t' },
+    ]
+    const pages: Partial<ServePageOptions>[] = [{}, { shared: true }, { personal: true }]
+    for (const page of pages) {
+      for (const warmed of [true, false]) {
+        for (const headers of people) {
+          for (const path of ['/loja', '/loja?q=1', '/loja.rsc']) {
+            const o = opts(page)
+            if (warmed) await warm(o)
+            const res = await servePage(req(path, headers), html(), o)
+            const control = res.headers.get('cache-control') ?? ''
+            const where = JSON.stringify({ page, warmed, headers, path })
+            expect(control, where).not.toContain('no-cache')
+            // Só a cópia de uma página com `cache` declarado sai `public` para quem está logado, e sem cookie.
+            if (control !== NO_STORE) {
+              expect(page.shared, where).toBe(true)
+              expect(control, where).toMatch(/^public/)
+              expect(res.headers.get('set-cookie'), where).toBeNull()
+            }
+          }
+        }
+      }
+    }
+  })
+
+  it('o resto continua `no-store`: página por pessoa, 404, `off`, query e página ainda em envio', async () => {
+    const o = opts()
+    await warm(o)
+    const personal = await servePage(req('/loja'), html(), { ...o, personal: true })
+    expect(personal.headers.get('cache-control')).toBe(NO_STORE)
+    expect((await servePage(req('/nada'), html(404), o)).headers.get('cache-control')).toBe(NO_STORE)
+    const off = await servePage(req('/off'), html(200, { 'x-rsc-cache': 'off' }), o)
+    expect(off.headers.get('cache-control')).toBe(NO_STORE)
+    expect((await servePage(req('/loja?q=1'), html(), o)).headers.get('cache-control')).toBe(NO_STORE)
+
+    // Render que demora: sai aos poucos, e ainda não se sabe se vai dar certo.
+    const slow = async () => {
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          controller.enqueue(new TextEncoder().encode('<p>começo</p>'))
+          await new Promise((resolve) => setTimeout(resolve, 40))
+          controller.close()
+        },
+      })
+      return new Response(body, { headers: { 'Content-Type': 'text/html' } })
+    }
+    const registry = new PageCacheRegistry()
+    const sent = await servePage(req('/lenta'), slow, opts({ registry }))
+    expect(sent.headers.get('cache-control')).toBe(NO_STORE)
+    expect(sent.headers.get('set-cookie')).toContain(`${CSRF_COOKIE}=`)
+    await sent.text()
   })
 })
 

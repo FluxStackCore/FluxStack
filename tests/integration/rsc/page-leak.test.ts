@@ -1,74 +1,24 @@
 // O dado de uma pessoa não pode chegar a outra. Servidor de verdade, em produção, com as páginas de
 // tests/fixtures/pages/vazamento: 24 pessoas ao mesmo tempo, cada uma com um segredo no cookie, na sessão,
 // no `Authorization` ou na busca, numa página com `cache = {...}` que vence a cada segundo.
-import { execFileSync, spawn, type ChildProcess } from 'child_process'
 import { randomBytes } from 'crypto'
-import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
-import { join, resolve } from 'path'
 import { afterAll, beforeAll, expect, it } from 'vitest'
+import { startProductionServer, type ProductionServer } from '../../fixtures/production-server'
 
-const ROOT = resolve(__dirname, '../../..')
 const SHARED = '/vazamento/compartilhada'
 const CONTROL = '/vazamento/controle'
 const SECRET = /S\d+x[a-z0-9]{8}/g
 const PEOPLE = 24
 
-// O servidor liga numa pasta vazia: o build fica onde ele o procura, e nada do repositório (.env, dist) entra.
-const dir = mkdtempSync(join(tmpdir(), 'flux-vazamento-'))
-const port = 20_000 + Math.floor(Math.random() * 20_000)
-const base = `http://127.0.0.1:${port}`
-const key = randomBytes(32)
-let server: ChildProcess
-let output = ''
+let server: ProductionServer
+let base = ''
 let csrf = ''
 
-const env = { ...process.env, NODE_ENV: 'production', RSC_ENABLED: 'true', FLUXSTACK_PAGES_DIR: 'tests/fixtures/pages' }
-
 beforeAll(async () => {
-  execFileSync('bun', ['tests/fixtures/build-pages.ts', join(dir, 'app/client/dist')], {
-    cwd: ROOT,
-    stdio: 'pipe',
-    env,
-  })
-  server = spawn('bun', [join(ROOT, 'app/server/index.ts')], {
-    cwd: dir,
-    env: {
-      ...env,
-      PORT: String(port),
-      HOST: '127.0.0.1',
-      SHOW_SERVER_BANNER: 'false',
-      AUTH_DEFAULT_GUARD: 'session',
-      APP_SESSION_SECRET: key.toString('hex'),
-      LIVE_STATE_SECRET: key.toString('hex'),
-      CSRF_SECRET: key.toString('hex'),
-      JWT_SECRET: key.toString('hex'),
-      RSC_ACTIONS_KEY: key.toString('base64'),
-    },
-  })
-  server.stdout?.on('data', (chunk: Buffer) => (output += chunk))
-  server.stderr?.on('data', (chunk: Buffer) => (output += chunk))
-  const exited = new Promise<never>((_, reject) =>
-    server.once('exit', (code) => reject(new Error(`o servidor saiu com ${code}: ${output}`))),
-  )
-  const ready = async () => {
-    for (;;) {
-      const response = await fetch(`${base}/api/__csrf`).catch(() => null)
-      if (response?.ok) return ((await response.json()) as { token: string }).token
-      await new Promise((r) => setTimeout(r, 200))
-    }
-  }
-  csrf = await Promise.race([ready(), exited])
-  exited.catch(() => {})
+  server = await startProductionServer()
+  ;({ base, csrf } = server)
 }, 240_000)
-
-afterAll(async () => {
-  server?.removeAllListeners('exit')
-  // A pasta é o diretório do processo: só dá para apagar depois que ele sai.
-  const gone = new Promise((done) => server?.once('exit', done))
-  if (server?.kill()) await gone
-  rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 200 })
-})
+afterAll(() => server?.stop())
 
 interface Visit {
   path: string

@@ -29,6 +29,18 @@ Declarar `cache` é dizer como a página se renova, e por isso a cópia passa a 
   navegador (`useSessionUser()`), ou a página é `cache = false`.
 - Um pedido com `Cache-Control: no-store` continua fora do cache.
 
+O que o navegador e o CDN recebem:
+
+| Resposta                                                             | `Cache-Control`                            |
+| -------------------------------------------------------------------- | ------------------------------------------ |
+| cópia guardada, para quem já tem o cookie CSRF                       | `public, s-maxage, stale-while-revalidate` |
+| cópia guardada, primeira visita de um anônimo (leva o cookie CSRF)   | `private, no-cache`                        |
+| com sessão ou `Authorization`, `cache = false`, Server Action, 404   | `private, no-store`                        |
+| página ainda em envio (sem cópia guardada e render de mais de 10 ms) | `private, no-store`                        |
+
+Com `no-cache` a primeira página que a pessoa abre volta na hora no "voltar" do navegador; com `no-store` o Chrome a
+recarregaria. Ela é igual para todos: o que é de quem está logado continua `no-store`.
+
 Uma página nunca sai com `Cache-Control: public` e `Set-Cookie` ao mesmo tempo: se algum código puser um cookie
 na resposta, ela vira `private, no-store`, para um CDN não guardar o cookie de alguém.
 

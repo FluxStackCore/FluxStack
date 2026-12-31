@@ -76,15 +76,16 @@ describe('páginas e ações usam o mesmo cookie', () => {
   })
 
   it.each([
-    ['em cache', {}, 200],
-    ['de quem entrou', { cookie: 'fluxstack_session=1' }, 200],
-    ['404', {}, 404],
-  ])('página %s', async (_name, headers: Record<string, string>, status) => {
+    // Só a página igual para todos, para um anônimo, pode voltar pelo cache do navegador.
+    ['em cache', {}, 200, 'private, no-cache'],
+    ['de quem entrou', { cookie: 'fluxstack_session=1' }, 200, 'private, no-store'],
+    ['404', {}, 404, 'private, no-store'],
+  ])('página %s', async (_name, headers: Record<string, string>, status, control) => {
     const { servePage } = await load({ TRUST_PROXY: 'true' })
     const response = await servePage(visit({ ...https, ...headers }), page(status), options())
     expect(response.status).toBe(status)
     expect(response.headers.getSetCookie()).toEqual([expect.stringMatching(/^XSRF-TOKEN=\w+; .*Secure$/)])
-    expect(response.headers.get('cache-control')).toBe('private, no-store')
+    expect(response.headers.get('cache-control')).toBe(control)
   })
 
   it('navegação .rsc não recebe cookie', async () => {

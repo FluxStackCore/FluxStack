@@ -12,8 +12,11 @@ All notable changes to FluxStack will be documented in this file.
 - Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
 - Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
 
+- A primeira visita de um anônimo a uma página pública já guardada sai `Cache-Control: private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF). Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
+
 ### Cache
 
+- A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
 - Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
 - `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
