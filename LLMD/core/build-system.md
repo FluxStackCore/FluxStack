@@ -123,8 +123,8 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
    Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
 4. Bundle the server with Bun
-5. Meanwhile, with the page addresses just written to `.fluxstack/routes.d.ts` ([typed links](../reference/routing.md#links-conferidos-pelo-typescript)), `tsc` checks the types in its own process. A first check adds 10 to 20 s to the build and the next ones 1 to 2 s (the result is kept in `node_modules/.cache/fluxstack/`)
-6. Write `.br` and `.gz` versions of the client files (`BUILD_COMPRESS`)
+5. Meanwhile, with the page addresses just written to `.fluxstack/routes.d.ts` ([typed links](../reference/routing.md#links-conferidos-pelo-typescript)), `tsc` checks the types in its own process. A first check adds 10 to 20 s to the build and the next ones 1 to 2 s (the result is kept in `node_modules/.cache/fluxstack/`; it spares the checking, not the reading of every file, which takes about 3 s)
+6. Write `.br` and `.gz` versions of the client files, all at once (`BUILD_COMPRESS`), still alongside the type check
 7. Write the Docker files, `package.json` and `.env` to `dist/`
 
 A failure in the client, in a generated page or in the server, or a type error, ends the command with exit code 1.
