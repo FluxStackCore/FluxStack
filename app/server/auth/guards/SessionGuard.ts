@@ -148,10 +148,11 @@ export class SessionGuard implements Guard {
     // 1. Destruir a sessão (todas que o navegador trouxe: ver sessionIds)
     for (const id of this.sessionIds()) await this.sessions.destroy(id)
 
-    // 2. Remover cookie
-    this.request.removeCookie(config.cookieName)
+    // 2. Remover cookies. O navegador só apaga com o mesmo domínio e caminho com que gravou.
     const { secure, sameSite, path, domain } = config
-    this.request.setCookie(LOGIN_COOKIE, '', { maxAge: 0, httpOnly: false, secure, sameSite, path, domain })
+    const options = { maxAge: 0, secure, sameSite, path, domain }
+    this.request.setCookie(config.cookieName, '', { ...options, httpOnly: config.httpOnly })
+    this.request.setCookie(LOGIN_COOKIE, '', { ...options, httpOnly: false })
 
     // 3. Limpar cache
     this.resolvedUser = null
