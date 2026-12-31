@@ -51,3 +51,29 @@ it('leva só o que o build importa, na versão instalada', () => {
     sharp: '1.2.3',
   })
 }, 60_000)
+
+it('leva o pacote de build que o servidor importa no topo', () => {
+  write('package.json', { dependencies: { tailwindcss: '^4.0.0', vite: '^8.0.0', sharp: '^1.0.0' } })
+  install('tailwindcss', '4.1.0')
+  install('vite', '8.0.0')
+  install('sharp', '1.2.3')
+  // O que sobra de um e-mail com `<Tailwind>`: o import fica no topo do servidor pronto.
+  write(
+    'dist/index.js',
+    `import { compile } from "tailwindcss"; const dev = () => import("vite"); const img = () => import("sharp")
+     console.log(compile, dev, img)`,
+  )
+
+  const module = JSON.stringify(join(process.cwd(), 'core/build/runtime-dependencies.ts'))
+  const run = spawnSync(
+    'bun',
+    [
+      '-e',
+      `const { runtimeDependencies } = await import(${module})
+       console.log(JSON.stringify(runtimeDependencies(['dist'], ['tailwindcss', 'vite', 'sharp'])))`,
+    ],
+    { cwd: project, encoding: 'utf-8', timeout: 60_000 },
+  )
+  expect(run.status, run.stderr).toBe(0)
+  expect(JSON.parse(run.stdout)).toEqual({ tailwindcss: '4.1.0' })
+}, 60_000)

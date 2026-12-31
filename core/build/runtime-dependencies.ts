@@ -33,13 +33,16 @@ export function runtimeDependencies(dirs: string[], devOnly: string[]): Record<s
   const transpiler = new Bun.Transpiler({ loader: 'js' })
   const names = new Set<string>()
   for (const file of dirs.flatMap(scripts)) {
-    for (const { path } of transpiler.scanImports(readFileSync(file, 'utf-8'))) {
+    for (const { path, kind } of transpiler.scanImports(readFileSync(file, 'utf-8'))) {
       if (!/^(@[\w.-]+\/)?[\w.-]+(\/|$)/.test(path) || path.startsWith('.')) continue
       const name = path
         .split('/')
         .slice(0, path.startsWith('@') ? 2 : 1)
         .join('/')
-      if (name !== 'bun' && !builtinModules.includes(name) && !devOnly.includes(name)) names.add(name)
+      if (name === 'bun' || builtinModules.includes(name)) continue
+      // Um `import` no topo é carregado ao ligar: sem o pacote o servidor nem sobe, esteja ele na lista ou não
+      // (React Email com `<Tailwind>` importa o `tailwindcss`). Só o `import()` pode ficar para o desenvolvimento.
+      if (kind === 'import-statement' || !devOnly.includes(name)) names.add(name)
     }
   }
 
