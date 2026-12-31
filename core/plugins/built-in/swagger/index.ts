@@ -113,9 +113,10 @@ export const swaggerPlugin: Plugin = {
           return { error: 'Authentication required' }
         }
 
-        const [username, password] = Buffer.from(authHeader.substring(6), 'base64').toString('utf-8').split(':')
+        // Inteiro, sem separar no `:`, que pode estar na senha.
+        const login = Buffer.from(authHeader.substring(6), 'base64').toString('utf-8')
 
-        if (username !== pluginsConfig.swaggerAuthUsername || password !== pluginsConfig.swaggerAuthPassword) {
+        if (login !== `${pluginsConfig.swaggerAuthUsername}:${pluginsConfig.swaggerAuthPassword}`) {
           set.status = 401
           set.headers['WWW-Authenticate'] = 'Basic realm="Swagger"'
           return { error: 'Invalid credentials' }
