@@ -61,7 +61,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
         this.setState({ customRooms: dir.state.rooms || [] })
       })
       .catch((error: unknown) => {
-        logger.error('[LiveRoomChat] failed to join directory room:', error)
+        logger.error('[LiveRoomChat] não foi possível entrar na sala da lista:', error)
       })
 
     // Listen for directory events with safe cleanup on error
@@ -111,7 +111,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
       try {
         await this.enterRoom(id, name)
       } catch (error) {
-        logger.error(`[LiveRoomChat] failed to rejoin room '${id}':`, error)
+        logger.error(`[LiveRoomChat] não foi possível voltar para a sala '${id}':`, error)
       }
     }
     // Só se o usuário não abriu outra sala enquanto isso.
@@ -203,8 +203,8 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   async createRoom(payload: { roomId: string; roomName: string; password?: string }) {
     const { roomId, roomName, password } = payload
 
-    if (!roomId || !roomName) throw new Error('Room ID and name are required')
-    if (roomId.length > 30 || roomName.length > 50) throw new Error('Room ID/name too long')
+    if (!roomId || !roomName) throw new Error('Informe o id e o nome da sala')
+    if (roomId.length > 30 || roomName.length > 50) throw new Error('O id ou o nome da sala é longo demais')
 
     // Criar sobre uma sala existente deixaria trocar a senha e tomar a sala.
     // enterRoom registra a sala antes do primeiro await: duas criações
@@ -276,18 +276,18 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
   /** Vazio volta para a lista de salas, no celular. */
   async switchRoom(payload: { roomId: string }) {
-    if (payload.roomId && !this.roomListeners.has(payload.roomId)) throw new Error('Not in this room')
+    if (payload.roomId && !this.roomListeners.has(payload.roomId)) throw new Error('Você não está nesta sala')
     this.state.activeRoom = payload.roomId || null
     return { success: true }
   }
 
   async sendMessage(payload: { text: string }) {
     const roomId = this.state.activeRoom
-    if (!roomId) throw new Error('No active room')
-    if (!this.roomListeners.has(roomId)) throw new Error('Not in this room')
+    if (!roomId) throw new Error('Nenhuma sala aberta')
+    if (!this.roomListeners.has(roomId)) throw new Error('Você não está nesta sala')
 
     const text = payload.text?.trim()
-    if (!text) throw new Error('Message cannot be empty')
+    if (!text) throw new Error('Escreva a mensagem')
 
     // Use typed room's custom method — the chat:message event handler
     // (set up in joinRoom) updates component state for all members including sender
@@ -306,7 +306,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
   async setUsername(payload: { username: string }) {
     const username = payload.username?.trim()
-    if (!username || username.length > 30) throw new Error('Invalid username')
+    if (!username || username.length > 30) throw new Error('Nome inválido')
     this.state.username = username
     this.announceName()
     return { success: true }

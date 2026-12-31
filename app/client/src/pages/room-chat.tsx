@@ -6,7 +6,7 @@ export const title = 'Chat'
 
 export default function RoomChatPage() {
   return (
-    <LivePage title="Room Chat" description="Chat multi-sala usando o sistema $room.">
+    <LivePage title="Chat em salas" description="Chat com várias salas, usando o sistema $room.">
       <RoomChatDemo />
     </LivePage>
   )

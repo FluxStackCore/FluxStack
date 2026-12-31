@@ -33,13 +33,13 @@ export function sanitizeHooks(raw: unknown): Record<string, string[]> {
   if (!raw || typeof raw !== 'object') return out
   for (const [name, codes] of Object.entries(raw as Record<string, unknown>)) {
     if (!ALLOWED_HOOKS.has(name)) {
-      console.warn(`[plugin-hooks] Ignoring unknown hook "${name}"`)
+      console.warn(`[plugin-hooks] Gancho desconhecido ignorado: "${name}"`)
       continue
     }
     if (!Array.isArray(codes)) continue
     const strings = codes.filter((c): c is string => typeof c === 'string')
     if (strings.length !== codes.length) {
-      console.warn(`[plugin-hooks] Dropped non-string code in hook "${name}"`)
+      console.warn(`[plugin-hooks] Código que não é texto descartado no gancho "${name}"`)
     }
     if (strings.length) out[name] = strings
   }
@@ -83,7 +83,7 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
     try {
       const res = await fetch('/api/__plugins/client-hooks')
       if (!res.ok) {
-        console.warn(`[plugin-hooks] Failed to load hooks: HTTP ${res.status}`)
+        console.warn(`[plugin-hooks] Não foi possível carregar os ganchos: HTTP ${res.status}`)
         cachedHooks = {}
         return cachedHooks
       }
@@ -95,8 +95,8 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
         const actualHash = await computeHooksHash(JSON.stringify(data.hooks ?? {}))
         if (actualHash !== trustedHash) {
           console.error(
-            '[plugin-hooks] Integrity check FAILED — fetched hooks do not match the ' +
-              'SSR-embedded hash. Refusing to execute (possible tampering).',
+            '[plugin-hooks] Os ganchos recebidos não batem com o hash que veio na página. ' +
+              'Eles não foram executados: podem ter sido adulterados.',
           )
           cachedHooks = {}
           return cachedHooks
@@ -106,7 +106,7 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
       cachedHooks = sanitizeHooks(data.hooks)
       return cachedHooks!
     } catch (e) {
-      console.warn('[plugin-hooks] Failed to fetch hooks:', e)
+      console.warn('[plugin-hooks] Não foi possível buscar os ganchos:', e)
       cachedHooks = {}
       return cachedHooks!
     }
@@ -130,7 +130,7 @@ export async function loadPluginHooks(): Promise<Record<string, string[]>> {
  */
 export async function executeHook(hookName: string, context?: Record<string, unknown>): Promise<void> {
   if (!ALLOWED_HOOKS.has(hookName)) {
-    console.warn(`[plugin-hooks] Refusing to execute unknown hook "${hookName}"`)
+    console.warn(`[plugin-hooks] Gancho desconhecido não executado: "${hookName}"`)
     return
   }
   // São do navegador; no servidor (SSR e páginas do build) nem há de onde buscá-los.
@@ -157,7 +157,7 @@ export async function executeHook(hookName: string, context?: Record<string, unk
         )
         return
       }
-      console.warn(`[plugin-hooks] Error executing "${hookName}" hook:`, e)
+      console.warn(`[plugin-hooks] Erro ao executar o gancho "${hookName}":`, e)
     }
   }
 }

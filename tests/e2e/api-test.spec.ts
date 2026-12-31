@@ -13,20 +13,20 @@ test.describe('API Test Page', () => {
   test('should render API test page', async ({ page }) => {
     await page.goto('/api-test')
 
-    await expect(page.getByRole('heading', { name: 'Eden Treaty API Test' })).toBeVisible()
-    await expect(page.getByText('Health Check')).toBeVisible()
-    await expect(page.getByText('List Users')).toBeVisible()
-    await expect(page.getByText('Create User')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Teste da API com Eden Treaty' })).toBeVisible()
+    await expect(page.getByText('O servidor está no ar?')).toBeVisible()
+    await expect(page.getByText('Listar usuários')).toBeVisible()
+    await expect(page.getByText('Criar usuário')).toBeVisible()
   })
 
   test('should call health check API', async ({ page }) => {
     await page.goto('/api-test')
-    await clickAndSee(page, 'Health Check', 'status')
+    await clickAndSee(page, 'O servidor está no ar?', 'status')
   })
 
   test('should create user via API', async ({ page }) => {
     await page.goto('/api-test')
-    await clickAndSee(page, 'Create User', 'success')
+    await clickAndSee(page, 'Criar usuário', 'success')
   })
 })
 

@@ -61,7 +61,7 @@ test.describe('Transporte SSE (padrão)', () => {
       const page = await context.newPage()
       const traffic = recordLiveTraffic(page)
       await page.goto('/counter', { timeout: 30_000 })
-      await expect(counterCard(page, 'Local state').getByText('Connected')).toBeVisible({ timeout: 30_000 })
+      await expect(counterCard(page, 'Estado local').getByText('Conectado')).toBeVisible({ timeout: 30_000 })
       return { page, traffic }
     }
     const kind = (tab: Awaited<ReturnType<typeof open>>) =>
@@ -72,9 +72,9 @@ test.describe('Transporte SSE (padrão)', () => {
     expect(tabs.map(kind)).toEqual(['sse', 'sse', 'sse', 'sse', 'websocket', 'websocket', 'websocket', 'websocket'])
 
     // A última aba funciona de verdade, e não só abriu.
-    const last = counterCard(tabs[7]!.page, 'Local state')
+    const last = counterCard(tabs[7]!.page, 'Estado local')
     const before = await counterValue(last)
-    await last.getByRole('button', { name: 'Increase Local state' }).click()
+    await last.getByRole('button', { name: 'Aumentar Estado local' }).click()
     await expect.poll(() => counterValue(last)).toBe(before + 1)
 
     // Fechar uma das 4 primeiras libera a vaga para a próxima aba.

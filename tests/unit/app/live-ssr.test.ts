@@ -48,12 +48,12 @@ it('funciona também sem Provider no servidor', () => {
 
 // O HTML vai para o cache e é servido a todos: nada sorteado nem de um usuário.
 it.each([
-  ['auth', AuthDemo, 'Authenticate the Live connection'],
-  ['counter', CounterDemo, 'Isolated room'],
-  ['form', FormDemo, 'Contact workflow'],
-  ['ping-pong', PingPongDemo, 'Latency probe'],
-  ['room-chat', RoomChatDemo, 'Engineering'],
-  ['shared-counter', SharedCounterDemo, 'Contador Compartilhado'],
+  ['auth', AuthDemo, 'Autentique a conexão Live'],
+  ['counter', CounterDemo, 'Sala isolada'],
+  ['form', FormDemo, 'Formulário de contato'],
+  ['ping-pong', PingPongDemo, 'Medidor de latência'],
+  ['room-chat', RoomChatDemo, 'Engenharia'],
+  ['shared-counter', SharedCounterDemo, 'Contador compartilhado'],
 ])('%s: conteúdo real e sempre o mesmo HTML', (_name, view, text) => {
   const first = html(view)
   expect(first).toContain(text)

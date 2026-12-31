@@ -58,7 +58,7 @@ describe('LiveProtectedChat', () => {
   })
 
   it('sem sala, enviar é um erro em vez de uma mensagem que ninguém recebe', async () => {
-    await expect(newChat('ana').sendMessage({ text: 'oi' })).rejects.toThrow(/room/i)
+    await expect(newChat('ana').sendMessage({ text: 'oi' })).rejects.toThrow(/sala/i)
   })
 
   it('a sala não aceita quem não está autenticado', async () => {

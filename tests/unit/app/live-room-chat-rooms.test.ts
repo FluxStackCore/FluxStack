@@ -25,7 +25,7 @@ it('switchRoom vazio volta para a lista de salas', async () => {
   await chat.joinRoom({ roomId: 'time' })
   await chat.switchRoom({ roomId: '' })
   expect(chat.state.activeRoom).toBeNull()
-  await expect(chat.switchRoom({ roomId: 'outra' })).rejects.toThrow('Not in this room')
+  await expect(chat.switchRoom({ roomId: 'outra' })).rejects.toThrow('Você não está nesta sala')
 })
 
 describe('LiveRoomChat — criar sala', () => {
@@ -61,7 +61,7 @@ describe('LiveRoomChat — criar sala', () => {
   })
 
   it('não toma uma sala padrão, mesmo vazia', async () => {
-    expect((await newChat().createRoom({ roomId: 'general', roomName: 'General', password: 'x' })).success).toBe(false)
+    expect((await newChat().createRoom({ roomId: 'general', roomName: 'Geral', password: 'x' })).success).toBe(false)
   })
 })
 

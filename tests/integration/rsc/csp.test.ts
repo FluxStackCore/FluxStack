@@ -89,10 +89,10 @@ describe.runIf(installed)('CSP com páginas no servidor', () => {
     const { page, problems } = await open('/ao-vivo/bom')
     const [sent] = await Promise.all([
       page.waitForRequest('**/api/live/sse/send'),
-      page.getByRole('button', { name: 'Increase Isolated room' }).click(),
+      page.getByRole('button', { name: 'Aumentar Sala isolada' }).click(),
     ])
     expect(sent.method()).toBe('POST')
-    await page.getByText('Connected', { exact: true }).first().waitFor()
+    await page.getByText('Conectado', { exact: true }).first().waitFor()
     expect(problems).toEqual([])
   }, 60_000)
 

@@ -22,7 +22,7 @@ describe('flux plugin:*', () => {
   it('plugin:remove recebe o nome e as opções digitadas', () => {
     const { output } = flux('plugin:remove', 'fluxstack-plugin-ausente', '--skip-confirmation', '--keep-installed')
     expect(output).toContain('fluxstack-plugin-ausente')
-    expect(output).not.toMatch(/unknown option/i)
+    expect(output).not.toMatch(/opção desconhecida/i)
   }, 60_000)
 
   it('plugin:list aceita --json', () => {

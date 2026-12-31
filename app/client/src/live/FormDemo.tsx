@@ -2,6 +2,7 @@
 import { Live } from '@/core/client'
 import { LiveForm } from '@server/live/LiveForm'
 import { FaCheck, FaCode, FaEnvelope, FaRegMessage, FaUser } from 'react-icons/fa6'
+import { liveErrorOf } from '../lib/live-errors'
 
 function FieldHint({ children }: { children: string }) {
   return (
@@ -22,19 +23,19 @@ export function FormDemo() {
         <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-lg bg-emerald-400 text-black">
           <FaCheck />
         </div>
-        <h2 className="text-2xl font-semibold text-white">Message received</h2>
+        <h2 className="text-2xl font-semibold text-white">Mensagem recebida</h2>
         <p className="mt-2 text-sm leading-6 text-gray-300">
-          Thanks, <span className="text-emerald-200">{form.name || 'there'}</span>. The server state was updated and
-          submitted.
+          Obrigado, <span className="text-emerald-200">{form.name || 'visitante'}</span>. O estado no servidor foi
+          atualizado e enviado.
         </p>
         <p className="mt-3 text-xs text-gray-400">
-          Submitted at {form.submittedAt ? new Date(form.submittedAt).toLocaleString() : '-'}
+          Enviado em {form.submittedAt ? new Date(form.submittedAt).toLocaleString() : '-'}
         </p>
         <button
           onClick={() => form.reset()}
           className="mt-6 h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200"
         >
-          Start another form
+          Preencher de novo
         </button>
       </div>
     )
@@ -45,9 +46,9 @@ export function FormDemo() {
       <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20 sm:p-6">
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white">Contact workflow</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-white">Formulário de contato</h2>
             <p className="mt-2 text-sm leading-6 text-gray-400">
-              Fields sync with the server using different strategies so the UI stays responsive.
+              Cada campo sincroniza com o servidor de um jeito, e a tela não trava enquanto isso.
             </p>
           </div>
           <span
@@ -59,7 +60,7 @@ export function FormDemo() {
             }`}
           >
             <span className={`h-1.5 w-1.5 rounded-full ${form.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
-            {form.$connected ? 'Connected' : 'Offline'}
+            {form.$connected ? 'Conectado' : 'Sem conexão'}
           </span>
         </div>
 
@@ -68,9 +69,9 @@ export function FormDemo() {
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-200">
                 <FaUser className="text-theme" />
-                Name
+                Nome
               </span>
-              <FieldHint>sync on blur</FieldHint>
+              <FieldHint>envia ao sair do campo</FieldHint>
             </div>
             <input
               {...form.$field('name', { syncOn: 'blur' })}
@@ -83,14 +84,14 @@ export function FormDemo() {
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-200">
                 <FaEnvelope className="text-theme-secondary" />
-                Email
+                E-mail
               </span>
-              <FieldHint>debounce 500ms</FieldHint>
+              <FieldHint>envia 500 ms depois de digitar</FieldHint>
             </div>
             <input
               {...form.$field('email', { syncOn: 'change', debounce: 500 })}
               type="email"
-              placeholder="ada@company.dev"
+              placeholder="ada@exemplo.com"
               className="w-full input-theme"
             />
           </label>
@@ -99,14 +100,14 @@ export function FormDemo() {
             <div className="mb-2 flex items-center justify-between gap-3">
               <span className="inline-flex items-center gap-2 text-sm font-medium text-gray-200">
                 <FaRegMessage className="text-theme" />
-                Message
+                Mensagem
               </span>
-              <FieldHint>sync on blur</FieldHint>
+              <FieldHint>envia ao sair do campo</FieldHint>
             </div>
             <textarea
               {...form.$field('message', { syncOn: 'blur' })}
               rows={5}
-              placeholder="Tell us what you want to build..."
+              placeholder="Conte o que você quer construir..."
               className="w-full resize-none input-theme"
             />
           </label>
@@ -118,20 +119,20 @@ export function FormDemo() {
                   await form.$sync()
                   await form.submit()
                 } catch (err) {
-                  alert((err instanceof Error && err.message) || 'Submit failed')
+                  alert(liveErrorOf(err))
                 }
               }}
               disabled={!ready}
               className="h-11 flex-1 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
             >
-              {form.$loading ? 'Sending...' : 'Submit'}
+              {form.$loading ? 'Enviando...' : 'Enviar'}
             </button>
             <button
               onClick={() => form.reset()}
               disabled={!ready}
               className="h-11 rounded-lg border border-white/10 bg-white/[0.03] px-5 text-sm font-semibold text-white transition hover:bg-white/[0.06] disabled:opacity-50"
             >
-              Clear
+              Limpar
             </button>
           </div>
         </div>
@@ -140,7 +141,7 @@ export function FormDemo() {
       <aside className="rounded-lg border border-white/10 bg-black/30 p-5">
         <div className="mb-4 flex items-center gap-2 text-sm font-semibold text-white">
           <FaCode className="text-theme" />
-          Server state
+          Estado no servidor
         </div>
         <pre className="max-h-[460px] overflow-auto rounded-lg border border-white/10 bg-black/50 p-4 text-xs leading-6 text-emerald-300">
           <code>{JSON.stringify(form.$state, null, 2)}</code>

@@ -153,6 +153,8 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 
 ### Live Components
 
+- As telas do modelo estão em português, com acentos: as seis demonstrações de Live (`/counter`, `/form`, `/room-chat`, `/auth`, `/ping-pong`, `/shared-counter`), a página inicial, o menu e o modo SPA (#81). As salas prontas do chat passam a se chamar Geral, Engenharia e Suporte; os ids (`general`, `engineering`, `support`) não mudaram.
+- `app/client/src/lib/live-errors.ts`: `liveErrorText(codigo, texto)` e `liveErrorOf(erro)` dão a frase em português para os erros que o `@fluxstack/live` escreve em inglês ("Rate limit exceeded", "Request timeout after 10000ms"), escolhida pelo código. O texto de um erro lançado pelas suas actions é mantido (#81).
 - Fechados por padrão: sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState` (#169). O que escrever em cada classe está em "Mudanças que pedem atenção". O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
 - `static updatableFields` basta para o `$field` e o `$set` gravarem: `'setValue'` não precisa mais estar em `publicActions` (#169). Só com a lista, o texto digitado sumia, e o `set` do `testLive` passava. Quem já lista `setValue` continua como estava.
 - `$ready` continua `true` depois de uma action ou de um campo recusado. Antes, um formulário que desabilitava os botões com `!$ready` travava na primeira recusa. As telas do modelo e do `make:live` passam a usá-lo, e o molde muda o estado sempre por `this.state`.

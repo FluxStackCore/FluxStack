@@ -1,7 +1,7 @@
 'use client'
 // SharedCounterDemo - Contador compartilhado entre todas as abas
 //
-// Abra em varias abas - todos veem o mesmo valor!
+// Abra em várias abas: todas mostram o mesmo valor!
 // Usa o sistema de LiveRoom tipado com CounterRoom.
 // Demo de client-side room events via $room().on()
 
@@ -18,8 +18,8 @@ interface FloatingEvent {
 }
 
 function randomName(): string {
-  const adj = ['Happy', 'Cool', 'Fast', 'Smart', 'Brave'][Math.floor(Math.random() * 5)]
-  const noun = ['Panda', 'Tiger', 'Eagle', 'Wolf', 'Bear'][Math.floor(Math.random() * 5)]
+  const adj = ['Feliz', 'Calmo', 'Veloz', 'Esperto', 'Valente'][Math.floor(Math.random() * 5)]
+  const noun = ['Panda', 'Tigre', 'Coruja', 'Lobo', 'Urso'][Math.floor(Math.random() * 5)]
   return `${adj}${noun}${Math.floor(Math.random() * 100)}`
 }
 
@@ -66,8 +66,8 @@ export function SharedCounterDemo() {
     <div className="flex flex-col items-center gap-8 w-full max-w-md mx-auto">
       {/* Header */}
       <div className="text-center">
-        <h2 className="text-2xl font-bold text-white mb-2">Contador Compartilhado</h2>
-        <p className="text-sm text-gray-400">Abra em varias abas - todos veem o mesmo valor!</p>
+        <h2 className="text-2xl font-bold text-white mb-2">Contador compartilhado</h2>
+        <p className="text-sm text-gray-400">Abra em várias abas: todas mostram o mesmo valor!</p>
       </div>
 
       {/* Connection + Online */}
@@ -124,7 +124,7 @@ export function SharedCounterDemo() {
           disabled={!ready}
           className="px-6 h-14 rounded-2xl bg-white/10 border border-white/20 text-gray-300 text-sm font-medium hover:bg-white/20 active:scale-95 disabled:opacity-50 transition-all"
         >
-          Reset
+          Zerar
         </button>
         <button
           onClick={() => counter.increment()}
@@ -139,10 +139,10 @@ export function SharedCounterDemo() {
       {/* Info */}
       <div className="text-center text-xs text-gray-400 space-y-1">
         <p>
-          Powered by <code className="text-theme">LiveRoom</code> + <code className="text-theme">CounterRoom</code>
+          Feito com <code className="text-theme">LiveRoom</code> + <code className="text-theme">CounterRoom</code>
         </p>
         <p>
-          Estado via component state + eventos via <code className="text-theme-secondary">$room().on()</code>
+          Estado no componente e eventos por <code className="text-theme-secondary">$room().on()</code>
         </p>
       </div>
 

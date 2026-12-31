@@ -216,7 +216,7 @@ function compareParts(a: string[], b: string[]): number {
 
 function deriveLabel(parts: string[]): string {
   const last = parts.at(-1)
-  if (last === undefined) return 'Home'
+  if (last === undefined) return 'Início'
   return last.charAt(0).toUpperCase() + last.slice(1)
 }
 

@@ -23,7 +23,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('[FluxStack] Component error:', error, errorInfo.componentStack)
+    console.error('[FluxStack] Erro num componente:', error, errorInfo.componentStack)
     this.props.onError?.(error, errorInfo)
   }
 

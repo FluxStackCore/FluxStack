@@ -9,17 +9,17 @@ test.describe('SSR (RSC)', () => {
     const html = await res.text()
     // Conteúdo da home já no HTML (não um <div id="root"></div> vazio de SPA).
     expect(html).toContain('TypeScript full stack.')
-    expect(html).toContain('Runtime rapido')
+    expect(html).toContain('Runtime rápido')
     expect(html).toContain('Server Rendered (RSC)')
   })
 
   for (const [path, text] of [
-    ['/counter', 'Isolated room'],
-    ['/form', 'Contact workflow'],
-    ['/auth', 'Authenticate the Live connection'],
-    ['/ping-pong', 'Latency probe'],
-    ['/room-chat', 'Engineering'],
-    ['/shared-counter', 'Contador Compartilhado'],
+    ['/counter', 'Sala isolada'],
+    ['/form', 'Formulário de contato'],
+    ['/auth', 'Autentique a conexão Live'],
+    ['/ping-pong', 'Medidor de latência'],
+    ['/room-chat', 'Engenharia'],
+    ['/shared-counter', 'Contador compartilhado'],
   ] as const) {
     test(`${path}: Live no HTML inicial, visível sem JS e hidratado sem diferença`, async ({
       request,
@@ -63,7 +63,7 @@ test.describe('SSR (RSC)', () => {
       await route.continue()
     })
     await page.goto('/form', { waitUntil: 'commit' })
-    const email = page.getByPlaceholder('ada@company.dev')
+    const email = page.getByPlaceholder('ada@exemplo.com')
     await email.fill('cedo@x.dev')
     release()
     await expect(page.locator('pre code')).toContainText('cedo@x.dev', { timeout: 25_000 })

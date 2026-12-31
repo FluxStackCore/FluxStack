@@ -285,13 +285,13 @@ test('Live dentro de layout: HTML com o estado inicial; falha do servidor vai pa
   page,
   request,
 }) => {
-  expect(await (await request.get('/ao-vivo/ok')).text()).toContain('Isolated room')
+  expect(await (await request.get('/ao-vivo/ok')).text()).toContain('Sala isolada')
 
   await open(page)
   await page.getByRole('link', { name: 'ir /ao-vivo/ok', exact: true }).click()
   await expect(page.getByText('parte lenta pronta')).toBeVisible()
-  await expect(page.getByText('Isolated room')).toBeVisible()
-  await expect(page.getByText('Connected', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Sala isolada')).toBeVisible()
+  await expect(page.getByText('Conectado', { exact: true }).first()).toBeVisible()
 
   await page.getByRole('link', { name: 'ir /ao-vivo/sumiu', exact: true }).click()
   await expect(page.getByText('Esta página não existe.')).toBeVisible()

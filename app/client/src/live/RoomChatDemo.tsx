@@ -7,6 +7,7 @@ import { FaArrowLeft, FaLock, FaPlus, FaRightFromBracket } from 'react-icons/fa6
 import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
 import { Modal } from '../components/Modal'
 import { useTabName } from '../hooks/useTabName'
+import { liveErrorOf } from '../lib/live-errors'
 
 interface ChatUIState {
   text: string
@@ -78,9 +79,9 @@ const TYPING_NOTICE_MS = 2000
 
 function typingText(names: string[]): string {
   if (names.length === 0) return ''
-  if (names.length === 1) return `${names[0]} is typing…`
-  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`
-  return `${names.length} people are typing…`
+  if (names.length === 1) return `${names[0]} está digitando…`
+  if (names.length === 2) return `${names[0]} e ${names[1]} estão digitando…`
+  return `${names.length} pessoas estão digitando…`
 }
 
 export function RoomChatDemo() {
@@ -100,7 +101,7 @@ export function RoomChatDemo() {
   const activeMessages = activeRoom ? chat.$state.messages[activeRoom] || [] : []
   // Quem está na sala. A tela é redesenhada quando alguém entra, sai ou digita.
   const people = activeRoom ? chat.$room<ChatRoom>(`chat:${activeRoom}`).presence : []
-  const typingNow = typingText(people.filter((p) => p.typing && !p.me).map((p) => p.name ?? 'Someone'))
+  const typingNow = typingText(people.filter((p) => p.typing && !p.me).map((p) => p.name ?? 'Alguém'))
   const joinedRoomIds = chat.$state.rooms.map((r) => r.id)
   const joinedRoomsMap = new Map(chat.$state.rooms.map((r) => [r.id, r]))
   const customRooms = chat.$state.customRooms || []
@@ -133,7 +134,7 @@ export function RoomChatDemo() {
     try {
       return await action()
     } catch (error) {
-      dispatch({ type: 'SET_ERROR', error: error instanceof Error ? error.message : String(error) })
+      dispatch({ type: 'SET_ERROR', error: liveErrorOf(error) })
       return undefined
     }
   }
@@ -161,7 +162,7 @@ export function RoomChatDemo() {
     const result = await run(() => chat.joinRoom({ roomId, roomName, password: input }))
     if (!result) return
     if (!result.success) {
-      dispatch({ type: 'SET_ERROR', error: result.error || 'Invalid password' })
+      dispatch({ type: 'SET_ERROR', error: result.error || 'Senha incorreta' })
     } else {
       dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })
     }
@@ -180,7 +181,7 @@ export function RoomChatDemo() {
     const result = await run(() => chat.createRoom({ roomId, roomName: name, password }))
     if (!result) return
     if (!result.success) {
-      dispatch({ type: 'SET_ERROR', error: result.error || 'Could not create room' })
+      dispatch({ type: 'SET_ERROR', error: result.error || 'Não foi possível criar a sala' })
     } else {
       dispatch({ type: 'CLOSE_CREATE_MODAL' })
     }
@@ -215,7 +216,7 @@ export function RoomChatDemo() {
         <div className="border-b border-white/10 p-4">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-semibold text-white">Rooms</h2>
+              <h2 className="text-lg font-semibold text-white">Salas</h2>
               <p className="mt-1 text-xs text-gray-400">{joinedRoomIds.length} joined rooms</p>
             </div>
             <span
@@ -227,12 +228,12 @@ export function RoomChatDemo() {
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${chat.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
-              {chat.$connected ? 'Live' : 'Offline'}
+              {chat.$connected ? 'Ao vivo' : 'Sem conexão'}
             </span>
           </div>
 
           <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2">
-            <p className="text-xs text-gray-400">Current client</p>
+            <p className="text-xs text-gray-400">Você é</p>
             <p className="mt-1 font-mono text-sm text-gray-200">{chat.$state.username || '...'}</p>
           </div>
         </div>
@@ -243,7 +244,7 @@ export function RoomChatDemo() {
             className="mb-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-theme-active bg-theme-muted text-sm font-semibold text-theme transition hover:shadow-theme"
           >
             <FaPlus className="h-3.5 w-3.5" />
-            Create room
+            Criar sala
           </button>
 
           <div className="space-y-1">
@@ -279,7 +280,7 @@ export function RoomChatDemo() {
                     <button
                       onClick={() => run(() => chat.leaveRoom({ roomId: room.id }))}
                       disabled={!mounted}
-                      aria-label={`Leave ${room.name}`}
+                      aria-label={`Sair de ${room.name}`}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-red-300 transition hover:bg-white/[0.08] disabled:opacity-50"
                     >
                       <FaRightFromBracket className="h-3 w-3" />
@@ -300,7 +301,7 @@ export function RoomChatDemo() {
                 <button
                   onClick={() => run(() => chat.switchRoom({ roomId: '' }))}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-300 md:hidden"
-                  aria-label="Back to rooms"
+                  aria-label="Voltar para as salas"
                 >
                   <FaArrowLeft className="h-3.5 w-3.5" />
                 </button>
@@ -310,7 +311,7 @@ export function RoomChatDemo() {
                     {joinedRoomsMap.get(activeRoom)?.name || activeRoom}
                   </h3>
                   <p className="mt-0.5 text-xs text-gray-400">
-                    {people.length} online · {activeMessages.length} messages
+                    {people.length} online · {activeMessages.length} mensagens
                   </p>
                 </div>
               </div>
@@ -318,12 +319,12 @@ export function RoomChatDemo() {
                 onClick={() => run(() => chat.leaveRoom({ roomId: activeRoom }))}
                 className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm font-medium text-red-200 transition hover:bg-red-400/15"
               >
-                Leave
+                Sair
               </button>
             </header>
 
             <ul
-              aria-label="People in this room"
+              aria-label="Pessoas nesta sala"
               className="flex max-h-20 shrink-0 flex-wrap gap-1.5 overflow-auto border-b border-white/10 px-4 py-2"
             >
               {people.map((person) => (
@@ -335,7 +336,7 @@ export function RoomChatDemo() {
                     className={`h-1.5 w-1.5 rounded-full ${person.typing ? 'bg-theme motion-safe:animate-pulse' : 'bg-emerald-300'}`}
                   />
                   {person.name}
-                  {person.me && <span className="text-gray-400">(you)</span>}
+                  {person.me && <span className="text-gray-400">(você)</span>}
                   {person.tabs > 1 && <span className="text-gray-400">{person.tabs} tabs</span>}
                 </li>
               ))}
@@ -344,15 +345,15 @@ export function RoomChatDemo() {
             <div
               ref={messagesRef}
               role="log"
-              aria-label="Messages"
+              aria-label="Mensagens"
               tabIndex={0}
               className="flex-1 overflow-auto p-4 motion-safe:scroll-smooth"
             >
               {activeMessages.length === 0 ? (
                 <div className="flex h-full items-center justify-center text-center">
                   <div>
-                    <p className="text-lg font-medium text-white">No messages yet</p>
-                    <p className="mt-2 text-sm text-gray-400">Start the room conversation from this client.</p>
+                    <p className="text-lg font-medium text-white">Nenhuma mensagem ainda</p>
+                    <p className="mt-2 text-sm text-gray-400">Escreva a primeira mensagem desta sala.</p>
                   </div>
                 </div>
               ) : (
@@ -395,8 +396,8 @@ export function RoomChatDemo() {
                       handleSendMessage()
                     }
                   }}
-                  placeholder="Write a message..."
-                  aria-label="Message"
+                  placeholder="Escreva uma mensagem..."
+                  aria-label="Mensagem"
                   className="min-w-0 flex-1 input-theme"
                 />
                 <button
@@ -404,7 +405,7 @@ export function RoomChatDemo() {
                   disabled={!mounted || !ui.text.trim()}
                   className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
                 >
-                  Send
+                  Enviar
                 </button>
               </div>
             </footer>
@@ -412,8 +413,8 @@ export function RoomChatDemo() {
         ) : (
           <div className="flex flex-1 items-center justify-center text-center">
             <div>
-              <p className="text-lg font-medium text-white">Select a room</p>
-              <p className="mt-2 text-sm text-gray-400">Join a default room or create a password-protected one.</p>
+              <p className="text-lg font-medium text-white">Escolha uma sala</p>
+              <p className="mt-2 text-sm text-gray-400">Entre numa das salas prontas ou crie uma com senha.</p>
             </div>
           </div>
         )}
@@ -429,14 +430,14 @@ export function RoomChatDemo() {
       )}
 
       {ui.createModal.open && (
-        <Modal title="Create room" onClose={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}>
+        <Modal title="Criar sala" onClose={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}>
           <div className="mt-4 space-y-3">
             <label className="block">
-              <span className="mb-1 block text-xs text-gray-400">Room name</span>
+              <span className="mb-1 block text-xs text-gray-400">Nome da sala</span>
               <input
                 value={ui.createModal.name}
                 onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', name: e.target.value })}
-                placeholder="Product team"
+                placeholder="Time de produto"
                 className="w-full input-theme"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleCreateRoom()
@@ -444,12 +445,12 @@ export function RoomChatDemo() {
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs text-gray-400">Password optional</span>
+              <span className="mb-1 block text-xs text-gray-400">Senha (opcional)</span>
               <input
                 type="password"
                 value={ui.createModal.password}
                 onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', password: e.target.value })}
-                placeholder="Leave empty for a public room"
+                placeholder="Deixe vazio para uma sala pública"
                 className="w-full input-theme"
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleCreateRoom()
@@ -461,14 +462,14 @@ export function RoomChatDemo() {
                 onClick={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}
                 className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300"
               >
-                Cancel
+                Cancelar
               </button>
               <button
                 onClick={handleCreateRoom}
                 disabled={!mounted || !ui.createModal.name.trim()}
                 className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50"
               >
-                Create
+                Criar
               </button>
             </div>
           </div>
@@ -481,14 +482,14 @@ export function RoomChatDemo() {
       )}
 
       {ui.passwordPrompt && (
-        <Modal title="Protected room" onClose={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}>
+        <Modal title="Sala protegida" onClose={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}>
           <p className="mt-1 text-sm text-gray-400">{ui.passwordPrompt.roomName} requires a password.</p>
           <input
             type="password"
             value={ui.passwordPrompt.input}
             onChange={(e) => dispatch({ type: 'SET_PASSWORD_INPUT', input: e.target.value })}
-            placeholder="Password"
-            aria-label="Password"
+            placeholder="Senha"
+            aria-label="Senha"
             className="mt-4 w-full input-theme"
             onKeyDown={(e) => {
               if (e.key === 'Enter') handlePasswordSubmit()
@@ -499,14 +500,14 @@ export function RoomChatDemo() {
               onClick={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}
               className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300"
             >
-              Cancel
+              Cancelar
             </button>
             <button
               onClick={handlePasswordSubmit}
               disabled={!mounted || !ui.passwordPrompt.input}
               className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50"
             >
-              Join
+              Entrar
             </button>
           </div>
           {ui.error && (

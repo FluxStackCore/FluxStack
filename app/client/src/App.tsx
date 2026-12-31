@@ -23,15 +23,15 @@ function NotFoundPage() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
       <h1 className="text-6xl font-black text-white mb-4">404</h1>
-      <p className="text-xl text-gray-400 mb-6">Pagina nao encontrada</p>
+      <p className="text-xl text-gray-400 mb-6">Página não encontrada</p>
       <p className="text-sm text-gray-400 mb-8">
-        O caminho <code className="text-theme">{pathname}</code> nao existe.
+        O caminho <code className="text-theme">{pathname}</code> não existe.
       </p>
       <a
         href="/"
         className="px-6 py-3 rounded-xl bg-theme-muted border border-theme-active text-theme hover:bg-theme-muted transition-all"
       >
-        Voltar ao inicio
+        Voltar ao início
       </a>
     </div>
   )
@@ -106,11 +106,11 @@ function AppContent() {
           path="/form"
           element={
             <DemoPage
-              title="Live Form"
-              description="Formulario com campos sincronizados pelo servidor, debounce e estado compartilhado pelo proxy Live."
+              title="Formulário Live"
+              description="Formulário com campos sincronizados pelo servidor, com espera ao digitar e estado compartilhado pelo proxy Live."
               note={
                 <>
-                  Este formulario usa <code className="text-theme">Live.use()</code> - cada campo sincroniza
+                  Este formulário usa <code className="text-theme">Live.use()</code>: cada campo sincroniza
                   automaticamente com o servidor.
                 </>
               }
@@ -123,7 +123,7 @@ function AppContent() {
           path="/counter"
           element={
             <DemoPage
-              title="Counters"
+              title="Contadores"
               description="Compare estado local, estado isolado por sala e estado compartilhado em tempo real."
             >
               <CounterDemo />
@@ -134,11 +134,11 @@ function AppContent() {
           path="/shared-counter"
           element={
             <DemoPage
-              title="Shared Counter"
-              description="Uma sala global sincroniza usuarios, eventos e estado entre abas abertas ao mesmo tempo."
+              title="Contador compartilhado"
+              description="Uma sala global sincroniza pessoas, eventos e estado entre abas abertas ao mesmo tempo."
               note={
                 <>
-                  Contador compartilhado usando <code className="text-theme">LiveRoom</code> - abra em varias abas.
+                  Contador compartilhado usando <code className="text-theme">LiveRoom</code>: abra em várias abas.
                 </>
               }
             >
@@ -181,8 +181,8 @@ function AppContent() {
             <DemoPage
               note={
                 <>
-                  Latency demo com <code className="text-theme-secondary">msgpack</code> binary codec - mensagens
-                  binárias no WebSocket!
+                  Medidor de latência com o codec binário <code className="text-theme-secondary">msgpack</code>:
+                  mensagens binárias no WebSocket!
                 </>
               }
             >

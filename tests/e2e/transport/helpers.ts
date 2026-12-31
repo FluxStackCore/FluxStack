@@ -37,7 +37,7 @@ export function recordLiveTraffic(page: Page): LiveTraffic {
   return traffic
 }
 
-/** Card de um contador na página /counter (ex.: 'Local state'). */
+/** Card de um contador na página /counter (ex.: 'Estado local'). */
 export function counterCard(page: Page, title: string): Locator {
   return page.locator('article', { has: page.getByRole('heading', { name: title, exact: true }) })
 }
@@ -53,13 +53,13 @@ export async function counterValue(card: Locator): Promise<number> {
  */
 export async function openCounterAndIncrement(page: Page): Promise<void> {
   await page.goto('/counter')
-  const card = counterCard(page, 'Local state')
-  await expect(card.getByText('Connected')).toBeVisible({ timeout: 30_000 })
+  const card = counterCard(page, 'Estado local')
+  await expect(card.getByText('Conectado')).toBeVisible({ timeout: 30_000 })
 
   const before = await counterValue(card)
-  await card.getByRole('button', { name: 'Increase Local state' }).click()
+  await card.getByRole('button', { name: 'Aumentar Estado local' }).click()
   await expect.poll(() => counterValue(card), { timeout: 10_000 }).toBe(before + 1)
-  await card.getByRole('button', { name: 'Increase Local state' }).click()
+  await card.getByRole('button', { name: 'Aumentar Estado local' }).click()
   await expect.poll(() => counterValue(card), { timeout: 10_000 }).toBe(before + 2)
 }
 
@@ -191,21 +191,21 @@ export async function assertReconnectsAfterOffline(
 ): Promise<void> {
   await installLiveKillSwitch(page)
   await page.goto('/counter')
-  const card = counterCard(page, 'Local state')
-  await expect(card.getByText('Connected')).toBeVisible({ timeout: 30_000 })
+  const card = counterCard(page, 'Estado local')
+  await expect(card.getByText('Conectado')).toBeVisible({ timeout: 30_000 })
 
   await setOffline(true)
   expect(await killLiveConnections(page), 'havia conexão Live para derrubar').toBeGreaterThan(0)
-  await expect(card.getByText('Offline')).toBeVisible({ timeout: 15_000 })
+  await expect(card.getByText('Sem conexão')).toBeVisible({ timeout: 15_000 })
   // Continua offline enquanto não há rede (as tentativas de reconexão falham).
   await page.waitForTimeout(2_000)
-  await expect(card.getByText('Offline')).toBeVisible()
+  await expect(card.getByText('Sem conexão')).toBeVisible()
 
   await setOffline(false)
-  await expect(card.getByText('Connected')).toBeVisible({ timeout: 20_000 })
+  await expect(card.getByText('Conectado')).toBeVisible({ timeout: 20_000 })
 
   const before = await counterValue(card)
-  await card.getByRole('button', { name: 'Increase Local state' }).click()
+  await card.getByRole('button', { name: 'Aumentar Estado local' }).click()
   await expect.poll(() => counterValue(card), { timeout: 10_000 }).toBe(before + 1)
 }
 
@@ -220,7 +220,7 @@ export async function assertFollowsSiteLogin(context: BrowserContext): Promise<v
   const email = `live-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@x.com`
 
   await live.goto('/auth')
-  await status('Anonymous')
+  await status('Anônimo')
 
   await site.goto('/entrar')
   const account = site.getByRole('form', { name: 'Criar conta' })
@@ -229,12 +229,12 @@ export async function assertFollowsSiteLogin(context: BrowserContext): Promise<v
   await account.getByLabel('Senha').fill('segredo123')
   await account.getByRole('button', { name: 'Criar conta' }).click()
   await expect(site).toHaveURL(/\/blog$/, { timeout: 30_000 })
-  await status('Authenticated')
+  await status('Autenticado')
   await expect(live.getByRole('link', { name: 'Olá, Lia' })).toBeVisible()
 
   await site.goto('/entrar')
   await site.getByRole('button', { name: 'Sair da conta' }).click()
   await expect(site).toHaveURL(/\/$/)
-  await status('Anonymous')
+  await status('Anônimo')
   await expect(live.getByRole('link', { name: 'Entrar', exact: true })).toBeVisible()
 }

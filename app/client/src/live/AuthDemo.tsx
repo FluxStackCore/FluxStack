@@ -4,6 +4,7 @@ import { Live, useLiveComponents } from '@/core/client'
 import { LiveCounter } from '@server/live/LiveCounter'
 import { LiveAdminPanel } from '@server/live/LiveAdminPanel'
 import { FaKey, FaLock, FaShieldHalved, FaUserPlus, FaUsers } from 'react-icons/fa6'
+import { liveErrorOf, liveErrorText } from '../lib/live-errors'
 
 function PublicCounter() {
   const counter = Live.use(LiveCounter, {
@@ -20,10 +21,12 @@ function PublicCounter() {
       <div className="mb-5 flex items-start justify-between gap-4">
         <div>
           <span className="rounded-full border border-emerald-400/20 bg-emerald-400/10 px-2.5 py-1 text-xs text-emerald-200">
-            Public
+            Público
           </span>
-          <h2 className="mt-4 text-xl font-semibold text-white">Public counter</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-400">Mounts without auth and exposes the proxy auth flag.</p>
+          <h2 className="mt-4 text-xl font-semibold text-white">Contador público</h2>
+          <p className="mt-2 text-sm leading-6 text-gray-400">
+            Monta sem login e mostra se a conexão está autenticada.
+          </p>
         </div>
         <FaUsers className="text-theme" />
       </div>
@@ -31,7 +34,7 @@ function PublicCounter() {
       <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-4">
         <button
           onClick={() => counter.decrement()}
-          aria-label="Decrease public counter"
+          aria-label="Diminuir o contador público"
           disabled={!ready}
           className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50"
         >
@@ -42,7 +45,7 @@ function PublicCounter() {
         </span>
         <button
           onClick={() => counter.increment()}
-          aria-label="Increase public counter"
+          aria-label="Aumentar o contador público"
           disabled={!ready}
           className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50"
         >
@@ -67,11 +70,11 @@ function AdminPanel() {
       <section className="rounded-lg border border-red-400/20 bg-red-400/10 p-5">
         <div className="mb-3 flex items-center gap-2 text-red-200">
           <FaLock />
-          <h2 className="text-lg font-semibold">Admin panel locked</h2>
+          <h2 className="text-lg font-semibold">Painel de admin trancado</h2>
         </div>
-        <p className="text-sm leading-6 text-red-100/80">{panel.$error}</p>
+        <p className="text-sm leading-6 text-red-100/80">{liveErrorText(panel.$errorCode, panel.$error)}</p>
         <p className="mt-2 text-xs text-gray-400">
-          Use <code className="text-red-100">admin-token</code> to mount this protected component.
+          Use <code className="text-red-100">admin-token</code> para montar este componente protegido.
         </p>
       </section>
     )
@@ -83,7 +86,7 @@ function AdminPanel() {
       <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5">
         <div className="flex items-center gap-3 text-sm text-gray-400">
           <div className="h-4 w-4 rounded-full border-2 border-theme border-t-transparent animate-spin" />
-          {panel.$error ?? 'Mounting protected component...'}
+          {panel.$error ? liveErrorText(panel.$errorCode, panel.$error) : 'Montando o componente protegido...'}
         </div>
       </section>
     )
@@ -96,7 +99,7 @@ function AdminPanel() {
       setNewUserName('')
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(liveErrorOf(e))
     }
   }
 
@@ -105,7 +108,7 @@ function AdminPanel() {
       await panel.deleteUser({ userId })
       setError(null)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(liveErrorOf(e))
     }
   }
 
@@ -114,11 +117,11 @@ function AdminPanel() {
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <span className="rounded-full border border-theme-active bg-theme-muted px-2.5 py-1 text-xs text-theme">
-            Protected
+            Protegido
           </span>
-          <h2 className="mt-4 text-xl font-semibold text-white">Admin panel</h2>
+          <h2 className="mt-4 text-xl font-semibold text-white">Painel de admin</h2>
           <p className="mt-2 text-sm leading-6 text-gray-400">
-            Requires <code className="text-theme">admin</code> role and action permissions.
+            Exige o papel <code className="text-theme">admin</code> e as permissões de cada ação.
           </p>
         </div>
         <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-right text-xs text-gray-400">
@@ -153,10 +156,10 @@ function AdminPanel() {
             <button
               onClick={() => handleDeleteUser(user.id)}
               className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-400/15"
-              aria-label={`Delete ${user.name}`}
-              title="Requires users.delete permission"
+              aria-label={`Apagar ${user.name}`}
+              title="Exige a permissão users.delete"
             >
-              Delete
+              Apagar
             </button>
           </div>
         ))}
@@ -167,8 +170,8 @@ function AdminPanel() {
           value={newUserName}
           onChange={(e) => setNewUserName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAddUser()}
-          placeholder="User name..."
-          aria-label="User name"
+          placeholder="Nome do usuário..."
+          aria-label="Nome do usuário"
           className="min-w-0 flex-1 input-theme"
         />
         <button
@@ -176,31 +179,31 @@ function AdminPanel() {
           className="inline-flex h-11 items-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-200"
         >
           <FaUserPlus className="h-3.5 w-3.5" />
-          Add
+          Adicionar
         </button>
       </div>
 
       {(panel.$state.audit?.length ?? 0) > 0 && (
         <div className="mt-5 border-t border-white/10 pt-4">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-300">Audit log</h3>
+            <h3 className="text-sm font-semibold text-gray-300">Registro de ações</h3>
             <button
               onClick={() => panel.clearAudit()}
               className="rounded bg-white/[0.04] px-2 py-1 text-xs text-gray-400"
             >
-              Clear
+              Limpar
             </button>
           </div>
           <div className="max-h-32 space-y-1 overflow-auto">
             {(panel.$state.audit ?? []).map((entry, i) => (
               <div key={i} className="text-xs text-gray-400">
                 <span className="text-gray-400">{new Date(entry.timestamp).toLocaleTimeString()}</span>{' '}
-                <span className="text-blue-300">{entry.action}</span> by{' '}
+                <span className="text-blue-300">{entry.action}</span> por{' '}
                 <span className="text-emerald-300">{entry.performedBy}</span>
                 {entry.target && (
                   <>
                     {' '}
-                    on <span className="text-amber-300">{entry.target}</span>
+                    em <span className="text-amber-300">{entry.target}</span>
                   </>
                 )}
               </div>
@@ -236,11 +239,11 @@ function AuthControls() {
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-theme-active bg-theme-muted px-3 py-1 text-xs text-theme">
             <FaKey className="h-3 w-3" />
-            WebSocket auth
+            Login na conexão
           </div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Authenticate the Live connection</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Autentique a conexão Live</h2>
           <p className="mt-2 text-sm leading-6 text-gray-400">
-            Pick a development token and remount protected components with the new auth context.
+            Escolha um token de desenvolvimento: os componentes protegidos montam de novo com o novo login.
           </p>
         </div>
         <span
@@ -252,7 +255,7 @@ function AuthControls() {
           }`}
         >
           <span className={`h-1.5 w-1.5 rounded-full ${authenticated ? 'bg-emerald-300' : 'bg-gray-500'}`} />
-          {authenticated ? 'Authenticated' : 'Anonymous'}
+          {authenticated ? 'Autenticado' : 'Anônimo'}
         </span>
       </div>
 
@@ -270,14 +273,14 @@ function AuthControls() {
           disabled={isLoggingIn}
           className="h-11 rounded-lg bg-white px-5 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
         >
-          {isLoggingIn ? 'Authenticating...' : 'Login'}
+          {isLoggingIn ? 'Autenticando...' : 'Entrar'}
         </button>
         {authenticated && (
           <button
             onClick={handleLogout}
             className="h-11 rounded-lg border border-red-400/20 bg-red-400/10 px-5 text-sm font-semibold text-red-200 transition hover:bg-red-400/15"
           >
-            Logout
+            Sair
           </button>
         )}
       </div>
@@ -310,17 +313,17 @@ export function AuthDemo() {
       <section className="grid gap-3 rounded-lg border border-white/10 bg-black/25 p-4 text-xs text-gray-400 md:grid-cols-3">
         <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3">
           <FaShieldHalved className="mb-3 text-theme" />
-          <p className="font-semibold text-gray-300">Component guard</p>
+          <p className="font-semibold text-gray-300">Proteção do componente</p>
           <code className="mt-2 block text-theme">static auth = {'{ required: true }'}</code>
         </div>
         <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3">
           <FaLock className="mb-3 text-theme" />
-          <p className="font-semibold text-gray-300">Action guard</p>
+          <p className="font-semibold text-gray-300">Proteção da ação</p>
           <code className="mt-2 block text-theme">permissions: ['users.delete']</code>
         </div>
         <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3">
           <FaKey className="mb-3 text-theme" />
-          <p className="font-semibold text-gray-300">Client auth</p>
+          <p className="font-semibold text-gray-300">Login no navegador</p>
           <code className="mt-2 block text-theme">authenticate({'{ token }'})</code>
         </div>
       </section>

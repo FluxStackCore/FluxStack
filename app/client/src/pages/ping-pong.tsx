@@ -6,7 +6,7 @@ export const title = 'Ping-Pong'
 
 export default function PingPongPage() {
   return (
-    <LivePage title="Ping-Pong" description="Latency demo com codec binário msgpack no WebSocket.">
+    <LivePage title="Ping-Pong" description="Medidor de latência com o codec binário msgpack no WebSocket.">
       <PingPongDemo />
     </LivePage>
   )
