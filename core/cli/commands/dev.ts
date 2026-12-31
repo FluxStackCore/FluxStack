@@ -4,7 +4,7 @@
  */
 
 import type { CLICommand } from '../command-registry'
-import { buildConfig, serverConfig, clientConfig } from '@config'
+import { buildConfig, serverConfig, clientConfig, pluginsConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
 import { isProduction } from '@core/utils/helpers'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
@@ -46,7 +46,7 @@ export const devCommand: CLICommand = {
     {
       name: 'frontend-only',
       short: 'f',
-      description: 'Start only the frontend (Vite dev server)',
+      description: 'Start only the frontend (Vite dev server); SPA mode only',
       type: 'boolean',
       default: false,
     },
@@ -66,6 +66,15 @@ export const devCommand: CLICommand = {
 
     if (frontendOnly && backendOnly) {
       buildLogger.error('❌ Cannot use --frontend-only and --backend-only together')
+      process.exit(1)
+    }
+
+    // O Vite sozinho só entrega arquivos: com RSC, toda página responderia 404.
+    if (frontendOnly && pluginsConfig.rscEnabled) {
+      buildLogger.error(
+        '❌ --frontend-only só serve ao modo SPA (RSC_ENABLED=false): aqui quem monta as páginas é o servidor',
+      )
+      buildLogger.info('Use bun run dev, que liga os dois. Só a API: bun run dev:backend')
       process.exit(1)
     }
 

@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
+import { requireTerminal, shellReason } from './shell'
 import { filesUsing, SOURCE_DIRS } from './plugin-usage'
 
 interface PluginRemoveOptions {
@@ -56,6 +57,7 @@ export function createPluginRemoveCommand(): Command {
         if (!options.skipConfirmation) {
           const action = options.keepInstalled ? 'remove from whitelist' : 'uninstall and remove from whitelist'
 
+          requireTerminal()
           const answer = prompt(`Remove ${pluginName}? This will ${action}. (yes/no): `)
           if (answer?.toLowerCase() !== 'yes' && answer?.toLowerCase() !== 'y') {
             buildLogger.error('❌ Removal cancelled')
@@ -101,7 +103,7 @@ export function createPluginRemoveCommand(): Command {
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to remove plugin:')
-        buildLogger.error(error instanceof Error ? error.message : String(error))
+        buildLogger.error(shellReason(error))
         process.exit(1)
       }
     })
