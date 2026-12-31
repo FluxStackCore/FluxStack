@@ -28,7 +28,7 @@ const EXPECTED = {
     // Sem o cookie de quem já entrou, nem a senha certa passa; com ele, ou depois do link do e-mail, sim.
     trancada: [false, false, true],
     peloLink: true,
-    mesmoEndereco: [true, false],
+    mesmoEndereco: [false, true, false],
     mesmaRede: 0,
   },
   trocaDeEmail: {

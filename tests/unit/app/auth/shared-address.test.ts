@@ -7,12 +7,17 @@ import { limitAddress } from '@core/utils/client-ip'
 import { authConfig } from '@config/system/auth.config'
 import { getAuthManager, initAuth } from '@server/auth'
 import { requestPasswordReset } from '@server/auth/accountEmails'
-import { attemptLogin, registerUser } from '@server/auth/accounts'
+import { attemptLogin, registerUser, welcomeOwner } from '@server/auth/accounts'
 import { DEVICE_COOKIE } from '@server/auth/knownDevice'
+import { changeOwnPassword } from '@server/auth/ownPassword'
+import type { InMemoryUserProvider } from '@server/auth/providers/InMemoryProvider'
 import { runAction } from '@server/testing'
 
 const ana = { name: 'Ana', email: 'ana@exemplo.com', password: 'segredo123' }
 const { failuresPerAccount, failuresPerHour, maxAttempts, registrationsPerHour, emailsPerHour } = authConfig.rateLimit
+
+const accounts = () => getAuthManager().getProvider('users') as InMemoryUserProvider
+const account = async () => (await accounts().retrieveByCredentials({ email: ana.email }))!
 
 function browser(ip: string, device = '') {
   const cookies: Record<string, string> = { [DEVICE_COOKIE]: device }
@@ -33,7 +38,7 @@ async function siege() {
 
 beforeEach(async () => {
   initAuth()
-  await getAuthManager().getProvider('users')!.createUser(ana)
+  await accounts().createUser(ana)
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -73,29 +78,56 @@ describe('um /64 é um endereço só', () => {
 })
 
 describe('o endereço já errou demais', () => {
+  /** O cookie de um navegador em que a Ana já entrou. */
+  let device = ''
   beforeEach(async () => {
+    const before = browser('198.51.100.1')
+    await before.login()
+    device = before.cookies[DEVICE_COOKIE]!
     for (let i = 0; i < failuresPerHour; i++) await browser('172.18.0.2').login('errada', `x${i}@exemplo.com`)
   })
 
-  it('a senha certa entra; a errada continua recebendo o aviso de espera', async () => {
-    expect((await browser('172.18.0.2').login()).ok).toBe(true)
-    expect(await browser('172.18.0.2').login('errada')).toEqual({ ok: false, retryAfter: expect.any(Number) })
+  it('dali só entra quem já usou o navegador naquela conta, e a senha nem é conferida para os outros', async () => {
+    const check = vi.spyOn(Bun.password, 'verify')
+    const wait = { ok: false, retryAfter: expect.any(Number) }
+    // Com a senha certa, com a errada e sem conta: a mesma resposta, sem nenhum trabalho.
+    expect(await browser('172.18.0.2').login()).toEqual(wait)
+    expect(await browser('172.18.0.2').login('errada')).toEqual(wait)
+    expect(await browser('172.18.0.2').login('errada', 'ninguem@exemplo.com')).toEqual(wait)
+    expect(check).not.toHaveBeenCalled()
+    expect((await browser('172.18.0.2', device).login()).ok).toBe(true)
+    expect((await browser('172.18.0.3').login()).ok).toBe(true)
   })
 
-  it('as senhas dali são conferidas uma de cada vez, e as dos outros endereços não esperam', async () => {
-    const provider = getAuthManager().getProvider('users')!
-    const check = provider.validateCredentials.bind(provider)
-    let [now, most] = [0, 0]
-    vi.spyOn(provider, 'validateCredentials').mockImplementation(async (user, credentials) => {
-      most = Math.max(most, ++now)
-      await new Promise((resolve) => setTimeout(resolve, 5))
-      now--
-      return check(user, credentials)
-    })
-    await Promise.all(Array.from({ length: maxAttempts }, () => browser('172.18.0.2').login('errada')))
-    expect(most).toBe(1)
-    await Promise.all(Array.from({ length: maxAttempts }, () => browser('172.18.0.3').login('errada')))
-    expect(most).toBe(maxAttempts)
+  it('o cookie não serve para outra conta, exista ela ou não', async () => {
+    await accounts().createUser({ ...ana, email: 'bia@exemplo.com' })
+    for (const email of ['bia@exemplo.com', 'ninguem@exemplo.com']) {
+      expect(await browser('172.18.0.2', device).login(ana.password, email)).toMatchObject({
+        retryAfter: expect.any(Number),
+      })
+    }
+  })
+
+  it('o cookie morre com a troca de senha e com a de e-mail, e o "esqueci a senha" faz valer o do navegador em que foi aberto', async () => {
+    await accounts().updateAccount(await account(), { password: 'nova-senha' })
+    expect(await browser('172.18.0.2', device).login('nova-senha')).toMatchObject({ retryAfter: expect.any(Number) })
+
+    const here = browser('172.18.0.2', device)
+    await welcomeOwner(here.context, await account())
+    expect((await browser('172.18.0.2', here.cookies[DEVICE_COOKIE]).login('nova-senha')).ok).toBe(true)
+    await accounts().updateAccount(await account(), { email: 'nova@exemplo.com' })
+    expect((await browser('172.18.0.2', device).login('nova-senha', 'nova@exemplo.com')).ok).toBe(false)
+  })
+
+  it('quem troca a senha logado continua conhecido neste navegador, e só nele', async () => {
+    const [here, phone] = [browser('198.51.100.1', device), browser('198.51.100.2')]
+    await phone.login()
+    const guard = getAuthManager().freshGuard('session', here.context)
+    await guard.login(await account())
+    vi.spyOn(guard, 'user').mockResolvedValue(await account())
+    expect(await changeOwnPassword({ guard, context: here.context }, ana.password, 'nova-senha')).toEqual({ ok: true })
+    expect((await browser('172.18.0.2', device).login('nova-senha')).ok).toBe(true)
+    expect((await browser('172.18.0.2', phone.cookies[DEVICE_COOKIE]).login('nova-senha')).ok).toBe(false)
   })
 })
 

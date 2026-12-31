@@ -4,13 +4,11 @@
  */
 import { authConfig } from '@config/system/auth.config'
 import { limitAddress } from '@core/utils/client-ip'
-import { processSingleton } from '@core/utils/process-singleton'
-import { KeyedQueue } from '@server/cache/KeyedQueue'
 import type { Authenticatable, Guard, RequestContext, UserProvider } from './contracts'
 import { isEmailReserved } from './emailUndo'
 import { AuthServerError, AuthValidationError } from './errors'
 import { getAuthManager, getRateLimiter } from './index'
-import { isKnownDevice, rememberDevice } from './knownDevice'
+import { enter, isKnownDevice, rememberDevice, rememberVisitor } from './knownDevice'
 
 export type LoginResult =
   | { ok: true; user: Authenticatable; guard: Guard }
@@ -36,11 +34,11 @@ const tooLong = (data: { name?: string; email: string; password: string }) =>
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase()
 
-/** Onde estão as contas do guard padrão. */
-export function accountsProvider(): UserProvider {
+/** Onde estão as contas do guard, ou do padrão. */
+export function accountsProvider(guardName?: string): UserProvider {
   const authManager = getAuthManager()
   const { guards, defaults } = authManager.getConfig()
-  const provider = authManager.getProvider(guards[defaults.guard]?.provider ?? defaults.provider)
+  const provider = authManager.getProvider(guards[guardName ?? defaults.guard]?.provider ?? defaults.provider)
   if (!provider) throw new AuthServerError('Auth provider not available')
   return provider
 }
@@ -62,21 +60,16 @@ export function assertNewPassword(password: string): void {
   throw new AuthValidationError(`password: ${min} to ${max} characters`, 'password')
 }
 
-/** O guard `session`. Sem `instanceof`: nas Server Actions, a classe é a de outra cópia do módulo. */
-const usesCookie = (guard: Guard) => 'sessionId' in guard
-
-/** Logins de um endereço que já errou demais: um de cada vez. */
-const crowded = processSingleton('crowded-logins', () => new KeyedQueue())
-
 const DAY = 86_400
 const accountKey = (email: string) => `login-account|${email}`
 
 /** A pessoa provou que a conta é dela: o que os outros erraram nela não conta mais, e este navegador fica conhecido. */
-export async function welcomeOwner(context: RequestContext, email: string): Promise<void> {
+export async function welcomeOwner(context: RequestContext, user: Authenticatable): Promise<void> {
+  const email = user.toJSON().email ?? ''
   await Promise.all([
     getRateLimiter().clear(accountKey(email)),
     getRateLimiter().clear(`${email}|${limitAddress(context.ip)}`),
-    rememberDevice(context, email),
+    rememberDevice(context, user),
   ])
 }
 
@@ -94,22 +87,21 @@ export async function attemptLogin(
   const throttleKey = `${email}|${address}`
   // Conta antes de conferir a senha: contando depois, tentativas simultâneas passariam todas.
   if ((await rateLimiter.hit(throttleKey, decaySeconds)) > maxAttempts) return refuse(throttleKey)
-  // Muitos endereços tentando a mesma conta. A dona passa pelo navegador que já usou, ou por "esqueci a senha".
-  const stranger = !(await isKnownDevice(context, email))
-  if (stranger && (await rateLimiter.hit(accountKey(email), DAY)) > failuresPerAccount) return refuse(accountKey(email))
-  const failuresKey = `login-failures|${address}`
-  const isCrowded = (await rateLimiter.hit(failuresKey, 3600)) > failuresPerHour
-
   const guard = getAuthManager().freshGuard(guardName, context)
-  const attempt = () => guard.attempt({ email, password: credentials.password })
-  const user = await (isCrowded ? crowded.run(address, attempt) : attempt())
-  if (!user) return isCrowded ? refuse(failuresKey) : { ok: false }
+  // Os dois tetos que um estranho pode gastar: o do endereço, que várias pessoas dividem, e o da conta, somando todos os
+  // endereços. A dona passa pelo navegador que já usou, ou por "esqueci a senha".
+  const stranger = !(await isKnownDevice(context, accountsProvider(guardName), email))
+  const failuresKey = `login-failures|${address}`
+  if ((await rateLimiter.hit(failuresKey, 3600)) > failuresPerHour && stranger) return refuse(failuresKey)
+  if (stranger && (await rateLimiter.hit(accountKey(email), DAY)) > failuresPerAccount) return refuse(accountKey(email))
+
+  const user = await guard.attempt({ email, password: credentials.password })
+  if (!user) return { ok: false }
   await Promise.all([
     rateLimiter.clear(throttleKey),
     rateLimiter.release(failuresKey),
     ...(stranger ? [rateLimiter.release(accountKey(email))] : []),
-    // O token vai por header, sem cookie: gravar um faria o cliente da API precisar do token CSRF.
-    ...(usesCookie(guard) ? [rememberDevice(context, email)] : []),
+    rememberVisitor({ guard, context }, user),
   ])
   return { ok: true, user, guard }
 }
@@ -153,7 +145,6 @@ export async function registerUser(
     if (!user) await rateLimiter.release(createdKey)
   }
   const guard = getAuthManager().freshGuard(guardName, context)
-  await guard.login(user)
-  if (usesCookie(guard)) await rememberDevice(context, email)
+  await enter({ guard, context }, user)
   return { ok: true, user, guard }
 }

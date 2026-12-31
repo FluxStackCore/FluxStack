@@ -20,10 +20,11 @@ import {
   normalizeEmail,
   welcomeOwner,
 } from './accounts'
-import type { AccountChanges, Authenticatable, Guard, RequestContext } from './contracts'
+import type { AccountChanges, Authenticatable, RequestContext } from './contracts'
 import { canUndo, isEmailReserved, reserveEmail, undoChange, UNDO_SECONDS, type EmailChange } from './emailUndo'
 import { AuthServerError, AuthValidationError, MailUnavailableError } from './errors'
 import { getAccountLinks, getRateLimiter } from './index'
+import { enter, type Visitor } from './knownDevice'
 import { accountChanged } from './live'
 import { mailer, messages, pages } from './mail'
 import { passwordMark } from './passwordMark'
@@ -220,31 +221,30 @@ export async function resetPassword(token: string, password: string, context?: R
   // Quem abriu o link recebe mensagens nesse endereço: o e-mail fica confirmado também.
   const user = await redeem('reset', token, () => ({ password, emailVerified: true }))
   if (!user) return false
-  const { email } = user.toJSON()
-  if (context && email) await welcomeOwner(context, email)
+  if (context) await welcomeOwner(context, user)
   await notifyPasswordChanged(user)
   return true
 }
 
 /**
  * Confirma o e-mail da conta e, se era uma troca, passa a valer o novo: o endereço antigo é avisado, e as sessões da
- * pessoa caem. Fica a de `guard`, se quem abriu o link está logado nessa conta.
+ * pessoa caem. Fica a de `visitor`, se quem abriu o link está logado nessa conta.
  */
-export async function verifyEmail(token: string, guard?: Guard): Promise<Verification> {
+export async function verifyEmail(token: string, visitor?: Visitor): Promise<Verification> {
   const asked = await find('verify', token)
   if (!asked) return { ok: false, reason: 'invalid' }
   const { userId, email, from } = asked
   const moves = email !== from
   if (moves && (await isEmailReserved(email, userId))) return { ok: false, reason: 'taken' }
   // Antes de mudar: depois, a sessão dela já não vale.
-  const isHere = moves && String(await guard?.id()) === String(userId)
+  const isHere = moves && String(await visitor?.guard.id()) === String(userId)
   if (moves) await reserveEmail({ email: from, userId })
   try {
     // A hora vem antes da mudança: quem desfizer uma troca anterior no meio do caminho alcança também esta.
     const changedAt = Date.now()
     const user = await redeem('verify', token, () => ({ email, emailVerified: true }))
     if (!user) return { ok: false, reason: 'invalid' }
-    if (isHere) await guard?.login(user)
+    if (isHere && visitor) await enter(visitor, user)
     if (moves) await notify({ kind: 'undo', userId, email: from, changedAt })
     return { ok: true, email }
   } catch (error) {

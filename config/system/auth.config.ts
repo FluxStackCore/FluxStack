@@ -35,8 +35,8 @@ const passwordsSchema = {
 const rateLimitSchema = {
   maxAttempts: integerBetween('AUTH_RATE_LIMIT_MAX_ATTEMPTS', 5, 1),
   decaySeconds: integerBetween('AUTH_RATE_LIMIT_DECAY_SECONDS', 60, 1),
-  // Logins errados por hora a partir do mesmo IP, em qualquer conta. Ao passar, as senhas dali são conferidas uma por vez.
-  // A certa entra: atrás do mesmo IP pode haver mais gente.
+  // Logins errados por hora a partir do mesmo IP, em qualquer conta. Ao passar, dali só entra quem usa um navegador
+  // em que já entrou naquela conta: barra quem testa a mesma senha em muitas, e não quem divide o IP com ele.
   failuresPerHour: integerBetween('AUTH_FAILED_LOGINS_PER_HOUR', 100, 1),
   // Logins errados por dia numa conta, somando todos os endereços. Ao passar, só entra quem usa um navegador em que a
   // pessoa já entrou: um estranho não tranca a dona.

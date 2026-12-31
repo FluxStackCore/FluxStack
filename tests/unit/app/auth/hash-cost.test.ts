@@ -48,7 +48,9 @@ it('conferir a senha de quem já está logado não regrava, ou a sessão dele ca
   rounds(6)
   expect(await checkPassword(await account(), ana.password)).toEqual({ ok: true })
   expect(await guard().check()).toBe(true)
-  expect(await changeOwnPassword(guard(), ana.password, 'nova-senha')).toEqual({ ok: true })
+  expect(await changeOwnPassword({ guard: guard(), context: context() }, ana.password, 'nova-senha')).toEqual({
+    ok: true,
+  })
 })
 
 it('se não der para gravar, a pessoa entra do mesmo jeito', async () => {

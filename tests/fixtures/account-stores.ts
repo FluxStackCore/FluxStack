@@ -119,14 +119,14 @@ async function emailChange() {
   const move = async (to: string) => {
     const guard = getAuthManager().freshGuard('session', thief.context)
     await requestEmailVerification((await guard.user())!, thief.context.ip, to)
-    return verifyEmail((await link(to)).token, guard)
+    return verifyEmail((await link(to)).token, { guard, context: thief.context })
   }
   const moved = await move(first)
   const afterFirst = { celular: await phone.who(), quemConfirmou: await thief.who() }
   const warning = await link(email)
   await move(second)
   const guard = getAuthManager().freshGuard('session', thief.context)
-  const locked = await changeOwnPassword(guard, PASSWORD, 'do-invasor')
+  const locked = await changeOwnPassword({ guard, context: thief.context }, PASSWORD, 'do-invasor')
   const thiefUndo = await link(first)
   const squatter = await registerUser({ name: 'X', email, password: 'qualquer-1' }, browser('203.0.113.9').context)
 
@@ -183,9 +183,12 @@ async function limits() {
   const released = await newDevice.login(email, 'da-dona-123')
 
   for (let i = 0; i <= failuresPerHour; i++) await browser('198.51.100.9').login(`x${i}@x.com`, 'errada-123')
+  // O navegador dela já entrou nessa conta; e o de antes da troca de senha não conta mais.
+  newDevice.context.ip = mine.context.ip = '198.51.100.9'
   const sameAddress = [
     await browser('198.51.100.9').login(email, 'da-dona-123'),
-    (await attemptLogin({ email, password: 'errada-123' }, browser('198.51.100.9').context, 'session')).ok,
+    await newDevice.login(email, 'da-dona-123'),
+    await mine.login(email, 'da-dona-123'),
   ]
   // O mesmo /64 é um endereço só.
   let checked = 0

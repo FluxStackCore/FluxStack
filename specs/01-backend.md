@@ -64,8 +64,8 @@
   `create/read/renew/regenerate/destroy/endAll`; `regenerate()` destrói a antiga;
   `assignTo(userId, id)` liga ao usuário e encerra as mais antigas além de `AUTH_MAX_SESSIONS_PER_USER` (20).
 - **`RateLimiter`** — brute-force via cache: `hit`, `tooManyAttempts`,
-  `availableIn`, `clear`. Login usa max 5 / decay 60s por conta e endereço; mais 100/dia por conta, de que escapa o navegador conhecido (`auth/knownDevice.ts`), e
-  100/h por endereço, que só põe as conferências em fila. O endereço nas chaves é `limitAddress(ip)` (IPv6 pelo /64).
+  `availableIn`, `clear`. Login usa max 5 / decay 60s por conta e endereço; mais 100/dia por conta e 100/h por endereço, de que
+  escapa o navegador conhecido naquela conta (`auth/knownDevice.ts`, preso à marca da senha e do e-mail). O endereço nas chaves é `limitAddress(ip)` (IPv6 pelo /64).
 - **`middleware.ts`** — `auth()`, `guest()`, `authOptional()` (401/409). O IP é o do socket;
   `x-forwarded-for`/`x-real-ip` só contam com `TRUST_PROXY=true` (`core/utils/client-ip.ts`).
 - **`DevAuthProvider`** — provider de **desenvolvimento** com tokens hardcoded

@@ -308,8 +308,9 @@ export const authRoutes = new Elysia({
     async (ctx) => {
       const { body, set } = ctx
       try {
-        const guard = getAuthManager().freshGuard(undefined, buildRequestContext(ctx))
-        const result = await verifyEmail(body.token, guard)
+        const context = buildRequestContext(ctx)
+        const guard = getAuthManager().freshGuard(undefined, context)
+        const result = await verifyEmail(body.token, { guard, context })
         if (result.ok) return { success: true as const, ...issuedToken(guard) }
         set.status = result.reason === 'taken' ? 409 : 400
         return result.reason === 'taken' ? EmailTaken : InvalidLink
@@ -451,9 +452,14 @@ export const authRoutes = new Elysia({
   // ───── Trocar a senha ─────
   .post(
     '/password/change',
-    async ({ auth: guard, body, set }) => {
+    async (ctx) => {
+      const { auth: guard, body, set } = ctx
       try {
-        const result = await changeOwnPassword(guard, body.current, body.password)
+        const result = await changeOwnPassword(
+          { guard, context: buildRequestContext(ctx) },
+          body.current,
+          body.password,
+        )
         if (result.ok) return { success: true as const, ...issuedToken(guard) }
         if (result.retryAfter === undefined) {
           set.status = 403
