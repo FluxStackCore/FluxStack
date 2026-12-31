@@ -197,6 +197,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 
 ### Desenvolvimento
 
+- (SPA) `bun run build` com o `bun run dev` aberto não quebra mais o `dev`. O build apagava arquivos gerados que ele usava, e só reiniciando voltava.
 - A linha de comando, o log do servidor, o build, o gerador de projetos (`create-fluxstack`) e o código que `generate` e `make:plugin` escrevem estão em português, com a ajuda de todos os comandos (#81). Nomes de comandos e de opções não mudaram, e as perguntas de sim ou não aceitam `sim` e `yes`.
 - Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
 - MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
