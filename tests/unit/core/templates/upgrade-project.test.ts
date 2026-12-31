@@ -557,6 +557,48 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(read(dir, swagger)).toContain('Produtos')
       expect(output.join('\n')).not.toContain('Falta você fazer')
     })
+
+    describe('os textos do Swagger chegam por opção, numa linha de app/server/index.ts', () => {
+      const entry = 'app/server/index.ts'
+      const server = (auth: string, ...plugins: string[]) =>
+        `${auth}\n\n// um\n// dois\n// três\n\nconst framework = new FluxStackFramework()\n${plugins.map((plugin) => `  .use(${plugin})\n`).join('')}\nawait framework.listen()\n`
+      const withTexts = 'swaggerPlugin.with({ intro: swaggerIntro })'
+      const entries = {
+        createOld: ({ path }: { path: string }) =>
+          write(path, { ...OLD, [entry]: server('initAuth()', 'swaggerPlugin', 'livePlugin') }),
+        createNew: ({ path }: { path: string }) =>
+          write(path, { ...NEXT, [entry]: server('initAuth()', withTexts, 'livePlugin') }),
+      }
+
+      it('plugin do dono longe dessa linha: o Git junta os dois', async () => {
+        const dir = project({ [entry]: server('initAuth()', 'swaggerPlugin', 'livePlugin', 'lojaPlugin') })
+        expect(await upgrade(dir, entries).run()).toBe('done')
+        expect(read(dir, entry)).toBe(server('initAuth()', withTexts, 'livePlugin', 'lojaPlugin'))
+      })
+
+      it('plugin do dono colado nela é conflito, e o upgrade diz com qual linha ficar', async () => {
+        const dir = project({ [entry]: server('initAuth()', 'swaggerPlugin', 'lojaPlugin', 'livePlugin') })
+        const { run, output } = upgrade(dir, entries)
+        expect(await run()).toBe('conflicts')
+        const text = output.join('\n')
+        expect(text).toContain(`${entry} (os dois lados mudaram as mesmas linhas)`)
+        expect(text).toContain('fique com a linha nova, .use(swaggerPlugin.with({ ... }))')
+        expect(text).toContain('sem a introdução e sem a explicação dos grupos')
+      })
+
+      it('conflito em outro trecho do arquivo não fala do Swagger', async () => {
+        const dir = project({ [entry]: server('initAuth({ provider: meu })', 'swaggerPlugin', 'livePlugin') })
+        const { run, output } = upgrade(dir, {
+          ...entries,
+          createNew: ({ path }) =>
+            write(path, { ...NEXT, [entry]: server('initAuth({ sessionStore: novo })', withTexts, 'livePlugin') }),
+        })
+        expect(await run()).toBe('conflicts')
+        expect(output.join('\n')).toContain(`${entry} (os dois lados mudaram as mesmas linhas)`)
+        expect(output.join('\n')).not.toContain('swaggerPlugin.with')
+        expect(read(dir, entry)).toContain(`  .use(${withTexts})`)
+      })
+    })
   })
 
   it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {

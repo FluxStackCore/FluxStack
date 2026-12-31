@@ -280,17 +280,29 @@ const MOVED: Record<string, string> = {
   'app/client/src/framework/RscNav.tsx': 'app/client/src/components/SiteHeader.tsx',
 }
 
+const textOf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf-8') : '')
+
 /**
- * O que dizer a mais de um conflito, pelo arquivo. Os campos da configuração do framework saíram de `config/system` e
- * foram para `core/config/system` (1.27): o que o dono tinha mudado ali não tem mais onde ficar naquele arquivo.
- * @param exists se a versão nova tem o arquivo
+ * O que dizer a mais de um conflito, pelo arquivo.
+ * @param root pasta em que a versão nova já foi aplicada, com as marcas do conflito
  */
-function conflictAdvice(path: string, exists: (path: string) => boolean): string[] {
-  if (SYSTEM_CONFIG.test(path) && exists(`core/${path}`)) {
+function conflictAdvice(root: string, path: string): string[] {
+  // 1.27: os campos do framework saíram de `config/system`, e o que o dono mudou não tem mais onde ficar no arquivo.
+  if (SYSTEM_CONFIG.test(path) && existsSync(join(root, 'core', path))) {
     return [
       `os campos agora moram em core/${path}, que vem com o framework. Fique com o arquivo novo: git checkout --theirs -- ${path}`,
       'e leve o que você mudou: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu',
     ]
+  }
+  // 1.27: os textos de /swagger chegam ao plugin por opção. Com a linha antiga nada falha, e eles somem da página.
+  if (path === 'app/server/index.ts') {
+    const incoming = [...textOf(join(root, path)).matchAll(/^=======\r?\n([\s\S]*?)^>>>>>>> /gm)]
+    if (incoming.some(([, text = '']) => /\bswagger(Plugin\.with|Intro)\b/.test(text))) {
+      return [
+        'no Swagger, fique com a linha nova, .use(swaggerPlugin.with({ ... })), e com o import de @config/system/swagger.config;',
+        'com .use(swaggerPlugin), /swagger abre sem a introdução e sem a explicação dos grupos',
+      ]
+    }
   }
   return []
 }
@@ -591,12 +603,11 @@ function describePlan(
     ...(added.length > 0 ? [`novas: ${added.join(', ')}`] : []),
     ...(removed.length > 0 ? [`saíram: ${removed.join(', ')}`] : []),
   ])
-  const inNext = (path: string) => existsSync(join(dirs.next, path))
   list(
     'Conflitos, que você resolve:',
     plan.conflicts.flatMap(({ path, reason }) => [
       `${path} (${reason})`,
-      ...(dryRun ? conflictAdvice(path, inNext).map((line) => `  ${line}`) : []),
+      ...(dryRun ? conflictAdvice(plan.repo, path).map((line) => `  ${line}`) : []),
     ]),
   )
   return lines
@@ -805,7 +816,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       const before = symbolic || origin
       for (const { path, reason } of conflicts) {
         log(`  ${path} (${reason})`)
-        const advice = conflictAdvice(path, (file) => existsSync(join(projectPath, file)))
+        const advice = conflictAdvice(projectPath, path)
         for (const line of advice) log(`    ${line}`)
         const deleted = reason.startsWith('você mudou, a versão nova apagou')
         if (deleted) {
