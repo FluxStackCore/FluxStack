@@ -6,7 +6,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
-- Quem comparava o texto do erro de configuração (`Configuration validation failed`, `Field 'x' is required`) deve comparar `error.code === 'CONFIG_INVALID'` e o `code` de cada item de `error.errors` (`REQUIRED`, `INVALID_TYPE`, `NOT_ALLOWED`, `VALIDATION_FAILED`, `TRANSFORM_FAILED`): no `@fluxstack/config` seguinte ao 1.1.0 o texto é em português (#174). Os códigos existem só nele; com o 1.1.0 instalado, nada muda. <!-- upgrade: saber; usa=Configuration validation failed,is required -->
+- Quem comparava o texto do erro de configuração (`Configuration validation failed`, `Field 'x' is required: set X`, `must be one of:`, `expected a number`, ou `[redacted]` no lugar de um segredo) deve comparar `error.code === 'CONFIG_INVALID'` e o `code` de cada item de `error.errors` (`REQUIRED`, `INVALID_TYPE`, `NOT_ALLOWED`, `VALIDATION_FAILED`, `TRANSFORM_FAILED`): no `@fluxstack/config` seguinte ao 1.1.0 o texto é em português e o segredo sai como `[oculto]` (#174). Os códigos existem só nele; com o 1.1.0 instalado, nada muda. <!-- upgrade: saber; usa=Configuration validation failed,ConfigValidationError,is required: set,is required but not provided,must be one of:,expected a number,expected a boolean,expected a JSON object,[redacted],Missing required environment variables -->
 
 ### Desenvolvimento
 
