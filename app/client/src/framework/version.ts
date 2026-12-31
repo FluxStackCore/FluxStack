@@ -2,8 +2,12 @@
 // nova montada com ele quebra ou mostra o componente antigo. O servidor diz em cada resposta
 // `.rsc` qual é o JavaScript dele; se não for o desta aba, a página é aberta por inteiro.
 import { BUILD_HEADER } from '@core/utils/rsc-action'
+import { siteUpdated, thisTabRuns } from './new-version'
 
-/** Arquivo de entrada desta aba. O nome traz um código que muda junto com qualquer código do navegador. */
+/**
+ * Arquivo de entrada desta aba. O nome traz um código que muda junto com qualquer código do navegador.
+ * Só o arquivo de entrada pode importar este módulo: em outro pedaço do JavaScript, o endereço seria o dele.
+ */
 const running = import.meta.env.DEV ? null : new URL(import.meta.url).pathname
 const STORAGE_KEY = 'fluxstack:reloaded'
 
@@ -37,13 +41,10 @@ function isFirst(attempt: string): boolean {
  * isso pergunta antes ao servidor se o JavaScript desta aba ainda está lá.
  */
 export function reloadWhenOutdated(): void {
+  thisTabRuns(running)
   window.addEventListener('vite:preloadError', () => {
-    if (!running) return
-    void fetch(running, { method: 'HEAD', cache: 'no-store' }).then(
-      ({ status }) => {
-        if (status === 404 && isFirst(`${running} sumiu`)) window.location.reload()
-      },
-      () => {},
-    )
+    void siteUpdated().then((updated) => {
+      if (updated && isFirst(`${running} sumiu`)) window.location.reload()
+    })
   })
 }

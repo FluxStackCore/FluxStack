@@ -45,6 +45,11 @@ uma [regra de pedido](./request-rules.md#isto-não-é-a-permissão) para `/paine
 4. não repasse a `redirect()` um endereço vindo da pessoa sem conferir que é do seu site;
 5. devolva só o que a pessoa pode ver. O retorno vai inteiro para o navegador.
 
+O valor chega no tipo que o schema diz, com o limite conferido: `t.Numeric({ minimum: 1 })` e `t.Number({ minimum: 1 })` devolvem um
+número a partir de 1, `t.Integer()` recusa `1.5`, `t.BooleanString()` e `t.Boolean()` aceitam caixa marcada, `t.Date()` devolve uma
+data, `t.Files()` devolve sempre uma lista, e `t.ObjectString({ ... })` lê um campo em JSON. Um `<input type="datetime-local">` não diz
+o fuso e é recusado por `t.Date()`: receba-o com `t.String()` e converta no fuso do seu site.
+
 Um arquivo `'use server'` publica **todas** as funções que exporta. Deixe auxiliares em outro arquivo.
 
 O framework já faz: conferir a origem do envio, token CSRF nas chamadas por JavaScript, limite de tamanho,
@@ -191,8 +196,11 @@ expect(await runAction(addTask, { args: [{}, form] })).toEqual({ redirect: '/ent
 
 - O resultado é `{ value }`, `{ redirect: '/destino' }` ou `{ notFound: true }`. Um erro comum sobe: `await expect(...).rejects`.
 - `url`, `headers`, `cookies` e `ip` mudam o que `actionRequest()` mostra. Num site com idiomas, `url: '/en/blog'`.
-- Contas e sessões ficam na memória. Para outras, chame `initAuth({ provider, sessionStore })` antes. Um e-mail que já existe
-  entra na conta dele: crie-a antes se ela precisa de um papel. O que a ação grava no banco continua indo para o banco do `.env`.
+- Contas e sessões ficam na memória ou, num projeto `--db sqlite`, no banco dos testes, que é novo a cada execução: uma tabela com
+  `REFERENCES users (id)` funciona. Para outras, chame `initAuth({ provider, sessionStore })` antes. Um e-mail que já existe entra na
+  conta dele: crie-a antes se ela precisa de um papel.
+- **Não defina `SQLITE_FILE` no `.env`**: o `bun test` lê esse arquivo, e os testes gravariam no banco do seu dia a dia. O mesmo vale
+  para `STATIC_UPLOADS_DIR`: sem ela, o que `saveUpload` grava nos testes vai para uma pasta temporária, apagada no fim.
 - Chamada direto no teste, a ação que usa login ou cookies lança: ela não teria de quem ser.
 
 No navegador, dois usuários ao mesmo tempo são dois contextos do Playwright, cada um com os seus cookies:

@@ -95,7 +95,7 @@ export function RoomChatDemo() {
   })
 
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
-  const mounted = chat.$componentId !== null
+  const mounted = chat.$ready
   const activeRoom = chat.$state.activeRoom
   const activeMessages = activeRoom ? chat.$state.messages[activeRoom] || [] : []
   // Quem está na sala. A tela é redesenhada quando alguém entra, sai ou digita.

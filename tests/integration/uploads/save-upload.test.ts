@@ -2,11 +2,31 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 
 const root = mkdtempSync(join(tmpdir(), 'fluxstack-save-upload-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+it('nos testes de um projeto, o arquivo vai para uma pasta temporária, que some no fim', () => {
+  const script = `
+    const { saveUpload } = await import(${JSON.stringify(resolve('app/server/action.ts'))})
+    const { removeTestUploads, TEST_UPLOADS_DIR } = await import(${JSON.stringify(resolve('core/utils/test-uploads.ts'))})
+    const { existsSync } = await import('node:fs')
+    const url = await saveUpload(new File(['x'], 'x.txt', { type: 'text/plain' }), { folder: 'notas' })
+    const name = url.replace('/api/uploads/', '/')
+    const during = [existsSync(TEST_UPLOADS_DIR + name), existsSync('uploads' + name)]
+    removeTestUploads()
+    console.log(JSON.stringify({ during, after: existsSync(TEST_UPLOADS_DIR) }))
+    process.exit()`
+  const { STATIC_UPLOADS_DIR: _own, ...env } = process.env
+  const output = execFileSync('bun', ['-e', script], {
+    encoding: 'utf-8',
+    timeout: 50_000,
+    env: { ...env, NODE_ENV: 'test' },
+  })
+  expect(JSON.parse(output.trim().split('\n').at(-1) ?? '{}')).toEqual({ during: [true, false], after: false })
+}, 60_000)
 
 it('formulário com arquivo: grava com nome sorteado, na pasta que o servidor lê, e o endereço devolvido responde', () => {
   // Outra pasta que não `uploads/`: gravar e servir têm de olhar para a mesma variável.

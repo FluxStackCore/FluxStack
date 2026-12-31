@@ -1,9 +1,10 @@
 'use client'
 // A conexão Live do app: uma só, dividida por todas as páginas, com o login de quem está no site.
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { LiveComponentsProvider, useLiveComponents, type LiveAuthOptions } from '@/core/client'
 import { loginMark, onLoginChange } from '../lib/login-cookie'
 import { LIVE_TRANSPORT } from './liveTransport'
+import { offerNewVersion } from './new-version'
 
 const ATTEMPTS = 4
 const RETRY_MS = 500
@@ -46,6 +47,19 @@ function FollowLogin() {
   return null
 }
 
+/** A conexão caiu e voltou: pode ter sido um deploy, e esta aba continua com o código antigo. */
+function FollowVersion() {
+  const { connected } = useLiveComponents()
+  const dropped = useRef(false)
+  const wasConnected = useRef(false)
+  useEffect(() => {
+    if (connected && dropped.current) void offerNewVersion()
+    dropped.current = !connected && (dropped.current || wasConnected.current)
+    wasConnected.current = connected
+  }, [connected])
+  return null
+}
+
 let kept = false
 
 /**
@@ -63,6 +77,7 @@ async function keepOpen(): Promise<void> {
   createRoot(root).render(
     <Provider>
       <FollowLogin />
+      <FollowVersion />
     </Provider>,
   )
 }

@@ -170,13 +170,25 @@ Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até
 | A pessoa                                     | O que acontece                                                                                      |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | Clica num link                               | A página abre por inteiro, já na versão nova                                                          |
-| Está numa tela com Live Component            | Reconecta sozinha. Com `LIVE_STATE_SECRET`, volta de onde estava; sem ele, do começo                 |
+| Está numa tela com Live Component            | Reconecta sozinha, e um aviso oferece recarregar. Com `LIVE_STATE_SECRET`, volta de onde estava; sem ele, do começo. Se o tipo de um campo do estado mudou, [veja abaixo](#o-estado-de-um-live-component-mudou-de-formato) |
 | Envia um formulário que já estava aberto     | Funciona. Se a ação usa um valor capturado da página, precisa de `RSC_ACTIONS_KEY`                    |
 | Abre algo carregado só na hora (`import()`)  | O arquivo não existe mais: a página recarrega uma vez, na versão nova                                |
 | Está logada                                  | Continua, se as sessões ficam no banco (`--db sqlite` ou `--db postgres`)                             |
 
 Gere cada chave uma vez (`openssl rand -base64 32`) e guarde nas variáveis do servidor. Em produção, ele avisa ao ligar se faltar
 uma. Com `RSC_ACTIONS_KEY` só ao rodar, e não no build, as páginas prontas do build são montadas de novo ao ligar.
+
+### O estado de um Live Component mudou de formato
+
+A aba aberta continua com o JavaScript antigo até ser recarregada. Se a versão nova muda o tipo de um campo, a tela antiga recebe um
+valor que não entende e aquele componente pode quebrar: no lugar dele aparece "O site foi atualizado", com o botão de recarregar. O
+resto da página fica como estava, mas o que a pessoa digitava dentro dele se perde. Para ninguém ver isso:
+
+- acrescente um campo com outro nome (`filtros`, e não outro tipo para `filtro`), e tire o antigo num deploy seguinte;
+- se mudar o tipo mesmo assim, suba o [`stateVersion`](./live-components.md#stateversion-when-a-deploy-changes-what-a-field-holds):
+  sem ele, nem recarregar resolve.
+
+Aba aberta numa versão do FluxStack anterior à 1.26 não tem o aviso nem esse botão: precisa ser recarregada à mão, uma última vez.
 
 ## Plataformas
 

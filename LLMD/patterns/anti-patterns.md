@@ -315,18 +315,18 @@ export class MyComponent extends LiveComponent<State> {
 
 **Why**: Components without `publicActions` deny ALL remote actions. This is secure by default - if you forget, nothing is exposed rather than everything.
 
-### Never Include setValue Without Careful Consideration
+### Never Open More Fields Than the Screen Writes
 
 ```typescript
-// ❌ DANGEROUS - setValue allows client to set ANY state key
-static publicActions = ['sendMessage', 'setValue'] as const
-// Client can now do: component.setValue({ key: 'isAdmin', value: true })
+// ❌ DANGEROUS - anyone can write `isAdmin` from the browser console
+static defaultState = { draft: '', isAdmin: false }
+static updatableFields = '*'
 
-// ✅ CORRECT - Only expose specific, safe actions
-static publicActions = ['sendMessage', 'deleteMessage'] as const
+// ✅ CORRECT - only what the screen binds with $field or $set
+static updatableFields = ['draft'] as const
 ```
 
-**Why**: `setValue` is the generic action behind `$field` and `$set`. It writes only the fields listed in `static updatableFields`, the same list that limits direct writes; without the list the client writes nothing. Never use `static updatableFields = '*'` (every key of `defaultState`) in a component whose state has anything the client must not change.
+**Why**: `static updatableFields` is what the browser may write, and without the list it writes nothing. The list is enough: `setValue` does not go in `publicActions`. Never use `static updatableFields = '*'` (every key of `defaultState`) in a component whose state has anything the client must not change.
 
 ### Never Trust MIME Types Alone for Uploads
 
@@ -395,7 +395,7 @@ const ext = filename.split('.').pop() // Returns 'jpg' for 'malware.exe.jpg'
 | NPM plugins without whitelist   | Security risk         | Set PLUGINS_ALLOWED             |
 | Business logic in routes        | Unmaintainable        | Use controllers                 |
 | Missing `publicActions`         | All actions blocked   | Always define whitelist         |
-| Including `setValue` carelessly | Privilege escalation  | Use specific actions            |
+| Opening every field with `'*'`  | Privilege escalation  | List the fields the screen writes |
 | Sensitive data in `state`       | Data leak to client   | Use `$private` instead          |
 | Trusting MIME types alone       | File disguise attacks | Framework validates magic bytes |
 

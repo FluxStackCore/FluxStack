@@ -37,7 +37,7 @@ function CounterCard({
   accent?: 'theme' | 'warm'
 }) {
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
-  const mounted = counter.$componentId !== null
+  const ready = counter.$ready
   const valueClass =
     accent === 'warm' ? 'bg-gradient-to-r from-amber-300 via-orange-300 to-rose-300' : 'bg-theme-gradient'
 
@@ -81,7 +81,7 @@ function CounterCard({
       <div className="grid grid-cols-[56px_1fr_56px] gap-3">
         <button
           onClick={() => counter.decrement()}
-          disabled={!mounted}
+          disabled={!ready}
           className="flex h-12 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] text-gray-200 transition hover:bg-white/[0.07] disabled:opacity-50"
           aria-label={`Decrease ${title}`}
         >
@@ -89,7 +89,7 @@ function CounterCard({
         </button>
         <button
           onClick={() => counter.reset()}
-          disabled={!mounted}
+          disabled={!ready}
           className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-theme-active bg-theme-muted px-4 text-sm font-semibold text-theme transition hover:shadow-theme disabled:opacity-50"
         >
           <FaRotateRight className="h-3.5 w-3.5" />
@@ -97,7 +97,7 @@ function CounterCard({
         </button>
         <button
           onClick={() => counter.increment()}
-          disabled={!mounted}
+          disabled={!ready}
           className="flex h-12 items-center justify-center rounded-lg bg-white text-black transition hover:bg-gray-200 disabled:opacity-50"
           aria-label={`Increase ${title}`}
         >

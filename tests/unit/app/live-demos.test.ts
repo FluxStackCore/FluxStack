@@ -2,7 +2,7 @@
 // Demos do modelo contra um LiveServer real em memória: vão para os projetos criados.
 import { createElement, type ComponentType } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveServer } from '@fluxstack/live'
 import { LiveComponentsProvider, useLiveComponents } from '@fluxstack/live-react'
 import { AuthDemo } from '@client/src/live/AuthDemo'
@@ -58,6 +58,21 @@ it('formulário: "Clear" esvazia também o campo que acabou de ser editado', asy
   fireEvent.click(button('Clear'))
   await sleep(400)
   expect(field.value).toBe('')
+})
+
+it('formulário: depois de um envio recusado, os botões continuam funcionando', async () => {
+  const alerted = vi.spyOn(window, 'alert').mockImplementation(() => {})
+  await typeMessage('sem nome')
+  fireEvent.click(button('Submit'))
+  await until(() => alerted.mock.calls.length > 0, 'a recusa aparecer')
+  await sleep(50)
+  expect(button('Submit').disabled).toBe(false)
+
+  fireEvent.change(screen.getByPlaceholderText('Ada Lovelace'), { target: { value: 'Ana' } })
+  fireEvent.change(screen.getByPlaceholderText('ada@company.dev'), { target: { value: 'ana@x.com' } })
+  fireEvent.click(button('Submit'))
+  await screen.findByText('Message received')
+  alerted.mockRestore()
 })
 
 it('autenticação: Logout desloga, também depois de uma reconexão', async () => {

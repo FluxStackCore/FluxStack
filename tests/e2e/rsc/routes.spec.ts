@@ -297,6 +297,6 @@ test('Live dentro de layout: HTML com o estado inicial; falha do servidor vai pa
   await expect(page.getByText('Esta página não existe.')).toBeVisible()
   await page.getByRole('link', { name: 'ir /ao-vivo/erro', exact: true }).click()
   await expect(page.getByText('erro raiz:')).toBeVisible()
-  await expect(page.getByText('Live connection interrupted')).toHaveCount(0)
+  await expect(page.getByText('Esta parte da página parou')).toHaveCount(0)
   await stayed(page)
 })

@@ -529,20 +529,6 @@ The whole list goes, as before, when an item has no `id` (or ids repeat), when m
 list changed, for a list inside an object (`state.board.cards`), for room state, and for the first
 change of each list after the component mounts.
 
-### setValue (Generic Action)
-
-Built-in action to set any state key from the client. **Must be explicitly included in `publicActions` to be callable:**
-
-```typescript
-// Server: opt-in to setValue
-static publicActions = ['increment', 'setValue'] as const  // Must include 'setValue'
-
-// Client can then call:
-await component.setValue({ key: 'count', value: 42 })
-```
-
-> **Security note:** `setValue` writes only the fields in `updatableFields`, like any other write from the client. `$field()` and `$sync()` on the client depend on it. If you override `setValue` in the class, the check is yours.
-
 ### updatableFields (Client Writes)
 
 Besides calling actions, a client can write state fields directly (`$field`, `$set`, `initialState` in `Live.use`). Only the fields in `static updatableFields` are accepted. A component without the list accepts none:
@@ -560,6 +546,10 @@ components with state and no `updatableFields`, so you can review them all at on
 list, even empty, takes the component out of that notice.
 
 Fields starting with `$` are always refused.
+
+The list is all `$field` and `$set` need: nothing goes in `publicActions`. They call the inherited `setValue`, so `onAction`,
+`actionRateLimit` and `actionSchemas` see it. A `setValue` written in your class is a regular action: list it in `publicActions`,
+and check the field yourself.
 
 ### $private -- Server-Only State
 
@@ -778,7 +768,7 @@ Actions are methods callable from the client. **Only methods listed in `publicAc
 ```typescript
 // Server-side
 export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
-  static publicActions = ['submit', 'validate', 'reset', 'setValue'] as const
+  static publicActions = ['submit', 'validate', 'reset'] as const
 
   static updatableFields = ['name', 'email', 'message'] as const // what $field may write
   static defaultState = {
@@ -1185,7 +1175,10 @@ export class Cart extends LiveComponent<typeof Cart.defaultState> {
 A state signed with another version is refused and the component mounts again from `defaultState`;
 a singleton restarted with another version starts from `defaultState` too. Adding a field with a
 default value needs no new version. Declaring `stateVersion` for the first time drops the states that
-are open, once. State that has to survive a change of shape belongs in the database.
+are open, once. An open tab keeps the old JavaScript until it is reloaded: after reconnecting it offers to
+reload, but a screen that cannot read the new shape breaks until then. To avoid it, add a field with another
+name instead of changing the type of one
+([Deploy](./deploy.md#o-estado-de-um-live-component-mudou-de-formato)). State that has to survive a change of shape belongs in the database.
 
 ## Multi-User Synchronization
 
@@ -1336,7 +1329,7 @@ The app includes these live components in `app/server/live/`:
 | `LiveLocalCounter`  | Simple counter, no room events           | Direct state access, `declare`                     |
 | `LiveCounter`       | Shared counter using typed `CounterRoom` | `$room(CounterRoom, roomId)`, `presence:changed`   |
 | `LiveSharedCounter` | Shared counter using typed `CounterRoom` | `$room(CounterRoom, 'global')`, `presence:changed` |
-| `LiveForm`          | Reactive form with server validation     | `setValue`, `validate`, `submit`                   |
+| `LiveForm`          | Reactive form with server validation     | `updatableFields`, `validate`, `submit`            |
 | `LivePingPong`      | Binary codec demo (msgpack)              | Typed `PingRoom`, round-trip timing                |
 | `LiveRoomChat`      | Multi-room chat with directory           | `ChatRoom`, `DirectoryRoom`, password rooms        |
 | `LiveProtectedChat` | Auth-required chat                       | `ProtectedChatRoom`, `static auth`, `actionAuth`   |
@@ -1454,7 +1447,7 @@ it('counts a vote and refuses what is not public', async () => {
 - Emit room events without subscribing first
 - Store non-serializable data in state
 - Use reserved names for state properties (id, state, ws, room, userId, $room, $rooms, $private, $persistent, broadcastToRoom, roomType)
-- Include `setValue` in `publicActions` unless you trust clients to modify any state key
+- Use `static updatableFields = '*'` in a component whose state has something the client must not change: list the fields the screen writes
 - Store sensitive data (tokens, API keys, secrets) in `state` -- use `$private` instead
 
 **STATE UPDATES -- all auto-sync via Proxy:**

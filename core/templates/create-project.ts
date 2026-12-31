@@ -286,8 +286,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       writeFileSync(join(projectPath, 'docker-compose.dev.yml'), POSTGRES_DEV_COMPOSE)
     } else {
       rmSync(join(database, 'postgres'), { recursive: true, force: true })
-      if (options.db === 'sqlite') connectSqlite(entry)
-      else rmSync(database, { recursive: true, force: true })
+      if (options.db === 'sqlite') {
+        connectSqlite(entry)
+        connectSqliteToTests(join(projectPath, 'app', 'server', 'testing.ts'))
+      } else rmSync(database, { recursive: true, force: true })
     }
     if (options.empty) removeExamples(projectPath, packageName)
 
@@ -301,6 +303,8 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
+    writeFileSync(join(projectPath, 'tests', 'setup.ts'), TEST_SETUP)
+    if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
@@ -544,6 +548,28 @@ services:
 volumes:
   postgres:
 `
+
+/** `runAction` cria a conta na tabela `users`: uma tabela do app que aponta para ela aceita a gravação da ação. */
+function connectSqliteToTests(file: string): void {
+  const source = readFileSync(file, 'utf-8').replace(/\r\n/g, '\n')
+  const wired = source
+    .replace(
+      '/** Contas e sessões na memória, a não ser que',
+      '/** Contas e sessões no SQLite, que nos testes fica na memória, a não ser que',
+    )
+    .replace(
+      'return initAuth().authManager',
+      'return initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() }).authManager',
+    )
+    .replace(
+      /^import \{ ACTION_GUARD, actionGuard \} from '\.\/auth\/action'\n/m,
+      `$&import { SqliteUserProvider } from './db/accounts'\nimport { SqliteSessionStore } from './db/sessions'\n`,
+    )
+  if (!["'./db/accounts'", 'new SqliteUserProvider()'].every((text) => wired.includes(text))) {
+    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/testing.ts')
+  }
+  writeFileSync(file, wired)
+}
 
 function setEnvVar(env: string, key: string, value: string, comment?: string): string {
   const re = new RegExp(`^${key}=.*$`, 'm')
@@ -957,6 +983,17 @@ export default myPlugin
 | Run code at server startup | \`onServerStart\` |
 ${pluginSpec ? `\nFull hook reference: ${pluginSpec}\n` : ''}`
 }
+
+const BUNFIG = `[test]
+preload = ["./tests/setup.ts"]
+`
+
+const TEST_SETUP = `// Roda antes dos testes (bunfig.toml). O banco deles é novo e fica na memória, e os envios, numa pasta temporária.
+import { afterAll } from 'bun:test'
+import { removeTestUploads } from '@core/utils/test-uploads'
+
+afterAll(removeTestUploads)
+`
 
 const EXAMPLE_TEST = `import { expect, it } from 'bun:test'
 import { appInstance } from '@server/app'

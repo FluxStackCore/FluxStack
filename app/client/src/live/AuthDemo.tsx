@@ -13,7 +13,7 @@ function PublicCounter() {
   })
 
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
-  const mounted = counter.$componentId !== null
+  const ready = counter.$ready
 
   return (
     <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
@@ -32,7 +32,7 @@ function PublicCounter() {
         <button
           onClick={() => counter.decrement()}
           aria-label="Decrease public counter"
-          disabled={!mounted}
+          disabled={!ready}
           className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50"
         >
           -
@@ -43,7 +43,7 @@ function PublicCounter() {
         <button
           onClick={() => counter.increment()}
           aria-label="Increase public counter"
-          disabled={!mounted}
+          disabled={!ready}
           className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50"
         >
           +

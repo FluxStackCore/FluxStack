@@ -282,7 +282,7 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | ----------------------- | ------- | ----------- | --------------------------- | ----------------- |
 | `STATIC_FILES_ENABLED`  | boolean | `true`      | Enable static file serving  | plugins.config.ts |
 | `STATIC_PUBLIC_DIR`     | string  | `'public'`  | Public files directory      | plugins.config.ts |
-| `STATIC_UPLOADS_DIR`    | string  | `'uploads'` | Uploads directory           | plugins.config.ts |
+| `STATIC_UPLOADS_DIR`    | string  | `'uploads'` | Uploads directory. In tests, a temporary one, deleted at the end | plugins.config.ts |
 | `STATIC_CACHE_MAX_AGE`  | number  | `31536000`  | Cache max age (seconds)     | plugins.config.ts |
 | `STATIC_ENABLE_UPLOADS` | boolean | `true`      | Enable uploads serving      | plugins.config.ts |
 | `STATIC_ENABLE_PUBLIC`  | boolean | `true`      | Enable public files serving | plugins.config.ts |

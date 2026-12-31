@@ -14,7 +14,7 @@ class Note extends LiveComponent<{ owner: string; text: string }> {
   static defaultState = { owner: '', text: '' }
   static updatableFields = ['text'] as const
   static mountFields = ['owner'] as const
-  static publicActions = ['setValue', 'shout'] as const
+  static publicActions = ['shout'] as const
   async shout() {
     this.state.text = this.state.text.toUpperCase()
   }

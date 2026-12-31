@@ -4,6 +4,7 @@
  */
 
 import { defineConfig, config, integerBetween } from '../../core/config/define'
+import { TEST_UPLOADS_DIR } from '../../core/utils/test-uploads'
 
 export const pluginsConfig = defineConfig({
   allowedPlugins: config.array('PLUGINS_ALLOWED', []),
@@ -37,7 +38,8 @@ export const pluginsConfig = defineConfig({
 
   staticFilesEnabled: config.boolean('STATIC_FILES_ENABLED', true),
   staticPublicDir: config.string('STATIC_PUBLIC_DIR', 'public'),
-  staticUploadsDir: config.string('STATIC_UPLOADS_DIR', 'uploads'),
+  /** Nos testes, uma pasta temporária: eles não deixam arquivo em `uploads/`. */
+  staticUploadsDir: config.string('STATIC_UPLOADS_DIR', process.env.NODE_ENV === 'test' ? TEST_UPLOADS_DIR : 'uploads'),
   staticCacheMaxAge: config.number('STATIC_CACHE_MAX_AGE', 31536000),
   staticEnableUploads: config.boolean('STATIC_ENABLE_UPLOADS', true),
   staticEnablePublic: config.boolean('STATIC_ENABLE_PUBLIC', true),

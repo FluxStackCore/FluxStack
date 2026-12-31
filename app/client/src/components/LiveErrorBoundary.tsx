@@ -1,10 +1,14 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { errorDigest } from '../framework/control-flow'
+import { siteUpdated } from '../framework/new-version'
 import { ErrorBoundary } from './ErrorBoundary'
 
 function LiveErrorFallback({ error, onReset }: { error: Error; onReset: () => void }) {
   const isDev = import.meta.env.DEV
+  // Depois de um deploy, o código antigo desta aba pode não entender o estado novo: tentar de novo não adianta.
+  const [updated, setUpdated] = useState(false)
+  useEffect(() => void siteUpdated().then(setUpdated), [])
 
   return (
     <div className="relative flex min-h-[60vh] items-center justify-center overflow-hidden px-6 py-10">
@@ -41,16 +45,18 @@ function LiveErrorFallback({ error, onReset }: { error: Error; onReset: () => vo
           </div>
 
           <h3 className="mb-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Live connection interrupted
+            {updated ? 'O site foi atualizado' : 'Esta parte da página parou'}
           </h3>
           <p className="mx-auto mb-7 max-w-md text-sm leading-6 text-white/60 sm:text-base">
-            This real-time FluxStack component lost its live connection or hit a transient runtime error.
+            {updated
+              ? 'Esta parte da página é da versão anterior. Recarregue para continuar.'
+              : 'O resto da página continua funcionando. Tente de novo; se não voltar, recarregue a página.'}
           </p>
 
           {isDev && (
             <details className="mb-7 overflow-hidden rounded-2xl border border-white/[0.06] bg-black/20 text-left group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:text-white">
-                <span>Error details</span>
+                <span>Detalhes do erro</span>
                 <svg
                   className="h-4 w-4 text-white/45 transition-transform group-open:rotate-180"
                   viewBox="0 0 20 20"
@@ -72,15 +78,11 @@ function LiveErrorFallback({ error, onReset }: { error: Error; onReset: () => vo
           )}
 
           <button
-            onClick={onReset}
+            onClick={updated ? () => window.location.reload() : onReset}
             className="inline-flex items-center justify-center rounded-xl bg-linear-to-r from-amber-500 to-orange-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-950/30 transition-transform duration-200 hover:scale-[1.02] hover:from-amber-400 hover:to-orange-400"
           >
-            Reconnect
+            {updated ? 'Recarregar' : 'Tentar de novo'}
           </button>
-
-          <p className="mt-4 text-xs leading-5 text-white/45 sm:text-sm">
-            Reconnecting usually restores live updates within a few seconds.
-          </p>
         </div>
       </div>
     </div>

@@ -202,6 +202,17 @@ describe('createProject', () => {
       'db()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
     )
     expect(entry(stored)).toContain("import { db } from '@server/db'\n")
+    // `runAction` cria a conta na tabela `users`: sem isso, uma tabela que aponta para ela recusa o que a ação grava.
+    const testing = (dir: string) => readFileSync(join(dir, 'app/server/testing.ts'), 'utf-8')
+    expect(testing(stored)).toContain(
+      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() }).authManager',
+    )
+    expect(testing(stored)).toContain("import { SqliteUserProvider } from './db/accounts'\n")
+    expect(testing(plain)).toContain('return initAuth().authManager')
+    expect(testing(plain)).not.toMatch(/sqlite/i)
+    // Os envios feitos nos testes somem no fim deles.
+    expect(readFileSync(join(plain, 'bunfig.toml'), 'utf-8')).toContain('preload = ["./tests/setup.ts"]')
+    expect(readFileSync(join(plain, 'tests/setup.ts'), 'utf-8')).toContain('afterAll(removeTestUploads)')
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
     expect(existsSync(join(stored, 'app/server/db/migrations/0001_contas_sessoes_tarefas.sql'))).toBe(true)
     expect(existsSync(join(stored, 'app/server/db/postgres'))).toBe(false)
@@ -300,7 +311,7 @@ describe('createProject', () => {
       'testing.ts',
     ])
     expect(files('app/shared')).toEqual(['login-cookie.ts'])
-    expect(files('tests')).toEqual(['api.test.ts'])
+    expect(files('tests')).toEqual(['api.test.ts', 'setup.ts'])
     expect(files('core').filter((file) => /auto-generated-\w+\.ts$/.test(file))).toEqual([])
 
     const read = (file: string) => readFileSync(join(dir, file), 'utf-8')

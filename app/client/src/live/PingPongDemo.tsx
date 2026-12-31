@@ -34,7 +34,7 @@ export function PingPongDemo() {
   })
 
   // Sem componente no servidor (ainda conectando ou queda), as actions são recusadas.
-  const mounted = live.$componentId !== null
+  const ready = live.$ready
 
   const [pings, setPings] = useState<PingEntry[]>([])
   const [avgRtt, setAvgRtt] = useState<number | null>(null)
@@ -73,7 +73,7 @@ export function PingPongDemo() {
   }, [live])
 
   useEffect(() => {
-    if (autoPing && mounted) {
+    if (autoPing && ready) {
       intervalRef.current = setInterval(sendPing, 500)
     }
     return () => {
@@ -82,7 +82,7 @@ export function PingPongDemo() {
         intervalRef.current = null
       }
     }
-  }, [autoPing, mounted, sendPing])
+  }, [autoPing, ready, sendPing])
 
   const rttColor = (rtt: number) => {
     if (rtt < 10) return 'text-emerald-300'
@@ -124,7 +124,7 @@ export function PingPongDemo() {
         <div className="mt-6 grid grid-cols-2 gap-3">
           <button
             onClick={sendPing}
-            disabled={!mounted}
+            disabled={!ready}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-black transition hover:bg-gray-200 disabled:opacity-50"
           >
             <FaPlay className="h-3.5 w-3.5" />
@@ -132,7 +132,7 @@ export function PingPongDemo() {
           </button>
           <button
             onClick={() => setAutoPing(!autoPing)}
-            disabled={!mounted}
+            disabled={!ready}
             className={`inline-flex h-12 items-center justify-center gap-2 rounded-lg border px-4 text-sm font-semibold transition disabled:opacity-50 ${
               autoPing
                 ? 'border-amber-400/25 bg-amber-400/10 text-amber-200'
