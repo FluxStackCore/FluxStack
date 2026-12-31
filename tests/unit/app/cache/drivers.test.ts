@@ -3,18 +3,19 @@
 // hot read window). Shows a dev can plug any storage behind the same contract.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { join } from 'path'
-import { rmSync, existsSync, readdirSync } from 'fs'
+import { tmpdir } from 'os'
+import { mkdtempSync, rmSync, existsSync, readdirSync } from 'fs'
 import type { CacheDriver } from '@app/server/cache'
 import { MemoryCacheDriver } from '@app/server/cache/MemoryDriver'
 import { FileCacheDriver } from '@app/server/cache/FileDriver'
 import { HybridCacheDriver } from '@app/server/cache/HybridDriver'
 
-const TMP = join(process.cwd(), '.cache', `test-${process.pid}`)
-afterEach(() => {
-  try {
-    rmSync(TMP, { recursive: true, force: true })
-  } catch {}
+// Uma pasta por teste: um que passe do prazo continua gravando, e não pode sujar o seguinte.
+let TMP: string
+beforeEach(() => {
+  TMP = mkdtempSync(join(tmpdir(), 'fluxstack-cache-'))
 })
+afterEach(() => rmSync(TMP, { recursive: true, force: true, maxRetries: 5 }))
 
 // ── Shared contract suite ────────────────────────────────────────────────────
 function contractSuite(name: string, make: () => CacheDriver) {
@@ -66,7 +67,7 @@ function contractSuite(name: string, make: () => CacheDriver) {
       const values = await Promise.all(Array.from({ length: 50 }, () => d.increment('juntos')))
       expect(new Set(values).size).toBe(50)
       expect(await d.get('juntos')).toBe(50)
-    })
+    }, 30_000) // cem idas ao disco, uma de cada vez
     it('increment não estica nem apaga o prazo da chave', async () => {
       vi.useFakeTimers({ toFake: ['Date'] })
       try {

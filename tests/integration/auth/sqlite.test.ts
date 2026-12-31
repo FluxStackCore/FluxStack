@@ -47,7 +47,10 @@ it('com WAL, gravar não espera o disco', () => {
 it('banco novo que outro servidor está criando: espera a vez', async () => {
   const env = { ...process.env, NODE_ENV: 'development', SQLITE_FILE: join(dir, 'disputado.sqlite') }
   const other = spawn('bun', ['tests/fixtures/sqlite-open.ts', 'segura'], { env })
+  const closed = once(other, 'exit')
   await once(other.stdout, 'data')
   const output = execFileSync('bun', ['tests/fixtures/sqlite-open.ts', 'abre'], { env, encoding: 'utf-8' })
   expect(output.trim()).toBe('wal 0')
+  // No Windows, a pasta não pode ser apagada enquanto o outro processo tem o banco aberto.
+  await closed
 }, 60_000)
