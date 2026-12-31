@@ -1,17 +1,14 @@
 /**
- * FluxStack Configuration Index
+ * Configuração do projeto, lida do `.env` e conferida ao ligar.
  *
- * Centralized configuration using Laravel-style declarative schemas
+ *   import { appConfig, serverConfig } from '@config'
  *
- * @example
- * ```ts
- * import { appConfig, serverConfig, databaseConfig } from '@config'
+ * As do framework (porta, sessão, cache, plugins...) têm os campos em `core/config/system/` e mudam pelo `.env`: os
+ * arquivos de `config/system/` só apontam para lá. As do seu projeto ficam nesta pasta: crie o arquivo e exporte-o daqui.
  *
- * // All configs are type-safe and validated!
- * console.log(appConfig.name)                    // string
- * console.log(serverConfig.server.port)          // number
- * console.log(clientConfig.vite.port)            // number
- * ```
+ *   // config/loja.config.ts
+ *   import { config, defineConfig } from '@core/config/define'
+ *   export const lojaConfig = defineConfig({ frete: config.number('LOJA_FRETE', 20) })
  */
 
 // ============================================================================

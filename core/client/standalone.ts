@@ -3,7 +3,7 @@
  * Starts Vite dev server directly without Elysia backend
  */
 
-import { clientConfig } from '@config'
+import { clientConfig } from '../config/system/index'
 import type { LogLevel } from 'vite'
 import { buildLogger } from '../utils/build-logger'
 

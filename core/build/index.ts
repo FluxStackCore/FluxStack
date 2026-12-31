@@ -11,7 +11,7 @@ import {
 } from 'fs'
 import { join } from 'path'
 import type { FluxStackConfig } from '../config'
-import { pluginsConfig } from '@config'
+import { pluginsConfig } from '../config/system/index'
 import { RESULT_MARK } from './prerender'
 import type { BuildResult, BundleResult } from '../types/build'
 import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'

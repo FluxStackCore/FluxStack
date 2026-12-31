@@ -130,7 +130,7 @@ describe('createProject', () => {
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
     // No código, para valer também no CI e na imagem, que não têm o .env (#141)
-    expect(readFileSync(join(dir, 'config/system/build.config.ts'), 'utf-8')).toContain("'TYPED_LINKS', true")
+    expect(readFileSync(join(dir, 'core/config/system/build.config.ts'), 'utf-8')).toContain("'TYPED_LINKS', true")
 
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
     expect(pkg.name).toBe('app-teste')

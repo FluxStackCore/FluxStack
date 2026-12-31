@@ -314,7 +314,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
-    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'config/system/build.config.ts'))
+    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'core/config/system/build.config.ts'))
     writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -740,7 +740,8 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 | "Esqueci a senha" e confirmar e-mail | \`app/server/auth/mail.ts\`: escreva o \`mailer\` e defina \`APP_URL\`; em dev o link sai no terminal. Funções em \`@server/auth/action\`: \`requestPasswordReset\`, \`resetPassword\`, \`requestEmailVerification\`, \`verifyEmail\`, \`changeOwnPassword\`, \`checkPassword\`. Cadastro fechado: \`AUTH_REGISTRATION=closed\`; exemplo em \`pages/entrar/\` |
 ${DATABASE_ROWS[input.db ?? 'memory']}
-| Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
+| Configuração do framework | muda pelo \`.env\` (variáveis no \`.env.example\`); os campos e os padrões moram em \`core/config/system/\`, e os arquivos de \`config/system/\` só apontam para lá. Leia com \`import { serverConfig } from '@config'\` |
+| Configuração do projeto | \`config/<nome>.config.ts\` com \`defineConfig\` de \`@core/config/define\`, exportada em \`config/index.ts\`. Os textos de \`/swagger\` ficam em \`config/system/swagger.config.ts\` |
 | Framework (não edite) | \`core/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
 

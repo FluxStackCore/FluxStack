@@ -1,11 +1,4 @@
-/** Cache em memória: páginas, `cached()` e o que o app guardar com `@server/cache`. */
-import { defineConfig, integerBetween } from '../../core/config/define'
-
-export const cacheConfig = defineConfig({
-  /** Quanto um driver em memória guarda, em bytes estimados (padrão: 32 MB; o processo cresce umas 3 vezes isso). 0 = sem teto. */
-  maxBytes: integerBetween('CACHE_MAX_BYTES', 33_554_432, 0),
-})
-
-export type CacheConfig = typeof cacheConfig
-
-export default cacheConfig
+// Os campos desta parte da configuração moram em core/config/system/cache.config.ts, que vem com o framework.
+// Para mudar um valor, use o .env. Campo seu vai num arquivo seu, config/<nome>.config.ts: veja config/index.ts.
+export * from '../../core/config/system/cache.config'
+export { default } from '../../core/config/system/cache.config'

@@ -8,7 +8,7 @@
  */
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { pluginsConfig } from '@config'
+import { pluginsConfig } from '../config/system/index'
 
 /** Lista fechada: a extensão nunca é montada com o texto do tipo, que vem do navegador. Fora dela, grava sem extensão. */
 const EXTENSIONS: Record<string, string> = {

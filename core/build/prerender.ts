@@ -233,7 +233,7 @@ if (import.meta.main) {
       console.log(`${RESULT_MARK}Páginas não geradas (RSC_PRERENDER=false)${listed(await checkPages(load))}`)
       process.exit(0)
     }
-    const { pluginsConfig } = await import('@config')
+    const { pluginsConfig } = await import('../config/system/index')
     const bundle = await load()
     const { manifest, skipped } = await prerenderPages({
       bundle,

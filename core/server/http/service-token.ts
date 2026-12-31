@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'crypto'
-import { appConfig } from '@config'
+import { appConfig } from '../../config/system/index'
 
 /** Rotas para outros sistemas, com `Authorization: Bearer <token>`. Sem token definido: abertas, menos em produção. */
 export function hasServiceToken(

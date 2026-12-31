@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '../types/index'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '../plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '@config'
+import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '../config/system/index'
 import { getEnvironmentInfo } from '../config/index'
 import { removedVariableNotices } from '../config/removed-variables'
 import { logger, type Logger, flushRequestLog } from '../utils/logger/index'
@@ -125,8 +125,8 @@ export class FluxStackFramework {
   private bodyNeeded: boolean | null = null
 
   /** Access typed config from context (config is stored as unknown to avoid circular deps) */
-  private get cfg(): import('@config').FluxStackConfig {
-    return this.context.config as import('@config').FluxStackConfig
+  private get cfg(): import('../config/system/index').FluxStackConfig {
+    return this.context.config as import('../config/system/index').FluxStackConfig
   }
 
   /**
@@ -284,7 +284,7 @@ export class FluxStackFramework {
 
       // Execute onConfigLoad hooks for all plugins
       const configLoadContext = {
-        config: this.context.config as import('@config').FluxStackConfig,
+        config: this.context.config as import('../config/system/index').FluxStackConfig,
         envVars: process.env as Record<string, string | undefined>,
       }
 

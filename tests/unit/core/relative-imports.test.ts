@@ -2,7 +2,7 @@
 // apelido `@core/*` do tsconfig.json do projeto (FluxStackCore/FluxStack#116). Texto de modelo, que vira arquivo
 // do projeto criado, não conta: só os imports de verdade, lidos pelo TypeScript.
 import { readdirSync, readFileSync, statSync } from 'fs'
-import { join, relative } from 'path'
+import { dirname, join, relative, resolve } from 'path'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
 
@@ -45,4 +45,19 @@ it('dentro de core/, nenhum import usa o apelido @core', () => {
       .map((name) => `${relative(ROOT, file).replaceAll('\\', '/')}: ${name}`),
   )
   expect(byAlias).toEqual([])
+})
+
+// A configuração do framework mora em core/config/system. Nem pelo apelido `@config`, nem saindo de core/ por
+// caminho relativo: a pasta config/ é do projeto, e o core não pode precisar dela.
+it('dentro de core/, nenhum import chega à pasta config/ do projeto', () => {
+  const projectConfig = join(ROOT, 'config')
+  const reaches = (file: string, name: string) =>
+    /^@\/?config(\/|$)/.test(name) ||
+    (name.startsWith('.') && !relative(projectConfig, resolve(dirname(file), name)).startsWith('..'))
+  const found = files(join(ROOT, 'core')).flatMap((file) =>
+    specifiers(file)
+      .filter((name) => reaches(file, name))
+      .map((name) => `${relative(ROOT, file).replaceAll('\\', '/')}: ${name}`),
+  )
+  expect(found).toEqual([])
 })

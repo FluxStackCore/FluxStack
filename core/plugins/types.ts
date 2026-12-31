@@ -15,7 +15,7 @@
  * `@fluxstack/plugin-kit` and this shim will eventually be deleted.
  */
 
-import type { FluxStackConfig } from '@config'
+import type { FluxStackConfig } from '../config/system/index'
 import type {
   Plugin as BasePlugin,
   PluginContext as BasePluginContext,

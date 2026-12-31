@@ -5,7 +5,7 @@
 
 import type { CLICommand } from '../command-registry'
 import { FluxStackBuilder } from '../../build/index'
-import { buildConfig, fluxStackConfig } from '@config'
+import { buildConfig, fluxStackConfig } from '../../config/system/index'
 import { buildLogger } from '../../utils/build-logger'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 

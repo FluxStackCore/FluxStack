@@ -3,9 +3,9 @@
  * Centralized type definitions for all configuration interfaces
  */
 
-import type { LoggerConfig, PluginsConfig } from '@config'
+import type { LoggerConfig, PluginsConfig } from '../config/system/index'
 
-// Re-export all configuration types from @config
+// Os tipos da configuração, de core/config/system
 export type {
   FluxStackConfig,
   AppConfig,
@@ -21,7 +21,7 @@ export type {
   LoggerConfig,
   PluginsConfig,
   MonitoringConfig,
-} from '@config'
+} from '../config/system/index'
 
 // Legacy type aliases (for backward compatibility)
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
