@@ -7,18 +7,7 @@ export interface ErrorMetadata {
   [key: string]: unknown
 }
 
-export interface ErrorSerializedResponse {
-  error: {
-    message: string
-    code: string
-    statusCode: number
-    details?: unknown
-    timestamp: string
-    correlationId?: string | undefined
-    stack?: string | undefined
-  }
-}
-
+/** Quem monta a resposta é o `onError` do servidor. Sem método `toResponse`: o Elysia o chamaria antes dele, e o erro sairia com 200. */
 export class FluxStackError extends Error {
   public readonly code: string
   public readonly statusCode: number
@@ -104,20 +93,6 @@ export class FluxStackError extends Error {
       isOperational: this.isOperational,
       userMessage: this.userMessage,
       stack: this.formatStack(),
-    }
-  }
-
-  toResponse(isDevelopment: boolean = false): ErrorSerializedResponse {
-    return {
-      error: {
-        message: this.userMessage || this.message,
-        code: this.code,
-        statusCode: this.statusCode,
-        ...(this.context !== undefined ? { details: this.context } : {}),
-        timestamp: this.timestamp.toISOString(),
-        ...(this.metadata.correlationId && { correlationId: this.metadata.correlationId }),
-        ...(isDevelopment && { stack: this.formatStack() }),
-      },
     }
   }
 
