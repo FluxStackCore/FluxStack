@@ -64,7 +64,7 @@ export function checkExportsPlugin(root: string): Plugin {
         if (!target || !SCRIPT.test(target.id) || !isProjectFile(relativePath(root, target.id))) continue
         const file = relativePath(root, target.id)
         // Código do servidor numa tela é outro erro, e mais sério: quem conta é o boundary-plugin.
-        if (this.environment.name !== 'rsc' && /^(?:app\/server|config)\//.test(file)) continue
+        if (this.environment.name !== 'rsc' && /^(?:app\/server|config|core\/config)\//.test(file)) continue
         const names = namesOf(target.id)
         const missing =
           names &&
