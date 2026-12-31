@@ -6,6 +6,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
+- Live Component sem `static updatableFields` não aceita mais gravação do navegador (`$field`, `$set`, `initialState` do `Live.use`): em cada classe de `app/server/live` que a tela grava, escreva `static updatableFields = ['nome', 'email'] as const` com esses campos, `static mountFields = ['username'] as const` para os que só vão no `initialState`, ou `static updatableFields = '*'` para ficar como antes (#169). Para achar todos de uma vez, rode `bun run dev`: ao ligar, ele lista os componentes com estado e sem nenhuma das duas listas, com o arquivo e a linha da classe. Onde só as actions mudam o estado, `static updatableFields = []` tira o componente dessa lista. Os componentes do modelo e os criados por `make:live` já declaravam a lista. Uma gravação recusada aparece no terminal e na tela do dev com o campo e a linha a escrever; em produção, o navegador recebe `PROPERTY_REJECTED` e o campo não muda.
 - `RSC_CACHE_SWR` (60 s) agora vale também no servidor: a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos, e não mais só até o prazo. Para o prazo exato, `RSC_CACHE_SWR=0`. Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado.
 - Página que declara `export const cache = { tags }` ou `{ revalidate }` agora serve a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`). O conteúdo é o mesmo de antes; muda a idade: quem grava pela API e contava com o render novo a cada visita logada precisa chamar `revalidateTag`. Página sem `cache` declarado fica como estava.
 - Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
@@ -82,6 +83,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Live Components
 
+- Fechados por padrão (#169): sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState`. `static updatableFields = '*'` libera todos os campos de `defaultState`. A recusa, no terminal e na tela do dev, diz o componente, o campo e a linha a escrever, já com o que a lista tem (`static updatableFields = ['nome', 'email'] as const`); ao ligar, o dev lista de uma vez os componentes com estado e sem a lista. O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
 - Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
 - `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
 - Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
@@ -149,6 +151,7 @@ All notable changes to FluxStack will be documented in this file.
 - `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
 - `upgrade` não mostra a um projeto SPA o que só vale para páginas no servidor, nem o contrário (#154).
 - `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
+- Um projeto com uma pasta `fluxstack-live` ao lado não troca mais os pacotes `@fluxstack/live*` instalados pelo código dela (#170). Era um atalho de quem desenvolve o framework, e num projeto comum as páginas com Live respondiam 500 ("o pacote 'zustand' não está instalado"). O `vite.config.ts` só usa a pasta quando o `tsconfig.json` aponta para ela, o que só acontece neste repositório. O ensaio do projeto criado (`bun run check:project`) agora cria o projeto ao lado de uma pasta com esse nome.
 
 ### Tarefas em segundo plano
 

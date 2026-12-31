@@ -12,6 +12,8 @@ import { sleep, startLiveServer, until } from '../../utils/live-server'
 class Note extends LiveComponent<{ owner: string; text: string }> {
   static componentName = 'Note'
   static defaultState = { owner: '', text: '' }
+  static updatableFields = ['text'] as const
+  static mountFields = ['owner'] as const
   static publicActions = ['setValue', 'shout'] as const
   async shout() {
     this.state.text = this.state.text.toUpperCase()

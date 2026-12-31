@@ -623,7 +623,8 @@ export async function rename(_state: { error?: string }, form: FormData) {
 export class Counter extends LiveComponent<{ count: number }> {
   static componentName = 'Counter'
   static defaultState = { count: 0 }
-  static publicActions = ['increment'] as const
+  static publicActions = ['increment'] as const // só o que está aqui pode ser chamado pelo client
+  static updatableFields = [] as const // campos que o client grava ($field, $set, initialState): nenhum
   increment() { this.state.count++ }
 }
 // client: const counter = Live.use(Counter); counter.$state.count; counter.increment()
@@ -631,7 +632,12 @@ export class Counter extends LiveComponent<{ count: number }> {
 - Quem entrou no site está em \`this.$auth.session\` (\`id\`, \`name\`, \`roles\`); proteja com \`static auth = { required: true }\` ou \`{ roles: ['admin'] }\`.
   Mudou papel, nome ou senha de alguém? \`await accountChanged(userId)\` (\`@server/auth/live\`) atualiza as telas abertas.
 - \`this.state\` sincroniza com o client; \`this.$private\` nunca sai do server; \`this.$auth\` é read-only.
-- Só métodos listados em \`publicActions\` podem ser chamados pelo client.
+- Só métodos listados em \`publicActions\` podem ser chamados pelo client, e ele só grava os campos de \`updatableFields\`. Sem a lista, não grava nenhum.
+  \`static mountFields = ['username'] as const\` aceita um campo só no \`initialState\` do \`Live.use\`.
+- Lista cujos itens têm \`id\` único: reatribua (\`this.state.items = [...this.state.items, item]\`) e só o item que mudou vai para o navegador.
+- \`static stateVersion = 2\`: suba o número quando um campo do estado mudar de tipo ou de sentido; as telas abertas recomeçam do \`defaultState\`.
+- \`await liveState(Componente)\`, de \`@server/page\`: o primeiro HTML da página traz o estado atual de um componente \`singleton\`.
+- Teste sem navegador: \`testLive({ components: [Counter] })\`, de \`@fluxstack/live-client/testing\`, liga um servidor de verdade na memória (\`live.connect()\`, \`client.mount(Counter)\`, \`await counter.call('increment')\`).
 
 ## Transporte do Live
 - \`VITE_LIVE_TRANSPORT\` (client), definido em \`app/client/src/framework/liveTransport.ts\`:

@@ -79,7 +79,7 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
 - Não escreva tipos à mão para o que o Eden Treaty infere nem use `any`.
 - Server Action é endpoint público: confira login, permissão e entrada dentro dela.
 - Em Live Component, só o que está em `publicActions` pode ser chamado e só `updatableFields` pode ser
-  gravado pelo cliente. Sem `updatableFields`, o cliente grava qualquer campo do estado.
+  gravado pelo cliente. Sem `updatableFields`, o cliente não grava campo nenhum.
 - Pedido que grava precisa do token CSRF (`GET /api/__csrf`), exceto com `Authorization: Bearer` e sem cookie.
 
 ## Este workspace

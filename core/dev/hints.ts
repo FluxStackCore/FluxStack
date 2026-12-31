@@ -139,14 +139,26 @@ export const ROOM_HINTS: [pattern: RegExp, hint: string][] = [
   [/registered on first use/, 'ponha a classe da sala num arquivo de app/server/live/rooms: ela é registrada sozinha.'],
 ]
 
+/** O aviso do `@fluxstack/live` ao ligar: componentes com estado e sem `static updatableFields`. */
+export const UNDECLARED_FIELDS = /^\[live\] No 'static updatableFields' in: ([\w, ]+)\./
+
+export function undeclaredFieldsNotice(components: { name: string; place: string | undefined }[]): string {
+  return [
+    'Live Components sem `static updatableFields`: o navegador não grava campo nenhum deles (até a 1.25 gravava todos).',
+    ...components.map(({ name, place }) => `  ${name}${place ? `  ${place}` : ''}`),
+    "Em cada classe, liste os campos que a tela grava com $field, $set ou initialState: static updatableFields = ['nome'] as const",
+    "Nenhum: static updatableFields = []   Todos, como antes: static updatableFields = '*'",
+  ].join('\n')
+}
+
 /** Recusas dos Live Components, pelo código do erro. */
-export const LIVE_HINTS: Record<string, (component: string, name: string) => string> = {
+export const LIVE_HINTS: Record<string, (component: string, name: string, line?: string) => string> = {
   ACTION_NOT_CALLABLE: (component, name) =>
     name === 'setValue'
       ? `\`$field\` e \`$set\` gravam pela action 'setValue': ponha-a em \`static publicActions\` de ${component}.`
       : `ponha '${name}' em \`static publicActions\` de ${component}, se o navegador puder chamá-la.`,
-  PROPERTY_REJECTED: (component, name) =>
-    `o navegador só grava os campos de \`static updatableFields\` de ${component}. Ponha '${name}' lá, ou mude o valor numa action.`,
+  PROPERTY_REJECTED: (component, name, line = `static updatableFields = ['${name}'] as const`) =>
+    `o navegador só grava os campos de \`static updatableFields\`. Para ele gravar '${name}', escreva em ${component}: \`${line}\`. Ou mude o valor numa action.`,
   COMPONENT_NOT_FOUND: (component) =>
     `o servidor não conhece ${component}. A classe precisa ser exportada de um arquivo em app/server/live, com \`static componentName = '${component}'\`.`,
   INVALID_PAYLOAD: (component, name) =>

@@ -154,6 +154,7 @@ const getOrders = cached(() => db.query.orders.findMany(), { key: 'orders', tags
 
 export class LiveOrders extends LiveComponent<typeof LiveOrders.defaultState> {
   static componentName = 'LiveOrders'
+  static updatableFields = [] as const
   static defaultState = { orders: [] as Order[] }
   static publicActions = ['add'] as const
   private stop = () => {}

@@ -277,6 +277,16 @@ async function create(): Promise<void> {
   if (options.db) flags.push('--db', options.db)
   if (options.empty) flags.push('--empty')
   await run(work, ['bun', command, 'projeto', ...flags])
+  besideLiveMonorepo()
+}
+
+/** Uma pasta vizinha com o nome do monorepo não é do projeto (#170): se ele ler o código dela, quebra. */
+function besideLiveMonorepo(): void {
+  for (const name of ['core', 'client', 'react']) {
+    const source = join(work, 'fluxstack-live', 'packages', name, 'src')
+    mkdirSync(source, { recursive: true })
+    writeFileSync(join(source, 'index.ts'), "throw new Error('código de ../fluxstack-live, que não é do projeto')\n")
+  }
 }
 
 /** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
@@ -290,6 +300,7 @@ function addUploadComponent(): void {
 export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   static componentName = 'LiveEnsaio'
   static publicActions = ['increment'] as const
+  static updatableFields = [] as const
   static upload = true
   static defaultState = { count: 0 }
 

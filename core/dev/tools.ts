@@ -19,7 +19,7 @@ import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isPageRoute } from '@core/utils/page-route'
 import { describeDevError, type DescribeOptions } from './describe'
 import { errorPageHtml } from './error-page'
-import { LIVE_HINTS, ROOM_HINTS } from './hints'
+import { LIVE_HINTS, ROOM_HINTS, UNDECLARED_FIELDS, undeclaredFieldsNotice } from './hints'
 import { livePlace, routePlace } from './find-place'
 import { devErrorText, placeText } from './print'
 import { cleanPath, isProjectFile, mapPlace, parseStack, relativePath, VITE_WRAPPER_LINES } from './stack'
@@ -251,8 +251,9 @@ export function createDevTools(root = process.cwd()): DevTools {
 
     refused({ code, message, component, name }: LiveRefusal) {
       // O campo vai na mensagem: `$field` grava pela action `setValue`, e o nome seria o dela.
-      const field = /'(\w+)' is not an updatable field/.exec(message)?.[1]
-      const hint = LIVE_HINTS[code]?.(component, field ?? name ?? '')
+      const field = /cannot write '(\w+)'/.exec(message)?.[1]
+      const line = /write in the class: (static updatableFields = \[[\w', ]*\] as const)/.exec(message)?.[1]
+      const hint = LIVE_HINTS[code]?.(component, field ?? name ?? '', line)
       if (!hint) return
       liveProblem(component, message, livePlace(root, component, code), hint)
     },
@@ -263,7 +264,12 @@ export function createDevTools(root = process.cwd()): DevTools {
       if (component && roomHint) return liveProblem(component, warning, livePlace(root, component, 'ROOM'), roomHint)
       if (PLUGIN_NOISE.test(String(message))) return
       const error = args.find((arg) => arg instanceof Error)
-      const text = [message, ...args.filter((arg) => arg !== error)]
+      const undeclared = UNDECLARED_FIELDS.exec(String(message))?.[1]?.split(', ')
+      const places = undeclared?.map((name) => {
+        const place = livePlace(root, name, 'CLASS')
+        return { name, place: place && `${place.file}:${place.line}` }
+      })
+      const text = [places ? undeclaredFieldsNotice(places) : message, ...args.filter((arg) => arg !== error)]
         .map((part) => (typeof part === 'string' ? part : Bun.inspect(part)))
         .join(' ')
       if (error) return printError(describe(error, { title: text }))
