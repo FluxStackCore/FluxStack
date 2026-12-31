@@ -1022,6 +1022,27 @@ On reconnect, components restore previous state:
 
 No manual code needed - automatic. Set `LIVE_STATE_SECRET`: without it the server uses a random key, and no state survives a restart.
 
+#### `stateVersion`: when a deploy changes what a field holds
+
+With `LIVE_STATE_SECRET` set, the state survives a deploy: the open tab resumes it, and so does a
+reloaded page for up to one hour, because the browser keeps the signed state. If the new code expects
+another type in a field (a string that became an array), every action fails
+(`this.state.items.filter is not a function`) and **reloading does not fix it**. Raise the number in
+the same deploy that changes the field:
+
+```typescript
+export class Cart extends LiveComponent<typeof Cart.defaultState> {
+  static componentName = 'Cart'
+  static stateVersion = 2 // raise it when a field changes type or meaning
+  static defaultState = { items: [] as string[] }
+}
+```
+
+A state signed with another version is refused and the component mounts again from `defaultState`;
+a singleton restarted with another version starts from `defaultState` too. Adding a field with a
+default value needs no new version. Declaring `stateVersion` for the first time drops the states that
+are open, once. State that has to survive a change of shape belongs in the database.
+
 ## Multi-User Synchronization
 
 ### Room-Based Sync
