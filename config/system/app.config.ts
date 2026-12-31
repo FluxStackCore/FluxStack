@@ -11,8 +11,8 @@ import { defineConfig, config } from '../../core/config/define'
 export const appConfig = defineConfig({
   // Application metadata
   name: config.string('APP_NAME', 'fluxstack-app', true),
+  /** Versão do app: aparece na documentação em /swagger. */
   version: config.string('APP_VERSION', '1.0.0', true),
-  description: config.string('APP_DESCRIPTION', 'A FluxStack application', false),
   env: config.enum('NODE_ENV', ['development', 'production', 'test'] as const, 'development', false),
 
   /** Endereço público do site, sem barra no fim. Completa canonical, og:image e sitemap.xml. */
@@ -22,10 +22,6 @@ export const appConfig = defineConfig({
 
   // Runtime mode (set by CLI: --backend-only, --frontend-only)
   mode: config.enum('FLUXSTACK_MODE', ['full-stack', 'backend-only', 'frontend-only'] as const, 'full-stack', false),
-
-  // Security
-  trustProxy: config.boolean('APP_TRUST_PROXY', false),
-  sessionSecret: config.string('APP_SESSION_SECRET', ''),
 })
 
 // Export type

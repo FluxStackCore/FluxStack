@@ -1,5 +1,4 @@
 import { defineConfig } from 'vitest/config'
-import tsconfigPaths from 'vite-tsconfig-paths'
 import { existsSync } from 'fs'
 import { resolve } from 'path'
 
@@ -8,7 +7,7 @@ import { resolve } from 'path'
 // enquanto o código testado usa o source. Fora deste workspace, vale a do npm.
 const live = (name: string, dir: string, entry = 'index.ts') => ({
   find: new RegExp(`^@fluxstack/${name}$`),
-  replacement: resolve(__dirname, `../fluxstack-live/packages/${dir}/src/${entry}`),
+  replacement: resolve(import.meta.dirname, `../fluxstack-live/packages/${dir}/src/${entry}`),
 })
 const liveSource = [
   live('live', 'core'),
@@ -20,21 +19,20 @@ const liveSource = [
 ].filter(({ replacement }) => existsSync(replacement))
 
 export default defineConfig({
-  plugins: [tsconfigPaths()],
-
   resolve: {
+    tsconfigPaths: true,
     // Os pacotes live vêm do source (tsconfig paths) e têm o próprio node_modules:
     // sem isto, testes de tela carregam duas cópias do React.
     dedupe: ['react', 'react-dom'],
     alias: [
       ...liveSource,
-      { find: '@/', replacement: resolve(__dirname, './') + '/' },
-      { find: '@server/', replacement: resolve(__dirname, './app/server/') + '/' },
-      { find: '@client/', replacement: resolve(__dirname, './app/client/') + '/' },
-      { find: '@core/', replacement: resolve(__dirname, './core/') + '/' },
-      { find: '@config/', replacement: resolve(__dirname, './config/') + '/' },
-      { find: '@app/', replacement: resolve(__dirname, './app/') + '/' },
-      { find: '@shared/', replacement: resolve(__dirname, './app/shared/') + '/' },
+      { find: '@/', replacement: resolve(import.meta.dirname, './') + '/' },
+      { find: '@server/', replacement: resolve(import.meta.dirname, './app/server/') + '/' },
+      { find: '@client/', replacement: resolve(import.meta.dirname, './app/client/') + '/' },
+      { find: '@core/', replacement: resolve(import.meta.dirname, './core/') + '/' },
+      { find: '@config/', replacement: resolve(import.meta.dirname, './config/') + '/' },
+      { find: '@app/', replacement: resolve(import.meta.dirname, './app/') + '/' },
+      { find: '@shared/', replacement: resolve(import.meta.dirname, './app/shared/') + '/' },
     ],
   },
 

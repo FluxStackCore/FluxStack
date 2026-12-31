@@ -9,12 +9,10 @@
  */
 
 import chalk from 'chalk'
-import { LOG } from './index'
 
 export interface StartupInfo {
   port: number
   host?: string
-  apiPrefix?: string
   environment: string
   pluginCount?: number
   vitePort?: number | undefined
@@ -70,23 +68,4 @@ export function displayStartupBanner(info: StartupInfo): void {
   }
 
   console.log('') // Empty line at the end
-}
-
-/**
- * Display simple plugin loaded message
- */
-export function logPluginLoaded(name: string, version?: string): void {
-  const versionStr = version ? chalk.gray(`v${version}`) : ''
-  LOG(`${chalk.green('✓')} Plugin loaded: ${chalk.cyan(name)} ${versionStr}`)
-}
-
-/**
- * Display plugin count summary
- */
-export function logPluginsSummary(count: number): void {
-  if (count === 0) {
-    LOG(chalk.yellow('⚠  No plugins loaded'))
-  } else {
-    LOG(chalk.green(`✓ ${count} plugin${count > 1 ? 's' : ''} loaded successfully`))
-  }
 }

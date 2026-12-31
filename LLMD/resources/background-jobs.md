@@ -66,7 +66,7 @@ Só o que está no `index.ts` é retomado ao ligar: uma tarefa importada só por
 | `attempts` | 5      | Vezes que tenta. Espera 10 s, 40 s, 2 min 40 s, 10 min 40 s... até 1 h (`JOBS_RETRY_SECONDS`)   |
 | `every`    |        | Repete sozinha: cron de cinco campos, na hora do servidor (`TZ`). `'0 3 * * *'` é todo dia às 3h |
 | `single`   | false  | Uma execução de cada vez; as outras esperam                                                     |
-| `timeout`  | 600    | Segundos até ser dada como presa: conta como falha e o `signal` avisa                           |
+| `timeout`  | 600    | Segundos até ser dada como presa: conta como falha e o `signal` avisa. Até 2147483 (24 dias)    |
 
 ```ts
 export const limpeza = defineJob({ name: 'limpeza', every: '0 3 * * *', single: true, run: () => apagarAntigos() })

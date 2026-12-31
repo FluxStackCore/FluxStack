@@ -20,6 +20,7 @@ import { program } from 'commander'
 import chalk from 'chalk'
 import ora, { type Ora } from 'ora'
 import { FLUXSTACK_VERSION } from './core/utils/version'
+import { wordDistance } from './core/utils/word-distance'
 import {
   cdCommand,
   createProject,
@@ -82,6 +83,11 @@ program
     console.log(chalk.magenta(logo))
 
     try {
+      if (projectNameArg && wordDistance(projectNameArg.toLowerCase(), 'upgrade') <= 2) {
+        throw new CreateProjectError(
+          `Você quis dizer \`upgrade\`? Para criar um projeto com esse nome: create-fluxstack ./${projectNameArg}`,
+        )
+      }
       if (options.mode !== undefined && !isRenderMode(options.mode)) {
         throw new CreateProjectError('--mode must be "ssr" or "spa"')
       }

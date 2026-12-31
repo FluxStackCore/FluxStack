@@ -635,7 +635,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)
     const changelogFile = join(FRAMEWORK_ROOT, 'CHANGELOG.md')
     const changelog = options.changelog ?? (existsSync(changelogFile) ? readFileSync(changelogFile, 'utf-8') : '')
-    const notes = attentionNotes(changelog, from, target)
+    const notes = attentionNotes(changelog, from, target, mode)
     if (notes.length > 0) {
       log(`\nPedem atenção entre a ${from} e a ${target}:`)
       for (const note of notes) log(`  - ${note}`)

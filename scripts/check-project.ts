@@ -1,0 +1,378 @@
+#!/usr/bin/env bun
+// Ensaio do projeto criado: empacota este repositório como o npm faria, cria um projeto a partir do pacote e o usa
+// como um dev e um visitante usariam. Pega o que funciona aqui e não funciona no projeto. Roda igual no CI.
+//
+//   bun run check:project                              # páginas no servidor, contas na memória
+//   bun run check:project --db sqlite --docker         # e também a imagem que o build gera
+//   bun run check:project --mode spa --port 4610
+//   bun run check:project --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
+//   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
+
+import { spawn } from 'child_process'
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { createServer } from 'net'
+import { tmpdir } from 'os'
+import { basename, dirname, join, resolve } from 'path'
+import { parseArgs } from 'util'
+
+const ROOT = join(import.meta.dir, '..')
+const { values: options } = parseArgs({
+  options: {
+    mode: { type: 'string', default: 'ssr' },
+    db: { type: 'string' },
+    docker: { type: 'boolean', default: false },
+    port: { type: 'string', default: '3000' },
+    packages: { type: 'string' },
+    keep: { type: 'boolean', default: false },
+  },
+})
+const port = Number(options.port)
+const site = `http://localhost:${port}`
+
+const work = mkdtempSync(join(tmpdir(), 'fluxstack-ensaio-'))
+const project = join(work, 'projeto')
+const startedAt = Date.now()
+
+// ─── Processos ───────────────────────────────────────────────────────────────
+
+/** Roda até o fim. Só mostra a saída se falhar. */
+async function run(cwd: string, cmd: string[], env: Record<string, string> = {}): Promise<string> {
+  const child = Bun.spawn(cmd, {
+    cwd,
+    env: { ...process.env, ...env },
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+    child.exited,
+  ])
+  if (code !== 0)
+    throw new Error(
+      `${cmd.join(' ')} saiu com código ${code}\n${(stdout + stderr).replace(/\n\s*\n/g, '\n').slice(-6000)}`,
+    )
+  return stdout
+}
+
+/** Liga um comando do projeto, usa enquanto ele roda e o desliga, com os processos que ele abriu. */
+async function whileRunning(cmd: string[], env: Record<string, string>, use: () => Promise<void>): Promise<void> {
+  const windows = process.platform === 'win32'
+  await portMustBeFree()
+  const child = spawn(cmd[0] ?? '', cmd.slice(1), {
+    cwd: project,
+    env: { ...process.env, PORT: String(port), ...env },
+    stdio: ['ignore', 'pipe', 'pipe'],
+    detached: !windows,
+  })
+  let output = ''
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (text: Buffer) => (output += text))
+  const exited = new Promise<void>((done) => child.once('close', () => done()))
+  const died = exited.then(() => Promise.reject(new Error('o processo terminou antes da hora')))
+  died.catch(() => {})
+  try {
+    await Promise.race([healthy(), died])
+    await Promise.race([use(), died])
+  } catch (error) {
+    throw new Error(`${cmd.join(' ')}: ${reason(error)}\n--- saída do servidor ---\n${output.slice(-6000)}`)
+  } finally {
+    if (child.pid && child.exitCode === null) {
+      if (windows) await run(work, ['taskkill', '/T', '/F', '/PID', String(child.pid)]).catch(() => {})
+      else process.kill(-child.pid, 'SIGTERM')
+    }
+    await exited
+  }
+}
+
+/** Outro servidor nesta porta responderia por ele, e o ensaio passaria sem testar nada. */
+async function portMustBeFree(): Promise<void> {
+  await new Promise<void>((done, fail) => {
+    const probe = createServer()
+    probe.once('error', () => fail(new Error(`A porta ${port} está ocupada: use --port`)))
+    probe.listen(port, () => probe.close(() => done()))
+  })
+}
+
+async function healthy(): Promise<void> {
+  const deadline = Date.now() + 90_000
+  while (Date.now() < deadline) {
+    const response = await fetch(`${site}/api/health`).catch(() => null)
+    if (response?.ok) return
+    await Bun.sleep(300)
+  }
+  throw new Error('/api/health não respondeu em 90 s')
+}
+
+// ─── O que o visitante faz ───────────────────────────────────────────────────
+
+const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+function expect(condition: unknown, what: string): asserts condition {
+  if (!condition) throw new Error(what)
+}
+
+async function get(path: string, headers: Record<string, string> = {}): Promise<string> {
+  const response = await fetch(site + path, { headers })
+  expect(response.ok, `GET ${path} respondeu ${response.status}`)
+  return response.text()
+}
+
+/** A página e o JavaScript e o CSS que ela pede. */
+async function page(path: string): Promise<void> {
+  const html = await get(path, { accept: 'text/html' })
+  if (options.mode === 'ssr') expect(/<h1[\s>]/.test(html), `${path} veio sem o conteúdo no HTML`)
+  const assets = [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css)[^"]*)"/g)].map(([, asset = '']) => asset)
+  expect(assets.length > 0, `${path} não pede nenhum JavaScript nem CSS`)
+  for (const asset of new Set(assets)) await get(asset.replaceAll('&amp;', '&'))
+}
+
+const account = { email: `ensaio-${Date.now()}@exemplo.com`, password: 'senha-do-ensaio' }
+
+/** Entra pela API como o site faz, com o token CSRF, e devolve o cookie de quem entrou. */
+async function enter(route: 'login' | 'register'): Promise<string> {
+  const csrf = await fetch(`${site}/api/__csrf`)
+  const { token } = (await csrf.json()) as { token: string }
+  const cookies = (response: Response) => response.headers.getSetCookie().map((cookie) => cookie.split(';')[0] ?? '')
+  const response = await fetch(`${site}/api/auth/${route}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': token, cookie: cookies(csrf).join('; ') },
+    body: JSON.stringify(route === 'register' ? { name: 'Ensaio', ...account } : account),
+  })
+  expect(response.ok, `POST /api/auth/${route} respondeu ${response.status}: ${await response.clone().text()}`)
+  const session = cookies(response).join('; ')
+  const me = JSON.parse(await get('/api/auth/me', { cookie: session })) as { user: { email?: string } }
+  expect(me.user.email === account.email, `/api/auth/me não reconheceu a conta depois do ${route}`)
+  return session
+}
+
+/** Um Live Component por SSE, com o login do site; e um arquivo enviado por ele. Devolve o endereço do arquivo. */
+async function live(session: string): Promise<string> {
+  // A versão instalada no projeto, e não a deste repositório.
+  const entry = Bun.resolveSync('@fluxstack/live-client', project)
+  const { ChunkedUploader, LiveComponentHandle, LiveConnection } = (await import(
+    entry
+  )) as typeof import('@fluxstack/live-client')
+  const { ticket } = JSON.parse(await get('/api/auth/live-ticket', { cookie: session })) as { ticket: string | null }
+  expect(ticket, 'não veio o bilhete do Live para quem entrou')
+
+  const connection = new LiveConnection({
+    url: `${site.replace('http', 'ws')}/api/live/ws`,
+    transport: 'sse',
+    auth: { ticket },
+  })
+  try {
+    const counter = new LiveComponentHandle<{ count: number }>(connection, 'LiveSharedCounter', { autoMount: false })
+    await until(() => connection.state.connected, 'a conexão Live por SSE não abriu')
+    expect(connection.state.transport === 'sse', `o Live conectou por ${connection.state.transport}, e não por SSE`)
+    await until(() => connection.state.authenticated, 'o login do site não chegou ao Live')
+    await counter.mount()
+    const before = counter.state.count
+    await counter.call('increment')
+    await until(() => counter.state.count === before + 1, 'o contador não mudou depois da action')
+
+    const receiver = new LiveComponentHandle(connection, 'LiveEnsaio', { autoMount: false })
+    await receiver.mount()
+    const url = await new Promise<string>((done, fail) => {
+      void new ChunkedUploader(receiver.componentId ?? '', {
+        sendMessageAndWait: (message, timeout) => connection.sendMessageAndWait(message, timeout),
+        sendBinaryAndWait: (data, requestId, timeout) => connection.sendBinaryAndWait(data, requestId, timeout),
+        onComplete: ({ fileUrl }) => (fileUrl ? done(fileUrl) : fail(new Error('o envio não devolveu o endereço'))),
+        onError: (error) => fail(new Error(`envio de arquivo: ${error}`)),
+      }).uploadFile(new File([FILE_TEXT], 'ensaio.pdf', { type: 'application/pdf' }))
+    })
+    return url
+  } finally {
+    connection.destroy()
+  }
+}
+
+async function until(done: () => boolean, problem: string): Promise<void> {
+  const deadline = Date.now() + 15_000
+  while (!done()) {
+    if (Date.now() > deadline) throw new Error(problem)
+    await Bun.sleep(50)
+  }
+}
+
+// O servidor confere se o começo do arquivo é mesmo do tipo declarado.
+const FILE_TEXT = '%PDF-1.4 arquivo do ensaio'
+const file = async (url: string) => expect((await get(url)) === FILE_TEXT, `${url} não é mais o arquivo enviado`)
+
+async function visit(): Promise<string> {
+  await page('/')
+  await page('/shared-counter')
+  const url = await live(await enter('register'))
+  await file(url)
+  return url
+}
+
+/** Depois de desligar e ligar: a conta (se há banco) e o arquivo continuam lá. */
+async function comeBack(url: string): Promise<void> {
+  await file(url)
+  if (options.db) await enter('login')
+}
+
+// ─── As etapas ───────────────────────────────────────────────────────────────
+
+async function step(name: string, action: () => Promise<unknown>): Promise<void> {
+  const from = Date.now()
+  try {
+    await action()
+  } catch (error) {
+    console.error(`✗ ${name}\n${reason(error)}`)
+    throw new Error(name)
+  }
+  console.log(`✓ ${name} (${((Date.now() - from) / 1000).toFixed(1)} s)`)
+}
+
+/** `fluxstack-live-client-0.12.2.tgz` → `@fluxstack/live-client`. */
+function localPackages(): Record<string, string> {
+  if (!options.packages) return {}
+  const dir = resolve(options.packages)
+  const found: Record<string, string> = {}
+  for (const name of readdirSync(dir)) {
+    const [, pkg] = /^fluxstack-(.+?)-\d+\.\d+\.\d+.*\.tgz$/.exec(name) ?? []
+    if (pkg) found[`@fluxstack/${pkg}`] = `file:${join(dir, name).replaceAll('\\', '/')}`
+  }
+  expect(Object.keys(found).length > 0, `nenhum pacote @fluxstack/* em ${dir}`)
+  return found
+}
+
+interface Manifest {
+  dependencies?: Record<string, string>
+  overrides?: Record<string, string>
+}
+
+function pointToLocalPackages(manifest: string): void {
+  const local = localPackages()
+  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
+  for (const name of Object.keys(pkg.dependencies ?? {})) {
+    const path = local[name]
+    if (path && pkg.dependencies) pkg.dependencies[name] = path
+  }
+  if (Object.keys(local).length > 0) pkg.overrides = { ...pkg.overrides, ...local }
+  writeFileSync(manifest, `${JSON.stringify(pkg, null, 2)}\n`)
+}
+
+async function create(): Promise<void> {
+  await run(ROOT, ['bun', 'pm', 'pack', '--destination', work])
+  const packed = readdirSync(work).find((name) => name.endsWith('.tgz'))
+  expect(packed, 'bun pm pack não gerou o pacote')
+  // O que o `bunx create-fluxstack` faz: instala o pacote numa pasta à parte e roda o comando dele.
+  const bin = join(work, 'bin')
+  mkdirSync(bin)
+  writeFileSync(
+    join(bin, 'package.json'),
+    JSON.stringify({ dependencies: { 'create-fluxstack': `file:../${packed}` } }),
+  )
+  pointToLocalPackages(join(bin, 'package.json'))
+  await run(bin, ['bun', 'install'])
+  const command = join(bin, 'node_modules', 'create-fluxstack', 'create-fluxstack.ts')
+  const flags = ['--mode', options.mode, '--no-install', '--no-git', ...(options.db ? ['--db', options.db] : [])]
+  await run(work, ['bun', command, 'projeto', ...flags])
+}
+
+/** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
+function addUploadComponent(): void {
+  const path = join(project, 'app', 'server', 'live', 'LiveEnsaio.ts')
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(
+    path,
+    `import { LiveComponent } from '@core/types/types'
+
+export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
+  static componentName = 'LiveEnsaio'
+  static publicActions = [] as const
+  static upload = true
+  static defaultState = { enviados: 0 }
+}
+`,
+  )
+}
+
+/** Dentro da imagem não há a pasta de `--packages`: os pacotes vão junto, e o Dockerfile passa a copiá-los. */
+function packagesIntoImage(dist: string): void {
+  if (!options.packages) return
+  const manifest = join(dist, 'package.json')
+  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
+  const inImage: Record<string, string> = {}
+  for (const [name, path] of Object.entries(localPackages())) {
+    copyFileSync(path.replace('file:', ''), join(dist, basename(path)))
+    inImage[name] = `file:./${basename(path)}`
+    if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
+  }
+  writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
+  const dockerfile = join(dist, 'Dockerfile')
+  const original = readFileSync(dockerfile, 'utf-8')
+  const changed = original.replace(' package.json ./\n', ' package.json *.tgz ./\n')
+  expect(changed !== original, 'o Dockerfile mudou: não achei onde ele copia o package.json')
+  writeFileSync(dockerfile, changed)
+}
+
+async function docker(): Promise<void> {
+  const dist = join(project, 'dist')
+  packagesIntoImage(dist)
+  // Só a porta muda; o resto é o compose que o build gerou.
+  writeFileSync(join(work, 'porta.yml'), `services:\n  fluxstack:\n    ports: !override\n      - "${port}:3000"\n`)
+  const name = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'
+  const compose = (...args: string[]) =>
+    run(dist, ['docker', 'compose', '-p', name, '-f', 'docker-compose.yml', '-f', join(work, 'porta.yml'), ...args])
+  const logs = async (error: unknown) => {
+    const text = await compose('logs', '--tail', '80').catch(reason)
+    throw new Error(`${reason(error)}\n--- docker compose logs ---\n${text}`)
+  }
+  let url = ''
+  try {
+    await portMustBeFree()
+    await step('Docker: monta a imagem e liga (healthcheck do compose)', () =>
+      compose('up', '-d', '--build', '--wait').catch(logs),
+    )
+    await step('Docker: página, API, login, Live por SSE e envio de arquivo', async () => {
+      url = await visit().catch(logs)
+    })
+    await step('Docker: conta e arquivo continuam lá depois de recriar o contêiner', async () => {
+      await compose('up', '-d', '--force-recreate', '--wait').catch(logs)
+      await comeBack(url).catch(logs)
+    })
+  } finally {
+    await compose('down', '--volumes', '--rmi', 'local', '--remove-orphans').catch((error) =>
+      console.error(reason(error)),
+    )
+  }
+}
+
+let failed = false
+try {
+  await step('empacota e cria o projeto', create)
+  addUploadComponent()
+  pointToLocalPackages(join(project, 'package.json'))
+  await step('bun install', () => run(project, ['bun', 'install']))
+  await step('bunx tsc --noEmit', () => run(project, ['bunx', 'tsc', '--noEmit']))
+  await step('bun test', () => run(project, ['bun', 'test']))
+  await step('bun run lint', () => run(project, ['bun', 'run', 'lint']))
+  await step('bun run dev: página, CSS e JavaScript', () =>
+    whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
+      for (const path of ['/', '/shared-counter', '/src/index.css', '/@vite/client']) await get(path)
+    }),
+  )
+  await step('bun run build', () => run(project, ['bun', 'run', 'build']))
+  let url = ''
+  await step('bun run start: página, API, login, Live por SSE e envio de arquivo', () =>
+    whileRunning(['bun', 'run', 'start'], {}, async () => {
+      url = await visit()
+    }),
+  )
+  await step('ligado de novo: conta e arquivo continuam lá', () =>
+    whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
+  )
+  if (options.docker) await docker()
+} catch (error) {
+  failed = true
+  console.error(`\nO ensaio parou em: ${reason(error)}`)
+} finally {
+  if (options.keep) console.log(`Projeto em ${project}`)
+  else rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+}
+console.log(`${failed ? 'Falhou' : 'Tudo certo'} em ${((Date.now() - startedAt) / 1000).toFixed(0)} s`)
+process.exit(failed ? 1 : 0)

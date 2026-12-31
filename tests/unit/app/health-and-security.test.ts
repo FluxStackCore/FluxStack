@@ -98,7 +98,7 @@ describe('Bug 5: Security headers middleware', () => {
     const { FluxStackFramework } = await import('@core/framework/server')
 
     const framework = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false } as any,
     })
     const app = framework.getApp()
     // Add a simple test route
@@ -112,7 +112,7 @@ describe('Bug 5: Security headers middleware', () => {
     const { FluxStackFramework } = await import('@core/framework/server')
 
     const framework = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false } as any,
     })
     const app = framework.getApp()
     app.get('/test-headers', () => ({ ok: true }))
@@ -125,7 +125,7 @@ describe('Bug 5: Security headers middleware', () => {
     const { FluxStackFramework } = await import('@core/framework/server')
 
     const framework = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false } as any,
     })
     const app = framework.getApp()
     app.get('/test-headers', () => ({ ok: true }))
@@ -138,7 +138,7 @@ describe('Bug 5: Security headers middleware', () => {
     const { FluxStackFramework } = await import('@core/framework/server')
 
     const framework = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false } as any,
     })
     const app = framework.getApp()
     app.get('/test-headers', () => ({ ok: true }))

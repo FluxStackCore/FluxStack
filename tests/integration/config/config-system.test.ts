@@ -35,9 +35,6 @@ describe('Config System - Integration', () => {
 
     // Build config
     expect(config.buildConfig).toBeDefined()
-
-    // System config
-    expect(config.systemConfig).toBeDefined()
   })
 
   it('config validation rejects invalid values', () => {
@@ -85,7 +82,6 @@ describe('Config System - Integration', () => {
       server: {
         port: 0,
         host: 'localhost',
-        apiPrefix: '/api',
         cors: {
           origins: ['*'],
           methods: ['GET', 'POST'],
@@ -113,7 +109,6 @@ describe('Config System - Integration', () => {
     expect(config.server).toBeDefined()
     expect(config.server.port).toBe(0)
     expect(config.server.host).toBe('localhost')
-    expect(config.server.apiPrefix).toBe('/api')
 
     // Should have app config loaded
     expect(config.app).toBeDefined()

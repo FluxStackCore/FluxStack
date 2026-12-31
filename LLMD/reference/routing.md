@@ -449,3 +449,6 @@ Com `RSC_ENABLED=false` o app vira uma SPA com React Router: as rotas ficam em `
 entrada é `main.tsx`. `pages/` deixa de gerar rotas, e não há HTML do servidor, cache de página nem Server
 Actions. `bun run cli create <nome> --mode spa` cria um projeto já assim. Com o RSC ligado, esses dois arquivos
 não são usados.
+
+No caminho inverso, de SPA para páginas no servidor, as rotas de `App.tsx` deixam de valer: o `dev` e o `build` listam as que
+ainda não têm arquivo em `pages/`, com o arquivo a criar.

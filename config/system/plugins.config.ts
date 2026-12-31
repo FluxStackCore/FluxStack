@@ -4,43 +4,20 @@
  */
 
 import { defineConfig, config, integerBetween } from '../../core/config/define'
-import { FLUXSTACK_VERSION } from '@core/utils/version'
-
-const defaultPluginConfigs = {
-  swagger: {
-    title: 'FluxStack API',
-    version: FLUXSTACK_VERSION,
-    description: 'API documentation for FluxStack application',
-    path: '/swagger',
-  },
-  staticFiles: {
-    publicDir: 'public',
-    uploadsDir: 'uploads',
-  },
-}
 
 export const pluginsConfig = defineConfig({
-  enabled: config.array('FLUXSTACK_PLUGINS_ENABLED', ['logger', 'swagger', 'vite', 'cors', 'static-files']),
-
-  disabled: config.array('FLUXSTACK_PLUGINS_DISABLED', []),
-
   allowedPlugins: config.array('PLUGINS_ALLOWED', []),
 
   // Enforça a whitelist de plugins npm no registro (.use()).
   // Secure-by-default: um plugin npm (escopo @.../ ou fluxstack-plugin-*) precisa
   // estar em PLUGINS_ALLOWED. false = confia em todo plugin .use()-d (monorepo interno).
   enforceNpmWhitelist: config.boolean('PLUGINS_ENFORCE_NPM_WHITELIST', true),
-  config: {
-    type: 'object' as const,
-    default: defaultPluginConfigs,
-  },
-
-  loggerEnabled: config.boolean('LOGGER_PLUGIN_ENABLED', true),
 
   // Em produção a lista das rotas só fica pública se for pedido.
   swaggerEnabled: config.boolean('SWAGGER_ENABLED', process.env.NODE_ENV !== 'production'),
   swaggerTitle: config.string('SWAGGER_TITLE', 'FluxStack API'),
-  swaggerVersion: config.string('SWAGGER_VERSION', FLUXSTACK_VERSION),
+  /** Sem valor: a do app (APP_VERSION). */
+  swaggerVersion: config.string('SWAGGER_VERSION', ''),
   swaggerDescription: config.string('SWAGGER_DESCRIPTION', ''),
   swaggerPath: config.string('SWAGGER_PATH', '/swagger'),
 

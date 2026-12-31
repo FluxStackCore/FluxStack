@@ -123,18 +123,6 @@ import { serverConfig } from '@config/server.config'
 const corsOrigins = serverConfig.cors.origins
 ```
 
-### Never Mix Config Layers
-
-```typescript
-// ❌ WRONG - Accessing system config from app code
-import { systemConfig } from '@config/system/system.config'
-console.log(systemConfig.username) // System/OS details in app code
-
-// ✅ CORRECT - Use appropriate config layer
-import { appConfig } from '@config/app.config'
-console.log(appConfig.name)
-```
-
 ## Import Path Anti-Patterns
 
 ### Never Use Deep Relative Imports

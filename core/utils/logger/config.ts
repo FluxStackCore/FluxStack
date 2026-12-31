@@ -14,8 +14,6 @@ export interface LoggerConfig {
   maxFiles: string
   objectDepth: number
   enableColors: boolean
-  enableStackTrace: boolean
-  transports: string[]
 }
 
 /**
@@ -31,8 +29,6 @@ export function getLoggerConfig(): LoggerConfig {
     maxFiles: loggerConfig.maxFiles,
     objectDepth: loggerConfig.objectDepth,
     enableColors: loggerConfig.enableColors,
-    enableStackTrace: loggerConfig.enableStackTrace,
-    transports: loggerConfig.transports,
   }
 }
 

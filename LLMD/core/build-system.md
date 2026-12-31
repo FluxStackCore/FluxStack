@@ -273,12 +273,7 @@ await bundler.bundleServer('app/server/index.ts')
 **Client Bundling**:
 
 ```typescript
-await bundler.bundleClient({
-  env: {
-    VITE_BUILD_OUTDIR: 'dist/client',
-    VITE_BUILD_SOURCEMAPS: 'false',
-  },
-})
+await bundler.bundleClient()
 ```
 
 The output folders are listed in [Full Build](#full-build).
@@ -439,7 +434,7 @@ docker compose up -d
 ### Direct Deployment
 
 ```bash
-bun run start   # NODE_ENV=production bun dist/index.js, from the project root
+bun run start   # from the project root; on a server without core/, bun dist/index.js does the same
 ```
 
 ## Performance Tips

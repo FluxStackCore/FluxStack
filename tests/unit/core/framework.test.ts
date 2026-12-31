@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 // FluxStackContext.config é `unknown` no core; o guard estreita para o tipo real
 function isFluxStackConfig(config: unknown): config is FluxStackConfig {
@@ -23,7 +23,6 @@ describe('FluxStackFramework', () => {
       server: {
         port: 3001,
         host: 'localhost',
-        apiPrefix: '/api',
         cors: {
           origins: ['*'],
           methods: ['GET', 'POST'],
@@ -42,7 +41,7 @@ describe('FluxStackFramework', () => {
 
       // Environment variables now control default values
       expect(config.server.port).toBeDefined()
-      expect(config.server.apiPrefix).toBe('/api')
+      expect(config.server.host).toBe('localhost')
       expect(config.client.port).toBeDefined()
     })
 
@@ -51,7 +50,6 @@ describe('FluxStackFramework', () => {
         server: {
           port: 4000,
           host: 'localhost',
-          apiPrefix: '/custom-api',
           cors: {
             origins: ['*'],
             methods: ['GET', 'POST'],
@@ -81,7 +79,6 @@ describe('FluxStackFramework', () => {
 
       expect(customConfig.server.port).toBe(4000)
       expect(customConfig.client.port).toBe(5174)
-      expect(customConfig.server.apiPrefix).toBe('/custom-api')
     })
 
     it('should set development mode correctly', () => {

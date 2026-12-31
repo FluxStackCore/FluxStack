@@ -1,3 +1,4 @@
+import { UserMenu } from '@client/src/components/UserMenu'
 import { RscLink } from '@client/src/framework/RscLink'
 import type { LayoutProps, Metadata, PageDocument } from '@client/src/framework/routes'
 import { Menu } from './_menu'
@@ -47,6 +48,8 @@ export default function RootLayout({ children }: LayoutProps) {
         ))}
       </ul>
       <Menu />
+      {/* Quem mostra o nome é o navegador: tests/integration/rsc/back-button.test.ts. */}
+      <UserMenu href="/entrar" />
       <main>{children}</main>
     </div>
   )

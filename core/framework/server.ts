@@ -4,12 +4,14 @@ import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginH
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
 import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '@config'
 import { getEnvironmentInfo } from '@core/config'
+import { removedVariableNotices } from '@core/config/removed-variables'
 import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
 import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
 import { liveServer } from '@core/server/live'
 import { FluxStackError } from '@core/utils/errors'
 import { createTimer, formatBytes, isProduction, isDevelopment } from '@core/utils/helpers'
 import { createHash } from 'crypto'
+import { existsSync } from 'fs'
 import { createPluginUtils } from '@fluxstack/plugin-kit'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
@@ -38,7 +40,6 @@ import { serverLog } from '@core/utils/server-log'
 import { afterTasks } from '@core/server/after'
 import { jobs } from '@core/server/jobs'
 import { errorsSent, observeRequest, reportError } from '@core/server/monitoring'
-import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
 import type { Plugin } from '@core/plugins'
 
 /** Plugin que implementa um hook, pronto para chamar. */
@@ -1056,13 +1057,13 @@ export class FluxStackFramework {
   }
 
   async listen(callback?: () => void) {
-    // Produção: aborta o boot se JWT_SECRET/APP_SESSION_SECRET estiverem com
-    // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
-    assertProductionSecretsFromEnv()
+    // O dev religa a cada mudança: só avisa da primeira vez.
+    if (!existsSync(process.env.FLUXSTACK_DEV_MARK ?? '')) {
+      for (const notice of removedVariableNotices()) logger.warn(notice)
+    }
     for (const warning of deploySecretWarnings()) logger.warn(warning)
 
     const port = this.cfg.server.port
-    const apiPrefix = this.cfg.server.apiPrefix
 
     // Dev: respeita HOST (padrão localhost). Sem hostname o Bun escuta em todas as
     // interfaces e expõe o dev server do Vite na rede. Em produção continua em
@@ -1105,7 +1106,6 @@ export class FluxStackFramework {
         const startupInfo: StartupInfo = {
           port,
           host: this.cfg.server.host || 'localhost',
-          apiPrefix,
           environment: this.context.environment,
           pluginCount: registeredPlugins.length,
           vitePort: this.cfg.client?.port,

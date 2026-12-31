@@ -18,11 +18,9 @@ export const loggerConfig = defineConfig({
   logToFile: config.boolean('LOG_TO_FILE', false),
   maxSize: config.string('LOG_MAX_SIZE', '20m'),
   maxFiles: config.string('LOG_MAX_FILES', '14d'),
-  transports: config.array('LOG_TRANSPORTS', ['console']),
 
   // Display options
   enableColors: config.boolean('LOG_COLORS', true),
-  enableStackTrace: config.boolean('LOG_STACK_TRACE', true),
 })
 
 export type LoggerConfig = typeof loggerConfig

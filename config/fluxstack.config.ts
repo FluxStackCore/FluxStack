@@ -14,9 +14,7 @@
  * - system/logger.config.ts - Logging configuration
  * - system/plugins.config.ts - Plugin management
  * - system/monitoring.config.ts - Monitoring and metrics
- * - system/system.config.ts - System information
  * - database.config.ts - Database connection (optional)
- * - services.config.ts - JWT, Email, Storage (optional)
  */
 
 export {

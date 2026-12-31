@@ -248,7 +248,7 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 | `bun run dev:frontend`        | Vite only, on port 5173. For SPA projects                 |
 | `bun run build`               | Production build in `dist/`, with the generated pages     |
 | `bun run start`               | Runs that build                                           |
-| `bun run make:component Chat` | A new Live Component, server and client                   |
+| `bun run make:live Chat`      | A new Live Component, server and client                   |
 | `bun run cli help`            | Everything else: routes, controllers, plugins             |
 | `bun run cli upgrade`         | Updates the project to a newer FluxStack, in a branch     |
 | `bun run lint`                | Biome (`bun run format` writes the formatting)            |
@@ -278,14 +278,6 @@ Once a day, `bun run dev` and `bun run build` ask npm if a dependency has a know
 What leaves your machine is the name and version of the packages in `bun.lock` that came from the public npm registry, sent to that registry. Names of workspaces, folders, Git dependencies and packages from another registry are not sent. A private package hosted on npmjs.com itself is on the list, because npm is where it came from. `SECURITY_CHECK=false` in `.env` turns it off; it is also off when `CI` is set, where `bun audit` fits better (but `bun audit` may send npm the names of packages from a private registry the machine has no configuration for).
 
 ## Production
-
-Two secrets are required. Without them, or with the default `JWT_SECRET`, the server refuses to start:
-
-```bash
-# .env (generate each one with: openssl rand -hex 32)
-JWT_SECRET=...
-APP_SESSION_SECRET=...
-```
 
 ```bash
 bun run build

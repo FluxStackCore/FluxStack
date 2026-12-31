@@ -82,27 +82,6 @@ export interface BundleOptions {
   minify?: boolean
   sourceMaps?: boolean
   target?: string
-  executable?: ExecutableOptions
-}
-
-/**
- * Options for compiling standalone executables
- * Note: Cross-platform compilation is limited - executables are built for the current platform.
- * To build for different platforms, run the build on that platform.
- */
-export interface ExecutableOptions {
-  // Windows-specific options
-  windows?: {
-    hideConsole?: boolean
-    icon?: string
-    title?: string
-    publisher?: string
-    version?: string
-    description?: string
-    copyright?: string
-  }
-  // Additional custom build arguments
-  customArgs?: string[]
 }
 
 export interface OptimizationOptions {
@@ -133,10 +112,7 @@ export interface OptimizationStep {
 
 export interface OptimizationConfig {
   minify: boolean
-  treeshake: boolean
   compress: boolean
-  removeUnusedCSS: boolean
-  optimizeImages: boolean
   bundleAnalysis: boolean
 }
 

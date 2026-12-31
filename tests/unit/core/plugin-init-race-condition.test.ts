@@ -12,7 +12,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 describe('Issue #75: Plugin initialization race condition', () => {
   let framework: FluxStackFramework
@@ -23,7 +23,6 @@ describe('Issue #75: Plugin initialization race condition', () => {
       server: {
         port: 0, // avoids binding conflicts
         host: 'localhost',
-        apiPrefix: '/api',
         cors: {
           origins: ['*'],
           methods: ['GET', 'POST'],

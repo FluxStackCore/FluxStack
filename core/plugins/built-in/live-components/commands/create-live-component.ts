@@ -322,7 +322,7 @@ export function ${name}Demo() {
 
 export const createLiveComponentCommand: CliCommand = {
   name: 'make:live',
-  description: 'Create a new Live Component',
+  description: 'Create a Live Component: server class and its React component (plain React: generate component)',
   category: 'Live Components',
   aliases: ['make:component', 'create:live'],
   usage: 'flux make:live <Name> [options]',

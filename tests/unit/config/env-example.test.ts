@@ -8,9 +8,12 @@ const PLUGIN_VARIABLE = /^CSRF_/
 const sources = ['config', 'core', 'app', '../fluxstack-live/packages']
   .flatMap((dir) => {
     try {
-      return readdirSync(join(root, dir), { recursive: true, encoding: 'utf-8' })
-        .filter((file) => /\.tsx?$/.test(file) && !/node_modules|dist|__tests__/.test(file))
-        .map((file) => readFileSync(join(root, dir, file), 'utf-8'))
+      return (
+        readdirSync(join(root, dir), { recursive: true, encoding: 'utf-8' })
+          // removed-variables.ts cita as que ninguém mais lê.
+          .filter((file) => /\.tsx?$/.test(file) && !/node_modules|dist|__tests__|removed-variables/.test(file))
+          .map((file) => readFileSync(join(root, dir, file), 'utf-8'))
+      )
     } catch {
       return []
     }
@@ -18,13 +21,20 @@ const sources = ['config', 'core', 'app', '../fluxstack-live/packages']
   .concat(readFileSync(join(root, 'vite.config.ts'), 'utf-8'))
   .join('\n')
 
-describe('.env.example', () => {
-  it('só tem variáveis que alguém lê', () => {
-    const names = [...readFileSync(join(root, '.env.example'), 'utf-8').matchAll(/^#? ?([A-Z][A-Z0-9_]+)=/gm)]
-    expect(names.length).toBeGreaterThan(10)
-    const unread = names
-      .map(([, name]) => name)
-      .filter((name = '') => !PLUGIN_VARIABLE.test(name) && !new RegExp(`\\b${name}\\b`).test(sources))
-    expect(unread).toEqual([])
+const isRead = (name: string) => PLUGIN_VARIABLE.test(name) || new RegExp(`\\b${name}\\b`).test(sources)
+const names = (file: string, pattern: RegExp) =>
+  [...readFileSync(join(root, file), 'utf-8').matchAll(pattern)].map(([, name = '']) => name)
+
+describe('variáveis documentadas', () => {
+  it('.env.example só tem as que alguém lê', () => {
+    const example = names('.env.example', /^#? ?([A-Z][A-Z0-9_]+)=/gm)
+    expect(example.length).toBeGreaterThan(10)
+    expect(example.filter((name) => !isRead(name))).toEqual([])
+  })
+
+  it('o guia das variáveis também', () => {
+    const guide = names('LLMD/config/environment-vars.md', /^\| `([A-Z][A-Z0-9_]+)`/gm)
+    expect(guide.length).toBeGreaterThan(80)
+    expect(guide.filter((name) => !isRead(name))).toEqual([])
   })
 })

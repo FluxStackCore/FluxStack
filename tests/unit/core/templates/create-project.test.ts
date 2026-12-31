@@ -9,7 +9,6 @@ import {
   CreateProjectError,
   renderClaudeMd,
   resolveProjectTarget,
-  sanitizeEnvExample,
   stripMonorepoPaths,
   toPackageName,
 } from '@core/templates/create-project'
@@ -46,19 +45,6 @@ describe('create-project helpers', () => {
     expect(toPackageName('My App!')).toBe('my-app')
     expect(toPackageName('___')).toBe('fluxstack-app')
     expect(toPackageName('Meu projeto ação')).toBe('meu-projeto-acao')
-  })
-
-  it('sanitizeEnvExample zera segredos e mantém comentário', () => {
-    const out = sanitizeEnvExample('PORT=3000\nJWT_SECRET=change-me\nAPP_SESSION_SECRET=abc\n')
-    expect(out).toMatch(/^JWT_SECRET=$/m)
-    expect(out).toMatch(/^APP_SESSION_SECRET=$/m)
-    expect(out).toContain('openssl rand -hex 32')
-  })
-
-  it('sanitizeEnvExample adiciona segredos ausentes', () => {
-    const out = sanitizeEnvExample('PORT=3000\n')
-    expect(out).toMatch(/^JWT_SECRET=$/m)
-    expect(out).toMatch(/^APP_SESSION_SECRET=$/m)
   })
 
   it('stripMonorepoPaths remove aliases para ../fluxstack-live sem deixar vírgula sobrando', () => {
@@ -123,8 +109,9 @@ describe('createProject', () => {
     expect(claude).not.toContain('v1.19')
 
     const envExample = readFileSync(join(dir, '.env.example'), 'utf-8')
-    expect(envExample).toMatch(/^JWT_SECRET=$/m)
-    expect(envExample).toMatch(/^APP_SESSION_SECRET=$/m)
+    // Nenhum segredo vem com um valor que pareça pronto para usar.
+    expect(envExample).toMatch(/^LIVE_STATE_SECRET=$/m)
+    expect(envExample).toMatch(/^MONITORING_TOKEN=$/m)
     expect(envExample).toMatch(/^RSC_ENABLED=false$/m)
     // O .env não vai para a imagem: quem diz a ela que é SPA é o Dockerfile
     expect(readFileSync(join(dir, 'Dockerfile'), 'utf-8')).toMatch(/^ARG RSC_ENABLED=false\r?$/m)

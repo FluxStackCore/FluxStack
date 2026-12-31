@@ -14,7 +14,7 @@ beforeAll(async () => {
 
 function make(): Framework {
   return new FluxStackFramework({
-    server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false },
+    server: { port: 0, host: 'localhost', enableRequestLogging: false },
   } as ConstructorParameters<typeof FluxStackFramework>[0])
 }
 
@@ -300,7 +300,7 @@ describe('FluxStackFramework — caminho da requisição', () => {
     const { logger } = await import('@core/utils/logger')
     const log = vi.spyOn(logger, 'request').mockImplementation(() => {})
     const fw = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: true },
+      server: { port: 0, host: 'localhost', enableRequestLogging: true },
     } as ConstructorParameters<typeof FluxStackFramework>[0])
     fw.use(
       plugin('paginas', {

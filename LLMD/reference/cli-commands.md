@@ -60,6 +60,16 @@ bun run build --skip-type-check # Full build, even with type errors
 - Backend: `dist/server.js`, loaded by `dist/index.js`
 - Docker files, `package.json` and `.env` in `dist/` (full build only)
 
+### start
+
+Run the build in production mode. The port comes from `PORT`.
+
+```bash
+bun run start
+```
+
+It is the server process itself: only the build is loaded, and it stops on SIGTERM like `bun dist/index.js`.
+
 ## Generator Commands
 
 ### generate
@@ -81,7 +91,7 @@ bun run cli g plugin my-plugin
 | ------------ | ---------------------- | ---------------------------- |
 | `controller` | Business logic handler | `app/server/controllers/`    |
 | `route`      | API endpoint           | `app/server/routes/`         |
-| `component`  | React component        | `app/client/src/components/` |
+| `component`  | Plain React component  | `app/client/src/components/` |
 | `service`    | Reusable service       | `app/server/services/`       |
 | `plugin`     | FluxStack plugin       | `plugins/`                   |
 
@@ -187,7 +197,7 @@ bun run cli plugin:list --json
 
 ### plugin:deps
 
-Manage the npm dependencies of plugins in `plugins/` that have their own `package.json`.
+Manage the npm dependencies of plugins in `plugins/` that have their own `package.json`. `list` says how many plugins it found.
 
 ```bash
 bun run cli plugin:deps <subcommand> [options]
@@ -287,7 +297,7 @@ Create a Live Component: the server class in `app/server/live/` and a React comp
 
 ```bash
 bun run cli make:live Counter --type=counter
-# Aliases: make:component, create:live
+# Alias: create:live. make:component still works in 1.26, with a warning, and goes away in the next version
 ```
 
 | Option        | Short | Description                                    |
@@ -327,7 +337,7 @@ bun run build:frontend   # Frontend build only
 bun run build:backend    # Backend build only
 
 # Production
-bun run start            # NODE_ENV=production bun dist/index.js
+bun run start            # Runs the build; without one, says to run bun run build
 
 # Testing
 bun test                 # tests/, on Bun (`--watch`, `--coverage`)
@@ -347,9 +357,10 @@ bun run lint             # Biome
 bun run format           # Biome, writes the formatting
 bun run check:any        # Fails if a new `any` appears (framework repository)
 bun run check:strict     # Stricter types in core/ and tests/unit (framework repository)
+bun run check:project    # Creates a project from the package and uses it, dev to production (framework repository)
 
 # Generators & Utilities
-bun run make:component   # Create a Live Component (same as make:live)
+bun run make:live        # Create a Live Component
 bun run sync-version     # Writes version.ts from package.json (framework repository; does nothing in a project)
 bun run cli              # Direct access to FluxStack CLI
 bun run create           # Create new FluxStack project

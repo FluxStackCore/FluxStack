@@ -74,11 +74,12 @@ bun install
 
 ## Server Issues
 
-### Problem: Server Stops at Boot in Production
+### Problem: Server Stops at Boot: `Field 'x' is required` or `must be`
 
-**Symptom:** The log lists missing or placeholder secrets, or `Field 'x' is required: set X`.
+**Symptom:** The log names a variable with a missing or invalid value.
 
-**Solution:** Set the variables it names. See [Production Secrets](../config/environment-vars.md#production-secrets).
+**Solution:** Set it in `.env`. See [Environment Variables](../config/environment-vars.md). `JWT_SECRET` and `APP_SESSION_SECRET` were
+required in production up to 1.25; since 1.26 nothing asks for them.
 
 ### Problem: Port Already in Use
 

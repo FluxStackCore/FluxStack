@@ -18,6 +18,7 @@ import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
 import { startTypeCheck } from './type-check'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
+import { missingPagesNotice } from './app-routes'
 import { assertOnePagePerAddress } from '../utils/page-files'
 import { MIGRATIONS_DIR } from '../server/db/migrate'
 import { Optimizer } from './optimizer'
@@ -41,24 +42,14 @@ interface BuildConfigRuntime {
   optimize: boolean
   typeCheck: boolean
   optimization: {
-    minify: boolean
-    treeshake: boolean
     compress: boolean
-    splitChunks: boolean
     bundleAnalyzer: boolean
-    removeUnusedCSS: boolean
-    optimizeImages: boolean
   }
 }
 
 interface OptimizationConfigRuntime {
-  minify: boolean
-  treeshake: boolean
   compress: boolean
-  splitChunks: boolean
   bundleAnalyzer: boolean
-  removeUnusedCSS: boolean
-  optimizeImages: boolean
 }
 
 interface AppConfigRuntime {
@@ -68,17 +59,11 @@ interface AppConfigRuntime {
   debug: boolean
 }
 
-interface ClientBuildRuntime {
-  outDir: string
-  sourceMaps: boolean
-}
-
 /** Augmented config type that resolves the spread-collapsed properties */
 type ResolvedFluxStackConfig = FluxStackConfig & {
   build: BuildConfigRuntime
   optimization: OptimizationConfigRuntime
   app: AppConfigRuntime
-  clientBuild: ClientBuildRuntime
 }
 
 /** Saída do `vite build` com RSC (client, rsc e ssr); o servidor lê daqui. */
@@ -99,11 +84,7 @@ export class FluxStackBuilder {
     this.pluginRegistry = pluginRegistry
 
     const optimization = this.config.optimization || {
-      minify: true,
-      treeshake: true,
       compress: true,
-      removeUnusedCSS: false,
-      optimizeImages: false,
       bundleAnalyzer: false,
     }
 
@@ -114,27 +95,18 @@ export class FluxStackBuilder {
       target: (buildCfg.target ?? 'bun') as 'bun' | 'node' | 'docker',
       outDir: buildCfg.outDir ?? 'dist',
       sourceMaps: buildCfg.sourceMaps ?? false,
-      minify: (optimization.minify as boolean) ?? true,
       external: buildCfg.external || [],
     })
 
     // Initialize optimizer with configuration
     this.optimizer = new Optimizer({
-      treeshake: Boolean(optimization.treeshake ?? true),
       compress: Boolean(optimization.compress || false),
-      removeUnusedCSS: Boolean(optimization.removeUnusedCSS || false),
-      optimizeImages: Boolean(optimization.optimizeImages || false),
       bundleAnalysis: Boolean(optimization.bundleAnalyzer || false),
     })
   }
 
   async buildClient(): Promise<BundleResult> {
-    const result = await this.bundler.bundleClient({
-      env: {
-        VITE_BUILD_OUTDIR: this.config.clientBuild.outDir ?? 'dist/client',
-        VITE_BUILD_SOURCEMAPS: (this.config.clientBuild.sourceMaps ?? false).toString(),
-      },
-    })
+    const result = await this.bundler.bundleClient()
     if (!result.success) return result
     const error = await this.prerender()
     return error === null ? result : { ...result, success: false, error }
@@ -195,12 +167,6 @@ export class FluxStackBuilder {
 
   async buildServer() {
     return await this.bundler.bundleServer('app/server/index.ts')
-  }
-
-  async buildExecutable(outputName?: string, options?: import('../types/build').BundleOptions) {
-    // Use app name from config as default, fallback to "FluxStack"
-    const name = outputName || this.config.app.name || 'FluxStack'
-    return await this.bundler.compileToExecutable('app/server/index.ts', name, options)
   }
 
   async createDockerFiles() {
@@ -567,6 +533,8 @@ LOG_LEVEL=info
     if (!pluginsConfig.rscEnabled || !existsSync(pages)) return
     const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx'))
     assertOnePagePerAddress(files.map((file) => `/pages/${file.replace(/\\/g, '/')}`))
+    const missing = missingPagesNotice()
+    if (missing) buildLogger.warn(missing)
   }
 
   private async validateConfig(): Promise<void> {

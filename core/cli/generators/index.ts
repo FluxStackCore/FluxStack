@@ -55,7 +55,7 @@ export { interactiveGenerateCommand } from './interactive'
 // CLI command for code generation
 export const generateCommand: CliCommand = {
   name: 'generate',
-  description: 'Generate code from templates',
+  description: 'Generate code from templates (`component` is plain React; for a Live Component, make:live)',
   usage: 'flux generate <type> <name> [options]',
   aliases: ['g', 'gen'],
   category: 'Development',

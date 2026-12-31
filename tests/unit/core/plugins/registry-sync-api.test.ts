@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { PluginRegistry, type FluxStack } from '@fluxstack/plugin-kit'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 function makePlugin(overrides: Partial<FluxStack.Plugin> & { name: string }): FluxStack.Plugin {
   return { ...overrides }
@@ -255,7 +255,6 @@ describe('PluginRegistry sync API (#77)', () => {
         server: {
           port: 0,
           host: 'localhost',
-          apiPrefix: '/api',
           cors: { origins: ['*'], methods: ['GET'], headers: ['Content-Type'], credentials: false, maxAge: 86400 },
         },
       } as unknown as Partial<FluxStackConfig>)

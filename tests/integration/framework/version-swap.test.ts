@@ -86,8 +86,6 @@ it.runIf(process.platform === 'linux')(
     const reuse = {
       SERVER_REUSE_PORT: 'true',
       NODE_ENV: 'production',
-      JWT_SECRET: 'j'.repeat(40),
-      APP_SESSION_SECRET: 's'.repeat(40),
     }
     const old = await start('antigo', port, reuse)
 

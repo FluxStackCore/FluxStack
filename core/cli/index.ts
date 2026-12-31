@@ -4,7 +4,11 @@
  * dizer qual é, se eles fossem importados aqui em cima.
  */
 try {
-  await import('./main')
+  // `start` é o servidor de produção: não carrega os outros comandos nem os plugins deles.
+  if (process.argv[2] === 'start' && process.argv.length === 3) {
+    const { startProduction } = await import('./commands/start')
+    await startProduction()
+  } else await import('./main')
 } catch (error) {
   const { startErrorText } = await import('@core/dev/boot-error')
   console.error(startErrorText(error, `bun run ${process.argv[2] ?? 'cli'}`))

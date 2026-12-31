@@ -14,9 +14,7 @@ import { buildConfig } from './build.config'
 import { loggerConfig } from './logger.config'
 import { pluginsConfig } from './plugins.config'
 import { monitoringConfig } from './monitoring.config'
-import { systemConfig } from './system.config'
 import { databaseConfig } from './database.config'
-import { servicesConfig } from './services.config'
 
 const serverWithCors = {
   ...serverConfig.server,
@@ -38,21 +36,6 @@ const client = {
   },
 }
 
-const environments = {
-  development: {
-    logging: { level: 'debug', format: 'pretty' },
-    build: { optimization: { ...buildConfig.optimization, minify: false } },
-  },
-  production: {
-    logging: { level: 'warn', format: 'json' },
-  },
-  test: {
-    logging: { level: 'error', format: 'pretty' },
-    server: { port: 0 },
-    client: { port: 0 },
-  },
-}
-
 /**
  * FluxStack complete configuration
  * Direct composition of all modular configs
@@ -64,10 +47,7 @@ export const fluxStackConfig = {
   client,
   build: {
     ...buildConfig.build,
-    optimization: {
-      ...buildConfig.optimization,
-      minify: true,
-    },
+    optimization: buildConfig.optimization,
   },
 
   // CORS (from server)
@@ -84,13 +64,7 @@ export const fluxStackConfig = {
   plugins: pluginsConfig,
   monitoring: monitoringConfig,
 
-  // System
-  system: systemConfig,
   database: databaseConfig,
-  services: servicesConfig,
-
-  // Environment defaults (backward compatibility)
-  environments,
 } as const
 
 /**

@@ -19,30 +19,12 @@ describe('App Configuration', () => {
       expect(typeof appConfig.version).toBe('string')
       expect(appConfig.version).toMatch(/^\d+\.\d+\.\d+/)
     })
-
-    it('should have a description', () => {
-      expect(appConfig.description).toBeDefined()
-      expect(typeof appConfig.description).toBe('string')
-    })
   })
 
   describe('Environment Settings', () => {
     it('should have a valid environment', () => {
       expect(appConfig.env).toBeDefined()
       expect(['development', 'production', 'test']).toContain(appConfig.env)
-    })
-  })
-
-  describe('Security Settings', () => {
-    it('should have trustProxy as boolean', () => {
-      expect(typeof appConfig.trustProxy).toBe('boolean')
-    })
-
-    it('should have optional sessionSecret', () => {
-      if (appConfig.sessionSecret) {
-        expect(typeof appConfig.sessionSecret).toBe('string')
-        expect(appConfig.sessionSecret.length).toBeGreaterThanOrEqual(32)
-      }
     })
   })
 

@@ -90,7 +90,7 @@ describe('FluxStackFramework CORS + security headers (integração)', () => {
 
   function make() {
     const fw = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false } as any,
       cors: base as any,
     } as any)
     return fw

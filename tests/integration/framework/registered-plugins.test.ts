@@ -52,7 +52,6 @@ describe('Registered plugins — hook injection', () => {
       server: {
         port: 0, // Never actually listen — we call app.handle() directly
         host: 'localhost',
-        apiPrefix: '/api',
         cors: {
           origins: ['*'],
           methods: ['GET', 'POST', 'PUT', 'DELETE'],

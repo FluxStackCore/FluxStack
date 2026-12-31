@@ -1,13 +1,15 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-// /api-test é uma rota do React Router legado (App.tsx). No modo padrão (RSC,
-// file-based em app/client/src/pages) ela não existe: pages/ApiTestPage.tsx é
-// PascalCase, ou seja, componente auxiliar e não rota (ver framework/routes.ts).
-const RSC = process.env.RSC_ENABLED !== 'false'
+/** Com páginas no servidor o botão aparece antes de o JavaScript chegar: um clique cedo demais não faz nada. */
+async function clickAndSee(page: Page, button: string, text: string) {
+  await expect(async () => {
+    await page.getByText(button).click()
+    await expect(page.locator('pre code')).toContainText(text, { timeout: 1000 })
+  }).toPass({ timeout: 20_000 })
+}
 
-test.describe('API Test Page (SPA legado, RSC_ENABLED=false)', () => {
-  test.skip(RSC, 'rota só existe no modo SPA (React Router)')
-
+// A mesma tela nos dois modos: rota de App.tsx na SPA, pages/api-test.tsx com páginas no servidor.
+test.describe('API Test Page', () => {
   test('should render API test page', async ({ page }) => {
     await page.goto('/api-test')
 
@@ -19,33 +21,15 @@ test.describe('API Test Page (SPA legado, RSC_ENABLED=false)', () => {
 
   test('should call health check API', async ({ page }) => {
     await page.goto('/api-test')
-    await expect(page.getByText('Health Check')).toBeVisible({ timeout: 10_000 })
-    await page.getByText('Health Check').click()
-    await expect(page.locator('pre code')).toContainText('status', { timeout: 10_000 })
+    await clickAndSee(page, 'Health Check', 'status')
   })
 
   test('should create user via API', async ({ page }) => {
     await page.goto('/api-test')
-    await expect(page.getByText('Create User')).toBeVisible({ timeout: 10_000 })
-    await page.getByText('Create User').click()
-    await expect(page.locator('pre code')).toContainText('success', { timeout: 10_000 })
+    await clickAndSee(page, 'Create User', 'success')
   })
 })
 
-test.describe('API Test Page (modo RSC)', () => {
-  test.skip(!RSC, 'só no modo RSC')
-
-  test('/api-test não é rota no RSC → 404', async ({ page }) => {
-    const res = await page.goto('/api-test')
-    expect(res?.status()).toBe(404)
-  })
-
-  test('a API que a página testava responde (health + usuários, que pedem login)', async ({ request }) => {
-    const health = await request.get('/api/health')
-    expect(health.ok()).toBe(true)
-    expect(await health.json()).toHaveProperty('status')
-
-    const users = await request.get('/api/users')
-    expect(users.status()).toBe(401)
-  })
+test('a lista de usuários pede login', async ({ request }) => {
+  expect((await request.get('/api/users')).status()).toBe(401)
 })
