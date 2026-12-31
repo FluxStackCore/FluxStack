@@ -1003,6 +1003,9 @@ No manual code needed - automatic. Set `LIVE_STATE_SECRET`: without it the serve
 
 ## Multi-User Synchronization
 
+Dado que muda por `revalidateTag` (uma rota ou Server Action gravou): o componente ouve a tag com `onRevalidate`,
+de `@server/cache`, e busca de novo. Ver [Cache](./page-cache.md#ouvir-a-invalidação-no-servidor-onrevalidate).
+
 ### Room-Based Sync
 
 All components in same room receive events:

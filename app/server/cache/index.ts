@@ -21,7 +21,8 @@ export { CacheManager, cacheManager } from './CacheManager'
 
 // Páginas do SSR: descarta a cópia guardada no servidor e já monta a nova.
 // Use depois de alterar um dado: `await revalidateTag('posts')`.
-export { revalidateTag, revalidatePath } from '@core/plugins/built-in/rsc/revalidate'
+// Para o servidor ouvir a invalidação (um Live Component que mostra o dado): `onRevalidate(['posts'], () => this.load())`.
+export { revalidateTag, revalidatePath, onRevalidate } from '@core/plugins/built-in/rsc/revalidate'
 
 // Dado guardado, ligado às mesmas tags: `cached(fn, { key, tags, revalidate })`.
 // Para guardar um server component inteiro: '@server/cache/component'.

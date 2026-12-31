@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
 import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
+import { actionRequest, openAction } from '@core/plugins/built-in/rsc/action-context'
 
 let value: string
 let renders: number
@@ -297,5 +298,114 @@ describe('cópia vencida (RSC_CACHE_SWR)', () => {
     expect(page.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60')
     await registry.idle()
     expect(renders).toBe(1)
+  })
+})
+
+describe('onRevalidate: o servidor ouve a invalidação', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('100 invalidações seguidas chamam o ouvinte uma vez, e só o da tag', async () => {
+    const posts = vi.fn()
+    const users = vi.fn()
+    registry.listen(['posts', 'comentarios'], posts)
+    registry.listen(['usuarios'], users)
+    for (let i = 0; i < 100; i++) await registry.invalidateTag(i % 2 ? 'posts' : 'comentarios')
+    expect(posts).not.toHaveBeenCalled() // só depois da janela
+    await registry.idle()
+    expect(posts).toHaveBeenCalledOnce()
+    expect(users).not.toHaveBeenCalled()
+  })
+
+  it('quando roda, a cópia velha já saiu: o ouvinte lê o dado novo', async () => {
+    await visit()
+    let seen = ''
+    registry.listen(['posts'], async () => {
+      seen = await visit()
+    })
+    value = 'v2'
+    await registry.invalidateTag('posts')
+    await registry.idle()
+    expect(seen).toBe('<p>v2</p>')
+  })
+
+  it('não roda duas vezes ao mesmo tempo: a invalidação que chega no meio espera e roda depois', async () => {
+    let running = 0
+    let overlaps = 0
+    let open!: () => void
+    const calls: number[] = []
+    registry.listen(['posts'], async () => {
+      if (++running > 1) overlaps++
+      calls.push(calls.length)
+      if (calls.length === 1) {
+        await new Promise<void>((resolve) => {
+          open = resolve
+        })
+      }
+      running--
+    })
+    await registry.invalidateTag('posts')
+    await vi.waitFor(() => expect(calls).toHaveLength(1))
+    for (let i = 0; i < 20; i++) await registry.invalidateTag('posts')
+    await new Promise((resolve) => setTimeout(resolve, 120)) // mais que a janela
+    expect(calls).toHaveLength(1)
+    open()
+    await registry.idle()
+    expect(calls).toHaveLength(2)
+    expect(overlaps).toBe(0)
+  })
+
+  it('a função devolvida para de ouvir, mesmo com uma chamada já marcada', async () => {
+    const listener = vi.fn()
+    const stop = registry.listen(['posts'], listener)
+    await registry.invalidateTag('posts')
+    stop()
+    await registry.idle()
+    await registry.invalidateTag('posts')
+    await registry.idle()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('ouvinte que falha vai para o log e não atrapalha os outros nem a próxima vez', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const broken = vi.fn(async () => {
+      throw new Error('banco fora')
+    })
+    const fine = vi.fn()
+    registry.listen(['posts'], broken)
+    registry.listen(['posts'], fine)
+    await registry.invalidateTag('posts')
+    await registry.idle()
+    await registry.invalidateTag('posts')
+    await registry.idle()
+    expect(broken).toHaveBeenCalledTimes(2)
+    expect(fine).toHaveBeenCalledTimes(2)
+    expect(String(log.mock.calls[0]?.[0])).toContain('banco fora')
+  })
+
+  it('não enxerga o pedido de quem invalidou', async () => {
+    let saw: string | undefined
+    registry.listen(['posts'], () => {
+      try {
+        saw = actionRequest().cookies.get('nome')
+      } catch {
+        saw = 'ninguém'
+      }
+    })
+    const action = openAction(new Request('http://localhost/blog', { headers: { cookie: 'nome=ana' } }), '1.2.3.4')
+    await action.run(async () => {
+      expect(actionRequest().cookies.get('nome')).toBe('ana')
+      await registry.invalidateTag('posts')
+    })
+    await registry.idle()
+    expect(saw).toBe('ninguém')
+  })
+
+  it('revalidatePath não chama ouvinte de tag', async () => {
+    const listener = vi.fn()
+    registry.listen(['posts'], listener)
+    await visit()
+    await registry.invalidatePath('/blog')
+    await registry.idle()
+    expect(listener).not.toHaveBeenCalled()
   })
 })

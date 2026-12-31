@@ -47,7 +47,7 @@ import { robotsTxt, sitemapXml } from './sitemap'
 import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
 
 export type { CacheDriver, RscCacheStore, CachedPage } from './cache'
-export { revalidateTag, revalidatePath } from './revalidate'
+export { revalidateTag, revalidatePath, onRevalidate } from './revalidate'
 export { cached, type CachedOptions } from './data'
 export { addSitemapPaths } from './sitemap'
 export {

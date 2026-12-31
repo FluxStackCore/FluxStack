@@ -166,6 +166,8 @@ JavaScript de `LanguageLink` não entram no pacote.
 - **Dependência automática:** cada render roda num `CacheScope`; `cached` registra nele tags e prazo.
   A página guardada fica com a união das tags e o menor prazo. Erro no stream RSC (`onError` →
   `reportRenderError`) impede a página de ser guardada.
+- **Ouvintes:** `onRevalidate(tags, fn)` registra no `pageCacheRegistry`; `invalidateTag` marca quem ouve a tag e uma
+  janela de 50 ms os chama fora de qualquer pedido (`outsideRequests` + `outsideAction`), um de cada vez por ouvinte.
 - **Validade:** a entrada guarda o início do cálculo; vale se nenhuma marca de tag (`rsc:tag:*`) ou
   de endereço (`rsc:path:*`) for posterior.
 

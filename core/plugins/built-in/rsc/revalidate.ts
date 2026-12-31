@@ -24,9 +24,13 @@
  * de vencer: nesse tempo quem entra recebe a cópia na hora, e uma remontagem roda por
  * trás. Invalidar descarta do mesmo jeito, vencida ou não.
  *
+ * O servidor também pode ouvir (um Live Component que mostra o dado, por exemplo):
+ *
+ *   const stop = onRevalidate(['posts'], () => this.load())
+ *
  * Várias instâncias: com um driver COMPARTILHADO (ex.: Redis) a invalidação vale
  * para todas, pela marca de tempo gravada por tag. Com o driver em memória, vale
- * só para o processo que chamou.
+ * só para o processo que chamou. `onRevalidate` só ouve o próprio processo.
  */
 import { everyLanguage } from '@core/utils/page-language'
 import { describeError } from '@core/utils/describe-error'
@@ -96,6 +100,15 @@ interface DataEntry extends Entry {
   ttl: number
 }
 
+/** Quem pediu para saber de uma invalidação (ver `onRevalidate`). */
+interface Listener {
+  tags: string[]
+  run: () => unknown
+  /** Houve invalidação desde a última chamada. */
+  due: boolean
+  running: boolean
+}
+
 export interface DataRequest {
   id: string
   tags: string[]
@@ -127,6 +140,9 @@ export class PageCacheRegistry {
   private readonly ownStore = new MemoryPageStore()
   private options: RegistryOptions | null = null
   private lastTime = 0
+  private readonly listeners = new Set<Listener>()
+  private listenerTimer: ReturnType<typeof setTimeout> | null = null
+  private listenersRunning = 0
 
   /** Ligado pelo rscPlugin. */
   configure(options: RegistryOptions | null): void {
@@ -340,6 +356,46 @@ export class PageCacheRegistry {
     const keys = [...this.tracked].filter(([, tags]) => tags.includes(tag)).map(([key]) => key)
     await store.set(TAG_MARK_PREFIX + tag, this.now(), 0)
     await this.discard(store, keys)
+    for (const listener of this.listeners) if (listener.tags.includes(tag)) listener.due = true
+    this.armListeners()
+  }
+
+  /**
+   * Chama `run` depois que uma das tags for invalidada neste processo. Invalidações seguidas viram uma chamada, e
+   * a seguinte só começa quando a anterior termina. Devolve a função que para de ouvir.
+   */
+  listen(tags: string[], run: () => unknown): () => void {
+    const listener: Listener = { tags: [...tags], run, due: false, running: false }
+    this.listeners.add(listener)
+    return () => {
+      this.listeners.delete(listener)
+    }
+  }
+
+  private armListeners(): void {
+    if (this.listenerTimer || ![...this.listeners].some(({ due, running }) => due && !running)) return
+    this.listenerTimer = setTimeout(() => {
+      this.listenerTimer = null
+      for (const listener of this.listeners) if (listener.due && !listener.running) void this.notify(listener)
+    }, REBUILD_DELAY_MS)
+    this.listenerTimer.unref?.()
+  }
+
+  private async notify(listener: Listener): Promise<void> {
+    listener.due = false
+    listener.running = true
+    this.listenersRunning++
+    try {
+      // Quem ouve não é quem invalidou: roda sem o pedido, a ação e o render dele.
+      await outsideRequests(() => outsideAction(() => listener.run()))
+    } catch (err) {
+      serverLog.error(`[cache] onRevalidate(${listener.tags.join(', ')}) falhou: ${describeError(err)}`)
+    } finally {
+      listener.running = false
+      this.listenersRunning--
+      // Invalidado de novo enquanto rodava.
+      if (this.listeners.has(listener)) this.armListeners()
+    }
   }
 
   /** Descarta uma página, em todos os idiomas, e agenda a remontagem. */
@@ -415,7 +471,9 @@ export class PageCacheRegistry {
 
   /** Resolve quando não há remontagem pendente (scripts e testes). */
   async idle(): Promise<void> {
-    while (this.timer || this.running || this.queue.size > 0) {
+    const busy = () =>
+      this.timer || this.running || this.queue.size > 0 || this.listenerTimer || this.listenersRunning > 0
+    while (busy()) {
       if (this.running) await this.running
       else await new Promise((resolve) => setTimeout(resolve, 10))
     }
@@ -437,6 +495,23 @@ export const pageCacheRegistry = processSingleton('page-cache', () => new PageCa
 /** Descarta os dados e as páginas ligados à tag, e remonta as páginas. */
 export function revalidateTag(tag: string): Promise<void> {
   return pageCacheRegistry.invalidateTag(tag)
+}
+
+/**
+ * Ouve `revalidateTag` no servidor, para quem mostra o dado sem ser página (um Live Component):
+ *
+ *   private stop = () => {}
+ *   protected onMount() {
+ *     this.stop = onRevalidate(['pedidos'], () => this.load())
+ *     return this.load()
+ *   }
+ *   protected onDestroy() { this.stop() }
+ *
+ * `listener` roda até 50 ms depois, uma vez para várias invalidações seguidas e nunca duas vezes ao mesmo tempo.
+ * Roda fora de qualquer pedido: não enxerga quem invalidou. Vale só neste processo.
+ */
+export function onRevalidate(tags: string[], listener: () => unknown): () => void {
+  return pageCacheRegistry.listen(tags, listener)
 }
 
 /** Descarta e remonta uma página pelo endereço (ex.: `/blog/meu-post`), em todos os idiomas. Dados de `cached()` continuam guardados. */

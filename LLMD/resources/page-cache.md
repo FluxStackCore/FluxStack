@@ -126,6 +126,53 @@ const getOrders = cached((userId: string) => ordersOf(userId), {
 Criar um `cached` durante o render gera um aviso no console por esse motivo. Página que mostra
 dado de uma pessoa deve ter `export const cache = false`.
 
+## Ouvir a invalidação no servidor: `onRevalidate`
+
+A página remontada só chega a quem abrir depois. Para quem já está com a tela aberta, um Live Component ouve a
+mesma tag e busca o dado de novo:
+
+```ts
+// app/server/live/LiveOrders.ts
+import { LiveComponent } from '@fluxstack/live'
+import { cached, onRevalidate, revalidateTag } from '@server/cache'
+
+const getOrders = cached(() => db.query.orders.findMany(), { key: 'orders', tags: ['pedidos'] })
+
+export class LiveOrders extends LiveComponent<typeof LiveOrders.defaultState> {
+  static componentName = 'LiveOrders'
+  static defaultState = { orders: [] as Order[] }
+  static publicActions = ['add'] as const
+  private stop = () => {}
+
+  protected onMount() {
+    this.stop = onRevalidate(['pedidos'], () => this.load())
+    return this.load()
+  }
+  protected onDestroy() {
+    this.stop() // sem isto o componente continua ouvindo depois que a pessoa saiu
+  }
+  private async load() {
+    this.state.orders = await getOrders()
+  }
+  async add(order: NewOrder) {
+    await db.insert(orders).values(order)
+    await revalidateTag('pedidos')
+    await this.load() // senão a resposta chega antes do dado novo, e a tela pisca o antigo
+  }
+}
+```
+
+- Quem chama `revalidateTag('pedidos')` pode ser uma rota, uma Server Action, uma tarefa ou outro componente.
+- A função roda até 50 ms depois: várias invalidações seguidas (importar 100 pedidos) viram uma chamada, e a
+  seguinte só começa quando a anterior termina. Erro vai para o log.
+- Ela roda fora de qualquer pedido: não enxerga quem invalidou. Use `this.$auth` do componente.
+- Busque com `cached()`: mil componentes ouvindo a mesma tag fazem mil chamadas, mas uma consulta só, e uma busca que
+  já estava em andamento não entrega dado de antes da invalidação. Dado igual para todos? Prefira um componente
+  `singleton`.
+- Queda de conexão não precisa de cuidado: o `onMount` roda de novo na volta e busca o dado do momento.
+- "Buscar tudo de novo" manda a lista inteira ao navegador a cada mudança.
+- Vale no processo que chamou `revalidateTag`. Com várias instâncias, só os componentes da mesma instância ouvem.
+
 ## Trecho: `cachedComponent`
 
 Guarda o resultado de um server component. Importe do caminho próprio, só em server components:
