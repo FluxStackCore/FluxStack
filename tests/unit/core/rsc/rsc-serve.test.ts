@@ -316,7 +316,7 @@ describe('primeira visita: a página pública que só ganhou o cookie CSRF pode 
   })
 
   it('segurança: com sessão ou Authorization, a resposta nunca é `no-cache`; com cookie novo, é `no-store`', async () => {
-    const people = [
+    const people: Record<string, string>[] = [
       { cookie: 'fluxstack_session=s1' },
       { cookie: `${withCsrf}; fluxstack_session=s1` },
       { cookie: 'connect.sid=s1' },
