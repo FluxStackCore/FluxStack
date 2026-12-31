@@ -263,6 +263,12 @@ export function buildRouteTable(files: PageFiles) {
     }
     if (!isPageFile(parts)) continue
     warnings.push(...misspelledExports(file, module))
+    if ('nav' in module && isClientComponent(module.nav)) {
+      const name = file.replace(/^(?:\.\.\/)+/, '')
+      warnings.push(
+        `${name}: \`nav\` não funciona num arquivo 'use client'; deixe a tela em outro arquivo e a página no servidor`,
+      )
+    }
     pages.push({ parts: pageParts(parts), folder, module: module as PageModule })
   }
 
@@ -290,7 +296,7 @@ export function buildRouteTable(files: PageFiles) {
         description: module.description,
         metadata: module.metadata,
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
-        navLabel: typeof module.nav === 'boolean' ? label : (module.nav ?? label),
+        navLabel: typeof module.nav === 'boolean' || isClientComponent(module.nav) ? label : (module.nav ?? label),
         cache: module.cache,
         staticParams: module.staticParams,
         prerender: module.prerender,

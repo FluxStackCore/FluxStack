@@ -211,7 +211,8 @@ Use `prefetch={false}` quando só abrir a página já tem efeito (ex.: `/sair`) 
 Em produção, o link que fica na tela também adianta a página, **se o servidor já a tiver pronta** (do build ou do
 cache). Página pessoal, com query ou sem cópia guardada responde vazio, sem ser montada; para quem entrou nem se
 pergunta. São no máximo dez páginas por tela, duas por vez, depois que a página atual carregou, e cada cópia vale dois
-minutos. O JavaScript da outra página só vem com o mouse no link ou o clique. Para uma página estar sempre pronta, dê a
+minutos. Uma Server Action ou uma gravação pelo cliente `api` descarta as cópias; depois de gravar com `fetch` direto,
+chame `refresh()`. O JavaScript da outra página só vem com o mouse no link ou o clique. Para uma página estar sempre pronta, dê a
 ela `cache = { tags: [...] }`: sem isso a cópia vence em 60 s e só volta com uma visita.
 
 Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.

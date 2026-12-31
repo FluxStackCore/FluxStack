@@ -4,7 +4,7 @@
  * Só no servidor. A lista vem de `createI18n` (app/client/src/framework/i18n.tsx); vazia, nada aqui muda nada.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { isPageRoute } from './page-route'
+import { isPageRoute, mayBePage } from './page-route'
 import { processSingleton } from './process-singleton'
 import { LANGUAGE_COOKIE } from './rsc-action'
 
@@ -15,11 +15,19 @@ export interface PageAddress {
 }
 
 /** O primeiro é o padrão. O servidor e as páginas têm cópias próprias deste módulo, e a mesma lista. */
-const site = processSingleton('languages', () => ({ langs: [] as string[] }))
+const site = processSingleton('languages', () => ({
+  langs: [] as string[],
+  /** Só a tabela de rotas sabe que `/tags/next.js` é página, e não arquivo. */
+  hasPage: (_path: string): boolean => false,
+}))
 const current = processSingleton('page-address', () => new AsyncLocalStorage<PageAddress | undefined>())
 
 export function setLanguages(langs: string[]): void {
   site.langs = langs
+}
+
+export function setPages(hasPage: (path: string) => boolean): void {
+  site.hasPage = hasPage
 }
 
 /** `/en/sobre` → `{ lang: 'en', path: '/sobre' }`. Sem prefixo, é o idioma padrão. */
@@ -31,7 +39,9 @@ export function splitLanguage(address: string): { lang: string | undefined; path
 
 /** O endereço de uma página daqui em outro idioma; o que não é página fica como está. */
 export function localPath(address: string, lang: string | undefined): string {
-  const isPage = /^\/(?!\/)/.test(address) && isPageRoute(address.replace(/[?#].*/, ''))
+  const bare = address.replace(/[?#].*/, '')
+  const isPage =
+    /^\/(?!\/)/.test(address) && (isPageRoute(bare) || (mayBePage(bare) && site.hasPage(splitLanguage(bare).path)))
   if (!isPage || lang === undefined) return address
   const { path } = splitLanguage(address)
   return lang === site.langs[0] ? path : `/${lang}${path.replace(/^\/(?=$|[?#])/, '')}`

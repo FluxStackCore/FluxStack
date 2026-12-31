@@ -48,6 +48,7 @@ it('redirect() tardio navega substituindo a entrada atual', () => {
     refresh: vi.fn(),
     prefetch: vi.fn(),
     nearby: vi.fn(),
+    forget: vi.fn(),
     act: vi.fn(),
     loginChanged: vi.fn(),
   }

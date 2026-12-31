@@ -258,6 +258,7 @@ export function createRouter({ load, loadAhead, loadCopy, show, onOutdated, init
       near.set(toRscUrl(url), visible)
     },
     refresh,
+    forget,
     act(send) {
       acting++
       const result = queue

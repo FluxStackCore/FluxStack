@@ -61,6 +61,7 @@ describe('RscLink', () => {
       refresh: vi.fn(),
       prefetch,
       nearby: vi.fn(),
+      forget: vi.fn(),
       act: vi.fn(),
       loginChanged: vi.fn(),
     }

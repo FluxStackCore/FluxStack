@@ -25,6 +25,8 @@ interface Picture {
     width: number
     height: number
     hasAlpha?: boolean
+    /** Quadros de uma animação. */
+    pages?: number
     autoOrient?: { width: number; height: number }
   }>
   rotate(): Picture
@@ -53,27 +55,33 @@ interface Converted {
 
 /** Converte uma vez: o resultado fica em `cacheDir`, pelo conteúdo da imagem. */
 async function convert(file: Uint8Array, name: string, sharp: Sharp, cacheDir: string): Promise<Converted> {
-  const key = createHash('sha256').update(`${WIDTHS} ${QUALITY}`).update(file).digest('hex').slice(0, 16)
+  const key = createHash('sha256').update(`2 ${WIDTHS} ${QUALITY}`).update(file).digest('hex').slice(0, 16)
   const dir = join(cacheDir, key)
   const summary = join(dir, 'image.json')
-  if (existsSync(summary)) return JSON.parse(await readFile(summary, 'utf8')) as Converted
+  // O resumo guarda só os nomes: a pasta do projeto pode mudar de lugar, e o cache do CI vem de outra máquina.
+  const inDir = (saved: Converted): Converted => ({
+    ...saved,
+    files: saved.files.map(({ path, width }) => ({ path: join(dir, path), width })),
+  })
+  if (existsSync(summary)) return inDir(JSON.parse(await readFile(summary, 'utf8')) as Converted)
 
   // `rotate()` sem ângulo: aplica o giro que a câmera anotou.
   const meta = await sharp(file).metadata()
   const { width, height } = meta.autoOrient ?? meta
+  if ((meta.pages ?? 1) > 1) return { width, height, files: [] } // animação: viraria uma imagem parada
   const webp = (to: number) => sharp(file).rotate().resize(to).webp({ quality: QUALITY }).toBuffer()
   await mkdir(dir, { recursive: true })
   const files: Converted['files'] = []
   // Nunca maior que a original.
   for (const to of new Set(WIDTHS.map((target) => Math.min(target, width)))) {
-    const path = join(dir, `${name}-${to}.webp`)
-    await writeFile(path, await webp(to))
+    const path = `${name}-${to}.webp`
+    await writeFile(join(dir, path), await webp(to))
     files.push({ path, width: to })
   }
   const blur = meta.hasAlpha ? {} : { blur: `data:image/webp;base64,${Buffer.from(await webp(8)).toString('base64')}` }
   const result: Converted = { width, height, files, ...blur }
   await writeFile(summary, JSON.stringify(result))
-  return result
+  return inDir(result)
 }
 
 export function imagePlugin(root: string, loadSharp = installedSharp): Plugin {
@@ -90,7 +98,15 @@ export function imagePlugin(root: string, loadSharp = installedSharp): Plugin {
     const converter = await (sharp ??= loadSharp())
     const name = basename(path, extname(path))
     if (building && converter && !path.endsWith('.gif')) {
-      const turn = queue.then(() => convert(file, name, converter, cacheDir))
+      const turn = queue
+        .then(() => convert(file, name, converter, cacheDir))
+        .catch((error: unknown) => {
+          const reason = error instanceof Error ? error.message : String(error)
+          const size = imageSize(file)
+          if (!size) throw new Error(`${relative(root, path)}: ${reason}`)
+          console.log(`${NOTICE}${relative(root, path)} vai como está: o sharp não a converteu (${reason})`)
+          return { ...size, files: [] }
+        })
       queue = turn.catch(() => {})
       return turn
     }

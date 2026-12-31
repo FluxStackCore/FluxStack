@@ -1,6 +1,6 @@
 // @vitest-environment node
 // `?image`: medidas sempre; larguras menores só no build e com o sharp instalado.
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -36,12 +36,12 @@ afterEach(() => {
 })
 
 /** Faz as contas do sharp sem converter nada. */
-function fakeSharp(width: number, height: number) {
+function fakeSharp(width: number, height: number, { pages, fails }: { pages?: number; fails?: string } = {}) {
   const made: number[] = []
   const sharp: Sharp = () => {
     let to = 0
     const picture: ReturnType<Sharp> = {
-      metadata: async () => ({ width, height }),
+      metadata: async () => ({ width, height, ...(pages !== undefined && { pages }) }),
       rotate: () => picture,
       resize: (value) => {
         to = value
@@ -49,6 +49,7 @@ function fakeSharp(width: number, height: number) {
       },
       webp: () => picture,
       toBuffer: async () => {
+        if (fails) throw new Error(fails)
         made.push(to)
         return Buffer.from(`webp de ${to}`)
       },
@@ -75,6 +76,26 @@ it('gera as larguras que cabem na original e, na segunda vez, usa as guardadas',
   expect(made).toEqual([640, 1080, 1500, 8]) // 8: a miniatura
   await bundle(sharp)
   expect(made).toHaveLength(4)
+}, 30_000)
+
+it('o cache de imagens acompanha a pasta do projeto', async () => {
+  const { sharp, made } = fakeSharp(700, 350)
+  await bundle(sharp)
+  const moved = `${project}-movido`
+  renameSync(project, moved)
+  project = moved
+  expect(await bundle(sharp)).toContain('capa-640.webp')
+  expect(made).toHaveLength(3)
+}, 30_000)
+
+it('animação e imagem que o sharp não converte vão como estão, com o nome no aviso', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+  const animated = fakeSharp(800, 400, { pages: 4 })
+  expect(await bundle(animated.sharp)).toContain('capa.png')
+  expect(animated.made).toEqual([])
+  const broken = fakeSharp(800, 17_000, { fails: 'too large for the WebP format' })
+  expect(await bundle(broken.sharp)).toContain('capa.png')
+  expect(log).toHaveBeenCalledWith(expect.stringMatching(/capa\.png .*too large for the WebP format/))
 }, 30_000)
 
 it('sem o sharp segue com a original e avisa', async () => {

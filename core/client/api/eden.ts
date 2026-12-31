@@ -3,6 +3,7 @@
  * Creates a type-safe API client with sensible defaults
  */
 
+import { API_WRITE_EVENT } from '@core/utils/api-write-event'
 import { treaty, type Treaty } from '@elysiajs/eden'
 
 /**
@@ -128,6 +129,10 @@ export function createEdenClient<TApp extends AnyElysiaApp>(options: EdenClientO
       }
 
       const res = await fetch(url, init)
+
+      if (typeof window !== 'undefined' && !/^(?:GET|HEAD)$/i.test(init?.method ?? 'GET')) {
+        window.dispatchEvent(new Event(API_WRITE_EVENT))
+      }
 
       if (enableLogging) {
         console.log(`📡 ${url} → ${res.status}`)

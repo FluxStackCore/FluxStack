@@ -23,6 +23,8 @@ export interface RscRouter {
   prefetch(url: URL): void
   /** Um link para `url` entrou na tela, ou saiu dela. */
   nearby(url: URL, visible: boolean): void
+  /** Os dados mudaram: as páginas buscadas antes não valem mais. */
+  forget(): void
   /** Alguém entrou ou saiu, nesta aba ou em outra: o que era de quem estava antes sai da tela. */
   loginChanged(): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */

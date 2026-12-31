@@ -27,7 +27,9 @@ function bodyOf(value: unknown): { text: string; type: string } | null {
   // `status(404, corpo)`: o corpo vem embrulhado.
   if (value instanceof ElysiaCustomStatusResponse) return bodyOf(value.response)
   if (typeof value === 'string') return { text: value, type: 'text/plain;charset=utf-8' }
-  const plain = Array.isArray(value) || (value !== null && Object.getPrototypeOf(value) === Object.prototype)
+  // Sem `return` na rota, `value` é undefined: não há corpo.
+  if (value === undefined || value === null) return null
+  const plain = Array.isArray(value) || Object.getPrototypeOf(value) === Object.prototype
   return plain ? { text: JSON.stringify(value), type: 'application/json;charset=utf-8' } : null
 }
 

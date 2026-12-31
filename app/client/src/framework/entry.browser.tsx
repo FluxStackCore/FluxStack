@@ -8,6 +8,7 @@ import { createFromFetch, createFromReadableStream, setServerCallback } from '@v
 import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
 import { NEARBY_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { API_WRITE_EVENT } from '@core/utils/api-write-event'
 import { callAction, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
@@ -104,6 +105,7 @@ async function main() {
 
   setServerCallback(callAction)
   onLoginChange(() => window.__rscRouter?.loginChanged())
+  window.addEventListener(API_WRITE_EVENT, () => window.__rscRouter?.forget())
 
   hydrateRoot(document, <Screen initial={initial} />, {
     formState: initial.formState ?? null,

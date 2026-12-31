@@ -25,7 +25,7 @@
 // Metadata opcional: export const metadata = { title, description, canonical, openGraph, robots, lang },
 // fixo ou função dos params (ver ./metadata.tsx); ou só export const title = '...' ou ({ slug }) => `Post ${slug}`;
 // export const description = (idem); export const nav = false|'Label'.
-import { localPath, splitLanguage } from '@core/utils/page-language'
+import { localPath, setPages, splitLanguage } from '@core/utils/page-language'
 import type { I18n } from './i18n'
 import { buildRouteTable, type PageFiles, type ResolvedPage } from './route-table'
 
@@ -54,6 +54,9 @@ if (messages && !i18n) throw new Error('messages/index.ts precisa de `export con
 
 const table = buildRouteTable(files)
 export const { routes } = table
+
+/** Há uma página neste endereço, sem o idioma? `[nome].tsx` na raiz não conta: atenderia todo arquivo. */
+setPages((path) => /^\/[^:*]/.test(table.matchRoute(path)?.route.path ?? ''))
 
 export const matchRoute = (address: string) => table.matchRoute(splitLanguage(address).path)
 

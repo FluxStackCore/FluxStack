@@ -42,6 +42,16 @@ describe('páginas', () => {
     ])
   })
 
+  it('`nav` de uma página client não chega como texto: vale o nome do arquivo, com aviso', () => {
+    // No servidor, todo export de um arquivo 'use client' vira uma função que lança se chamada.
+    const reference = Object.assign(() => {}, { $$typeof: Symbol.for('react.client.reference') })
+    const { routes, warnings } = buildRouteTable({
+      '../pages/painel.tsx': { default: reference as never, nav: reference as never },
+    })
+    expect(routes[0]).toMatchObject({ navLabel: 'Painel' })
+    expect(warnings.join()).toContain('pages/painel.tsx')
+  })
+
   it('o menu usa o título de `metadata`', () => {
     const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, metadata: { title: 'Quem somos' } } })
     expect(routes[0]).toMatchObject({ navLabel: 'Quem somos' })

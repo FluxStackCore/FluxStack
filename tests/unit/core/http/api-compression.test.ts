@@ -48,6 +48,13 @@ const get = (path: string, headers: Record<string, string> = {}) =>
 const encodingOf = async (path: string, headers?: Record<string, string>) =>
   (await get(path, headers)).headers.get('content-encoding')
 
+it('rota que não devolve nada segue como estava', () => {
+  const request = new Request('http://localhost/api/x', { headers: { 'accept-encoding': 'br' } })
+  for (const response of [undefined, null, 0, false]) {
+    expect(compressApiResponse({ request, set: { headers: {}, status: 204 }, response })).toBeUndefined()
+  }
+})
+
 it('volta ao original, com status, tipo e Vary', async () => {
   const br = await get('/api/list')
   const body = Buffer.from(await br.arrayBuffer())

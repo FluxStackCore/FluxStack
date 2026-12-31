@@ -7,6 +7,7 @@ import {
   onPage,
   preferredHome,
   setLanguages,
+  setPages,
   splitLanguage,
 } from '@core/utils/page-language'
 import { outsideAction } from '@core/plugins/built-in/rsc/action-context'
@@ -31,6 +32,14 @@ describe('endereços', () => {
     }
     expect(splitLanguage('/en/')).toEqual({ lang: 'en', path: '/' })
     expect(splitLanguage('/english')).toEqual({ lang: 'pt-BR', path: '/english' })
+  })
+
+  it('página com cara de arquivo tem idioma; arquivo de verdade, não', () => {
+    setPages((path) => path === '/tags/next.js')
+    expect(localPath('/tags/next.js', 'en')).toBe('/en/tags/next.js')
+    expect(localPath('/en/tags/next.js', 'pt-BR')).toBe('/tags/next.js')
+    expect(everyLanguage('/tags/next.js')).toEqual(['/tags/next.js', '/en/tags/next.js', '/es/tags/next.js'])
+    expect(localPath('/logo.svg', 'en')).toBe('/logo.svg')
   })
 
   it('o que não é página daqui fica como está', () => {

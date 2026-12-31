@@ -82,6 +82,7 @@ describe('RscLink na tela', () => {
     window.__rscRouter = {
       navigate: vi.fn(),
       refresh: vi.fn(),
+      forget: vi.fn(),
       prefetch: vi.fn(),
       nearby,
       act: vi.fn(),
