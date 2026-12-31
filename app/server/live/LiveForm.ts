@@ -7,7 +7,7 @@ import type { FormDemo as _Client } from '@client/src/live/FormDemo'
 
 export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
   static componentName = 'LiveForm'
-  static publicActions = ['submit', 'reset', 'validate', 'setValue'] as const
+  static publicActions = ['submit', 'reset', 'validate'] as const
   // O cliente só grava os campos digitados; os outros mudam pelas actions.
   static updatableFields = ['name', 'email', 'message']
   static defaultState = {

@@ -27,10 +27,10 @@ describe('flux make:live', () => {
       const client = readFileSync(join(project, 'app/client/src/live/Novo.tsx'), 'utf8')
 
       expect(client.trimStart().startsWith("'use client'")).toBe(true)
-      // `$field` grava pela action `setValue`, e só nos campos liberados.
+      // `$field` só grava nos campos liberados, e basta a lista: `setValue` não entra em publicActions.
       const fields = [...client.matchAll(/\$field\('(\w+)'/g)].map((match) => match[1])
       const list = (name: string) => server.match(new RegExp(`static ${name} = \\[(.*?)\\]`))?.[1] ?? ''
-      if (fields.length > 0) expect(list('publicActions')).toContain("'setValue'")
+      expect(list('publicActions')).not.toContain('setValue')
       for (const field of fields) expect(list('updatableFields')).toContain(`'${field}'`)
       expect(server).toContain('static updatableFields')
     },

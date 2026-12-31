@@ -155,7 +155,7 @@ export function undeclaredFieldsNotice(components: { name: string; place: string
 export const LIVE_HINTS: Record<string, (component: string, name: string, line?: string) => string> = {
   ACTION_NOT_CALLABLE: (component, name) =>
     name === 'setValue'
-      ? `\`$field\` e \`$set\` gravam pela action 'setValue': ponha-a em \`static publicActions\` de ${component}.`
+      ? `${component} define o próprio \`setValue\`, que \`$field\` e \`$set\` chamam: ponha 'setValue' em \`static publicActions\`.`
       : `ponha '${name}' em \`static publicActions\` de ${component}, se o navegador puder chamá-la.`,
   PROPERTY_REJECTED: (component, name, line = `static updatableFields = ['${name}'] as const`) =>
     `o navegador só grava os campos de \`static updatableFields\`. Para ele gravar '${name}', escreva em ${component}: \`${line}\`. Ou mude o valor numa action.`,

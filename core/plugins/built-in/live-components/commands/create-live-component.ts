@@ -65,8 +65,8 @@ ${clientLink}
 
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
-  static publicActions = ['submit', 'reset', 'setValue'] as const // setValue: usado pelo $field
-  static updatableFields = ['name', 'email', 'message']
+  static publicActions = ['submit', 'reset'] as const
+  static updatableFields = ['name', 'email', 'message'] // os campos que a tela grava com $field
   static defaultState = {
     name: '',
     email: '',
@@ -98,8 +98,8 @@ ${clientLink}
 
 export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static componentName = '${name}'
-  static publicActions = ['sendMessage', 'setUsername', 'setValue'] as const // setValue: usado pelo $field
-  static updatableFields = ['username', 'currentMessage']
+  static publicActions = ['sendMessage', 'setUsername'] as const
+  static updatableFields = ['username', 'currentMessage'] // os campos que a tela grava com $field
   static defaultState = {
     messages: [] as Array<{ id: string; text: string; username: string; timestamp: string }>,
     username: '',

@@ -12,7 +12,7 @@ class Draft extends LiveComponent<{ text: string }> {
   static componentName = 'Draft'
   static defaultState = { text: '' }
   static updatableFields = ['text'] as const
-  static publicActions = ['submit', 'setValue'] as const
+  static publicActions = ['submit'] as const
   submit() {
     submitted.push(this.state.text)
   }
