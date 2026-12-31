@@ -37,6 +37,7 @@ All notable changes to FluxStack will be documented in this file.
 - `t.File({ type: 'image/*' })` com um arquivo de outro tipo por dentro (um texto chamado `foto.png`) responde 422 com o campo; era 500.
 - Rota que devolve algo fora do próprio schema responde 500, e o erro vai para o log e o `onError` com o campo e o motivo. Antes o visitante recebia um 422, como se os dados dele estivessem errados, com o valor que o schema não deixou sair, e ninguém era avisado.
 
+- `parseInput`: campo de arquivo em que ninguém escolheu nada conta como ausente. Com `t.Optional(t.File(...))` ele era recusado, e um arquivo obrigatório sem `type` passava vazio (#119).
 - Falha do servidor em `/api/auth/login`, `/register` e `/logout` (banco fora do ar) vai para o log com o motivo, para o `onError` e para as métricas. Só se via um 500.
 
 ### Atualizar e segurança
