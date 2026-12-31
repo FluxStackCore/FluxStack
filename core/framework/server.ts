@@ -1049,7 +1049,13 @@ export class FluxStackFramework {
 
     const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
     this.app.listen(
-      { port, maxRequestBodySize, reusePort: this.cfg.server.reusePort ?? false, ...(hostname && { hostname }) },
+      {
+        port,
+        maxRequestBodySize,
+        idleTimeout: this.cfg.server.idleTimeoutSeconds ?? 120,
+        reusePort: this.cfg.server.reusePort ?? false,
+        ...(hostname && { hostname }),
+      },
       () => {
         // Em JSON, uma linha que não é JSON atrapalha quem lê o log.
         const showBanner = this.cfg.server.showBanner !== false && this.cfg.logging.format !== 'json'

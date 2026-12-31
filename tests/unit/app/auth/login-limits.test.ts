@@ -9,7 +9,7 @@ import type { TokenGuard } from '@server/auth/guards/TokenGuard'
 
 const context = () => ({ headers: {}, cookie: {}, ip: '10.0.0.1' }) as never
 const ana = { name: 'Ana', email: 'ana@exemplo.com', password: 'segredo123' }
-const { maxAttempts } = authConfig.rateLimit
+const { maxAttempts, failuresPerHour } = authConfig.rateLimit
 
 beforeAll(() => {
   initAuth()
@@ -19,6 +19,7 @@ beforeEach(async () => {
   ;(getAuthManager().getProvider('users') as InMemoryUserProvider).reset()
   await registerUser(ana, context(), 'token')
   await getRateLimiter().clear(`${ana.email}|10.0.0.1`)
+  await getRateLimiter().clear('login-failures|10.0.0.1')
 })
 
 const login = (email: string, password: string) => attemptLogin({ email, password }, context(), 'token')
@@ -29,6 +30,17 @@ describe('limite de tentativas de login', () => {
     const blocked = results.filter((r) => !r.ok && r.retryAfter !== undefined)
     expect(blocked).toHaveLength(40 - maxAttempts)
     expect(await login(ana.email, ana.password)).toMatchObject({ ok: false, retryAfter: expect.any(Number) })
+  })
+
+  it('a mesma senha testada em muitas contas para no limite do endereço; quem acerta não conta', async () => {
+    await getRateLimiter().clear('login-failures|10.0.0.1')
+    for (let i = 0; i < 3; i++) expect((await login(ana.email, ana.password)).ok).toBe(true)
+    const results = await Promise.all(
+      Array.from({ length: failuresPerHour + 5 }, (_, i) => login(`pessoa${i}@exemplo.com`, 'Senha123')),
+    )
+    expect(results.filter((r) => !r.ok && r.retryAfter !== undefined)).toHaveLength(5)
+    const elsewhere = { headers: {}, cookie: {}, ip: '10.0.0.2' } as never
+    expect((await attemptLogin({ email: ana.email, password: ana.password }, elsewhere, 'token')).ok).toBe(true)
   })
 
   it('entrar zera a contagem', async () => {

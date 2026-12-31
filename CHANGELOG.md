@@ -61,6 +61,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### API
 
+- Login: além do limite por conta, no máximo 100 senhas erradas por hora vindas do mesmo endereço, em qualquer conta (`AUTH_FAILED_LOGINS_PER_HOUR`). Antes dava para testar a mesma senha em contas sem fim. Atrás de um proxy, defina `TRUST_PROXY`, senão todos os visitantes contam como um.
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
 
 - `throw status(403, ...)` numa rota responde 403. Virava 500 e contava como falha do servidor, também no `onError`. Um erro com `toResponse()` responde o que ele diz.
@@ -100,6 +101,8 @@ All notable changes to FluxStack will be documented in this file.
 - `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite. No Linux ele também não via o outro servidor, quando `localhost` tem dois endereços.
 - Apagar a pasta `app/server/live` não impede mais o servidor de ligar.
 - `STATIC_UPLOADS_DIR` vale também para gravar os arquivos enviados pelo Live. Antes eles iam para `uploads/`, e o endereço dava 404 (#147). **Se você já definia a variável,** mova para a pasta dela o que ficou em `uploads/`.
+- Resposta que ficava 30 s sem enviar nada (relatório, IA, exportação) era cortada, e o log dizia 200. Agora são 120 s, e `SERVER_IDLE_TIMEOUT` muda (até 255; 0 desliga).
+- Com `--db sqlite`, gravar não espera mais o disco com o servidor parado: de 5,9 para 0,01 ms por gravação num Linux. Numa queda de energia, as últimas gravações podem se perder; se só o processo cair, não.
 - O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
 ## [1.24.0]

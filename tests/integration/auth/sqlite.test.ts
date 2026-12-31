@@ -34,6 +34,16 @@ it('a conta e o login continuam depois de reiniciar', () => {
   })
 }, 60_000)
 
+// O padrão do SQLite espera o disco a cada gravação, com o servidor inteiro parado.
+it('com WAL, gravar não espera o disco', () => {
+  const script = `const { db } = await import(${JSON.stringify(join(process.cwd(), 'app/server/db/index.ts'))})
+    console.log(JSON.stringify([db().query('PRAGMA synchronous').get(), db().query('PRAGMA journal_mode').get()]))
+    db().close()`
+  const env = { ...process.env, SQLITE_FILE: join(mkdtempSync(join(tmpdir(), 'flux-sync-')), 'x.sqlite') }
+  const output = execFileSync('bun', ['-e', script], { encoding: 'utf-8', env })
+  expect(output).toContain('[{"synchronous":1},{"journal_mode":"wal"}]')
+})
+
 it('banco novo que outro servidor está criando: espera a vez', async () => {
   const env = { ...process.env, NODE_ENV: 'development', SQLITE_FILE: join(dir, 'disputado.sqlite') }
   const other = spawn('bun', ['tests/fixtures/sqlite-open.ts', 'segura'], { env })

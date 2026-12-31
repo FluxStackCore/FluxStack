@@ -123,6 +123,13 @@ it('porta ocupada: o segundo servidor sai com erro, em vez de dividir a porta co
   expect(text).toContain('EADDRINUSE')
 }, 60_000)
 
+it('SERVER_IDLE_TIMEOUT: quanto uma resposta pode ficar sem enviar nada', async () => {
+  await start({ SERVER_IDLE_TIMEOUT: '1' })
+  const started = Date.now()
+  await expect(get('/eterno')).rejects.toThrow()
+  expect(Date.now() - started).toBeLessThan(15_000)
+}, 40_000)
+
 it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
   await start({ MAX_REQUEST_BODY_BYTES: '2000' })
   const send = (size: number) =>

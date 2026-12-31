@@ -37,7 +37,7 @@ export async function attemptLogin(
   guardName?: string,
 ): Promise<LoginResult> {
   if (tooLong(credentials)) return { ok: false }
-  const { maxAttempts, decaySeconds } = authConfig.rateLimit
+  const { maxAttempts, decaySeconds, failuresPerHour } = authConfig.rateLimit
   const rateLimiter = getRateLimiter()
   const email = normalizeEmail(credentials.email)
   const throttleKey = `${email}|${context.ip}`
@@ -45,11 +45,15 @@ export async function attemptLogin(
   if ((await rateLimiter.hit(throttleKey, decaySeconds)) > maxAttempts) {
     return { ok: false, retryAfter: await rateLimiter.availableIn(throttleKey) }
   }
+  const failuresKey = `login-failures|${context.ip}`
+  if ((await rateLimiter.hit(failuresKey, 3600)) > failuresPerHour) {
+    return { ok: false, retryAfter: await rateLimiter.availableIn(failuresKey) }
+  }
 
   const guard = getAuthManager().freshGuard(guardName, context)
   const user = await guard.attempt({ email, password: credentials.password })
   if (!user) return { ok: false }
-  await rateLimiter.clear(throttleKey)
+  await Promise.all([rateLimiter.clear(throttleKey), rateLimiter.release(failuresKey)])
   return { ok: true, user, guard }
 }
 

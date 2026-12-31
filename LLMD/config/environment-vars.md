@@ -121,6 +121,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS, CSS and API answers compressed (production only). `false` leaves it to the proxy | server.config.ts |
 | `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413. 1 or more | server.config.ts |
 | `SERVER_REUSE_PORT`           | boolean | `false`   | Let several processes share the port (Linux). Off, a busy port stops the server from starting | server.config.ts |
+| `SERVER_IDLE_TIMEOUT`         | number  | `120`     | Seconds a response may send nothing before the connection is cut (`0` = no limit, max `255`) | server.config.ts |
 | `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress (`0` = does not wait). Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
 | `RSC_ACTIONS_ALLOWED_ORIGINS` | array   | `[]`      | Public addresses of the site, when the proxy changes `Host`    | plugins.config.ts |
@@ -162,6 +163,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
+| `AUTH_FAILED_LOGINS_PER_HOUR`   | number | `100`       | Failed logins per hour from one IP, any account | auth.config.ts |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour (attempts: 10x). Set `TRUST_PROXY` behind a proxy | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only). `0` = never expires | auth.config.ts |

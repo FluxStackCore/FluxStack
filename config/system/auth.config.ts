@@ -28,6 +28,8 @@ const passwordsSchema = {
 const rateLimitSchema = {
   maxAttempts: integerBetween('AUTH_RATE_LIMIT_MAX_ATTEMPTS', 5, 1),
   decaySeconds: integerBetween('AUTH_RATE_LIMIT_DECAY_SECONDS', 60, 1),
+  // Logins errados por hora a partir do mesmo IP, em qualquer conta: barra quem testa a mesma senha em muitas.
+  failuresPerHour: integerBetween('AUTH_FAILED_LOGINS_PER_HOUR', 100, 1),
   // Contas criadas por hora a partir do mesmo IP. 0 = ninguém se cadastra.
   registrationsPerHour: integerBetween('AUTH_REGISTRATIONS_PER_HOUR', 20, 0),
 } as const

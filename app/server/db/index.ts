@@ -48,7 +48,9 @@ function open(): Database {
   // Dois servidores ligando juntos num arquivo novo: um cria as tabelas, e o outro espera. O WAL vem depois: a troca
   // de modo com os dois disputando o arquivo falha sem esperar.
   database.transaction(() => database.exec(SCHEMA)).immediate()
-  database.exec('PRAGMA journal_mode = WAL')
+  // Com WAL, NORMAL não corrompe o banco: numa queda de energia, as últimas gravações podem se perder. O padrão espera
+  // o disco a cada uma, com o servidor inteiro parado.
+  database.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
   return database
 }
 
