@@ -45,7 +45,8 @@ const REMOVED: Record<string, string[]> = {
 const OF_PLUGIN = [
   {
     version: '1.24.0',
-    plugin: '@fluxstack/plugin-crypto-auth',
+    // Sem o escopo: escrito por inteiro, pareceria que o core usa o plugin
+    plugin: 'plugin-crypto-auth',
     names: [
       'CRYPTO_AUTH_ADMIN_KEYS',
       'CRYPTO_AUTH_ENABLED',
@@ -92,7 +93,8 @@ export function removedVariableNotices(
   if (defined.length === 0 && ofPlugin.every(({ names }) => names.length === 0)) return []
 
   const source = projectSource(root)
-  const fromPlugins = ofPlugin.flatMap(({ version, plugin, names }) => {
+  const fromPlugins = ofPlugin.flatMap(({ version, plugin: name, names }) => {
+    const plugin = `@fluxstack/${name}`
     const unused = names.filter((name) => !new RegExp(`\\b${name}\\b`).test(source))
     if (unused.length === 0 || installed(root, plugin)) return []
     return [
