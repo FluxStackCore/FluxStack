@@ -97,7 +97,7 @@ Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar 
 ### 1.5 Typed Rooms (5) — `app/server/live/rooms/`
 
 - `CounterRoom` — increment/decrement/reset + `onlineCount`.
-- `ChatRoom` — **senha hasheada (SHA256+salt)**, auth no `onJoin`, limite 100 membros, eventos.
+- `ChatRoom` — **senha hasheada (SHA256+salt)**, auth no `onJoin`, limite 100 membros, eventos, presença (`static presence`: quem está e quem está digitando).
 - `DirectoryRoom` — registry de salas custom (`addRoom`/`removeRoom`).
 - `PingRoom` — usado pelo LivePingPong.
 - `ProtectedChatRoom` — mensagens e presença do LiveProtectedChat.

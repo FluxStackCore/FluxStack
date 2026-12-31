@@ -61,6 +61,8 @@ All notable changes to FluxStack will be documented in this file.
 - Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
 - Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
 - Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
+- Quem está na sala (FluxStackCore/fluxstack-live#51): `static presence = true` numa `LiveRoom`, `this.$room(ChatRoom, id).presence.set({ name, typing })` no componente e `chat.$room<ChatRoom>('chat:lobby').presence` na tela. Uma entrada por pessoa, com quantas abas tiver; uma queda de até 5 segundos não aparece para ninguém; só quem está na sala recebe a lista. O chat de exemplo (`/room-chat`) mostra quem está na sala e quem está digitando, no lugar do `onlineCount` contado à mão, que somava abas e nem aparecia na tela. Quem entrou com a conta conversa com o nome dela, o mesmo em todas as abas. [Guia](./LLMD/resources/live-rooms.md#presence-who-is-in-the-room).
+- `onAuthChange()` num Live Component roda depois de um login ou logout com a tela aberta, já com o `this.$auth` novo.
 
 ### Páginas e formulários
 
