@@ -1,5 +1,6 @@
 // Contas e sessões de `create-fluxstack --db sqlite`: passam de um processo para o outro.
-import { execFileSync } from 'child_process'
+import { execFileSync, spawn } from 'child_process'
+import { once } from 'events'
 import { mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
@@ -31,4 +32,12 @@ it('a conta e o login continuam depois de reiniciar', () => {
     senhaTrocada: [null, true],
     depoisDeEncerrar: null,
   })
+}, 60_000)
+
+it('banco novo que outro servidor está criando: espera a vez', async () => {
+  const env = { ...process.env, NODE_ENV: 'development', SQLITE_FILE: join(dir, 'disputado.sqlite') }
+  const other = spawn('bun', ['tests/fixtures/sqlite-open.ts', 'segura'], { env })
+  await once(other.stdout, 'data')
+  const output = execFileSync('bun', ['tests/fixtures/sqlite-open.ts', 'abre'], { env, encoding: 'utf-8' })
+  expect(output.trim()).toBe('wal 0')
 }, 60_000)
