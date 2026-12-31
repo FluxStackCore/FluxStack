@@ -306,6 +306,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, 'diff', '--numstat', 'main', '--', 'core/server.ts')).toMatch(/^1\t0\t/)
   })
 
+  // Os pacotes antigos têm CRLF, e no Linux o Git guarda como está: uma linha acrescentada por um script vem com LF.
+  it('arquivo com os dois fins de linha não é conflito', async () => {
+    const crlf = Object.fromEntries(Object.entries(OLD).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]))
+    const dir = project()
+    git(dir, 'config', 'core.autocrlf', 'false')
+    write(dir, { ...crlf, 'core/server.ts': `ajuste meu\n${crlf['core/server.ts']}` })
+    commitAll(dir)
+    expect(await upgrade(dir).run()).toBe('done')
+    expect(read(dir, 'core/server.ts')).toBe(`ajuste meu\n${lines('novo')}`)
+  })
+
   it('projeto numa subpasta de um repositório maior', async () => {
     const dir = project({ '../../LEIA.md': 'raiz\n', 'core/server.ts': `ajuste meu\n${lines()}` }, [], 'apps/loja')
     expect(await upgrade(dir).run()).toBe('done')
@@ -315,6 +326,70 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
         .split('\n')
         .every((path) => path.startsWith('apps/loja/')),
     ).toBe(true)
+  })
+
+  it('version.ts trocado pelo build antigo: descobre a versão pelos arquivos, e o número não vira conflito', async () => {
+    const plugin = 'core/plugins/built-in/live-components/index.ts'
+    const upload = 'core/client/hooks/useLiveUpload.ts'
+    const seen: string[] = []
+    const cases: [Files, string][] = [
+      [{ [plugin]: 'x\n', [upload]: 'x\n' }, '1.20.1'],
+      [{ [plugin]: 'x\n' }, '1.21.1'],
+      [{ [plugin]: 'x\n', 'core/plugins/built-in/rsc/index.ts': 'x\n' }, '1.22.1'],
+      [{ [plugin]: 'x\n', 'core/build/prerender.ts': 'x\n' }, '1.23.0'],
+    ]
+    for (const [files, version] of cases) {
+      const old = { ...OLD, ...files, 'core/utils/version.ts': `export const FLUXSTACK_VERSION = '${version}'\n` }
+      // 2.0.0 é a versão do app: sem os arquivos, pareceria mais nova que a do framework
+      const dir = project({ ...files, 'core/utils/version.ts': "export const FLUXSTACK_VERSION = '2.0.0'\n" })
+      const { run, output } = upgrade(dir, {
+        createOld: (request) => {
+          seen.push(request.version)
+          write(request.path, old)
+        },
+      })
+      expect(await run()).toBe('done')
+      expect(output.join('\n')).toContain('--from')
+      expect(read(dir, 'core/utils/version.ts')).toContain('1.24.0')
+    }
+    expect(seen).toEqual(cases.map(([, version]) => version))
+  })
+
+  it('arquivo gerado que o projeto guarda no Git não é conflito, e o que sobra de uma desistência não impede outra', async () => {
+    const generated = 'core/server/live/auto-generated-components.ts'
+    const dir = project({ [generated]: lines('sem o que apaguei') })
+    const { run } = upgrade(dir, { createOld: ({ path }) => write(path, { ...OLD, [generated]: lines() }) })
+    write(dir, { 'core/server/live/auto-generated-rooms.ts': 'do ensaio anterior\n' })
+    expect(await run()).toBe('done')
+    expect(existsSync(join(dir, generated))).toBe(false)
+  })
+
+  it('arquivo novo que usa um exemplo apagado pelo dono não vem', async () => {
+    const dir = project({}, ['app/demo.tsx'])
+    const { run, output } = upgrade(dir, {
+      createNew: ({ path }) =>
+        write(path, {
+          ...NEXT,
+          'app/client/src/pages/demo.tsx': `import { Demo } from '../../../demo'\n`,
+          'app/usa-a-pagina.ts': `export * from '@client/src/pages/demo'\n`,
+        }),
+    })
+    expect(await run()).toBe('done')
+    expect(existsSync(join(dir, 'app/client/src/pages/demo.tsx'))).toBe(false)
+    expect(existsSync(join(dir, 'app/usa-a-pagina.ts'))).toBe(false)
+    expect(existsSync(join(dir, 'app/client/src/pages/preco.tsx'))).toBe(true)
+    expect(output.join('\n')).toMatch(/usam um exemplo que você apagou:\n {2}app\/client\/src\/pages\/demo\.tsx/)
+  })
+
+  it('SPA sem RSC_ENABLED no .env: avisa também no fim', async () => {
+    const dir = project({ '.env.example': 'PORT=3000\nRSC_ENABLED=false\n' })
+    const { run, output } = upgrade(dir, {
+      createOld: ({ path }) => write(path, { ...OLD, '.env.example': 'PORT=3000\nRSC_ENABLED=false\n' }),
+      createNew: ({ path }) => write(path, { ...NEXT, '.env.example': 'PORT=3000\nRSC_ENABLED=false\nNOVA=1\n' }),
+    })
+    expect(await run()).toBe('done')
+    const text = output.join('\n')
+    expect(text.slice(text.indexOf('Aplicando'))).toContain('RSC_ENABLED=false no .env')
   })
 
   it('pasta que não é projeto, versão antiga demais e versão mais nova', async () => {
