@@ -4,7 +4,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.26.0]
 
-Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 103 KB.
+Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.
 
 ### Mudanças que pedem atenção ao atualizar
 

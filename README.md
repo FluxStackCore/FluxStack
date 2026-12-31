@@ -359,7 +359,7 @@ Since 1.23:
 - **Accounts that are finished:** forgot password, e-mail confirmation, changing password and e-mail, closed sign-up. The screens come with the project.
 - **A real database:** SQLite or Postgres (`--db sqlite`, `--db postgres`), with migrations and background jobs.
 - **Cached pages for logged-in people too:** the page leaves at once, and [`personal()`](./LLMD/resources/page-cache.md) fills in what belongs to each person in the same response.
-- **Smaller pages:** in the project we measured, a first visit went from 506 to 103 KB.
+- **Smaller pages:** in the project we measured, a first visit went from 506 to 121 KB.
 - **Deploying:** a `Dockerfile` that builds straight from Git, `/api/ready`, and switching versions without dropping visitors.
 - **Real time:** who is in a room, long lists that send only the item that changed, and components closed to browser writes by default.
 
