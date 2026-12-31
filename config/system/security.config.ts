@@ -17,6 +17,21 @@ export const securityConfig = defineConfig({
   ),
   // Quem pode mostrar o site dentro de um <iframe>: DENY, ninguém; SAMEORIGIN, só ele mesmo; off, qualquer um.
   frameOptions: config.enum('SECURITY_FRAME_OPTIONS', ['DENY', 'SAMEORIGIN', 'off'] as const, 'DENY'),
+  // Content-Security-Policy das páginas, só em produção. Vazia não envia; `padrao` envia a do guia de publicação, certa
+  // para o modo do projeto (core/server/http/csp.ts); outro texto vai como está.
+  csp: {
+    type: 'string' as const,
+    env: 'SECURITY_CSP',
+    default: '',
+    // O navegador ignora calado uma política que não entende (`true`, `default`): pareceria ligada.
+    validate: (value: string) =>
+      value === '' ||
+      value === 'padrao' ||
+      /^[a-z-]+ [\x20-\x7e]+$/.test(value) ||
+      "SECURITY_CSP must be empty, `padrao`, or a policy in one line, like: default-src 'self'",
+  },
+  // O navegador só anota no console o que a política bloquearia.
+  cspReportOnly: config.boolean('SECURITY_CSP_REPORT_ONLY', false),
 })
 
 export type SecurityConfig = typeof securityConfig

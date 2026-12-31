@@ -41,6 +41,7 @@
   prazo. O desligamento a faz responder 503 (`core/framework/process-lifecycle.ts`). O `HEALTHCHECK` dos dois `Dockerfile` a usa.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
+- `SECURITY_CSP`: a política entra na resposta pronta, só em `text/html`, depois da regra do projeto (`core/server/http/csp.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os
   textos dos grupos ficam em `config/system/swagger.config.ts`.
 

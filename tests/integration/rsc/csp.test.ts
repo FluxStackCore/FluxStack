@@ -1,4 +1,4 @@
-// As páginas em produção, num Chrome de verdade, com uma Content-Security-Policy sem 'unsafe-eval'.
+// Os dois modos em produção, num Chrome de verdade, com a Content-Security-Policy de SECURITY_CSP=padrao.
 import { existsSync } from 'fs'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -8,43 +8,46 @@ import { startProductionServer, type ProductionServer } from '../../fixtures/pro
 const installed = existsSync(chromium.executablePath())
 if (!installed) console.warn('[csp] Chromium do Playwright não instalado: testes pulados')
 
-/** A do guia (LLMD/resources/deploy.md). O payload das páginas vai em `<script>` no HTML: daí o 'unsafe-inline'. */
-const POLICY =
-  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; " +
-  "object-src 'none'; base-uri 'self'"
-
 let server: ProductionServer
+let spa: ProductionServer
 let browser: Browser
 
 beforeAll(async () => {
   if (!installed) return
-  server = await startProductionServer()
+  const env = { SECURITY_CSP: 'padrao' }
+  server = await startProductionServer(env)
+  spa = await startProductionServer(env, { spa: true })
   browser = await chromium.launch()
 }, 240_000)
 afterAll(async () => {
   await browser?.close()
   await server?.stop()
+  await spa?.stop()
 })
 
-/** Abre com a CSP no documento, como um proxy a poria, e anota o que ela bloquear. */
-async function open(path: string): Promise<{ page: Page; problems: string[] }> {
+/** Abre a página e anota o que a política bloquear. */
+async function open(path: string, { base } = server): Promise<{ page: Page; problems: string[] }> {
   const page = await browser.newPage()
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
   })
   page.on('pageerror', (error) => problems.push(error.message))
-  await page.route('**/*', async (route) => {
-    if (route.request().resourceType() !== 'document') return route.continue()
-    const response = await route.fetch()
-    await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': POLICY } })
-  })
-  await page.goto(server.base + path)
-  await page.waitForFunction(() => window.__rscRouter) // o JavaScript da página já roda
+  const response = await page.goto(base + path)
+  expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
+  if (base === server.base) await page.waitForFunction(() => window.__rscRouter) // o JavaScript da página já roda
   return { page, problems }
 }
 
-describe.runIf(installed)('CSP sem unsafe-eval', () => {
+/** Cria uma conta com o `fetch` da própria página, que põe o token CSRF. */
+const signUp = (page: Page, name: string) =>
+  page.evaluate(async (name) => {
+    const body = JSON.stringify({ name, email: `${name}-${Date.now()}@x.com`, password: 'segredo123' })
+    const headers = { 'content-type': 'application/json' }
+    return (await fetch('/api/auth/register', { method: 'POST', headers, body })).status
+  }, name)
+
+describe.runIf(installed)('CSP com páginas no servidor', () => {
   it('a política vale: `new Function` é bloqueado', async () => {
     const { page } = await open('/pedidos')
     // No `evaluate` direto o DevTools libera o eval; no `setTimeout` vale a regra da página.
@@ -90,6 +93,47 @@ describe.runIf(installed)('CSP sem unsafe-eval', () => {
     ])
     expect(sent.method()).toBe('POST')
     await page.getByText('Connected', { exact: true }).first().waitFor()
+    expect(problems).toEqual([])
+  }, 60_000)
+
+  it('login e a parte de cada pessoa (`personal()`)', async () => {
+    const { page, problems } = await open('/parte')
+    await page.getByTestId('quem-pagina').getByText('ninguém').waitFor()
+    expect(await signUp(page, 'Ana')).toBe(201)
+    await page.goto(`${server.base}/parte?q=verde`)
+    await page.getByTestId('quem-pagina').getByText('Ana, cesta 0, busca verde').waitFor()
+    await page.getByRole('button', { name: 'Pôr na cesta' }).click()
+    await page.getByTestId('quem-pagina').getByText('Ana, cesta 1').waitFor()
+    expect(problems).toEqual([])
+  }, 60_000)
+})
+
+describe.runIf(installed)('CSP no SPA', () => {
+  it('nem um <script> no HTML roda', async () => {
+    const { page } = await open('/', spa)
+    const blocked = page.waitForEvent('console', (message) => /Content Security Policy/.test(message.text()))
+    await page.evaluate(() => {
+      const script = document.createElement('script')
+      script.textContent = 'window.rodou = true'
+      document.body.append(script)
+    })
+    expect((await blocked).text()).toContain('inline')
+    expect(await page.evaluate(() => 'rodou' in window)).toBe(false)
+  }, 60_000)
+
+  it('login, Live por SSE e formulário do Live', async () => {
+    const { page, problems } = await open('/', spa)
+    await page.getByRole('heading').first().waitFor()
+    expect(await signUp(page, 'Bia')).toBe(201)
+    const live = page.waitForResponse('**/api/live/sse')
+    await page.goto(`${spa.base}/shared-counter`)
+    expect((await live).status()).toBe(200)
+    await page.getByText('Conectado').first().waitFor()
+    await page.getByRole('button', { name: 'Aumentar' }).click()
+    await page.goto(`${spa.base}/form`)
+    const saved = page.waitForRequest((request) => request.postData()?.includes('com política') === true)
+    await page.getByRole('textbox').nth(1).fill('com política')
+    await saved
     expect(problems).toEqual([])
   }, 60_000)
 })

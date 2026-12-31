@@ -26,6 +26,7 @@ import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
 import { keepCookiePrivate } from '../server/http/cookie-cache'
+import { applyPolicy, pagePolicy } from '../server/http/csp'
 import { applyRule } from '../server/http/rule-headers'
 import { cutOnFailure, watchStream } from '../server/http/stream-guard'
 import {
@@ -314,6 +315,7 @@ export class FluxStackFramework {
 
   /** Por fora de tudo: id, tempo e `after()` valem também para páginas, recusas e erros. */
   private setupRequestScope() {
+    const policy = this.context.isProduction ? pagePolicy() : null
     this.app.wrap(((handle: (request: Request) => unknown, request: Request) =>
       // O GET que responde um HEAD já está dentro do pedido.
       this.headProbes.has(request)
@@ -329,7 +331,8 @@ export class FluxStackFramework {
                 const finish = (response: unknown) => {
                   if (!(response instanceof Response)) return response
                   const ruled = scope?.rule ? applyRule(response, scope.rule) : response
-                  return keepCookiePrivate(scope ? cutOnFailure(ruled, scope) : ruled)
+                  const page = policy ? applyPolicy(ruled, this.parseRequestURL(received).pathname, policy) : ruled
+                  return keepCookiePrivate(scope ? cutOnFailure(page, scope) : page)
                 }
                 return answer instanceof Promise ? answer.then(finish) : finish(answer)
               },
@@ -387,7 +390,7 @@ export class FluxStackFramework {
     // Headers de segurança básicos. Em onRequest (não onBeforeHandle) para valer
     // também nas respostas devolvidas cedo por plugins (onBeforeRoute: RSC, Vite
     // proxy, static) — o Elysia mescla `set.headers` nessas respostas.
-    // CSP fica a cargo do app: o HTML é igual para todos, e um código por visita não caberia nele.
+    // A Content-Security-Policy depende do que a resposta é, e entra no fim (setupRequestScope).
     const { hstsMaxAge, coop, frameOptions } = securityConfig
     const { isProduction } = this.context
     this.app.onRequest(({ request, set }) => {

@@ -23,11 +23,13 @@ interface Fixture {
   /** Quem liga o servidor. */
   entry?: string
   pages?: string
+  /** O modo SPA, com o `App.tsx` do modelo. */
+  spa?: boolean
 }
 
 export async function startProductionServer(
   extra: Record<string, string> = {},
-  { entry = 'app/server/index.ts', pages = 'tests/fixtures/pages' }: Fixture = {},
+  { entry = 'app/server/index.ts', pages = 'tests/fixtures/pages', spa = false }: Fixture = {},
 ): Promise<ProductionServer> {
   // O servidor liga numa pasta vazia: o build fica onde ele o procura, e nada do repositório (.env, dist) entra.
   // Em node_modules, para o build achar os pacotes: fora do repositório, o Bun os baixaria.
@@ -38,14 +40,14 @@ export async function startProductionServer(
   const env = {
     ...process.env,
     NODE_ENV: 'production',
-    RSC_ENABLED: 'true',
+    RSC_ENABLED: String(!spa),
     FLUXSTACK_PAGES_DIR: pages,
   }
 
   // Em produção o servidor não gera as listas de Live Components e de salas: sem isto, o teste só passaria depois
   // de outro que ligasse o servidor de desenvolvimento.
   writeLiveFiles(ROOT)
-  execFileSync('bun', ['tests/fixtures/build-pages.ts', join(dir, 'app/client/dist')], {
+  execFileSync('bun', ['tests/fixtures/build-pages.ts', join(dir, spa ? 'dist' : 'app/client/dist')], {
     cwd: ROOT,
     stdio: 'pipe',
     env,

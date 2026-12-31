@@ -176,6 +176,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 
 ### Segurança no navegador
 
+- `SECURITY_CSP=padrao` manda uma Content-Security-Policy pronta nas páginas, em produção, certa para páginas no servidor e para o SPA; outro texto vai como está. `SECURITY_CSP_REPORT_ONLY=true` só avisa, no console do navegador, o que ela bloquearia. Desligada por padrão. Guia: `LLMD/resources/deploy.md#content-security-policy`.
 - O site funciona com uma Content-Security-Policy sem `'unsafe-eval'`, com páginas no servidor e no SPA (#171). O token CSRF era posto por um código que chegava como texto e rodava com `new Function`: com essa política, todo pedido que gravava no SPA recebia 400. Agora ele entra pelo build, antes de qualquer tela, também no SPA. Política pronta em [Publicar o site](./LLMD/resources/deploy.md#content-security-policy).
 - Cookie CSRF apagado com a página aberta: a próxima gravação pede outro, em vez de receber 400 até recarregar (#171).
 - `CSRF_HEADER_NAME` e `CSRF_COOKIE_NAME` mudados valem também para Server Actions e para as páginas que não usam o `api` (#171).

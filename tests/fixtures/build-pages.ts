@@ -9,6 +9,10 @@ const into = (name: string) => ({ build: { outDir: join(out, name), emptyOutDir:
 
 const builder = await createBuilder({
   logLevel: 'error',
-  environments: { client: into('client'), ssr: into('ssr'), rsc: into('rsc') },
+  // O modo SPA só tem o do navegador.
+  environments: {
+    client: into('client'),
+    ...(process.env.RSC_ENABLED !== 'false' && { ssr: into('ssr'), rsc: into('rsc') }),
+  },
 })
 await builder.buildApp()

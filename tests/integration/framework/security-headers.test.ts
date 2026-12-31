@@ -6,9 +6,11 @@ afterEach(() => vi.unstubAllEnvs())
 const HSTS = 'strict-transport-security'
 const COOP = 'cross-origin-opener-policy'
 const FRAME = 'x-frame-options'
+const CSP = 'content-security-policy'
+const REPORT = 'content-security-policy-report-only'
 
 /** Um servidor ligado com estas variáveis: uma página, respondida antes das rotas, e uma rota da API. */
-async function serve(env: Record<string, string> = {}) {
+async function serve(env: Record<string, string> = {}, rule?: HeadersInit) {
   vi.resetModules()
   for (const [name, value] of Object.entries({ NODE_ENV: 'production', TRUST_PROXY: 'false', ...env }))
     vi.stubEnv(name, value)
@@ -17,20 +19,71 @@ async function serve(env: Record<string, string> = {}) {
   framework.use({
     name: 'paginas',
     onBeforeRoute: (context) => {
-      if (context.path !== '/') return
+      if (context.path !== '/' && !context.path.startsWith('/swagger')) return
       context.handled = true
       context.response = new Response('<p>olá</p>', { headers: { 'content-type': 'text/html' } })
     },
   })
+  if (rule) {
+    const { defineProxy } = await import('@core/server/proxy')
+    framework.use(defineProxy(({ next }) => next({ headers: rule })))
+    await framework.start()
+  }
   framework.routes(new Elysia().get('/api/oi', () => ({ oi: 1 })))
-  return async (address: string, headers: Record<string, string> = {}) => {
-    const answers = await Promise.all(
-      ['/', '/api/oi', '/api/nada'].map((path) => framework.getApp().handle(new Request(address + path, { headers }))),
-    )
+  const get =
+    (path: string) =>
+    (address: string, headers: Record<string, string> = {}) =>
+      framework.getApp().handle(new Request(address + path, { headers }))
+  const each = ['/', '/api/oi', '/api/nada', '/swagger'].map(get)
+  const ask = async (address: string, headers: Record<string, string> = {}) => {
+    const answers = await Promise.all(each.slice(0, 3).map((send) => send(address, headers)))
     expect(answers.map(({ status }) => status)).toEqual([200, 200, 404])
     return (name: string) => [...new Set(answers.map((answer) => answer.headers.get(name)))]
   }
+  return Object.assign(ask, { each })
 }
+
+/** [página, API, 404 da API, documentação] */
+async function policies(name: string, ...args: Parameters<typeof serve>) {
+  const ask = await serve(...args)
+  return Promise.all(ask.each.map(async (get) => (await get('http://site.com')).headers.get(name)))
+}
+
+const POLICY = "default-src 'self'; script-src 'self'; img-src https://cdn.site.com"
+
+it('CSP: desligada por padrão, e nunca em desenvolvimento', async () => {
+  expect(await policies(CSP)).toEqual([null, null, null, null])
+  expect(await policies(REPORT, { SECURITY_CSP_REPORT_ONLY: 'true' })).toEqual([null, null, null, null])
+  expect(await policies(CSP, { NODE_ENV: 'development', SECURITY_CSP: 'padrao' })).toEqual([null, null, null, null])
+})
+
+it('CSP: `padrao` é a do modo do projeto, e só nas páginas', async () => {
+  const [page, ...others] = await policies(CSP, { SECURITY_CSP: 'padrao' })
+  expect(page).toContain("script-src 'self' 'unsafe-inline';")
+  expect(page).not.toContain('unsafe-eval')
+  expect(others).toEqual([null, null, null])
+  const [spa] = await policies(CSP, { SECURITY_CSP: 'padrao', RSC_ENABLED: 'false' })
+  expect(spa).toContain("script-src 'self';")
+})
+
+it('CSP: outro texto vai como está, e pode só avisar', async () => {
+  expect(await policies(CSP, { SECURITY_CSP: POLICY })).toEqual([POLICY, null, null, null])
+  const test = { SECURITY_CSP: POLICY, SECURITY_CSP_REPORT_ONLY: 'true' }
+  expect(await policies(REPORT, test)).toEqual([POLICY, null, null, null])
+  expect(await policies(CSP, test)).toEqual([null, null, null, null])
+})
+
+it('CSP: a de uma regra do projeto ganha', async () => {
+  const own = "default-src 'none'"
+  const [page] = await policies(CSP, { SECURITY_CSP: 'padrao' }, { 'Content-Security-Policy': own })
+  expect(page).toBe(own)
+})
+
+it('CSP: o que o navegador ignoraria calado não deixa o servidor ligar', async () => {
+  for (const wrong of ['true', 'default', 'padrão', "default-src 'self'\nx: 1"]) {
+    await expect(serve({ SECURITY_CSP: wrong }), wrong).rejects.toThrow(/SECURITY_CSP/)
+  }
+})
 
 it('produção: HSTS só por HTTPS, COOP sempre, na página, na API e no erro', async () => {
   const ask = await serve()

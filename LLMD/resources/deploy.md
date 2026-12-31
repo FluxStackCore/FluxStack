@@ -91,19 +91,30 @@ projeto e copie-o depois do build.
 
 ## Content-Security-Policy
 
-O framework não manda este cabeçalho: ele depende dos serviços que o seu site usa. Ponha-o no proxy. Este serve ao projeto novo, sem
-`'unsafe-eval'`; acrescente os endereços de fora (fontes, analytics, imagens):
+Diz ao navegador de onde ele pode aceitar script, estilo, imagem e conexão. Vem desligada, porque depende dos serviços que o seu site
+usa. Para ligar, no ambiente do servidor (vale ao rodar, sem novo build):
+
+```bash
+SECURITY_CSP=padrao
+SECURITY_CSP_REPORT_ONLY=true # primeiro só avisa, no console do navegador; sem esta linha, bloqueia
+```
+
+`padrao` aceita só o próprio site, e serve ao projeto novo com tudo que o framework faz:
 
 ```
-# Caddyfile
-header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'self'"
+default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'
 ```
 
-- Com `RSC_ENABLED=false`, tire o `'unsafe-inline'` de `script-src`. Com páginas no servidor ele é necessário: o conteúdo da página vai
-  em `<script>` no HTML, que é igual para todos e fica em cache.
-- `/swagger` carrega a tela dele de `cdn.jsdelivr.net`; com esta política, ela não abre.
+Para acrescentar um serviço de fora (fontes, analytics, imagens), copie essa linha, ponha o endereço dele e mande a política inteira:
+`SECURITY_CSP="default-src 'self'; script-src 'self' 'unsafe-inline' https://analytics.com; ..."`.
+
+- Com páginas no servidor, `script-src` precisa de `'unsafe-inline'`: o conteúdo da página vai em `<script>` no HTML, que é igual para todos
+  e fica em cache. Ela barra script de outro site, mas não um `<script>` que alguém consiga escrever na sua página. Com
+  `RSC_ENABLED=false`, `padrao` já sai sem ele; na sua, tire-o.
+- Só vai no HTML, em produção. `/swagger` fica sem: a tela dele vem de `cdn.jsdelivr.net`.
+- Uma `Content-Security-Policy` posta por uma [regra de pedido](./request-rules.md) vale no lugar desta: use para uma página que precisa de outra.
+- Se o proxy também manda uma, as duas valem juntas, e o navegador bloqueia o que qualquer uma proibir. Deixe uma só.
 - Um plugin que ainda manda código como texto é bloqueado: o servidor avisa ao ligar e diz qual é.
-- Comece com `Content-Security-Policy-Report-Only` e olhe o console do navegador nas suas páginas.
 
 ## Variáveis que são do build
 
