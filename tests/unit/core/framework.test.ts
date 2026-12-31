@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import type { Plugin } from '@core/types'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 // FluxStackContext.config é `unknown` no core; o guard estreita para o tipo real
 function isFluxStackConfig(config: unknown): config is FluxStackConfig {

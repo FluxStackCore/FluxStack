@@ -273,12 +273,7 @@ await bundler.bundleServer('app/server/index.ts')
 **Client Bundling**:
 
 ```typescript
-await bundler.bundleClient({
-  env: {
-    VITE_BUILD_OUTDIR: 'dist/client',
-    VITE_BUILD_SOURCEMAPS: 'false',
-  },
-})
+await bundler.bundleClient()
 ```
 
 The output folders are listed in [Full Build](#full-build).

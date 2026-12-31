@@ -61,17 +61,11 @@ interface AppConfigRuntime {
   debug: boolean
 }
 
-interface ClientBuildRuntime {
-  outDir: string
-  sourceMaps: boolean
-}
-
 /** Augmented config type that resolves the spread-collapsed properties */
 type ResolvedFluxStackConfig = FluxStackConfig & {
   build: BuildConfigRuntime
   optimization: OptimizationConfigRuntime
   app: AppConfigRuntime
-  clientBuild: ClientBuildRuntime
 }
 
 /** Saída do `vite build` com RSC (client, rsc e ssr); o servidor lê daqui. */
@@ -112,12 +106,7 @@ export class FluxStackBuilder {
   }
 
   async buildClient(): Promise<BundleResult> {
-    const result = await this.bundler.bundleClient({
-      env: {
-        VITE_BUILD_OUTDIR: this.config.clientBuild.outDir ?? 'dist/client',
-        VITE_BUILD_SOURCEMAPS: (this.config.clientBuild.sourceMaps ?? false).toString(),
-      },
-    })
+    const result = await this.bundler.bundleClient()
     if (!result.success) return result
     const error = await this.prerender()
     return error === null ? result : { ...result, success: false, error }
@@ -178,12 +167,6 @@ export class FluxStackBuilder {
 
   async buildServer() {
     return await this.bundler.bundleServer('app/server/index.ts')
-  }
-
-  async buildExecutable(outputName?: string, options?: import('../types/build').BundleOptions) {
-    // Use app name from config as default, fallback to "FluxStack"
-    const name = outputName || this.config.app.name || 'FluxStack'
-    return await this.bundler.compileToExecutable('app/server/index.ts', name, options)
   }
 
   async createDockerFiles() {

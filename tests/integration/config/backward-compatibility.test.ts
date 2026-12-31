@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { config as fluxStackConfig } from '@config/fluxstack.config'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 describe('Backward Compatibility', () => {
   describe('FluxStackConfig Type', () => {

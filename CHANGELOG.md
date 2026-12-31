@@ -7,6 +7,14 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Saíram `BUILD_TREESHAKE`, `BUILD_REMOVE_UNUSED_CSS` e `BUILD_OPTIMIZE_IMAGES`: não faziam nada. O Vite já tira o código sem uso, o Tailwind só gera as classes usadas, e as imagens são com o `<Image>`. No `.env`, a linha fica sem efeito, como antes (#94).
+- Saiu código do `core/` que nada usava, cerca de 2.700 linhas a menos em cada projeto. Se o seu código importava algum destes arquivos, use o que está ao lado (#155):
+  - `core/server/middleware` (`createMiddleware`, `createGuard`, `createRateLimit`...): `new Elysia({ name }).derive({ as: 'scoped' }, ...)` ou `.onBeforeHandle({ as: 'scoped' }, ...)`. O limite do login está em `app/server/auth/RateLimiter.ts`;
+  - `core/server/rooms`: as salas são do `@fluxstack/live`;
+  - `core/server/services` (`BaseService`, `ServiceContainer`): uma classe ou um módulo comum, como em `app/server/controllers/`;
+  - `core/client/state`, `core/client/hooks/useAuth.ts` e `core/client/fluxstack.ts`: `useSessionUser` diz quem entrou, e `zustand` continua instalado;
+  - `core/config/schema.ts` e `core/server/framework.ts`: importe de `@config` e de `@core/server`;
+  - `builtInPlugins` e as outras listas de `core/plugins/built-in`, `core/server/plugins/database.ts` e `buildExecutable`: nada os chamava.
+- A dependência `uuid` saiu: `crypto.randomUUID()` faz o mesmo. Se o seu código a importa, `bun add uuid` (#155).
 
 ### Testes
 

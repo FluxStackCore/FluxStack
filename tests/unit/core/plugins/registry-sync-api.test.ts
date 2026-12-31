@@ -8,7 +8,7 @@
 
 import { describe, it, expect, beforeAll } from 'vitest'
 import { PluginRegistry, type FluxStack } from '@fluxstack/plugin-kit'
-import type { FluxStackConfig } from '@core/config/schema'
+import type { FluxStackConfig } from '@config'
 
 function makePlugin(overrides: Partial<FluxStack.Plugin> & { name: string }): FluxStack.Plugin {
   return { ...overrides }

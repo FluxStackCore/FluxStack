@@ -157,34 +157,4 @@ export class Optimizer {
 
     return files
   }
-
-  async createOptimizationReport(result: OptimizationResult): Promise<string> {
-    const report = `
-# Build Optimization Report
-
-## Summary
-- **Status**: ${result.success ? '✅ Success' : '❌ Failed'}
-- **Duration**: ${result.duration}ms
-- **Original Size**: ${(result.originalSize / 1024).toFixed(2)} KB
-- **Optimized Size**: ${(result.optimizedSize / 1024).toFixed(2)} KB
-- **Size Reduction**: ${result.compressionRatio.toFixed(2)}%
-
-## Optimizations Applied
-
-${result.optimizations
-  .map(
-    (opt) =>
-      `### ${opt.type.charAt(0).toUpperCase() + opt.type.slice(1)}
-- ${opt.description}
-- Size Saved: ${(opt.sizeSaved / 1024).toFixed(2)} KB`,
-  )
-  .join('\n\n')}
-
-${result.error ? `## Error\n${result.error}` : ''}
-
-Generated at: ${new Date().toISOString()}
-`
-
-    return report.trim()
-  }
 }
