@@ -12,6 +12,7 @@ import { existsSync } from 'fs'
 import { mkdir, rm, writeFile } from 'fs/promises'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
+import { BROWSER_ONLY } from '../dev/hints'
 import { actionKeyId } from '../plugins/built-in/rsc/action-key'
 import { MemoryPageStore, normalizeCacheKey, type CachedPage, type RscCacheStore } from '../plugins/built-in/rsc/cache'
 import { pageCacheRegistry } from '../plugins/built-in/rsc/revalidate'
@@ -52,6 +53,14 @@ const CONCURRENCY = 4
 const HINT =
   'Se a página depende de algo que não existe no build (banco, variável de ambiente), exporte ' +
   '`export const prerender = false` na página, ou rode o build com RSC_PRERENDER=false.'
+
+// Aqui RSC_PRERENDER=false só esconderia o erro: o build passaria e, em produção, todas as páginas responderiam 500.
+const USE_CLIENT_HINT =
+  'Uma página importa uma biblioteca de tela (gráfico, editor, mapa) que só funciona no navegador. Mova esse trecho ' +
+  "para um arquivo que comece com 'use client' e importe a biblioteca ali."
+
+/** O que fazer com a falha ao gerar as páginas. */
+export const failureHint = (message: string) => (BROWSER_ONLY.test(message) ? USE_CLIENT_HINT : HINT)
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -188,7 +197,7 @@ if (import.meta.main) {
     process.exit(0)
   } catch (error) {
     // Só a mensagem: a pilha é do bundle minificado.
-    console.log(`${RESULT_MARK}${messageOf(error)}\n${HINT}`)
+    console.log(`${RESULT_MARK}${messageOf(error)}\n${failureHint(messageOf(error))}`)
     process.exit(1)
   }
 }

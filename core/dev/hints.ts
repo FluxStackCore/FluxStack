@@ -6,6 +6,10 @@ export interface HintContext {
   source?: string | undefined
 }
 
+/** O React do servidor não tem contexto, hooks de estado nem componente de classe: quem os usa só roda no navegador. */
+export const BROWSER_ONLY =
+  /^(?:[\w$]+\.)?(createContext|useState|useEffect|useLayoutEffect|useRef|useReducer|useContext|useSyncExternalStore) is not a function|^Class extends value undefined/
+
 type Hint = [pattern: RegExp, hint: (match: RegExpExecArray, context: HintContext) => string | undefined]
 
 const USE_CLIENT =
@@ -65,6 +69,12 @@ const HINTS: Hint[] = [
   [
     /^Cannot read properties of (?:undefined|null)|(?:undefined|null) is not an object/,
     () => 'o valor antes do ponto está vazio. Confira de onde ele vem, ou use `?.` se puder faltar.',
+  ],
+  [
+    // Recharts, mapas, editores: criam contexto ou usam hooks ao serem importados, e no servidor o React não os tem.
+    BROWSER_ONLY,
+    ([, name]) =>
+      `${name ? `\`${name}\`` : 'um componente de classe'} só funciona no navegador, e uma biblioteca de tela (gráfico, editor, mapa) foi importada numa página do servidor: ${USE_CLIENT}, e importe a biblioteca ali.`,
   ],
   [
     /^([\w$.]+) is not a function/,

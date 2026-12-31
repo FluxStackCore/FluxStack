@@ -89,6 +89,19 @@ describe('erro ao rodar', () => {
     expect(error.place).toEqual({ fn: 'fn', file: PAGE, line: 6, column: 20 })
   })
 
+  // Recharts numa página sem 'use client': o erro nasce dentro da biblioteca (FluxStackCore/FluxStack#165).
+  it.each([
+    "createContext is not a function. (In 'createContext(null)', 'createContext' is undefined)",
+    "W.createContext is not a function. (In 'W.createContext(null)', 'W.createContext' is undefined)",
+    'useState is not a function',
+    'Class extends value undefined is not a constructor or null',
+  ])("biblioteca de tela numa página do servidor: manda pôr 'use client' (%s)", (message) => {
+    const { hint } = about(thrown(message, `    at fn (${join(root, 'node_modules/recharts/es6/index.js')}:1:1)`))
+    expect(hint).toContain("'use client'")
+    expect(hint).toContain('biblioteca de tela')
+    expect(hint).not.toContain('escrito certo')
+  })
+
   it('a pilha traz só o projeto; framework e bibliotecas ficam à parte', () => {
     const error = about(
       thrown('x', at('node_modules/react/index.js', 1), at(PAGE, 6, 1, 'Post'), at('core/framework/server.ts', 9)),

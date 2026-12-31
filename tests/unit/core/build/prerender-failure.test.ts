@@ -5,6 +5,7 @@ import { join } from 'path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { fluxStackConfig } from '@config'
 import { FluxStackBuilder } from '@core/build'
+import { failureHint } from '@core/build/prerender'
 
 // O verdadeiro importa de 'bun', e o Vitest roda no Node.
 vi.mock('@core/build/bundler', () => ({
@@ -44,4 +45,14 @@ it('falha ao gerar as páginas é falha do build, com o motivo', async () => {
   generatorEnds(1, '/blog: banco fora do ar')
   const result = await new FluxStackBuilder(fluxStackConfig).buildClient()
   expect(result).toMatchObject({ success: false, error: '/blog: banco fora do ar' })
+})
+
+// Com RSC_PRERENDER=false o build passava, e em produção todas as páginas respondiam 500 (FluxStackCore/FluxStack#165).
+it("biblioteca de tela numa página do servidor: o build manda pôr 'use client', e não desligar a geração", () => {
+  const hint = failureHint(
+    "W.createContext is not a function. (In 'W.createContext(null)', 'W.createContext' is undefined)",
+  )
+  expect(hint).toContain("'use client'")
+  expect(hint).not.toContain('RSC_PRERENDER')
+  expect(failureHint('/blog: banco fora do ar')).toContain('RSC_PRERENDER=false')
 })
