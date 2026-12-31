@@ -112,6 +112,7 @@ All notable changes to FluxStack will be documented in this file.
 - `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
 - A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
 - Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
+- Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
 
 ### Banco de dados
 

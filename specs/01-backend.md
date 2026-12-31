@@ -18,6 +18,7 @@
 | POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso; 429, 20/h por IP)      |
 | POST               | `/api/auth/login`                             | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)       |
 | POST               | `/api/auth/password/forgot` · `/password/reset` | "esqueci a senha"; 200 exista a conta ou não, 400 link gasto   |
+| POST               | `/api/auth/password/change`                   | requer login; mantém a sessão, derruba as outras; 403 senha errada |
 | POST               | `/api/auth/email/verification` · `/email/verify` | pedir (logado) e confirmar o e-mail                          |
 | POST               | `/api/auth/logout`                            | requer login                                                      |
 | GET                | `/api/auth/live-ticket`                       | bilhete do login na conexão Live, ou `null`                       |
@@ -80,6 +81,8 @@
   `UserProvider.updateAccount()`, que só muda a conta se ela ainda é a que foi lida. O código nasce dentro da tarefa `account-email`, no envio:
   não passa pela fila, e a resposta não depende de a conta existir. `mail.ts` (do projeto) tem o `mailer`, os textos e as páginas;
   `siteAddress.ts`, o `APP_URL` e o que falta para enviar. Guia: `LLMD/resources/account-emails.md`.
+- **`auth/ownPassword.ts`** — `checkPassword()` (5/min por conta) e `changeOwnPassword(guard, atual, nova)`: grava com `updateAccount()`, refaz o login no mesmo
+  guard (id ou token novo), chama `accountChanged()` e manda o aviso (`notifyPasswordChanged()`).
 - **`auth/action.ts`** — `login`, `register`, `currentUser`, `actionGuard` para Server Actions, sempre com sessão.
 
 ### 1.3 Cache — `app/server/cache/`

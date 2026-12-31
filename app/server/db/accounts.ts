@@ -105,8 +105,8 @@ export async function setRole(userId: string | number, role: string): Promise<vo
 }
 
 /**
- * Encerra as sessões da pessoa em todos os aparelhos. Confira a senha atual antes (`actionGuard().validate()`); para quem
- * trocou continuar no site, entre de novo com `login()`.
+ * Troca a senha de qualquer conta, sem conferir a atual: para um administrador. Encerra todas as sessões da pessoa. Para ela
+ * trocar a própria, `changeOwnPassword()`, de `@server/auth/action`.
  */
 export async function changePassword(userId: string | number, password: string): Promise<void> {
   db()

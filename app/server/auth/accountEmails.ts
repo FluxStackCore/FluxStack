@@ -8,9 +8,17 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { authConfig } from '@config/system/auth.config'
 import { defineJob } from '@core/server/jobs'
+import { reportError } from '@core/server/monitoring'
 import { serverLog } from '@core/utils/server-log'
-import { ACCOUNT_LIMITS, accountsProvider, normalizeEmail } from './accounts'
-import type { AccountChanges, Authenticatable, UserProvider } from './contracts'
+import {
+  ACCOUNT_LIMITS,
+  accountsProvider,
+  accountUpdater,
+  assertNewPassword,
+  canUpdateAccounts,
+  normalizeEmail,
+} from './accounts'
+import type { AccountChanges, Authenticatable } from './contracts'
 import { AuthServerError, AuthValidationError, MailUnavailableError } from './errors'
 import { getAccountLinks, getRateLimiter } from './index'
 import { accountChanged } from './live'
@@ -18,7 +26,7 @@ import { mailer, messages, pages } from './mail'
 import { passwordMark } from './passwordMark'
 import { mailProblem, siteAddress } from './siteAddress'
 
-type LinkKind = keyof typeof pages
+type LinkKind = 'reset' | 'verify'
 
 /** O prazo também está escrito nas mensagens, em ./mail.ts. */
 const LINK_SECONDS: Record<LinkKind, number> = { reset: 3600, verify: 86_400 }
@@ -36,7 +44,8 @@ interface AccountLink {
 }
 
 /** Só o endereço ou o id: o código do link nasce na hora do envio, e nunca vai para a fila. */
-type AccountEmail = { kind: 'reset'; email: string } | (AccountLink & { kind: 'verify' })
+type AskedLink = { kind: 'reset'; email: string } | (AccountLink & { kind: 'verify' })
+type AccountEmail = AskedLink | { kind: 'changed'; email: string }
 
 export type EmailRequest = { ok: true } | { ok: false /** Segundos até poder pedir de novo. */; retryAfter: number }
 
@@ -72,13 +81,29 @@ export async function requestEmailVerification(
 }
 
 /** Dá para mandar e-mail daqui? Para o que é opcional, como a confirmação logo depois do cadastro. */
-export const canSendEmails = (): boolean => mailProblem() === null && canUpdate(accountsProvider())
+export const canSendEmails = (): boolean => mailProblem() === null && canUpdateAccounts(accountsProvider())
+
+/**
+ * Avisa que a senha foi trocada: se não foi a pessoa, ela fica sabendo. Só com `mailer`. A senha já mudou, então nada daqui
+ * pode fazer a troca parecer que falhou.
+ */
+export async function notifyPasswordChanged(user: Authenticatable): Promise<void> {
+  const { email } = user.toJSON()
+  if (!email || !mailer || !canSendEmails()) return
+  try {
+    // Sem teto, trocar a própria senha sem parar encheria a caixa de quem é dono do e-mail, que pode ser outra pessoa.
+    if ((await getRateLimiter().hit(`mail|changed|${email}`, 3600)) > authConfig.rateLimit.emailsPerHour) return
+    await accountEmail.enqueue({ kind: 'changed', email })
+  } catch (error) {
+    reportError(error, { source: 'job', name: 'account-email' })
+  }
+}
 
 /** A falta de configuração aparece igual para qualquer e-mail, antes de olhar as contas. */
 function assertReady(): void {
   const problem = mailProblem()
   if (problem) throw new MailUnavailableError(`Este site não consegue enviar e-mail: ${problem}`)
-  updater()
+  accountUpdater()
 }
 
 async function request(payload: AccountEmail, ip: string): Promise<EmailRequest> {
@@ -101,14 +126,19 @@ async function request(payload: AccountEmail, ip: string): Promise<EmailRequest>
 const accountEmail = defineJob({
   name: 'account-email',
   run: async (payload: AccountEmail) => {
+    if (payload.kind === 'changed') {
+      assertReady()
+      await mailer?.({ ...messages.changed(`${siteAddress()}${pages.forgot}`), to: payload.email })
+      return
+    }
     const link = await linkFor(payload)
     if (link) await send(link)
   },
 })
 
-async function linkFor(payload: AccountEmail): Promise<AccountLink | null> {
+async function linkFor(payload: AskedLink): Promise<AccountLink | null> {
   if (payload.kind === 'verify') return (await accountOf(payload)) && payload
-  const user = await updater().retrieveByCredentials({ email: payload.email })
+  const user = await accountUpdater().retrieveByCredentials({ email: payload.email })
   if (!user) return null
   return { ...payload, userId: user.getAuthId(), from: payload.email, mark: passwordMark(user) }
 }
@@ -143,38 +173,37 @@ export async function linkWorks(kind: LinkKind, token: string): Promise<boolean>
 
 /** Troca a senha e encerra as sessões da pessoa em todos os aparelhos. `false`: o link venceu ou já foi usado. */
 export async function resetPassword(token: string, password: string): Promise<boolean> {
-  const { password: max, passwordMin: min } = ACCOUNT_LIMITS
-  if (password.length < min || password.length > max) {
-    throw new AuthValidationError(`password: ${min} to ${max} characters`, 'password')
-  }
+  assertNewPassword(password)
   // Quem abriu o link recebe mensagens nesse endereço: o e-mail fica confirmado também.
-  return (await redeem('reset', token, () => ({ password, emailVerified: true }))) !== null
+  const user = await redeem('reset', token, () => ({ password, emailVerified: true }))
+  if (user) await notifyPasswordChanged(user)
+  return user !== null
 }
 
 /** Confirma o e-mail da conta e, se era uma troca, passa a valer o novo. */
 export async function verifyEmail(token: string): Promise<Verification> {
   try {
-    const link = await redeem('verify', token, ({ email }) => ({ email, emailVerified: true }))
-    return link ? { ok: true, email: link.email } : { ok: false, reason: 'invalid' }
+    const user = await redeem('verify', token, ({ email }) => ({ email, emailVerified: true }))
+    return user ? { ok: true, email: String(user.toJSON().email) } : { ok: false, reason: 'invalid' }
   } catch (error) {
     if (error instanceof AuthValidationError) return { ok: false, reason: 'taken' }
     throw error
   }
 }
 
-/** Gasta o link e muda a conta. Null se ele não vale mais. */
+/** Gasta o link, muda a conta e a devolve como ficou. Null se ele não vale mais. */
 async function redeem(
   kind: LinkKind,
   token: string,
   changes: (link: AccountLink) => AccountChanges,
-): Promise<AccountLink | null> {
+): Promise<Authenticatable | null> {
   const link = await find(kind, token)
   // Apaga antes de usar: de dois pedidos juntos com o mesmo código, só um recebe `true`.
   if (!link || !(await getAccountLinks().delete(keyOf(kind, token)))) return null
-  const user = await updater().retrieveById(link.userId)
-  if (!user || !unchanged(user, link) || !(await updater().updateAccount(user, changes(link)))) return null
+  const user = await accountUpdater().retrieveById(link.userId)
+  if (!user || !unchanged(user, link) || !(await accountUpdater().updateAccount(user, changes(link)))) return null
   await accountChanged(link.userId)
-  return link
+  return accountUpdater().retrieveById(link.userId)
 }
 
 const keyOf = (kind: LinkKind, token: string) => `${kind}:${createHash('sha256').update(token).digest('hex')}`
@@ -186,21 +215,10 @@ async function find(kind: LinkKind, token: string): Promise<AccountLink | null> 
 
 /** A conta do link, se ele ainda serve para ela. */
 async function accountOf(link: AccountLink): Promise<Authenticatable | null> {
-  const user = await updater().retrieveById(link.userId)
+  const user = await accountUpdater().retrieveById(link.userId)
   return user && unchanged(user, link) ? user : null
 }
 
 /** A senha e o e-mail ainda são os do pedido. */
 const unchanged = (user: Authenticatable, { from, mark }: AccountLink) =>
   user.toJSON().email === from && passwordMark(user) === mark
-
-function updater() {
-  const provider = accountsProvider()
-  if (!canUpdate(provider)) {
-    throw new AuthServerError('O provider de contas não tem `updateAccount`: ver UserProvider, em auth/contracts.ts')
-  }
-  return provider
-}
-
-const canUpdate = (provider: UserProvider): provider is UserProvider & Required<Pick<UserProvider, 'updateAccount'>> =>
-  provider.updateAccount !== undefined

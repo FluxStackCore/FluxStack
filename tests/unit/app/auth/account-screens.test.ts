@@ -75,7 +75,7 @@ it('trocar o e-mail pede a senha atual, com limite de tentativas; sem login, vai
   expect((await change('errada', ana)).value?.error).toBe('Senha incorreta.')
   expect((await change(ana.password, ana)).value?.notice).toContain('nova@exemplo.com')
   await linkToken('/entrar/confirmar-email')
-  for (let i = 0; i < 3; i++) await change('errada', ana)
+  for (let i = 0; i < 5; i++) await change('errada', ana)
   expect((await change(ana.password, ana)).value?.error).toContain('Muitas tentativas')
 })
 

@@ -13,11 +13,16 @@ import type { Mailer, MailMessage } from './contracts'
 
 export const mailer: Mailer | null = null
 
-/** A página que recebe `?token=...`. Ela chama `resetPassword(token, senha)` ou `verifyEmail(token)`. */
-export const pages = { reset: '/entrar/nova-senha', verify: '/entrar/confirmar-email' }
+export const pages = {
+  /** Recebem `?token=...` e chamam `resetPassword(token, senha)` e `verifyEmail(token)`. */
+  reset: '/entrar/nova-senha',
+  verify: '/entrar/confirmar-email',
+  /** Onde se pede o link para trocar a senha. */
+  forgot: '/entrar/esqueci',
+}
 
 /** Nada aqui vem de quem pediu: o nome da conta, por exemplo, levaria o texto de um estranho a qualquer endereço. */
-export const messages: Record<keyof typeof pages, (link: string) => Omit<MailMessage, 'to'>> = {
+export const messages: Record<'reset' | 'verify' | 'changed', (link: string) => Omit<MailMessage, 'to'>> = {
   reset: (link) =>
     message(link, {
       subject: `Troque sua senha em ${appConfig.name}`,
@@ -31,6 +36,14 @@ export const messages: Record<keyof typeof pages, (link: string) => Omit<MailMes
       intro: `Falta confirmar que este é o e-mail da sua conta em ${appConfig.name}.`,
       button: 'Confirmar e-mail',
       note: 'O link vale por 24 horas e só funciona uma vez. Se não foi você, ignore esta mensagem.',
+    }),
+  /** Depois que a senha mudou, por qualquer caminho. */
+  changed: (link) =>
+    message(link, {
+      subject: `Sua senha em ${appConfig.name} foi trocada`,
+      intro: `A senha da sua conta em ${appConfig.name} acabou de ser trocada, e quem estava nela em outros aparelhos saiu.`,
+      button: 'Não fui eu',
+      note: 'Se foi você, não precisa fazer nada. Se não foi, use o botão para criar outra senha agora.',
     }),
 }
 

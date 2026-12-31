@@ -3,7 +3,7 @@ import { linksGoToTerminal } from '@server/auth/siteAddress'
 import { currentUser } from '@server/page'
 import { redirect } from '../../framework/control-flow'
 import { AccountPage } from '../entrar/AccountPage'
-import { ChangeEmail, ConfirmEmail } from './EmailForms'
+import { ChangeEmail, ChangePassword, ConfirmEmail } from './AccountForms'
 
 export const title = 'Minha conta'
 export const nav = false
@@ -26,6 +26,7 @@ export default async function Conta() {
       </dl>
       {!verified && <ConfirmEmail />}
       <ChangeEmail />
+      <ChangePassword />
       {linksGoToTerminal() && (
         <p className="mt-8 text-sm text-gray-400">Em desenvolvimento, os links aparecem no terminal.</p>
       )}

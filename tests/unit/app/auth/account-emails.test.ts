@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import './setup'
 import { appConfig } from '@config/system/app.config'
 import { authConfig } from '@config/system/auth.config'
-import { jobs } from '@core/server/jobs'
+import { jobs, MemoryJobStore } from '@core/server/jobs'
 import { serverLog } from '@core/utils/server-log'
 import { getAccountLinks, getAuthManager, getRateLimiter, initAuth } from '@server/auth'
 import {
@@ -56,6 +56,7 @@ beforeAll(() => jobs.start())
 afterAll(() => jobs.stop(1000))
 beforeEach(async () => {
   initAuth()
+  jobs.use(new MemoryJobStore()) // sem o que o teste anterior deixou na fila
   sent = []
   service.mailer = (message) => void sent.push(message)
   site({ url: 'https://meusite.com/' })

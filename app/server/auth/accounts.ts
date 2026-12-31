@@ -40,6 +40,23 @@ export function accountsProvider(): UserProvider {
   return provider
 }
 
+/** O mesmo, para mudar uma conta. Um provider feito antes da 1.26 pode não saber. */
+export function accountUpdater() {
+  const provider = accountsProvider()
+  if (canUpdateAccounts(provider)) return provider
+  throw new AuthServerError('O provider de contas não tem `updateAccount`: ver UserProvider, em auth/contracts.ts')
+}
+
+export const canUpdateAccounts = (
+  provider: UserProvider,
+): provider is UserProvider & Required<Pick<UserProvider, 'updateAccount'>> => provider.updateAccount !== undefined
+
+export function assertNewPassword(password: string): void {
+  const { password: max, passwordMin: min } = ACCOUNT_LIMITS
+  if (password.length >= min && password.length <= max) return
+  throw new AuthValidationError(`password: ${min} to ${max} characters`, 'password')
+}
+
 export async function attemptLogin(
   credentials: { email: string; password: string },
   context: RequestContext,

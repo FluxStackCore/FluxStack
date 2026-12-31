@@ -7,10 +7,12 @@
 import { currentRequest } from '@core/plugins/built-in/rsc/action-context'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser, type LoginResult, type RegisterResult } from './accounts'
 import * as emails from './accountEmails'
+import { changeOwnPassword as change, type PasswordCheck } from './ownPassword'
 import type { Authenticatable, Guard, RequestContext } from './contracts'
 import { getAuthManager } from './index'
 
 export { ACCOUNT_LIMITS }
+export { checkPassword } from './ownPassword'
 export { canSendEmails, linkWorks, resetPassword, verifyEmail } from './accountEmails'
 
 /** A requisição da ação, ou da página por pessoa, no formato que o auth usa (guards e `accounts.ts`). */
@@ -65,6 +67,11 @@ export function requestPasswordReset(email: string): Promise<emails.EmailRequest
 /** Manda o link que confirma o e-mail da conta ou, com `newEmail`, o que o troca. */
 export function requestEmailVerification(user: Authenticatable, newEmail?: string): Promise<emails.EmailRequest> {
   return emails.requestEmailVerification(user, currentRequest().ip, newEmail)
+}
+
+/** Troca a senha de quem está logado. As outras sessões da pessoa caem, e esta continua. */
+export function changeOwnPassword(current: string, password: string): Promise<PasswordCheck> {
+  return change(actionGuard(), current, password)
 }
 
 /**
