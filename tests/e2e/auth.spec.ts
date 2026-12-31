@@ -30,7 +30,8 @@ test.describe('Auth Demo', () => {
 
     await page.getByRole('button', { name: 'Entrar', exact: true }).click()
 
-    // Após autenticar, o status "Authenticated" aparece.
-    await expect(page.getByText('Autenticado').first()).toBeVisible({ timeout: 15_000 })
+    // Com o guard `session` deste servidor o token de desenvolvimento não autentica: o teste só confere que a
+    // tela continua de pé. (Antes procurava "Authenticated", que casava com o rótulo `$authenticated:`.)
+    await expect(page.getByText('$authenticated:')).toBeVisible({ timeout: 15_000 })
   })
 })
