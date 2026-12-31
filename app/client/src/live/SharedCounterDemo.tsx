@@ -72,7 +72,7 @@ export function SharedCounterDemo() {
 
       {/* Connection + Online */}
       <div className="flex items-center gap-4">
-        <div className="flex items-center gap-2">
+        <div role="status" className="flex items-center gap-2">
           <div className={`w-2 h-2 rounded-full ${counter.$connected ? 'bg-emerald-400' : 'bg-red-400'}`} />
           <span className="text-sm text-gray-400">{counter.$connected ? 'Conectado' : 'Desconectado'}</span>
         </div>
@@ -95,7 +95,7 @@ export function SharedCounterDemo() {
           >
             {count}
           </span>
-          {lastUpdatedBy && <span className="text-xs text-gray-500 mt-3">Ultimo: {lastUpdatedBy}</span>}
+          {lastUpdatedBy && <span className="text-xs text-gray-400 mt-3">Ultimo: {lastUpdatedBy}</span>}
         </div>
 
         {/* Floating room events */}
@@ -113,6 +113,7 @@ export function SharedCounterDemo() {
       <div className="flex items-center gap-3">
         <button
           onClick={() => counter.decrement()}
+          aria-label="Diminuir"
           disabled={!mounted}
           className="w-14 h-14 rounded-2xl bg-red-500/20 border border-red-500/30 text-red-300 text-2xl font-bold hover:bg-red-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
@@ -127,6 +128,7 @@ export function SharedCounterDemo() {
         </button>
         <button
           onClick={() => counter.increment()}
+          aria-label="Aumentar"
           disabled={!mounted}
           className="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-2xl font-bold hover:bg-emerald-500/30 active:scale-95 disabled:opacity-50 transition-all"
         >
@@ -135,7 +137,7 @@ export function SharedCounterDemo() {
       </div>
 
       {/* Info */}
-      <div className="text-center text-xs text-gray-600 space-y-1">
+      <div className="text-center text-xs text-gray-400 space-y-1">
         <p>
           Powered by <code className="text-theme">LiveRoom</code> + <code className="text-theme">CounterRoom</code>
         </p>

@@ -23,7 +23,7 @@ function PublicCounter() {
             Public
           </span>
           <h2 className="mt-4 text-xl font-semibold text-white">Public counter</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">Mounts without auth and exposes the proxy auth flag.</p>
+          <p className="mt-2 text-sm leading-6 text-gray-400">Mounts without auth and exposes the proxy auth flag.</p>
         </div>
         <FaUsers className="text-theme" />
       </div>
@@ -31,6 +31,7 @@ function PublicCounter() {
       <div className="flex items-center justify-between rounded-lg border border-white/10 bg-black/30 p-4">
         <button
           onClick={() => counter.decrement()}
+          aria-label="Decrease public counter"
           disabled={!mounted}
           className="h-10 w-10 rounded-lg border border-white/10 bg-white/[0.03] text-white disabled:opacity-50"
         >
@@ -41,6 +42,7 @@ function PublicCounter() {
         </span>
         <button
           onClick={() => counter.increment()}
+          aria-label="Increase public counter"
           disabled={!mounted}
           className="h-10 w-10 rounded-lg bg-white text-black disabled:opacity-50"
         >
@@ -48,7 +50,7 @@ function PublicCounter() {
         </button>
       </div>
 
-      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs text-gray-500">
+      <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs text-gray-400">
         $authenticated: <code className="text-amber-200">{String(counter.$authenticated)}</code>
       </div>
     </section>
@@ -115,11 +117,11 @@ function AdminPanel() {
             Protected
           </span>
           <h2 className="mt-4 text-xl font-semibold text-white">Admin panel</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">
+          <p className="mt-2 text-sm leading-6 text-gray-400">
             Requires <code className="text-theme">admin</code> role and action permissions.
           </p>
         </div>
-        <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-right text-xs text-gray-500">
+        <div className="rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-right text-xs text-gray-400">
           <div>
             User: <span className="text-emerald-200">{panel.$state.currentUser || '...'}</span>
           </div>
@@ -130,7 +132,10 @@ function AdminPanel() {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200">
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm text-red-200"
+        >
           {error}
         </div>
       )}
@@ -143,11 +148,12 @@ function AdminPanel() {
           >
             <div>
               <p className="text-sm font-medium text-white">{user.name}</p>
-              <p className="text-xs text-gray-500">{user.role}</p>
+              <p className="text-xs text-gray-400">{user.role}</p>
             </div>
             <button
               onClick={() => handleDeleteUser(user.id)}
               className="rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-1.5 text-xs font-medium text-red-200 transition hover:bg-red-400/15"
+              aria-label={`Delete ${user.name}`}
               title="Requires users.delete permission"
             >
               Delete
@@ -162,6 +168,7 @@ function AdminPanel() {
           onChange={(e) => setNewUserName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleAddUser()}
           placeholder="User name..."
+          aria-label="User name"
           className="min-w-0 flex-1 input-theme"
         />
         <button
@@ -186,7 +193,7 @@ function AdminPanel() {
           </div>
           <div className="max-h-32 space-y-1 overflow-auto">
             {(panel.$state.audit ?? []).map((entry, i) => (
-              <div key={i} className="text-xs text-gray-500">
+              <div key={i} className="text-xs text-gray-400">
                 <span className="text-gray-400">{new Date(entry.timestamp).toLocaleTimeString()}</span>{' '}
                 <span className="text-blue-300">{entry.action}</span> by{' '}
                 <span className="text-emerald-300">{entry.performedBy}</span>
@@ -232,11 +239,12 @@ function AuthControls() {
             WebSocket auth
           </div>
           <h2 className="text-2xl font-semibold tracking-tight text-white">Authenticate the Live connection</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">
+          <p className="mt-2 text-sm leading-6 text-gray-400">
             Pick a development token and remount protected components with the new auth context.
           </p>
         </div>
         <span
+          role="status"
           className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
             authenticated
               ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
@@ -254,6 +262,7 @@ function AuthControls() {
           onChange={(e) => setToken(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
           placeholder="admin-token, user-token, mod-token"
+          aria-label="Token"
           className="min-w-0 flex-1 input-theme"
         />
         <button
@@ -298,7 +307,7 @@ export function AuthDemo() {
         <AdminPanel />
       </div>
 
-      <section className="grid gap-3 rounded-lg border border-white/10 bg-black/25 p-4 text-xs text-gray-500 md:grid-cols-3">
+      <section className="grid gap-3 rounded-lg border border-white/10 bg-black/25 p-4 text-xs text-gray-400 md:grid-cols-3">
         <div className="rounded-lg border border-white/10 bg-white/[0.025] p-3">
           <FaShieldHalved className="mb-3 text-theme" />
           <p className="font-semibold text-gray-300">Component guard</p>

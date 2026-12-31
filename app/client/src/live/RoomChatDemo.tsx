@@ -4,6 +4,7 @@ import { Live } from '@/core/client'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
 import { FaArrowLeft, FaLock, FaPlus, FaRightFromBracket } from 'react-icons/fa6'
 import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
+import { Modal } from '../components/Modal'
 import { useTabName } from '../hooks/useTabName'
 
 interface ChatUIState {
@@ -73,7 +74,7 @@ function randomName(): string {
 
 export function RoomChatDemo() {
   const [ui, dispatch] = useReducer(chatUIReducer, initialUIState)
-  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const messagesRef = useRef<HTMLDivElement>(null)
 
   const defaultUsername = useTabName('room-chat:name', randomName)
 
@@ -101,7 +102,9 @@ export function RoomChatDemo() {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rola a cada mensagem nova
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+    // Só a lista: scrollIntoView rolaria também a página, tirando a pessoa de onde ela está.
+    const list = messagesRef.current
+    if (list) list.scrollTop = list.scrollHeight
   }, [activeMessages.length])
 
   useEffect(() => {
@@ -178,7 +181,7 @@ export function RoomChatDemo() {
   }
 
   return (
-    <div className="relative flex h-[720px] w-full max-w-5xl overflow-hidden rounded-lg border border-white/10 bg-[#07070b]/90 shadow-2xl shadow-black/20">
+    <div className="relative flex h-[720px] max-h-[max(85dvh,420px)] w-full max-w-5xl overflow-hidden rounded-lg border border-white/10 bg-[#07070b]/90 shadow-2xl shadow-black/20">
       <aside
         className={`${activeRoom ? 'hidden md:flex' : 'flex'} w-full flex-col border-white/10 bg-black/25 md:w-72 md:border-r`}
       >
@@ -186,9 +189,10 @@ export function RoomChatDemo() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-white">Rooms</h2>
-              <p className="mt-1 text-xs text-gray-500">{joinedRoomIds.length} joined rooms</p>
+              <p className="mt-1 text-xs text-gray-400">{joinedRoomIds.length} joined rooms</p>
             </div>
             <span
+              role="status"
               className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${
                 chat.$connected
                   ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
@@ -196,12 +200,12 @@ export function RoomChatDemo() {
               }`}
             >
               <span className={`h-1.5 w-1.5 rounded-full ${chat.$connected ? 'bg-emerald-300' : 'bg-red-300'}`} />
-              Live
+              {chat.$connected ? 'Live' : 'Offline'}
             </span>
           </div>
 
           <div className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2">
-            <p className="text-xs text-gray-500">Current client</p>
+            <p className="text-xs text-gray-400">Current client</p>
             <p className="mt-1 font-mono text-sm text-gray-200">{chat.$state.username || '...'}</p>
           </div>
         </div>
@@ -221,39 +225,40 @@ export function RoomChatDemo() {
               const isActive = activeRoom === room.id
 
               return (
-                <button
-                  key={room.id}
-                  disabled={!mounted}
-                  onClick={() => handleJoinRoom(room.id, room.name, room.isPrivate && !isJoined ? true : undefined)}
-                  className={`group flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition ${
-                    isActive
-                      ? 'bg-white text-black'
-                      : isJoined
-                        ? 'bg-white/[0.055] text-gray-200 hover:bg-white/[0.08]'
-                        : 'text-gray-500 hover:bg-white/[0.04] hover:text-gray-300'
-                  }`}
-                >
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-2">
-                      {room.isPrivate && <FaLock className="h-3 w-3 shrink-0" />}
-                      <span className="truncate text-sm font-medium">{room.name}</span>
+                <div key={room.id} className="flex items-center gap-1">
+                  <button
+                    disabled={!mounted}
+                    onClick={() => handleJoinRoom(room.id, room.name, room.isPrivate && !isJoined ? true : undefined)}
+                    aria-current={isActive ? 'true' : undefined}
+                    className={`flex min-w-0 flex-1 items-center rounded-lg px-3 py-2 text-left transition ${
+                      isActive
+                        ? 'bg-white text-black'
+                        : isJoined
+                          ? 'bg-white/[0.055] text-gray-200 hover:bg-white/[0.08]'
+                          : 'text-gray-400 hover:bg-white/[0.04] hover:text-gray-300'
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-2">
+                        {room.isPrivate && <FaLock className="h-3 w-3 shrink-0" />}
+                        <span className="truncate text-sm font-medium">{room.name}</span>
+                      </span>
+                      {room.createdBy && (
+                        <span className="mt-0.5 block truncate text-xs opacity-60">by {room.createdBy}</span>
+                      )}
                     </span>
-                    {room.createdBy && (
-                      <span className="mt-0.5 block truncate text-xs opacity-60">by {room.createdBy}</span>
-                    )}
-                  </span>
+                  </button>
                   {isJoined && !isActive && (
-                    <span
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        void run(() => chat.leaveRoom({ roomId: room.id }))
-                      }}
-                      className="opacity-0 transition group-hover:opacity-100"
+                    <button
+                      onClick={() => run(() => chat.leaveRoom({ roomId: room.id }))}
+                      disabled={!mounted}
+                      aria-label={`Leave ${room.name}`}
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-red-300 transition hover:bg-white/[0.08] disabled:opacity-50"
                     >
-                      <FaRightFromBracket className="h-3 w-3 text-red-300" />
-                    </span>
+                      <FaRightFromBracket className="h-3 w-3" />
+                    </button>
                   )}
-                </button>
+                </div>
               )
             })}
           </div>
@@ -277,7 +282,7 @@ export function RoomChatDemo() {
                     {joinedRoomsMap.get(activeRoom)?.isPrivate && <FaLock className="h-3 w-3 text-theme" />}
                     {joinedRoomsMap.get(activeRoom)?.name || activeRoom}
                   </h3>
-                  <p className="mt-0.5 text-xs text-gray-500">{activeMessages.length} messages</p>
+                  <p className="mt-0.5 text-xs text-gray-400">{activeMessages.length} messages</p>
                 </div>
               </div>
               <button
@@ -288,12 +293,18 @@ export function RoomChatDemo() {
               </button>
             </header>
 
-            <div className="flex-1 overflow-auto p-4">
+            <div
+              ref={messagesRef}
+              role="log"
+              aria-label="Messages"
+              tabIndex={0}
+              className="flex-1 overflow-auto p-4 motion-safe:scroll-smooth"
+            >
               {activeMessages.length === 0 ? (
                 <div className="flex h-full items-center justify-center text-center">
                   <div>
                     <p className="text-lg font-medium text-white">No messages yet</p>
-                    <p className="mt-2 text-sm text-gray-500">Start the room conversation from this client.</p>
+                    <p className="mt-2 text-sm text-gray-400">Start the room conversation from this client.</p>
                   </div>
                 </div>
               ) : (
@@ -312,13 +323,12 @@ export function RoomChatDemo() {
                           <p className="mb-1 text-xs text-gray-400">{msg.user}</p>
                           <p className="text-sm leading-6">{msg.text}</p>
                         </div>
-                        <span className="mt-1 text-xs text-gray-600">
+                        <span className="mt-1 text-xs text-gray-400">
                           {new Date(msg.timestamp).toLocaleTimeString()}
                         </span>
                       </div>
                     )
                   })}
-                  <div ref={messagesEndRef} />
                 </div>
               )}
             </div>
@@ -335,6 +345,7 @@ export function RoomChatDemo() {
                     }
                   }}
                   placeholder="Write a message..."
+                  aria-label="Message"
                   className="min-w-0 flex-1 input-theme"
                 />
                 <button
@@ -351,114 +362,108 @@ export function RoomChatDemo() {
           <div className="flex flex-1 items-center justify-center text-center">
             <div>
               <p className="text-lg font-medium text-white">Select a room</p>
-              <p className="mt-2 text-sm text-gray-500">Join a default room or create a password-protected one.</p>
+              <p className="mt-2 text-sm text-gray-400">Join a default room or create a password-protected one.</p>
             </div>
           </div>
         )}
       </section>
 
-      {ui.error && (
-        <div className="absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-lg border border-red-400/20 bg-red-500/90 px-4 py-2 text-sm text-white shadow-lg">
+      {ui.error && !ui.createModal.open && !ui.passwordPrompt && (
+        <div
+          role="alert"
+          className="absolute left-1/2 top-4 z-50 -translate-x-1/2 rounded-lg border border-red-400/20 bg-red-500/90 px-4 py-2 text-sm text-white shadow-lg"
+        >
           {ui.error}
         </div>
       )}
 
       {ui.createModal.open && (
-        <div
-          className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}
-        >
-          <div
-            className="w-full max-w-sm rounded-lg border border-white/10 bg-[#0b0b10] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold text-white">Create room</h3>
-            <div className="mt-4 space-y-3">
-              <label className="block">
-                <span className="mb-1 block text-xs text-gray-400">Room name</span>
-                <input
-                  value={ui.createModal.name}
-                  onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', name: e.target.value })}
-                  placeholder="Product team"
-                  className="w-full input-theme"
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleCreateRoom()
-                  }}
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs text-gray-400">Password optional</span>
-                <input
-                  type="password"
-                  value={ui.createModal.password}
-                  onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', password: e.target.value })}
-                  placeholder="Leave empty for a public room"
-                  className="w-full input-theme"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleCreateRoom()
-                  }}
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-2 pt-2">
-                <button
-                  onClick={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}
-                  className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreateRoom}
-                  disabled={!mounted || !ui.createModal.name.trim()}
-                  className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50"
-                >
-                  Create
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {ui.passwordPrompt && (
-        <div
-          className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4"
-          onClick={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}
-        >
-          <div
-            className="w-full max-w-sm rounded-lg border border-white/10 bg-[#0b0b10] p-5 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-semibold text-white">Protected room</h3>
-            <p className="mt-1 text-sm text-gray-400">{ui.passwordPrompt.roomName} requires a password.</p>
-            <input
-              type="password"
-              value={ui.passwordPrompt.input}
-              onChange={(e) => dispatch({ type: 'SET_PASSWORD_INPUT', input: e.target.value })}
-              placeholder="Password"
-              className="mt-4 w-full input-theme"
-              autoFocus
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handlePasswordSubmit()
-              }}
-            />
-            <div className="mt-4 grid grid-cols-2 gap-2">
+        <Modal title="Create room" onClose={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}>
+          <div className="mt-4 space-y-3">
+            <label className="block">
+              <span className="mb-1 block text-xs text-gray-400">Room name</span>
+              <input
+                value={ui.createModal.name}
+                onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', name: e.target.value })}
+                placeholder="Product team"
+                className="w-full input-theme"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreateRoom()
+                }}
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs text-gray-400">Password optional</span>
+              <input
+                type="password"
+                value={ui.createModal.password}
+                onChange={(e) => dispatch({ type: 'UPDATE_CREATE_FORM', password: e.target.value })}
+                placeholder="Leave empty for a public room"
+                className="w-full input-theme"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCreateRoom()
+                }}
+              />
+            </label>
+            <div className="grid grid-cols-2 gap-2 pt-2">
               <button
-                onClick={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}
+                onClick={() => dispatch({ type: 'CLOSE_CREATE_MODAL' })}
                 className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300"
               >
                 Cancel
               </button>
               <button
-                onClick={handlePasswordSubmit}
-                disabled={!mounted || !ui.passwordPrompt.input}
+                onClick={handleCreateRoom}
+                disabled={!mounted || !ui.createModal.name.trim()}
                 className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50"
               >
-                Join
+                Create
               </button>
             </div>
           </div>
-        </div>
+          {ui.error && (
+            <p role="alert" className="mt-3 text-sm text-red-300">
+              {ui.error}
+            </p>
+          )}
+        </Modal>
+      )}
+
+      {ui.passwordPrompt && (
+        <Modal title="Protected room" onClose={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}>
+          <p className="mt-1 text-sm text-gray-400">{ui.passwordPrompt.roomName} requires a password.</p>
+          <input
+            type="password"
+            value={ui.passwordPrompt.input}
+            onChange={(e) => dispatch({ type: 'SET_PASSWORD_INPUT', input: e.target.value })}
+            placeholder="Password"
+            aria-label="Password"
+            className="mt-4 w-full input-theme"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handlePasswordSubmit()
+            }}
+          />
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              onClick={() => dispatch({ type: 'CLOSE_PASSWORD_PROMPT' })}
+              className="h-10 rounded-lg border border-white/10 bg-white/[0.03] text-sm text-gray-300"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handlePasswordSubmit}
+              disabled={!mounted || !ui.passwordPrompt.input}
+              className="h-10 rounded-lg bg-white text-sm font-semibold text-black disabled:opacity-50"
+            >
+              Join
+            </button>
+          </div>
+          {ui.error && (
+            <p role="alert" className="mt-3 text-sm text-red-300">
+              {ui.error}
+            </p>
+          )}
+        </Modal>
       )}
     </div>
   )

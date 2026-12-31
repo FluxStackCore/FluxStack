@@ -10,6 +10,7 @@ type CounterProxy = ReturnType<typeof Live.use>
 function ConnectionPill({ connected }: { connected: boolean }) {
   return (
     <span
+      role="status"
       className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs ${
         connected
           ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
@@ -48,7 +49,7 @@ function CounterCard({
             {mode}
           </span>
           <h2 className="mt-4 text-xl font-semibold tracking-tight text-white">{title}</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-500">{description}</p>
+          <p className="mt-2 text-sm leading-6 text-gray-400">{description}</p>
         </div>
         {'$connected' in counter && <ConnectionPill connected={counter.$connected} />}
       </div>
@@ -72,7 +73,7 @@ function CounterCard({
       )}
 
       {counter.$state.lastUpdatedBy && (
-        <p className="mb-5 truncate text-xs text-gray-500">
+        <p className="mb-5 truncate text-xs text-gray-400">
           Last update: <span className="text-gray-300">{counter.$state.lastUpdatedBy}</span>
         </p>
       )}

@@ -16,7 +16,7 @@ function StatCard({ label, value, tone = 'white' }: { label: string; value: stri
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.025] p-4">
       <div className={`text-2xl font-semibold tabular-nums ${tone}`}>{value}</div>
-      <div className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-gray-600">{label}</div>
+      <div className="mt-1 text-xs font-medium uppercase tracking-[0.16em] text-gray-400">{label}</div>
     </div>
   )
 }
@@ -96,11 +96,12 @@ export function PingPongDemo() {
         <div className="mb-6 flex items-start justify-between gap-4">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-white">Latency probe</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-500">
+            <p className="mt-2 text-sm leading-6 text-gray-400">
               Send binary msgpack events and measure round-trip time through the Live room.
             </p>
           </div>
           <span
+            role="status"
             className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs ${
               live.$connected
                 ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
@@ -171,21 +172,21 @@ export function PingPongDemo() {
             <FaGaugeHigh className="text-theme" />
             Event log
           </div>
-          <span className="text-xs text-gray-500">wire: msgpack binary frames</span>
+          <span className="text-xs text-gray-400">wire: msgpack binary frames</span>
         </div>
 
         <div className="max-h-[560px] overflow-auto">
           {pings.length === 0 ? (
-            <div className="px-4 py-14 text-center text-sm text-gray-600">Send a ping to populate the event log.</div>
+            <div className="px-4 py-14 text-center text-sm text-gray-400">Send a ping to populate the event log.</div>
           ) : (
             pings.map((p) => (
               <div
                 key={p.seq}
                 className="grid grid-cols-[90px_1fr_auto] items-center gap-3 border-b border-white/5 px-4 py-3 text-sm"
               >
-                <span className="font-mono text-gray-500">#{p.seq}</span>
-                <span className="text-gray-500">{new Date(p.sentAt).toLocaleTimeString()}</span>
-                <span className={`font-mono font-semibold ${p.rtt != null ? rttColor(p.rtt) : 'text-gray-600'}`}>
+                <span className="font-mono text-gray-400">#{p.seq}</span>
+                <span className="text-gray-400">{new Date(p.sentAt).toLocaleTimeString()}</span>
+                <span className={`font-mono font-semibold ${p.rtt != null ? rttColor(p.rtt) : 'text-gray-400'}`}>
                   {p.rtt != null ? `${p.rtt}ms` : 'pending'}
                 </span>
               </div>
