@@ -15,6 +15,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Banco de dados
 
 - Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
+- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
 
 ## [1.25.0]
 

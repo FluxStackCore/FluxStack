@@ -46,7 +46,9 @@ const tasks = db().query<Task, [number]>('SELECT * FROM tasks WHERE project_id =
 - Em `bun test` o banco é novo e na memória (`:memory:`).
 - `bun run build` monta as páginas de endereço fixo lendo o banco da máquina do build. Se ele não existir ali, use
   `export const prerender = false` na página ou `RSC_PRERENDER=false`.
-- SQLite serve um servidor. Com vários, use um banco em rede e um `sessionStore` compartilhado.
+- SQLite serve um servidor, que é o único a gravar. Mais de um processo gravando o tempo todo (vários servidores, um
+  script que roda sem parar) é caso de um banco em rede, como o Postgres, com um `sessionStore` compartilhado: veja
+  [Outro banco](#outro-banco).
 
 ## Migrações
 
@@ -137,6 +139,47 @@ linha `db()` em `app/server/index.ts` (o banco passa a abrir ao ligar, e não no
 `IF NOT EXISTS`: num banco que já tem `users`, `sessions` e `jobs`, ele só fica registrado, e os dados não mudam.
 Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo. Fique com a versão nova e leve as suas tabelas
 para um `0002_...sql`, mantendo o `IF NOT EXISTS` delas (em produção elas já existem). O que vier depois dispensa o `IF NOT EXISTS`.
+
+## Cópia de segurança
+
+Nunca copie `data/app.sqlite` com o servidor ligado (`cp`, `rsync`, snapshot da pasta). As gravações recentes ficam em
+`app.sqlite-wal`, e a cópia do arquivo sozinho sai sem elas, ou pela metade. Peça a cópia ao próprio SQLite:
+
+```ts
+// scripts/backup.ts — bun scripts/backup.ts, pelo cron da máquina ou por uma tarefa agendada
+import { Database } from 'bun:sqlite'
+
+const copy = `backups/app-${new Date().toISOString().slice(0, 10)}.sqlite`
+const db = new Database('data/app.sqlite', { readonly: true })
+db.exec('PRAGMA busy_timeout = 5000')
+db.query('VACUUM INTO ?').run(copy) // a pasta precisa existir, e o arquivo não
+db.close()
+```
+
+A cópia é um banco inteiro e consistente, do instante em que começou, e o servidor continua gravando enquanto ela é feita.
+Com o `sqlite3` instalado, `sqlite3 data/app.sqlite ".backup backups/app.sqlite"` faz o mesmo.
+
+Medido num banco de 60 MB, com o servidor gravando a cada 5 ms e a cópia feita por outro processo:
+
+| Como a cópia foi feita                              | Gravação mais lenta do servidor | A cópia                              |
+| --------------------------------------------------- | ------------------------------- | ------------------------------------ |
+| `VACUUM INTO` (o script acima)                      | menos de 100 ms                 | completa                             |
+| copiar o arquivo dentro de uma transação de escrita | 2 s (o tempo da cópia)          | sem o que ainda estava no `-wal`     |
+| copiar só o arquivo                                 | não atrasa                      | sem o que ainda estava no `-wal`     |
+
+Para restaurar: pare o servidor, ponha a cópia no lugar de `data/app.sqlite` e apague `app.sqlite-wal` e `app.sqlite-shm`.
+
+### Outro processo no mesmo banco
+
+O `bun:sqlite` é síncrono: se outro processo está com a escrita do banco, cada gravação do servidor espera por ele, por até
+5 s, e nesse tempo nenhum outro pedido anda. Depois dos 5 s ela falha com `database is locked`. Leituras não esperam.
+Um script de manutenção, uma importação ou um console aberto no banco de produção devem, por isso:
+
+- gravar em transações curtas: mil linhas por vez, e não um `BEGIN` em volta de uma hora de trabalho;
+- nunca deixar uma transação aberta enquanto esperam rede, disco lento ou alguém digitar;
+- abrir o banco só para leitura (`{ readonly: true }`) quando só vão ler.
+
+Mudança grande de estrutura é caso de [migração](#migração-demorada), que tem espera própria.
 
 ## Outro banco
 
