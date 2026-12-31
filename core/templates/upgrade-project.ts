@@ -27,7 +27,7 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
-import { accountsPending, liveFieldsPending } from './upgrade-pending'
+import { accountsPending, generatorNamePending, liveFieldsPending, textCodePending } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
@@ -752,9 +752,14 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
     if (options.dryRun) {
-      const live = liveFieldsPending(projectPath)
-      if (live.length > 0) log('\nDepois de atualizar, vai faltar você fazer:\n')
-      for (const line of live) log(line)
+      // O ensaio já tem o projeto como vai ficar: o script que a versão nova tira do package.json não é pendência
+      const pending = [
+        liveFieldsPending(projectPath),
+        generatorNamePending(plan.repo),
+        textCodePending(plan.repo),
+      ].filter((lines) => lines.length > 0)
+      if (pending.length > 0) log('\nDepois de atualizar, vai faltar você fazer:')
+      for (const lines of pending) for (const [i, line] of lines.entries()) log(i === 0 ? `\n${line}` : line)
       log('\n--dry-run: nada foi escrito no projeto.')
       if (source && git(projectPath, ['status', '--porcelain'])) log('As mudanças sem commit não entraram na conta.')
       return 'planned'
@@ -873,6 +878,8 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
   const pending = [
     liveFieldsPending(path),
     tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
+    generatorNamePending(path),
+    textCodePending(path),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
     log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')

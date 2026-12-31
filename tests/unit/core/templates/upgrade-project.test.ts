@@ -359,6 +359,64 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     )
   })
 
+  it('o que saiu na 1.27.0: script que chama make:component e plugin que registra texto são pendências, com arquivo e linha (#173)', async () => {
+    const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'loja', scripts }, null, 2)
+    const live = { 'make:live': 'bun run core/cli/index.ts make:live' }
+    const before = { ...live, 'make:component': 'bun run core/cli/index.ts make:component' }
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'package.json': pkg(before) }),
+      createNew: ({ path }: { path: string }) => write(path, { ...NEXT, 'package.json': pkg(live) }),
+    }
+    const dir = project({
+      'package.json': pkg({ ...before, placar: 'bun run make:component Placar' }),
+      'plugins/avisos/index.ts':
+        "export default {\n  name: 'avisos',\n  setup: (context) => context.clientHooks.register('onEdenInit', 'avisar()'),\n}\n",
+    })
+    const script = '  package.json:5  "placar": "bun run make:component Placar"\n    "placar": "bun run make:live Placar"'
+    const call =
+      "  plugins/avisos/index.ts:3  setup: (context) => context.clientHooks.register('onEdenInit', 'avisar()'),"
+
+    // As duas linhas do CHANGELOG desta versão, como estão nele: só para quem ainda usa o que saiu
+    const real = { changelog: readFileSync('CHANGELOG.md', 'utf-8'), from: '1.26.0', targetVersion: '1.27.0' }
+    const notes = [
+      '  - Troque `make:component` por `make:live` nos seus scripts',
+      '  - Plugin que manda código para o navegador como texto (`context.clientHooks.register`) deixou de funcionar',
+    ]
+    const rehearsal = upgrade(dir, { dryRun: true, ...templates, ...real })
+    expect(await rehearsal.run()).toBe('planned')
+    const planned = rehearsal.output.join('\n')
+    expect(planned).toMatch(/Precisa fazer, pelo que há no seu projeto \(\d+\):/)
+    for (const note of notes) expect(planned).toContain(note)
+    expect(planned).toContain('Depois de atualizar, vai faltar você fazer:')
+    expect(planned).toContain(script)
+    expect(planned).toContain(call)
+    // O script do modelo, que a versão nova tira, ainda está no projeto, na linha 5: não é pendência
+    expect(read(dir, 'package.json')).toContain('"make:component": "bun run core/cli/index.ts make:component"')
+    expect(planned).not.toContain('"make:component":')
+
+    const { run, output } = upgrade(dir, templates)
+    expect(await run()).toBe('done')
+    const text = output.join('\n')
+    expect(text).toContain('Falta você fazer')
+    expect(text).toContain(script)
+    expect(text).toContain(call)
+    expect(text).not.toContain('Pronto no branch')
+    // A linha dita é a do arquivo como ficou
+    expect(read(dir, 'package.json').split('\n')[4]).toBe('    "placar": "bun run make:component Placar"')
+    expect(JSON.parse(read(dir, 'package.json')).scripts).toEqual({ ...live, placar: 'bun run make:component Placar' })
+
+    const untouched = project({ 'package.json': pkg(before) })
+    const quiet = upgrade(untouched, { dryRun: true, ...templates, ...real })
+    expect(await quiet.run()).toBe('planned')
+    for (const note of notes) expect(quiet.output.join('\n')).not.toContain(note)
+    expect(quiet.output.join('\n')).not.toContain('vai faltar você fazer')
+
+    const clean = upgrade(untouched, templates)
+    expect(await clean.run()).toBe('done')
+    expect(clean.output.join('\n')).toContain('Pronto no branch')
+    expect(clean.output.join('\n')).not.toContain('Falta você fazer')
+  })
+
   it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
     const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
     const before = fingerprint(dir)

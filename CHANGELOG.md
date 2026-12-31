@@ -6,12 +6,17 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
-- Troque `make:component` por `make:live` nos seus scripts: o nome antigo saiu, como a 1.26.0 avisava, e quem o chama recebe "make:component saiu na 1.27.0: use make:live" (#173). O script `make:component` sai do `package.json` do projeto; os seus, que o chamam, continuam lá. <!-- upgrade: precisa; script=make:component; usa=make:component -->
-- Plugin que manda código para o navegador como texto (`context.clientHooks.register`) deixou de funcionar, como a 1.26.0 avisava: o código não chega mais ao navegador, e o servidor diz ao ligar qual plugin é (#173). Passe esse código para um módulo do plugin, importado pelo projeto ([guia](./LLMD/resources/plugins-external.md#browser-code)). O servidor liga do mesmo jeito: a chamada continua aceita, só não manda nada. Saíram junto a rota `/api/__plugins/client-hooks`, `app/client/src/lib/plugin-hooks.ts` e o `pluginClientHooks` de `core/server`: se o seu código importa um deles, o `bunx tsc` acusa. `@fluxstack/plugin-csrf-protection` e `@fluxstack/plugin-crypto-auth` seguem funcionando, em todas as versões publicadas: o de CSRF ainda registra o texto dele, para os frameworks antigos, e aqui é ignorado sem aviso. <!-- upgrade: precisa; frases=2; usa=clientHooks.register,pluginClientHooks,plugin-hooks,__plugins/client-hooks -->
+- Troque `make:component` por `make:live` nos seus scripts: o nome antigo saiu, como a 1.26.0 avisava, e quem o chama recebe "make:component saiu na 1.27.0: use make:live" (#173). O script `make:component` sai do `package.json` do projeto; os seus, que o chamam, continuam lá, e o `upgrade` lista cada um no fim, com a linha e como ele fica. <!-- upgrade: precisa; script=make:component; usa=make:component -->
+- Plugin que manda código para o navegador como texto (`context.clientHooks.register`) deixou de funcionar, como a 1.26.0 avisava: o código não chega mais ao navegador, e o servidor diz ao ligar qual plugin é (#173). Passe esse código para um módulo do plugin, importado pelo projeto ([guia](./LLMD/resources/plugins-external.md#browser-code)). O servidor liga do mesmo jeito: a chamada continua aceita, só não manda nada, e o `upgrade` lista no fim cada uma que achar em `plugins/` e em `app/server/`, com o arquivo e a linha. Saíram junto a rota `/api/__plugins/client-hooks`, `app/client/src/lib/plugin-hooks.ts` e o `pluginClientHooks` de `core/server`: se o seu código importa um deles, o `bunx tsc` acusa. `@fluxstack/plugin-csrf-protection` e `@fluxstack/plugin-crypto-auth` seguem funcionando, em todas as versões publicadas: o de CSRF ainda registra o texto dele, para os frameworks antigos, e aqui é ignorado sem aviso. <!-- upgrade: precisa; frases=2; usa=clientHooks.register,pluginClientHooks,plugin-hooks,__plugins/client-hooks -->
 
 ### Segurança no navegador
 
 - Nenhum código chega mais ao navegador como texto (#173). Saíram a rota `/api/__plugins/client-hooks`, o `new Function` que rodava o que ela entregava, o `<meta name="plugin-hooks-hash">` das páginas e os códigos de plugin em `/swagger/start.js`. O código de navegador de um plugin é um módulo que o projeto importa e que entra pelo build.
+
+### `upgrade`
+
+- No fim (e no `--dry-run`), o `upgrade` lista o que saiu nesta versão e o projeto ainda usa, com o arquivo e a linha: os scripts do `package.json` que chamam `make:component`, já com o comando trocado, e as chamadas de `clientHooks.register` em `plugins/` e em `app/server/` (#173). Com algum na lista, ele não diz "Pronto": nos dois casos tipos, testes e build passam.
+- As marcas das notas ganharam `script=texto`: a linha só aparece para quem tem, no `package.json` já atualizado, um script com o texto (#173).
 
 ## [1.26.0]
 

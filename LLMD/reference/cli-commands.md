@@ -273,6 +273,10 @@ deleted and a file you changed stays even if the new version dropped it. Everyth
 normal Git conflict: solve it, `git add`, and run the `bunx ... --continue` it prints (with `core/` in conflict, `bun run cli`
 does not start).
 
+At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`): Live
+Components without `static updatableFields`, scripts in `package.json` that still call `make:component` (removed in 1.27), and
+calls to `clientHooks.register` in `plugins/` and `app/server/` (it sends nothing since 1.27).
+
 Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
 
 ### make:plugin

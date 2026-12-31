@@ -153,6 +153,69 @@ export function liveFieldsPending(root: string): string[] {
   return lines
 }
 
+const OLD_GENERATOR = /\bmake:component\b/g
+
+/** Scripts do `package.json` que ainda chamam o gerador pelo nome que saiu na 1.27.0: só o dono sabe que os usa. */
+export function generatorNamePending(root: string): string[] {
+  const file = join(root, 'package.json')
+  const text = existsSync(file) ? readFileSync(file, 'utf-8') : '{}'
+  let scripts: unknown
+  try {
+    scripts = (JSON.parse(text) as { scripts?: unknown } | null)?.scripts
+  } catch {
+    return []
+  }
+  const lines = text.split('\n')
+  const start = lines.findIndex((line) => /^\s*"scripts"\s*:/.test(line))
+  const found: string[] = []
+  for (const [name, command] of Object.entries(scripts && typeof scripts === 'object' ? scripts : {})) {
+    if (typeof command !== 'string' || !command.match(OLD_GENERATOR)) continue
+    const key = `${JSON.stringify(name)}:`
+    const at = lines.findIndex((line, i) => i > start && line.trimStart().startsWith(key))
+    // Arquivo numa linha só: fica a linha dos scripts
+    const line = (at < 0 ? Math.max(start, 0) : at) + 1
+    found.push(
+      `  package.json:${line}  ${key} ${JSON.stringify(command)}`,
+      `    ${key} ${JSON.stringify(command.replace(OLD_GENERATOR, 'make:live'))}`,
+    )
+  }
+  if (found.length === 0) return []
+  return ['O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:', ...found]
+}
+
+const TEXT_CODE = /\bclientHooks\s*(?:\?\.|\.)\s*register\s*\(/g
+
+/**
+ * Chamadas de `clientHooks.register` nos plugins do projeto: a função continua aceita, então tipos e build passam, e o
+ * que o texto fazia na página para sem erro na tela.
+ */
+export function textCodePending(root: string): string[] {
+  const found: string[] = []
+  const files = ['app/server', 'plugins'].flatMap((dir) => sourceFiles(root, dir, /(?<!\.d)\.[cm]?[jt]sx?$/))
+  for (const file of files.filter((path) => !path.includes('/dist/')).sort()) {
+    const text = readFileSync(join(root, file), 'utf-8')
+    for (const match of text.matchAll(TEXT_CODE)) {
+      const lineStart = text.lastIndexOf('\n', match.index) + 1
+      const lineEnd = text.indexOf('\n', match.index)
+      const before = text.slice(lineStart, match.index)
+      // O gerador de plugins antigo citava a chamada num comentário. `://` é endereço, e não comentário
+      if (/^\s*(\*|\/\*)|(?<!:)\/\//.test(before)) continue
+      const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim()
+      const number = text.slice(0, match.index).split('\n').length
+      found.push(`  ${file}:${number}  ${line.length > 100 ? `${line.slice(0, 99)}…` : line}`)
+    }
+  }
+  if (found.length === 0) return []
+  return [
+    'Código de plugin mandado para o navegador como texto (clientHooks.register) não chega mais lá, e o servidor diz',
+    'isso a cada vez que liga. O que cada chamada mandava vira uma função de um módulo do plugin, que o projeto importa:',
+    ...found,
+    "  Apague a chamada, exporte a função de plugins/<nome>/client e chame-a de um arquivo 'use client' usado em",
+    '  app/client/src/pages/_layout.tsx (com RSC_ENABLED=false, importe-a em app/client/src/main.tsx).',
+    '  Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+  ]
+}
+
 /** Os que vêm no modelo; só o primeiro existe em todo projeto. */
 const MODEL_PROVIDERS = ['InMemoryUserProvider', 'SqliteUserProvider', 'PostgresUserProvider']
 
