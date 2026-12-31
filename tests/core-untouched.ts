@@ -6,12 +6,13 @@ import type { TestProject } from 'vitest/node'
 
 const CORE = join(import.meta.dirname, '../core')
 
+/** As listas que ficavam em core/ até a 1.26: sair é o certo (core/build/live-files.ts); voltar, não. */
+const OLD_LIST = /auto-generated-(components|rooms)\.ts$/
+
 /** Cada arquivo, com a hora da última gravação e o tamanho. */
 function snapshot(): Map<string, string> {
   const files = new Map<string, string>()
   for (const name of readdirSync(CORE, { recursive: true, encoding: 'utf8' })) {
-    // As listas que ficavam em core/ até a 1.26 saem sozinhas de uma pasta que ainda as tem (core/build/live-files.ts).
-    if (/auto-generated-(components|rooms)\.ts$/.test(name)) continue
     const stat = statSync(join(CORE, name), { throwIfNoEntry: false })
     if (stat?.isFile()) files.set(name.replaceAll('\\', '/'), `${stat.mtimeMs} ${stat.size}`)
   }
@@ -25,7 +26,7 @@ export default function setup(project: TestProject): (() => void) | undefined {
   return () => {
     const after = snapshot()
     const written = [...new Set([...before.keys(), ...after.keys()])].filter(
-      (name) => before.get(name) !== after.get(name),
+      (name) => before.get(name) !== after.get(name) && !(OLD_LIST.test(name) && !after.has(name)),
     )
     if (written.length === 0) return
     throw new Error(
