@@ -10,6 +10,7 @@ import { pluginsConfig } from '@config'
 import { resolveClientIP, trustedProxyHops } from '../../utils/client-ip'
 import path from 'path'
 import { writeLiveFiles } from '../../build/live-files'
+import { loadLiveLists } from './registry'
 import { findRoomClasses } from './room-classes'
 import { setLiveServer } from './live-server'
 import { observeAction } from '../monitoring/index'
@@ -43,14 +44,12 @@ export const liveComponentsPlugin: Plugin = {
     const isProd = process.env.NODE_ENV === 'production'
     const componentsPath = path.join(process.cwd(), 'app', 'server', 'live')
 
-    // Em DEV: (re)gera as listas de componentes e de salas varrendo o disco.
-    // Em PROD: o app/server/live não existe no dist — o registro estático já
-    // foi gerado no build e bundlado. Pular a geração (evita erro de FS).
+    // Em dev, refaz as listas de componentes e de salas a partir do disco. Em produção app/server/live não existe:
+    // as listas foram geradas no build e vieram no pacote do servidor (ver ./registry.ts).
     if (!isProd) {
       writeLiveFiles()
     }
-    const { liveComponentClasses } = await import('./auto-generated-components')
-    const { liveRoomModules } = await import('./auto-generated-rooms')
+    const { components: liveComponentClasses, rooms: liveRoomModules } = await loadLiveLists()
 
     // Duas cópias físicas de elysia (FluxStack e fluxstack-live/node_modules): tipos nominalmente distintos, mesma API.
     const transport = new ElysiaTransport(getElysiaApp(context) as never)

@@ -100,7 +100,7 @@ e o RateLimiter têm cada um o seu espaço; com outro driver, dividem o dele. Us
 
 ### 1.4 Live Components da app (8) — `app/server/live/`
 
-Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar o dev e no build):
+Registrados em `.fluxstack/live-components.ts` (gerado ao ligar o dev e no build, na raiz do projeto; ver `03` 1.5):
 
 | Componente          | Destaque                                                                         |
 | ------------------- | -------------------------------------------------------------------------------- |
@@ -121,7 +121,7 @@ Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar 
 - `PingRoom` — usado pelo LivePingPong.
 - `ProtectedChatRoom` — mensagens e presença do LiveProtectedChat.
 
-Sala nova: basta criar o arquivo em `rooms/`. O dev e o build geram `core/server/live/auto-generated-rooms.ts`
+Sala nova: basta criar o arquivo em `rooms/`. O dev e o build geram `.fluxstack/live-rooms.ts`
 com todas (`core/build/live-rooms-file.ts`); não há lista para manter.
 
 Padrão `$room`: `this.$room(ChatRoom, roomId).join()`; `room.on(event, cb)` retorna

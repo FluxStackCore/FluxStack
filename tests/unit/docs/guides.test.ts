@@ -16,8 +16,8 @@ const GUIDES = [
 
 /** Como o guia diz que o arquivo é deste repositório: na mesma linha, ou no título da seção ou de uma acima dela. */
 const FROM_REPOSITORY = /reposit[óo]rio do (framework|FluxStack)|framework(?:'s)? repository/i
-/** Escritos pelo dev e pelo build: não estão no Git nem no projeto recém-criado. */
-const GENERATED = /^(core\/server\/live\/auto-generated-(components|rooms)\.ts|app\/client\/dist(\/.*)?)$/
+/** Escrito pelo build: não está no Git nem no projeto recém-criado. */
+const GENERATED = /^app\/client\/dist(\/.*)?$/
 const PATH = /(?<![\w/.@-])((?:app|config|core|plugins|tests|rest-tests|scripts|public)\/[\w.\-/[\]()@]+)/g
 
 interface Citation {

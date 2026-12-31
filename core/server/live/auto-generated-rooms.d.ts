@@ -1,3 +1,0 @@
-// O arquivo de verdade é gerado por `bun run dev` e `bun run build`, e não vai para o git.
-// Esta declaração deixa o projeto passar nos tipos logo depois de clonado.
-export declare const liveRoomModules: object[]

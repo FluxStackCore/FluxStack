@@ -1114,10 +1114,10 @@ manual control. `Live.use()` takes `room`, `initialState`, `persistState`, `pers
 Components are auto-discovered from `app/server/live/`:
 
 ```typescript
-// core/server/live/auto-generated-components.ts (generated on dev start and on build; not in git)
-import { LiveAdminPanel } from '@app/server/live/LiveAdminPanel'
-import { LiveCounter } from '@app/server/live/LiveCounter'
-import { LiveForm } from '@app/server/live/LiveForm'
+// .fluxstack/live-components.ts (generated on dev start and on build; not in git)
+import { LiveAdminPanel } from '../app/server/live/LiveAdminPanel'
+import { LiveCounter } from '../app/server/live/LiveCounter'
+import { LiveForm } from '../app/server/live/LiveForm'
 // ... etc
 
 export const liveComponentClasses = [

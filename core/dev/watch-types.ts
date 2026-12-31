@@ -25,8 +25,7 @@ export function typeReporter(write: (text: string) => void): (output: string) =>
     rest = lines.pop() ?? ''
     for (const line of lines) {
       const [, file = '', row, column, code = '', message] = ERROR.exec(line) ?? []
-      // As listas geradas são regravadas sozinhas: por um instante citam um arquivo que acabou de sair.
-      if (file && !SYNTAX.test(code) && !file.includes('auto-generated-')) {
+      if (file && !SYNTAX.test(code)) {
         const place = chalk.cyan(`${file.replace(/\\/g, '/')}:${row}:${column}`)
         errors.push(`  ${chalk.yellow('⚠')} Tipo: ${message} ${chalk.dim(code)}\n    ${place}`)
       }

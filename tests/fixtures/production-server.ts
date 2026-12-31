@@ -44,9 +44,8 @@ export async function startProductionServer(
     FLUXSTACK_PAGES_DIR: pages,
   }
 
-  // Em produção o servidor não gera as listas de Live Components e de salas: sem isto, o teste só passaria depois
-  // de outro que ligasse o servidor de desenvolvimento.
-  writeLiveFiles(ROOT)
+  // Em produção o servidor não gera as listas de Live Components e de salas: lê as que estão na pasta em que roda.
+  writeLiveFiles(ROOT, join(dir, '.fluxstack'))
   execFileSync('bun', ['tests/fixtures/build-pages.ts', join(dir, spa ? 'dist' : 'app/client/dist')], {
     cwd: ROOT,
     stdio: 'pipe',
