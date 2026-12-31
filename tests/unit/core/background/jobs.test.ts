@@ -248,5 +248,10 @@ describe('fila de tarefas', () => {
     expect(() => defineJob({ name: 'a', run: () => {} })).toThrow(/duas tarefas/)
     expect(() => runner.define({ name: 'b', every: 'todo dia', run: () => {} })).toThrow(/cron/)
     expect(() => runner.define({ name: '', run: () => {} })).toThrow(/nome/)
+    // Acima disto o temporizador dispara na hora, e a tarefa falharia assim que começasse.
+    for (const timeout of [2_147_484, Number.POSITIVE_INFINITY, Number.NaN, 0]) {
+      expect(() => runner.define({ name: 'longa', timeout, run: () => {} })).toThrow('longa: `timeout` vai até 2147483')
+    }
+    expect(() => runner.define({ name: 'longa', timeout: 2_147_483, run: () => {} })).not.toThrow()
   })
 })

@@ -45,6 +45,10 @@ All notable changes to FluxStack will be documented in this file.
 - Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
 - `/api-test` existe nos dois modos; antes só abria no SPA.
 
+### Tarefas em segundo plano
+
+- `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

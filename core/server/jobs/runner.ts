@@ -25,7 +25,7 @@ export interface JobOptions<Payload> {
   single?: boolean
   /** Repete sozinha: cron, na hora do servidor. `'0 3 * * *'` é todo dia às 3h. */
   every?: string
-  /** Segundos até ser dada como presa. Padrão 600. */
+  /** Segundos até ser dada como presa. Padrão 600; até 2.147.483 (24 dias). */
   timeout?: number
 }
 
@@ -66,6 +66,8 @@ const LEASE_MS = 30_000
 const MAX_SLEEP_MS = 60_000
 /** Há tarefa vencida que não se pode pegar (`single` rodando em outro processo) ou o banco falhou. */
 const RETRY_SLEEP_MS = 5000
+/** O máximo do setTimeout: acima dele, dispararia na hora. */
+const MAX_TIMEOUT_S = 2_147_483
 const MAX_RETRY_WAIT_S = 3600
 /** Depois do aviso do desligamento, quanto espera antes de devolver a tarefa à fila. */
 const LAST_CALL_MS = 500
@@ -94,6 +96,11 @@ export class JobRunner {
     const { name, run, attempts = 5, single = false, every, timeout = 600 } = options
     if (!name) throw new Error('defineJob: falta o nome')
     if (every !== undefined) nextRun(every, new Date())
+    if (!(timeout > 0 && timeout <= MAX_TIMEOUT_S)) {
+      throw new Error(
+        `defineJob ${name}: \`timeout\` vai até ${MAX_TIMEOUT_S} segundos (24 dias), e recebeu ${timeout}`,
+      )
+    }
     if (!this.definitions.has(name)) {
       this.definitions.set(name, { run: run as Definition['run'], attempts, single, every, timeout })
       if (this.state === 'on') void this.schedule(name)
