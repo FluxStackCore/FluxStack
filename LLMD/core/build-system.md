@@ -463,6 +463,10 @@ bun run start   # NODE_ENV=production bun dist/index.js, from the project root
 
 ### Slow Builds
 
+The build prints the time of each phase. In a new project (Linux, 4 cores), the whole build takes about 9 s with 50 pages and 10 to 13 s with 200; checking the
+types is 4 to 6 s of that, and close to nothing when `node_modules/.cache/fluxstack/` is kept between builds.
+
+- Keep `node_modules/.cache/fluxstack/` in the CI cache, or check the types in another step and build with `BUILD_TYPE_CHECK=false`
 - Disable source maps
 - Generate fewer pages (`staticParams`, `RSC_PRERENDER=false`)
 

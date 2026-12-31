@@ -233,7 +233,8 @@ if (import.meta.main) {
     })
     const left = skipped.map(({ path, reason }) => `\n  ${path}: fica para a visita, ${reason}`)
     const warnings = listed(bundle.warnings ?? [])
-    console.log(`${RESULT_MARK}${manifest.pages.length / 2} página(s) gerada(s)${left.join('')}${warnings}`)
+    const count = `${manifest.pages.length / 2} página(s) gerada(s) em ${(performance.now() / 1000).toFixed(2)}s`
+    console.log(`${RESULT_MARK}${count}${left.join('')}${warnings}`)
     process.exit(0)
   } catch (error) {
     // Só a mensagem: a pilha é do bundle minificado.
