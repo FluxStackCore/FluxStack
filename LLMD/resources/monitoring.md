@@ -3,6 +3,28 @@
 Já vem ligado: id em cada pedido, métricas, aviso do que está lento e um lugar só para os erros. Falta abrir a porta para o seu
 Prometheus e, se quiser, ligar um serviço de erros.
 
+## Pronto para receber visitas
+
+| Endereço      | Responde                                                      | Quem pergunta                                             |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| `/api/health` | 200 sempre: o processo está vivo                              | um monitor de fora; quem reinicia processo travado        |
+| `/api/ready`  | 200 ou 503: ele consegue atender. 503 também ao desligar      | a plataforma, antes de mandar visitas à versão nova       |
+
+`/api/ready` roda o que você registrar em `app/server/index.ts`. Com `--db sqlite`, o banco já vem registrado:
+
+```ts
+import { ready } from '@server/ready'
+
+ready.check('banco', () => db().query('SELECT 1').get())
+ready.check('estoque', () => estoque.ping(), { timeout: 1000 }) // padrão: 2000 ms
+```
+
+Falha se a função lançar, rejeitar ou passar do prazo. A resposta traz só o nome e `ok` ou `failed`, porque a rota é pública; o
+motivo vai para o log, uma vez ao cair e outra ao voltar.
+
+**Registre só o indispensável.** Com um servidor só, uma conferência que falha tira o site inteiro do ar. Serviço de e-mail,
+pagamento ou qualquer coisa sem a qual o site ainda mostra as páginas fica de fora.
+
 ## Id do pedido
 
 Cada pedido recebe um id curto (`3f9a1c20b7de`), que aparece:

@@ -21,6 +21,15 @@ describe('arquivos Docker do build', () => {
     expect(ignored).toContain('.env')
     expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).toContain('env_file: .env')
 
+    // Pergunta se o servidor pode atender, na porta em que ele escuta. O compose usa a da imagem.
+    for (const file of ['Dockerfile', 'dist/Dockerfile']) {
+      const image = readFileSync(join(file === 'Dockerfile' ? process.cwd() : project, file), 'utf-8')
+      const command = /^HEALTHCHECK [^\n]*\\\r?\n {2}CMD bun -e '([^'\n]+)'\r?$/m.exec(image)?.[1]
+      expect(command, file).toContain('/api/ready')
+      expect(command, file).toContain('process.env.PORT || 3000')
+    }
+    expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).not.toContain('healthcheck')
+
     // Banco e arquivos recebidos sobrevivem à troca do contêiner, em pastas que o usuário dele pode gravar.
     const compose = readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')
     const dockerfile = readFileSync(join(project, 'dist/Dockerfile'), 'utf-8')

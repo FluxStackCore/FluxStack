@@ -60,9 +60,9 @@ USER fluxstack
 # Expose application port
 EXPOSE 3000
 
-# Health check for container orchestrators
+# Pronto para receber visitas, e não só ligado: ver app/server/ready.ts
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-  CMD bun -e 'fetch("http://localhost:3000/api/health").then(r => r.ok ? process.exit(0) : process.exit(1)).catch(() => process.exit(1))'
+  CMD bun -e 'fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/api/ready").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
 
 # Start the application
 CMD ["bun", "dist/index.js"]

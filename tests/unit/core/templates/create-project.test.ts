@@ -195,6 +195,9 @@ describe('createProject', () => {
       'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
     )
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
+    expect(entry(stored)).toMatch(/^ready\.check\('banco', \(\) => db\(\)/m)
+    expect(entry(stored)).toMatch(/^import \{ ready \} from '@server\/ready'$/m)
+    expect(entry(plain)).toMatch(/^\/\/ {3}ready\.check\('banco'/m)
     expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
     expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
   }, 60_000)

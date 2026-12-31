@@ -418,13 +418,15 @@ function connectSqlite(entry: string): void {
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
-      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+      `$&import { db } from '@server/db'\nimport { ready } from '@server/ready'\nimport { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
     )
+    .replace("//   ready.check('banco'", "ready.check('banco'")
     .replace(
       '// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts',
       '// Tarefas em segundo plano: ver app/server/background.ts',
     )
-  if (!wired.includes('new SqliteUserProvider()') || !wired.includes("'@server/db/accounts'")) {
+  const expected = ['new SqliteUserProvider()', "'@server/db/accounts'", "\nready.check('banco'"]
+  if (!expected.every((line) => wired.includes(line))) {
     throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
   }
   writeFileSync(entry, wired)
@@ -570,6 +572,7 @@ bun run make:component # scaffold de Live Component
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
 | Trabalho em segundo plano | \`after()\` (depois da resposta; uma queda perde) e \`defineJob()\` (fila, novas tentativas, \`every: '0 3 * * *'\`) de \`@server/background\`. Cada tarefa num arquivo de \`app/server/jobs/\`, exportado no \`index.ts\` |
+| Saber se pode receber visitas | \`/api/ready\`: registre com \`ready.check(nome, fn)\` de \`@server/ready\` o que o site não pode ficar sem. \`/api/health\` só diz que o processo está vivo |
 | Acompanhar em produção | \`/api/metrics\` (Prometheus) e \`/api/jobs\` com \`MONITORING_TOKEN\`; \`LOG_FORMAT=json\`; \`onError()\` de \`@core/server/monitoring\` manda os erros a um serviço |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 ${

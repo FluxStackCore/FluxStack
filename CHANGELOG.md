@@ -7,6 +7,12 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
+- `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
+
+### Publicação
+
+- `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
+- O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
 
 ### API
 

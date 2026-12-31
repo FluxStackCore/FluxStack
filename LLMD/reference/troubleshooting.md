@@ -378,9 +378,10 @@ docker logs <container-id>
 
 **Common causes:**
 
-1. Missing env vars → The image has no `.env`; docker-compose.yml reads it from the folder at start
-2. Port conflict → Change exposed ports
-3. Build failure → Rebuild image
+1. `unhealthy` → `/api/ready` answers 503: the log says which check failed
+2. Missing env vars → The image has no `.env`; docker-compose.yml reads it from the folder at start
+3. Port conflict → Change exposed ports
+4. Build failure → Rebuild image
 
 ### Problem: Docker Build Fails
 

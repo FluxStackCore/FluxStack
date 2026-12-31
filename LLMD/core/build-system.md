@@ -306,7 +306,7 @@ When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes
 The full build writes three files to `dist/`:
 
 - **`Dockerfile`**: the Bun version that ran the build, on Alpine. Installs only the packages listed in `dist/package.json`, runs
-  as a non-root user and has a health check on `/api/health`.
+  as a non-root user and has a health check on [`/api/ready`](../resources/monitoring.md#pronto-para-receber-visitas), on the port in `PORT`.
 - **`docker-compose.yml`**: port 3000, variables from `dist/.env`, a 512 MB memory limit and 15 s to stop. Two volumes keep what cannot be
   lost when the container is replaced: `data` (`/app/data`, the SQLite file) and `uploads` (`/app/uploads`).
 - **`.dockerignore`**: keeps `.env` out of the image. Secrets come in at run time.

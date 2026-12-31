@@ -44,7 +44,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
 - [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
 - [Background Jobs](resources/background-jobs.md) - `after()`, `defineJob()`: queue, retries, cron
-- [Monitoring](resources/monitoring.md) - `/api/metrics`, request id, JSON logs, slow routes, `onError()`
+- [Monitoring](resources/monitoring.md) - `/api/ready`, `/api/metrics`, request id, JSON logs, slow routes, `onError()`
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms
