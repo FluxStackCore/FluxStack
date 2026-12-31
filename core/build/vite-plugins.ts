@@ -7,7 +7,8 @@
  */
 
 import type { Plugin, PluginOption } from 'vite'
-import { dirname, relative, resolve } from 'path'
+import { existsSync, readFileSync } from 'fs'
+import { basename, dirname, parse, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
@@ -71,6 +72,19 @@ function pageFilesPlugin(): Plugin {
         setTimeout(() => environments.client.hot.send({ type: 'custom', event: 'rsc:update', data: { file } }), 100)
       }
       watcher.on('add', notify).on('unlink', notify)
+      // Importado antes de existir: quem o importa guardou o erro, e só tentaria de novo ao ser salvo.
+      watcher.on('add', (added) => {
+        const { dir, name } = parse(added)
+        const wanted = name === 'index' ? basename(dir) : name
+        const imports = new RegExp(
+          `(?:from|import)\\s*\\(?\\s*['"][^'"]*/${wanted.replace(/\W/g, '\\$&')}(?:/index)?(?:\\.\\w+)?['"]`,
+        )
+        const { moduleGraph } = environments.rsc ?? environments.client
+        for (const file of moduleGraph.fileToModulesMap.keys()) {
+          if (file.includes('/node_modules/') || !/\.[jt]sx?$/.test(file) || !existsSync(file)) continue
+          if (imports.test(readFileSync(file, 'utf8'))) watcher.emit('change', file)
+        }
+      })
     },
   }
 }
