@@ -29,6 +29,7 @@ const READ_AS: Record<string, string[]> = {
   session: ['sessionConfig'],
   cache: ['cacheConfig'],
   csrf: ['csrfConfig'],
+  security: ['securityConfig'],
 }
 
 /** Sem uso ainda, com o motivo. A lista só diminui: um campo que passou a ser usado tem de sair daqui. */
