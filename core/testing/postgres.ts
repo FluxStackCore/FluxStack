@@ -3,8 +3,8 @@
  *
  *   await prepareTestDatabase()   // em tests/setup.ts, antes de qualquer import do app
  *
- * O nome é o do banco de `DATABASE_URL` com `_test` no fim (`app` → `app_test`); um nome que já termina assim, vindo de
- * um `.env.test`, fica como está. Duas execuções ao mesmo tempo no mesmo servidor disputam o mesmo banco.
+ * O nome é o do banco de `DATABASE_URL` com `_test` no fim (`app` → `app_test`), sempre: ele é apagado, e o que está em
+ * `DATABASE_URL` pode ter dados de alguém. Duas execuções ao mesmo tempo no mesmo servidor disputam o mesmo banco.
  */
 import { SQL } from 'bun'
 
@@ -22,13 +22,15 @@ export async function prepareTestDatabase(env: Record<string, string | undefined
   }
   const url = new URL(given)
   const base = decodeURIComponent(url.pathname.slice(1))
-  const name = base.endsWith('_test') ? base : `${base}_test`
+  const name = `${base}_test`
+  // O Postgres corta o nome, e o cortado poderia ser o do próprio banco de desenvolvimento.
+  if (Buffer.byteLength(name) > 63) {
+    throw new Error(`O nome do banco é comprido demais: com _test no fim, "${name}" passa de 63 letras.`)
+  }
   const where = `${url.hostname}:${url.port || 5432}`
 
-  // Criar e apagar bancos se faz de dentro de outro: o do desenvolvimento, ou o `postgres` que todo servidor tem.
-  const door = new URL(url)
-  door.pathname = `/${encodeURIComponent(base === name ? 'postgres' : base)}`
-  const admin = new SQL(door.href, { max: 1 })
+  // Criar e apagar bancos se faz de dentro de outro: o do desenvolvimento.
+  const admin = new SQL(url.href, { max: 1 })
   try {
     await admin`SELECT 1`
   } catch (error) {

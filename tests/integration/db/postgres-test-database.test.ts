@@ -39,9 +39,12 @@ itPostgres(
       query(dev, "SELECT to_regclass('do_dev') IS NOT NULL AS dev, to_regclass('sobra') IS NOT NULL AS sobra"),
     ).toEqual([{ dev: true, sobra: false }])
 
-    // Um endereço que já é de testes (de um .env.test) fica como está.
+    // Um banco de desenvolvimento que já se chama assim também não é tocado.
     const own = dev.replace(name, `${name}_test`)
-    expect(prepare(own)).toEqual({ ...expected, mudou: false })
+    query(own, 'CREATE TABLE do_dev (id INTEGER)')
+    extra.push(`${name}_test_test`)
+    expect(prepare(own)).toEqual({ ...expected, banco: `/${name}_test_test` })
+    expect(query(own, "SELECT to_regclass('do_dev') IS NOT NULL AS dev")).toEqual([{ dev: true }])
   },
   60_000,
 )
@@ -65,6 +68,9 @@ itPostgres(
     expect(prepare(weak.href).error).toMatch(
       /^Não foi possível criar o banco dos testes "fluxstack_teste_\w+_test" em .+precisa poder criar bancos/,
     )
+
+    // O Postgres corta nomes em 63 letras: cortado, o banco dos testes seria o do desenvolvimento.
+    expect(prepare(url.replace(/[^/]+$/, 'a'.repeat(60))).error).toMatch(/nome do banco é comprido demais/)
 
     expect(prepare(undefined).error).toMatch(/DATABASE_URL, que não está definida/)
   },

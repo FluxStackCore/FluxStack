@@ -102,8 +102,7 @@ await sql.begin(async (tx) => {
   nome do banco (`app` → `app_test`), apaga esse banco, cria de novo e aplica as migrações. Cada execução começa vazia, e as contas
   que o `runAction` cria ficam nele: uma tabela com `REFERENCES users (id)` funciona. O Postgres precisa estar no ar
   (`bun run db:up`); sem ele, os testes param com o endereço que tentaram. Para os testes em outro servidor, ponha o
-  `DATABASE_URL` dele num `.env.test`, que o Bun lê nos testes: o `_test` é acrescentado do mesmo jeito, a não ser que o nome já
-  termine assim. O usuário precisa poder criar bancos. Duas execuções ao mesmo tempo no mesmo servidor disputam o mesmo banco.
+  `DATABASE_URL` dele num `.env.test`, que o Bun lê nos testes: o `_test` é acrescentado do mesmo jeito. O usuário precisa poder criar bancos. Duas execuções ao mesmo tempo no mesmo servidor disputam o mesmo banco.
 - **Tarefa junto com os dados:** `enqueue()` grava por outra conexão e não entra no seu `sql.begin`. Chame-o depois que a
   transação terminar. No SQLite ele entra na transação; no Postgres, não.
 
