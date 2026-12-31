@@ -154,8 +154,9 @@ Return `true` for valid, `false` or error string for invalid.
 
 ```typescript
 // Throws on startup if validation fails:
-// ❌ Configuration validation failed:
-//   - Field 'port' is required: set PORT
+// Configuration validation failed:
+//   - Field 'port' (from PORT): expected a number (got: "abc")
+//   - Field 'name' is required: set APP_NAME
 //   - Field 'env' must be one of: development, production (got: "staging")
 ```
 
@@ -253,6 +254,8 @@ All system configs in `config/system/`:
 - `swagger.config.ts` - Texts of the API docs: introduction, groups and security schemes
 - `fluxstack.config.ts` - Joins all of them into `fluxStackConfig`
 - `auth.config.ts` / `session.config.ts` - Auth and sessions
+- `cache.config.ts` - Size of the in-memory caches
+- `csrf.config.ts` - CSRF cookie and token
 - `system.config.ts` - System information
 
 ## Type Inference
