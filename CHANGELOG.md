@@ -142,6 +142,7 @@ All notable changes to FluxStack will be documented in this file.
 - `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
 - `upgrade` não mostra a um projeto SPA o que só vale para páginas no servidor, nem o contrário (#154).
 - `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
+- Um projeto com uma pasta `fluxstack-live` ao lado não troca mais os pacotes `@fluxstack/live*` instalados pelo código dela (#170). Era um atalho de quem desenvolve o framework, e num projeto comum as páginas com Live respondiam 500 ("o pacote 'zustand' não está instalado"). O `vite.config.ts` só usa a pasta quando o `tsconfig.json` aponta para ela, o que só acontece neste repositório. O ensaio do projeto criado (`bun run check:project`) agora cria o projeto ao lado de uma pasta com esse nome.
 
 ### Tarefas em segundo plano
 

@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { resolve } from 'path'
-import { existsSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { clientConfig } from './config/system/client.config'
 import { fluxstackVitePlugins } from './core/build/vite-plugins'
 import { actionKeyExpression } from './core/plugins/built-in/rsc/action-key'
@@ -22,7 +22,10 @@ const RSC_ENABLED = process.env.RSC_ENABLED !== 'false'
 // context (no dual-instance problem) and gives us HMR for the library code.
 // In CI or when the sibling repo doesn't exist, resolve from node_modules.
 const liveMonorepoRoot = resolve(rootDir, '../fluxstack-live/packages')
-const hasLocalLiveMonorepo = existsSync(resolve(liveMonorepoRoot, 'core/src/index.ts'))
+// Só no repositório do framework, cujo tsconfig.json aponta para lá: num projeto criado, uma pasta vizinha com esse nome não é dele.
+const hasLocalLiveMonorepo =
+  existsSync(resolve(liveMonorepoRoot, 'core/src/index.ts')) &&
+  readFileSync(resolve(rootDir, 'tsconfig.json'), 'utf8').includes('../fluxstack-live/')
 
 const liveAliases: Record<string, string> = hasLocalLiveMonorepo
   ? {

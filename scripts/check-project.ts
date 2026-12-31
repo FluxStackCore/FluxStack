@@ -271,6 +271,16 @@ async function create(): Promise<void> {
   const command = join(bin, 'node_modules', 'create-fluxstack', 'create-fluxstack.ts')
   const flags = ['--mode', options.mode, '--no-install', '--no-git', ...(options.db ? ['--db', options.db] : [])]
   await run(work, ['bun', command, 'projeto', ...flags])
+  besideLiveMonorepo()
+}
+
+/** Uma pasta vizinha com o nome do monorepo não é do projeto (#170): se ele ler o código dela, quebra. */
+function besideLiveMonorepo(): void {
+  for (const name of ['core', 'client', 'react']) {
+    const source = join(work, 'fluxstack-live', 'packages', name, 'src')
+    mkdirSync(source, { recursive: true })
+    writeFileSync(join(source, 'index.ts'), "throw new Error('código de ../fluxstack-live, que não é do projeto')\n")
+  }
 }
 
 /** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
