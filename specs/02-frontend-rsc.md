@@ -278,7 +278,7 @@ Uso: `LLMD/resources/request-rules.md`. Plugin que o projeto registra (`definePr
   carrega as páginas antes, porque a lista de idiomas vem delas. Em `/api/uploads` e `/api/static`, é o caminho do arquivo.
 - **Resultado:** redirect ou resposta sai dali mesmo; `next()` fica em `scope.rule`, e `applyRule`
   (`core/server/http/rule-headers.ts`) o põe na resposta pronta, por fora de tudo.
-- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, `public` vira `private, no-cache`.
+- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, a resposta que não é `private` nem `no-store` vira `private, no-cache` (`no-store`, sem header).
 - Erro na regra é 500, e não "segue": os hooks de plugin engolem erros, então quem trata é o próprio plugin.
 - O GET interno que responde a um HEAD não roda a regra de novo.
 

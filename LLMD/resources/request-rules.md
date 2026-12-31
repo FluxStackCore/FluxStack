@@ -110,8 +110,8 @@ endereço.
 A regra roda antes do cache. Quem não pode passar recebe o redirect, e não a cópia guardada; e o resultado da regra nunca é
 guardado para outra pessoa.
 
-Se a regra olhou quem pediu (`currentUser()`, `pageRequest()`) e deixou passar, a resposta sai `private, no-cache` em vez de
-`public`: um CDN a entregaria a quem a regra barraria. O servidor continua usando a cópia dele. Por isso, olhe quem pediu só nos
+Se a regra olhou quem pediu (`currentUser()`, `pageRequest()`) e deixou passar, a resposta sai `private, no-cache`, ou
+`private, no-store` se a rota não disse nada sobre cache: um CDN a entregaria a quem a regra barraria. O servidor continua usando a cópia dele. Por isso, olhe quem pediu só nos
 endereços que precisam, e as outras páginas continuam no CDN.
 
 A página fechada que é igual para todos os que entram pode ficar em cache. A que mostra dado de cada pessoa precisa de

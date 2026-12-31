@@ -252,7 +252,10 @@ describe('respostas', () => {
     expect((await get('/fora')).headers.get('location')).toBe('https://outro.com/x')
     const api = await get('/api/fechada')
     expect([api.status, api.headers.get('location')]).toEqual([307, '/entrar'])
-    expect(await (await get('/api/fechada', { cookie: member })).json()).toEqual({ ok: true })
+    const mine = await get('/api/fechada', { cookie: member })
+    expect(await mine.json()).toEqual({ ok: true })
+    // A rota não disse nada sobre cache, e a resposta é de quem entrou.
+    expect(mine.headers.get('cache-control')).toBe('private, no-store')
   })
 
   it('uma Response responde no lugar, e ninguém a guarda', async () => {
