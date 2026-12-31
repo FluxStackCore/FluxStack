@@ -45,6 +45,8 @@ All notable changes to FluxStack will be documented in this file.
 - Precisa do `@fluxstack/live` 0.13.0.
 - No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
 - Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
+- O CSS importado numa página ou num `_layout.tsx` só vai para ela, ou para as páginas daquela pasta. Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`.
+- `RSC_PRERENDER=false` não deixa mais passar uma página que importa uma biblioteca de tela no servidor: o build para, com o nome do arquivo. Em produção ela responderia 500.
 
 ### Cache
 
@@ -121,6 +123,9 @@ All notable changes to FluxStack will be documented in this file.
 - `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`; `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
 - Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
 - `/api-test` existe nos dois modos; antes só abria no SPA.
+- Uma página não derruba nem pesa nas outras. Cada uma é carregada por si também no build e em produção: a que falha ao ser importada responde 500 sozinha, e o build diz o arquivo de cada uma. Antes o site inteiro respondia 500 (#165).
+- O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois (#165).
+- Biblioteca que guarda o `fetch` ao ser importada, como o cliente do Better Auth, manda o token CSRF. O `fetch` do navegador ganha o token antes de qualquer tela; antes ela recebia 400 `CSRF_TOKEN_MISSING` em produção (#162).
 
 ### Testes
 
@@ -144,6 +149,14 @@ All notable changes to FluxStack will be documented in this file.
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+
+### Desenvolvimento
+
+- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts`. O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set" (#161).
+- As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem. Antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call` (#161). No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
+- O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
+- Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção (#168).
+- Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar. Antes a tela mandava instalar o `next`, ou falava do React (#168).
 
 ## [1.25.0]
 

@@ -1,0 +1,36 @@
+# As bibliotecas do guia (LLMD/resources/libraries.md), nas versões de hoje, num projeto criado pelo npm. Pode falhar por
+# motivo de fora: não roda em pull request.
+name: Bibliotecas
+
+on:
+  release:
+    types: [published]
+  schedule:
+    - cron: '0 9 * * 1' # segunda-feira
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versão do create-fluxstack no npm
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  bibliotecas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VERSION: ${{ inputs.version || github.event.release.tag_name || 'latest' }}
+      # Só para a CI: em produção o boot falha com segredos ausentes ou padrão.
+      JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
+      APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx "create-fluxstack@${VERSION#v}" ../app --mode ssr
+      - run: bun scripts/check-libraries.ts ../app

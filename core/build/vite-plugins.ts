@@ -11,8 +11,9 @@ import { dirname, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
-import { boundaryPlugin } from './boundary-plugin'
+import { boundaryPlugin, hasDirective } from './boundary-plugin'
 import { checkExportsPlugin } from '../dev/check-exports'
+import { clientPackagesPlugin } from '../dev/client-packages'
 import { lightIconsPlugin } from '../dev/light-icons'
 import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
@@ -38,6 +39,22 @@ function pagesDirPlugin(dir: string): Plugin {
         .replace("'../pages/**", `'${from}/**`)
         .replace("'../messages/", `'${from.replace(/pages$/, 'messages')}/`)
       return { code: replaced, map: null }
+    },
+  }
+}
+
+/**
+ * Dá a cada página do servidor um `PageStyles` com o CSS dela, que `framework/routes.ts` desenha junto. O plugin de RSC faz
+ * isso sozinho só para componente com nome num arquivo que importa CSS direto: `export default () => ...` ficava sem.
+ */
+function pageStylesPlugin(): Plugin {
+  return {
+    name: 'fluxstack:page-styles',
+    enforce: 'pre',
+    applyToEnvironment: (environment) => environment.name === 'rsc',
+    transform(code, id) {
+      if (!/[\\/]pages[\\/][^?]*\.tsx$/.test(id) || hasDirective(code, 'client')) return null
+      return { code: `${code}\nexport const PageStyles = () => import.meta.viteRsc.loadCss()\n`, map: null }
     },
   }
 }
@@ -75,10 +92,12 @@ export function fluxstackVitePlugins(): PluginOption[] {
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
+    pageStylesPlugin(),
     pageFilesPlugin(),
     devErrorsPlugin(),
     checkExportsPlugin(PROJECT_ROOT),
     lightIconsPlugin(PROJECT_ROOT),
+    clientPackagesPlugin(PROJECT_ROOT),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
     boundaryPlugin(PROJECT_ROOT),
     imagePlugin(PROJECT_ROOT),

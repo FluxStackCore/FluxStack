@@ -4,7 +4,9 @@ import { REDIRECT_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
 import { everyLanguage } from '@core/utils/page-language'
-import { addressOf, matchRoute, resolvePage, routes, warnings, type ResolvedPage } from './routes'
+import { addressOf, loadPages, matchRoute, resolvePage, routes, type ResolvedPage } from './routes'
+
+await loadPages()
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
 export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).flatMap((r) => everyLanguage(r.path))
@@ -28,8 +30,8 @@ export async function clientBuild(): Promise<string | undefined> {
   return file && new URL(file, 'http://localhost').pathname
 }
 
-/** Avisos que o build mostra. */
-export { warnings }
+/** O que o build mostra: avisos, e as páginas que não carregaram. */
+export { brokenPages, warnings } from './routes'
 
 /** Endereços que o build gera e os do sitemap.xml. */
 export { prerenderPaths, sitemapPaths } from './prerender'

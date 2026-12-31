@@ -3,9 +3,6 @@ import { resolve } from 'path'
 import type { Plugin } from 'vite'
 import { devTools } from '../utils/dev-tools'
 
-// `import.meta.glob<...>('../pages/**/*.tsx', { eager: true })` de framework/routes.ts, com qualquer pasta
-const ALL_PAGES = /import\.meta\.glob(?:<[^(]*>)?\(('[^']*\/\*\*\/\*\.tsx'), \{ eager: true \}\)/
-
 /** Endereço da tela de erro no navegador. */
 const OVERLAY_URL = '/@fluxstack/dev'
 
@@ -35,10 +32,6 @@ export function devErrorsPlugin(): Plugin {
       devTools.current ? [{ tag: 'script', attrs: { type: 'module', src: OVERLAY_URL }, injectTo: 'head' }] : [],
     resolveId: (id) => (id === OVERLAY_URL ? resolve(import.meta.dirname, 'overlay.ts') : null),
     transform(code, id) {
-      if (id.endsWith('/framework/routes.ts') && this.environment.name === 'rsc') {
-        const lazy = code.replace(ALL_PAGES, 'await loadPages(import.meta.glob($1))')
-        return { code: `import { loadPages } from '@core/dev/load-pages';${lazy}`, map: null }
-      }
       const isEntry =
         devTools.current && this.environment.name === 'client' && id.endsWith('/framework/entry.browser.tsx')
       if (!isEntry) return null

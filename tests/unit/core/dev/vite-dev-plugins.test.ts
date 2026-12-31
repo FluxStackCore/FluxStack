@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createServer, type ViteDevServer } from 'vite'
 import { checkExportsPlugin } from '@core/dev/check-exports'
 import { lightIconsPlugin } from '@core/dev/light-icons'
-import { loadPages } from '@core/dev/load-pages'
 import { typeReporter } from '@core/dev/watch-types'
 import { livePlace, routePlace } from '@core/dev/find-place'
 
@@ -87,16 +86,6 @@ it('react-icons: só os ícones pedidos são carregados', async () => {
   expect(loaded?.code).toContain('"FaA"')
   expect(loaded?.code).toContain('"FaAb"')
   expect(loaded?.code).not.toContain('"FaB"')
-})
-
-it('uma página que não carrega guarda o erro para quando for aberta; as outras seguem', async () => {
-  const pages = await loadPages({
-    boa: async () => ({ default: 'boa' }),
-    ruim: () => Promise.reject(new Error('não compila')),
-  })
-  expect(pages.boa).toEqual({ default: 'boa' })
-  const broken = pages.ruim?.default as (() => void) | undefined
-  expect(broken).toThrow('não compila')
 })
 
 it('tipos: um resumo por rodada, e silêncio enquanto está certo', () => {

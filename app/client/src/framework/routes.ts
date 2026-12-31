@@ -26,9 +26,10 @@
 // Metadata opcional: export const metadata = { title, description, canonical, openGraph, robots, lang },
 // fixo ou função dos params (ver ./metadata.tsx); ou só export const title = '...' ou ({ slug }) => `Post ${slug}`;
 // export const description = (idem); export const nav = false|'Label'.
+import { createElement, Fragment, type ComponentType } from 'react'
 import { localPath, setPages, splitLanguage } from '@core/utils/page-language'
 import type { I18n } from './i18n'
-import { buildRouteTable, type PageFiles, type ResolvedPage } from './route-table'
+import { buildRouteTable, type PageDocument, type PageFiles, type ResolvedPage, type RouteEntry } from './route-table'
 
 export type { Metadata, PageMetadata } from './metadata'
 export type {
@@ -47,15 +48,62 @@ export type {
   StaticParams,
 } from './route-table'
 
-const files = import.meta.glob<PageFiles[string]>('../pages/**/*.tsx', { eager: true })
+const loaders = import.meta.glob<PageFiles[string]>('../pages/**/*.tsx')
 
 /** Site em vários idiomas: só se o projeto tiver este arquivo (ver ./i18n.tsx). */
 const [messages] = Object.values(import.meta.glob<{ i18n?: I18n }>('../messages/index.ts', { eager: true }))
 export const i18n = messages?.i18n
 if (messages && !i18n) throw new Error('messages/index.ts precisa de `export const i18n = createI18n(...)`')
 
-const table = buildRouteTable(files)
-export const { routes, document } = table
+let table = buildRouteTable({})
+export let routes: RouteEntry[] = []
+/** O que o `_layout.tsx` da raiz diz do <html> e do <body>. */
+export let document: PageDocument = {}
+export let warnings: string[] = []
+/** Arquivo de pages/ que não carregou → o erro. O build para e diz quais são. */
+export let brokenPages: Record<string, unknown> = {}
+
+/** Uma página com defeito mostra o erro só quando é aberta; as outras seguem. */
+function brokenPage(file: string, error: unknown): PageFiles[string] {
+  // A tela que mostraria o erro é a própria que não carregou.
+  if (file.endsWith('/_error.tsx')) throw error
+  brokenPages[file.replace(/^(?:\.\.\/)+/, '')] = error
+  const Broken = () => {
+    throw error
+  }
+  return { default: Broken, nav: false }
+}
+
+/** O CSS que a página importa, direto ou não: `PageStyles` é posto em cada uma pelo build (core/build/vite-plugins.ts). */
+function withStyles(module: PageFiles[string] & { PageStyles?: ComponentType }): PageFiles[string] {
+  const { PageStyles, ...page } = module
+  if (!PageStyles || typeof page.default !== 'function') return page
+  const Page = page.default as ComponentType<object>
+  const Styled = (props: object) => createElement(Fragment, null, createElement(PageStyles), createElement(Page, props))
+  return { ...page, default: Styled }
+}
+
+/**
+ * Cada página é um arquivo à parte, com o CSS dela. Quem espera é o entry.rsc.tsx: com um `await` no topo deste
+ * arquivo, uma página que importasse algo daqui esperaria por ele e ele por ela.
+ */
+export async function loadPages(): Promise<void> {
+  brokenPages = {}
+  const files = Object.entries(loaders).map(
+    async ([file, load]) => [file, await load().then(withStyles, (error: unknown) => brokenPage(file, error))] as const,
+  )
+  table = buildRouteTable(Object.fromEntries(await Promise.all(files)))
+  routes = table.routes
+  document = table.document
+  /** `pages/en.tsx` num site com o idioma `en`: quem abre `/en` vê a página inicial em inglês. */
+  const hidden = routes.filter(({ path }) => splitLanguage(path).path !== path)
+  warnings = [
+    ...table.warnings,
+    ...(i18n?.warnings ?? []),
+    ...hidden.map(({ path }) => `${path}: nunca abre, porque o endereço é o de um idioma`),
+  ]
+  if (import.meta.env.DEV) for (const warning of warnings) console.warn(`[páginas] ${warning}`)
+}
 
 /** Há uma página neste endereço, sem o idioma? `[nome].tsx` na raiz não conta: atenderia todo arquivo. */
 setPages((path) => /^\/[^:*]/.test(table.matchRoute(path)?.route.path ?? ''))
@@ -69,14 +117,3 @@ export function resolvePage(address: string): ResolvedPage {
 
 /** O endereço completo da página, com o idioma. */
 export const addressOf = ({ pathname, lang }: ResolvedPage) => localPath(pathname, lang)
-
-/** `pages/en.tsx` num site com o idioma `en`: quem abre `/en` vê a página inicial em inglês. */
-const hidden = routes.filter(({ path }) => splitLanguage(path).path !== path)
-
-export const warnings = [
-  ...table.warnings,
-  ...(i18n?.warnings ?? []),
-  ...hidden.map(({ path }) => `${path}: nunca abre, porque o endereço é o de um idioma`),
-]
-
-if (import.meta.env.DEV) for (const warning of warnings) console.warn(`[páginas] ${warning}`)

@@ -89,6 +89,14 @@ describe('erro ao rodar', () => {
     expect(error.place).toEqual({ fn: 'fn', file: PAGE, line: 6, column: 20 })
   })
 
+  it('biblioteca feita para o Next: não manda instalar o `next` nem fala do React', () => {
+    const inside = `    at useContext (${join(root, 'node_modules/next/dist/client/link.js')}:1:1)`
+    const missing = new Error(`Cannot find module 'next/link' imported from '${root}/${PAGE}'`)
+    for (const error of [thrown('null is not an object', inside), missing]) {
+      expect(about(error).hint).toContain('adaptador para React puro')
+    }
+  })
+
   // Recharts numa página sem 'use client': o erro nasce dentro da biblioteca (FluxStackCore/FluxStack#165).
   it.each([
     "createContext is not a function. (In 'createContext(null)', 'createContext' is undefined)",

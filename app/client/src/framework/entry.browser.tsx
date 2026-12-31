@@ -4,6 +4,7 @@
 //  2. Ligar o roteador (./router.ts): busca o .rsc da rota e re-renderiza só o
 //     conteúdo, mantendo o processo client vivo.
 // A conexão Live não passa por aqui: só as páginas que a usam a carregam (./LiveConnection.tsx).
+import './csrf-fetch' // primeiro: ver o arquivo
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'

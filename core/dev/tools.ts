@@ -41,7 +41,7 @@ const OWN_REQUESTS = /^\/(?:api\/(?:__|live\/)|\.well-known\/|@|src\/|node_modul
 /** Aviso de rotina de plugin instalado do npm. */
 const PLUGIN_NOISE = /client hook registered/
 
-const VITE_NOISE = /configLoader: 'native'|vite-tsconfig-paths|optimized dependencies changed/
+const VITE_NOISE = /configLoader: 'native'|vite-tsconfig-paths|optimized dependencies changed|inconsistently optimized/
 
 const TITLES: Record<ErrorInfo['source'], (name: string) => string> = {
   page: (name) => `Página ${name}`,

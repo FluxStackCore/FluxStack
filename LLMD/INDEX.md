@@ -15,6 +15,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
+**Using MUI, shadcn/ui, TanStack Query, axios...?** → [resources/libraries.md](resources/libraries.md)
 **Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
 **E-mail, Cron, Work After the Response?** → [resources/background-jobs.md](resources/background-jobs.md)
 **Publishing the Site?** → [resources/deploy.md](resources/deploy.md)
@@ -59,6 +60,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
 - [Several languages](resources/i18n.md) - Endereço por idioma, textos tipados, hreflang
 - [Markdown pages (MDX)](resources/mdx.md) - Documentação, blog e termos em `.mdx`, com código colorido no build
+- [Bibliotecas](resources/libraries.md) - shadcn/ui, MUI, Mantine, TanStack Query, axios, Drizzle, Sentry...
 - [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
 ## Patterns & Rules

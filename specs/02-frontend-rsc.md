@@ -32,10 +32,14 @@ layout > erro > loading > 404 > conteúdo.
 
 ### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
 
-`routes.ts` só faz o `import.meta.glob`; a lógica pura está em `route-table.ts` (testada sem Vite).
+`routes.ts` faz o `import.meta.glob` e carrega cada página por si (`loadPages`): um arquivo por página no build, com o CSS dela, e a que
+falha vira uma tela que lança o erro, anotada em `brokenPages`. O CSS vem de um `PageStyles` que o `pageStylesPlugin` (`core/build/vite-plugins.ts`) acrescenta a cada página do servidor; o plugin de RSC só cuida de componente com nome, e `export default () => ...` sairia sem estilo. Não use `?vite-rsc-css-export` no lugar: ele embrulha também arquivos `'use client'`, e um `_error.tsx` deixa de ser reconhecido. O `await loadPages()` fica no `entry.rsc.tsx`, e não no topo de `routes.ts`:
+uma página pode importar algo de `routes.ts`, e pela regra do ESM os dois esperariam um pelo outro para sempre (o Bun tolera, o Node sai com
+o código 13). Todas as páginas são importadas ao ligar, porque o menu e o cache leem os exports delas. A lógica pura está em
+`route-table.ts` (testada sem Vite).
 `index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Pasta `(nome)` é um grupo:
 tem telas próprias e não entra no endereço (`core/utils/page-files.ts`, que também recusa duas páginas no mesmo endereço; o build confere
-antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas). Telas especiais:
+antes de tudo). Telas especiais:
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
 O cabeçalho é do projeto (`pages/_layout.tsx`); atributos de `<html>` e `<body>` vêm do `export const document` dele.
 
@@ -48,6 +52,17 @@ tratados no navegador por `boundaries.tsx`.
 
 **Modo SPA:** com `RSC_ENABLED=false`, `App.tsx`/`main.tsx` (React Router) assumem e `pages/` deixa de gerar rotas.
 `create --mode spa` cria projetos assim. Com o RSC ligado, os dois arquivos não são usados.
+
+### 1.2.1 Bibliotecas de tela no dev — `core/dev/client-packages.ts`
+
+O `@vitejs/plugin-rsc` manda ao navegador, arquivo por arquivo, o `'use client'` de dentro de um pacote que a página usa; a tela client
+recebe o pacote montado pelo Vite. São duas cópias, e o contexto de uma não chega à outra. Aqui o arquivo é buscado pelo nome público,
+no pacote montado: `<Button>` da página vira `export { Button } from '@mantine/core'`. O nome sai do que o servidor avaliou (o `$$id` das
+referências do React), e não de adivinhação. Export sem nome público só vem se for desenhado (`React.lazy`); arquivo sem nenhum entra na
+montagem do Vite, com uma recarga. Só no dev: no build há uma cópia só.
+
+Ao ligar, entram na primeira montagem as telas do projeto (arquivos `'use client'`) e os pacotes de tela que as páginas importam
+(usam React e têm `'use client'` em algum arquivo). `optimizeDeps.exclude` no `vite.config.ts` deixa um pacote de fora de tudo isto.
 
 ### 1.3 SPA navigation (sem reload) — `router.ts`, `navigation.ts`, `scroll.ts`
 
@@ -101,7 +116,9 @@ React dedicado**, **nunca tocado pela navegação** (a raiz do documento é sepa
 
 Quem abre uma página sem um token válido no cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. `csrf-cookie.ts`
 decide nome, `Secure`, `SameSite` e assinatura; `serve.ts` acrescenta o cookie a páginas e ações, nunca ao que vai para o cache. O token **não** vai no HTML,
-que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cookie e manda o header; sem cookie, busca em
+que é compartilhado. No navegador, `framework/csrf-fetch.ts` troca o `window.fetch` por um que lê o cookie e manda o header nos
+pedidos que gravam neste site. É o primeiro import do `entry.browser.tsx`, para valer também para quem guarda o `fetch` ao ser importado.
+O hook do plugin csrf-protection faz o mesmo depois, no modo SPA e com cookie ou header de outro nome; sem cookie, busca em
 `GET /api/__csrf`.
 
 ### 1.7 Envio aos poucos e cache — `core/plugins/built-in/rsc/{serve,broadcast,revalidate}.ts`

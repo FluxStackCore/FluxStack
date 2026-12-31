@@ -1,7 +1,7 @@
 // Server Actions no navegador: o React chama `callAction` quando um client component
 // (ou um <form action>) usa uma função 'use server'.
 import { createFromFetch, createTemporaryReferenceSet, encodeReply } from '@vitejs/plugin-rsc/browser'
-import { CSRF_COOKIE } from '@core/utils/csrf'
+import { readCsrfToken } from '@core/utils/csrf'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
@@ -26,12 +26,6 @@ export const dataChanged = (): void => {
  * guardou: o `stale-while-revalidate` dela (que o Firefox segue) mostraria o dado de antes.
  */
 export const pageCacheMode = (): RequestCache => (changed ? 'no-cache' : 'default')
-
-const readCsrfToken = () =>
-  document.cookie
-    .split('; ')
-    .find((cookie) => cookie.startsWith(`${CSRF_COOKIE}=`))
-    ?.slice(CSRF_COOKIE.length + 1)
 
 /** O token vem num cookie junto com o HTML; se ele não estiver lá, pede um. */
 async function csrfToken(): Promise<string> {
