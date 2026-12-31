@@ -57,6 +57,7 @@ import {
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope } from './scope'
+import { takeReady } from '@core/server/http/ready-body'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
 import { untilSent } from '@core/utils/request-scope'
 import { NEARBY_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
@@ -135,16 +136,19 @@ const pageCookie = (request: Request): string | null =>
   new URL(request.url).pathname.endsWith('.rsc') ? null : newCsrfCookie(request)
 
 /** Resposta feita só para este visitante, com o cookie CSRF se faltar. */
-export function serveDynamic(request: Request, response: Response): Response {
-  const { body } = response
-  const result = toPrivateResponse(body ? new Response(untilSent(body), response) : response)
+export async function serveDynamic(request: Request, response: Response): Promise<Response> {
+  const body = response.body && (await takeReady(response.body))
+  const result = toPrivateResponse(
+    body ? new Response(body instanceof ReadableStream ? untilSent(body) : body, response) : response,
+  )
+  if (body && 'byteLength' in body) result.headers.set('Content-Length', String(body.byteLength))
   const cookie = pageCookie(request)
   if (cookie) result.headers.append('Set-Cookie', cookie)
   return result
 }
 
 /** Página ainda em render: cada pedaço sai assim que fica pronto. */
-function serveBroadcast(request: Request, broadcast: PageBroadcast): Response {
+function serveBroadcast(request: Request, broadcast: PageBroadcast): Promise<Response> {
   return serveDynamic(request, new Response(broadcast.stream(), { headers: { 'Content-Type': broadcast.contentType } }))
 }
 

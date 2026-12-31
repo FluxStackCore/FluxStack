@@ -116,38 +116,6 @@ const quick: Record<Encoding, (body: Uint8Array) => Uint8Array> = {
   gzip: (body) => gzipSync(body, { level: 3 }),
 }
 
-/**
- * O corpo inteiro, se já está pronto: compactar e enviar de uma vez custa bem menos que aos pedaços. O que ainda está
- * sendo montado volta como stream, sem esperar por ele nem perder o que já saiu.
- */
-async function takeReady(body: ReadableStream<Uint8Array>): Promise<Uint8Array | ReadableStream<Uint8Array>> {
-  const reader = body.getReader()
-  const chunks: Uint8Array[] = []
-  let size = 0
-  const late = new Promise<null>((resolve) => setImmediate(resolve, null))
-  let next: ReturnType<typeof reader.read> | undefined
-  while (size <= MAX_AT_ONCE) {
-    next = reader.read()
-    const step = await Promise.race([next.catch(() => null), late]) // uma falha é de quem ler o stream
-    if (!step) break
-    if (step.done) return Buffer.concat(chunks)
-    chunks.push(step.value)
-    size += step.value.byteLength
-    next = undefined
-  }
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      const early = chunks.shift()
-      if (early) return controller.enqueue(early)
-      const { done, value } = await (next ?? reader.read())
-      next = undefined
-      if (done) controller.close()
-      else controller.enqueue(value)
-    },
-    cancel: (reason) => reader.cancel(reason),
-  })
-}
-
 /** A mesma resposta, compactada se o cliente aceita e se vale a pena. */
 export async function compressResponse(request: Request, response: Response): Promise<Response> {
   if (response.headers.has('content-encoding')) return response
@@ -157,7 +125,6 @@ export async function compressResponse(request: Request, response: Response): Pr
   if (!encoding) return varying
 
   const { status, statusText, headers } = varying
-  // Sem ETag a página pode ainda estar sendo montada.
   const etag = headers.get('etag')
   let body: BodyInit
   if (etag) {
@@ -171,13 +138,12 @@ export async function compressResponse(request: Request, response: Response): Pr
     body = (await zipped) as Uint8Array<ArrayBuffer>
     // Outro conteúdo, outro ETag: um cache no caminho não pode misturar os dois.
     headers.set('ETag', etag.replace(/"$/, `-${encoding}"`))
-  } else if (response.body) {
-    const page = await takeReady(response.body)
-    if (page instanceof ReadableStream) body = compressStream(page, encoding)
-    else if (page.byteLength < MIN_BYTES)
-      return new Response(page as Uint8Array<ArrayBuffer>, { status, statusText, headers })
-    else body = quick[encoding](page) as Uint8Array<ArrayBuffer>
-  } else return varying
+  } else if (headers.has('content-length')) {
+    // Já terminou (ver ./ready-body.ts): de uma vez custa bem menos que aos pedaços.
+    if (Number(headers.get('content-length')) < MIN_BYTES) return varying
+    body = quick[encoding](new Uint8Array(await response.arrayBuffer())) as Uint8Array<ArrayBuffer>
+  } else if (response.body) body = compressStream(response.body, encoding)
+  else return varying
   headers.set('Content-Encoding', encoding)
   headers.delete('content-length')
   return new Response(body, { status, statusText, headers })

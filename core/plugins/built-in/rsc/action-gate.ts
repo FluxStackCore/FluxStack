@@ -99,7 +99,7 @@ export async function serveAction(request: Request, run: ActionRunner, options: 
     const body = await readBody(request, options.maxBodyBytes)
     if (!body) return refuse(413, 'O envio passou do tamanho permitido.')
     const { url, headers } = request
-    return serveDynamic(request, await run(new Request(url, { method: 'POST', headers, body })))
+    return await serveDynamic(request, await run(new Request(url, { method: 'POST', headers, body })))
   } catch (error) {
     reportError(error, { source: 'action' })
     return refuse(500, 'Erro interno do servidor')

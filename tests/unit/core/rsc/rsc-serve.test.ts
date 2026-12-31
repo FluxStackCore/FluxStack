@@ -59,6 +59,16 @@ describe('isRequestCacheable', () => {
 })
 
 describe('servePage', () => {
+  it('página só de quem pediu: já montada, sai inteira, com o tamanho; em montagem, sai aos poucos', async () => {
+    const cookie = { cookie: 'fluxstack_session=1' }
+    const ready = await servePage(req('/', cookie), html(), opts())
+    expect(ready.headers.get('content-length')).toBe('17')
+    expect(await ready.text()).toBe('<html>page</html>')
+    const slow = await servePage(req('/', cookie), async () => new Response(new ReadableStream({})), opts())
+    expect(slow.headers.get('content-length')).toBeNull()
+    await slow.body!.cancel()
+  })
+
   it('HTML cacheável SEM cookie CSRF: private + Set-Cookie (nunca public)', async () => {
     const o = opts()
     const res = await servePage(req('/'), html(), o)
