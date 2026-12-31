@@ -42,10 +42,10 @@ it('a conta da 1.25 recebe a coluna nova, e o pedido e o link passam por reiníc
 it('make:admin sem terminal: só com --yes, e só numa conta de e-mail confirmado', () => {
   const make = (...args: string[]) => bun('core/cli/index.ts', 'make:admin', ...args)
   // Bia nunca confirmou o e-mail: qualquer um pode ter criado a conta.
-  expect(make('bia@x.com', '--yes')).toMatchObject({ status: 1, output: expect.stringContaining('nobody confirmed') })
+  expect(make('bia@x.com', '--yes')).toMatchObject({ status: 1, output: expect.stringContaining('ninguém confirmou') })
   expect(make('nova@x.com')).toMatchObject({
     status: 1,
-    output: expect.stringMatching(/Ana <nova@x\.com>, created .*--yes/),
+    output: expect.stringMatching(/Ana <nova@x\.com>, criada em .*--yes/),
   })
   expect(make('nova@x.com', '--yes')).toMatchObject({ status: 0, output: expect.stringContaining('agora é admin') })
   expect(make('NOVA@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('já é admin') })
