@@ -29,7 +29,9 @@ test.describe('status HTTP no primeiro acesso', () => {
     test(`${path} → ${status}`, async ({ request }) => {
       const res = await request.get(path)
       expect(res.status()).toBe(status)
-      expect(await res.text()).toContain(text)
+      const html = await res.text()
+      expect(html).toContain(text)
+      expect(html.match(/<main/g)).toHaveLength(1) // a tela sai dentro da moldura da raiz
     })
   }
 
@@ -45,7 +47,8 @@ test.describe('status HTTP no primeiro acesso', () => {
     const html = await (await request.get('/artigos/a')).text()
     expect(html).toContain('<title>Artigo a</title>')
     expect(html).toContain('<meta name="description" content="Sobre a"/>')
-    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('<html class="tema" data-tema="escuro" lang="en"><head>')
+    expect(html).toContain('<body class="corpo">')
     expect(html).toContain('<link rel="canonical" href="/artigos/a"/>')
     expect(html).toContain('<meta property="og:title" content="Artigo a"/>')
   })

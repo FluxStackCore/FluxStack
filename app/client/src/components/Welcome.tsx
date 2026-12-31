@@ -1,12 +1,8 @@
-// HomePage como SERVER COMPONENT (RSC) — a página bonita original, portada.
-// Sem estado/interatividade → roda 100% no server, 0 JS no client.
-// Diferenças vs HomePage.tsx original:
-//  - <Link> (react-router) → <a> (navegação RSC usa anchor + fetch do payload)
-//  - apiStatus vem como prop do server (sem fetch client no shell)
+// A página inicial de exemplo, usada por pages/index.tsx. Sem JavaScript no navegador.
 import FluxStack from '@client/src/assets/fluxstack.svg'
 import { FaArrowRight, FaBolt, FaCodeBranch, FaLayerGroup, FaServer, FaShieldAlt, FaTerminal } from 'react-icons/fa'
 
-export function RscHomePage() {
+export function Welcome() {
   const features = [
     {
       icon: FaBolt,

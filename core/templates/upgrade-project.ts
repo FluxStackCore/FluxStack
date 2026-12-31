@@ -221,9 +221,13 @@ interface Picked {
 }
 
 /**
- * Traz o commit da versão nova. Fora de core/ e config/, arquivo que o dono apagou continua apagado, e arquivo
- * dele que saiu do modelo continua: são telas e exemplos, que o framework não usa.
+ * Traz o commit da versão nova. Fora das pastas do framework, arquivo que o dono apagou continua apagado, e arquivo
+ * dele que saiu do modelo continua: são telas e exemplos, que o framework não usa. Página de exemplo que virou outra
+ * também: vale a dele. As telas com `_` valem para o site, e o conflito nelas é para ele decidir.
  */
+const FRAMEWORK = /^(core|config|app\/client\/src\/framework)\//
+const PAGE = /^app\/client\/src\/pages\/(.+\/)?[^_/][^/]*$/
+
 function pick(cwd: string, commit: string, prefix = ''): Picked {
   // O CR: um arquivo com os dois fins de linha não fica igual a nenhum dos lados, e seria um conflito do começo ao fim.
   const options = ['-Xignore-cr-at-eol', ...(prefix ? [`-Xsubtree=${prefix}`] : [])]
@@ -248,12 +252,18 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
       else rmSync(join(root, fullPath), { force: true })
       continue
     }
+    if (mine && theirs && PAGE.test(path)) {
+      git(root, ['checkout', '--ours', '--', fullPath])
+      git(root, ['add', '-f', '--', fullPath])
+      picked.kept.push({ path, reason: 'os dois lados mudaram, e a página é sua' })
+      continue
+    }
     if (mine && theirs) {
       picked.conflicts.push({ path, reason: 'os dois lados mudaram as mesmas linhas' })
       continue
     }
     const reason = mine ? 'você mudou, a versão nova apagou' : 'você apagou, a versão nova mudou'
-    if (/^(core|config)\//.test(path) || (!mine && !theirs)) {
+    if (FRAMEWORK.test(path) || (!mine && !theirs)) {
       picked.conflicts.push({ path, reason })
       continue
     }

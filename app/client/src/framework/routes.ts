@@ -16,7 +16,8 @@
 // e pode ser `async`. No client, também pode usar useParams() (ver ParamsContext).
 //
 // Telas especiais, em qualquer pasta, valem para ela e as de dentro:
-//   _layout.tsx     moldura; recebe { children, params } e persiste na navegação
+//   _layout.tsx     moldura; recebe { children, params } e persiste na navegação. O da raiz também aceita
+//                   export const document = { html: { className }, body: { className } }
 //   _loading.tsx    aparece enquanto a página (async) não fica pronta
 //   _error.tsx      'use client'; recebe { error, reset }
 //   _not-found.tsx  endereço inexistente ou notFound() (ver ./control-flow)
@@ -35,6 +36,7 @@ export type {
   LayoutProps,
   MatchResult,
   PageCacheDirective,
+  PageDocument,
   PageModule,
   PageProps,
   PageText,
@@ -53,7 +55,7 @@ export const i18n = messages?.i18n
 if (messages && !i18n) throw new Error('messages/index.ts precisa de `export const i18n = createI18n(...)`')
 
 const table = buildRouteTable(files)
-export const { routes } = table
+export const { routes, document } = table
 
 /** Há uma página neste endereço, sem o idioma? `[nome].tsx` na raiz não conta: atenderia todo arquivo. */
 setPages((path) => /^\/[^:*]/.test(table.matchRoute(path)?.route.path ?? ''))

@@ -220,6 +220,20 @@ it('[[...x]], do Next, é recusado com o que usar no lugar', () => {
   expect(() => buildRouteTable({ '../pages/docs/[...slug].tsx': { default: Page } })).not.toThrow()
 })
 
+it('`document` vale no _layout da raiz; em outro lugar, avisa', () => {
+  const root = { default: Page, document: { body: { className: 'escuro' } } }
+  expect(buildRouteTable({ '../pages/_layout.tsx': root })).toMatchObject({ document: root.document, warnings: [] })
+  for (const [file, module] of [
+    ['../pages/blog/_layout.tsx', root],
+    ['../pages/(site)/_layout.tsx', root],
+    ['../pages/_error.tsx', { ...root, default: Client }],
+    ['../pages/_layout.tsx', { default: Client, document: Client }],
+  ] as const) {
+    const { document, warnings } = buildRouteTable({ [file]: module })
+    expect([document, warnings]).toEqual([{}, [expect.stringContaining('`document` só vale')]])
+  }
+})
+
 it('título ou metadata num _layout não vale para as páginas: avisa', () => {
   const Layout = () => null
   const { warnings } = buildRouteTable({ '../pages/_layout.tsx': { default: Layout, metadata: { title: 'Loja' } } })

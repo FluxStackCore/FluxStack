@@ -219,6 +219,37 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(output.join('\n')).toContain('core/saiu.ts (você mudou, a versão nova apagou)')
   })
 
+  it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {
+    const [before, after] = ['app/client/src/framework/Topo.tsx', 'app/client/src/components/Topo.tsx']
+    const files = (path: string, brand: string) => ({ [path]: lines(brand, 'sete', 'oito') })
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, ...files(before, 'FluxStack') }),
+      createNew: ({ path }: { path: string }) =>
+        write(path, { ...NEXT, [after]: `topo\n${lines('FluxStack', 'sete')}` }),
+    }
+    const dir = project(files(before, 'Minha Loja'))
+    expect(await upgrade(dir, templates).run()).toBe('done')
+    expect(read(dir, after)).toBe(`topo\n${lines('Minha Loja', 'sete')}`)
+    expect(existsSync(join(dir, before))).toBe(false)
+
+    // Se o Git não reconhecer a mudança de pasta, a versão do dono não pode sair do site calada.
+    const other = project(files(before, 'Minha Loja'))
+    expect(await upgrade(other, { ...templates, createNew: ({ path }) => write(path, NEXT) }).run()).toBe('conflicts')
+  })
+
+  it('página de exemplo que o dono trocou fica como está; a moldura com `_` é conflito', async () => {
+    const pages = 'app/client/src/pages'
+    const files = (text: string) => ({ [`${pages}/index.tsx`]: `${text}\n`, [`${pages}/_layout.tsx`]: `${text}\n` })
+    const { run, output } = upgrade(project(files('minha')), {
+      createOld: ({ path }) => write(path, { ...OLD, ...files('modelo') }),
+      createNew: ({ path }) => write(path, { ...NEXT, ...files('modelo novo') }),
+    })
+    expect(await run()).toBe('conflicts')
+    const text = output.join('\n')
+    expect(text).toMatch(/Fica como você deixou:\n {2}app\/client\/src\/pages\/index\.tsx/)
+    expect(text).toMatch(/1 arquivo\(s\) para você resolver:\n {2}app\/client\/src\/pages\/_layout\.tsx/)
+  })
+
   it('recusa projeto com mudanças sem commit, e segue sem o histórico original', async () => {
     const dir = project()
     writeFileSync(join(dir, 'app/tela.tsx'), 'pela metade\n')

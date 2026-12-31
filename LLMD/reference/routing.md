@@ -21,7 +21,7 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 - `(loja)/carrinho.tsx` → `/carrinho`: pasta entre parênteses é um [grupo](#grupos-de-páginas).
 - Duas páginas no mesmo endereço são erro, no dev e no build, com o nome dos dois arquivos.
 - Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
-- Navbar (`RscNav.tsx`) é gerada automaticamente das rotas descobertas.
+- O menu do cabeçalho (`components/SiteHeader.tsx`, que é do projeto) sai das rotas descobertas.
 - Navegação sem recarregar via `RscLink` (ver "Navegação").
 
 ## Adicionar uma rota
@@ -160,6 +160,35 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
 }
 ```
 
+### A moldura da raiz
+
+`pages/_layout.tsx` é onde ficam o cabeçalho, o rodapé, os provedores e os atributos do documento. Nada disso pede mexer em `framework/`:
+
+```tsx
+import type { LayoutProps, PageDocument } from '../framework/routes'
+
+// Opcional. O `lang` não entra aqui: vem da página.
+export const document: PageDocument = { html: { className: 'dark' }, body: { className: 'bg-black' } }
+
+export default function RootLayout({ children }: LayoutProps) {
+  return (
+    <>
+      <SiteHeader />
+      <main id="conteudo" tabIndex={-1}>
+        {children}
+      </main>
+    </>
+  )
+}
+```
+
+- Um `<main>` por página, aqui; as páginas não têm o seu. 404 e erro também saem dentro da moldura.
+- O link "Pular para o conteúdo" do modelo é para quem navega com o teclado: mantenha-o como o primeiro da página.
+- `document` só vale neste arquivo, sem `'use client'`. Tema escolhido por quem visita muda o `<html>` no navegador: ponha
+  `suppressHydrationWarning: true` em `html`.
+
+### Regras
+
 - Erro no próprio `_layout.tsx` é tratado pelo `_error.tsx` da pasta de cima.
 - Em produção `error.message` é genérica. O erro completo vai para o log do servidor com o mesmo `digest`.
 - **Status HTTP:** 404, 500 e 307 saem corretos quando acontecem antes do envio. Com `_loading.tsx` (ou dentro
@@ -183,7 +212,7 @@ pages/
 - Links, `revalidatePath`, `staticParams` e o sitemap usam o endereço, sem o grupo.
 - Um endereço que não existe mostra o `_not-found.tsx` da raiz: não há como saber de que grupo ele seria. O do grupo vale
   para o `notFound()` chamado nas páginas dele.
-- A navbar padrão aparece em todos os grupos (`framework/RscRoot.tsx`).
+- O cabeçalho está em `pages/_layout.tsx` e aparece em todos os grupos. Para um por grupo, tire-o de lá e ponha no `_layout.tsx` de cada um.
 
 ## Envio aos poucos
 

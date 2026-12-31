@@ -3,9 +3,9 @@ import { Where } from './_where'
 
 export default function SiteLayout({ children }: LayoutProps) {
   return (
-    <main data-grupo="site">
+    <div data-grupo="site">
       <Where />
       {children}
-    </main>
+    </div>
   )
 }

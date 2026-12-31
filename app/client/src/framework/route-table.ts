@@ -1,6 +1,6 @@
 // Transforma os arquivos de pages/ em rotas (lógica pura, testável sem o Vite).
 // As convenções de nome estão em ./routes.ts.
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
 import type { PageMetadata } from './metadata'
 import {
   addressParts,
@@ -38,6 +38,15 @@ export interface PageProps<Path extends string = string> {
 export interface LayoutProps {
   params: RouteParams
   children: ReactNode
+}
+
+type TagProps<Tag extends 'html' | 'body'> = Omit<ComponentProps<Tag>, 'children' | 'lang' | 'ref'> &
+  Record<`data-${string}`, string>
+
+/** `export const document` no `_layout.tsx` da raiz: atributos do `<html>` e do `<body>`. O idioma vem da página. */
+export interface PageDocument {
+  html?: TagProps<'html'>
+  body?: TagProps<'body'>
 }
 
 /** Props de `_error.tsx`. Em produção, `error.message` é genérica e `digest` é o código do log. */
@@ -137,6 +146,7 @@ export interface ResolvedPage {
 
 interface SpecialModule {
   default: unknown
+  document?: PageDocument
 }
 
 export type PageFiles = Record<string, PageModule | SpecialModule>
@@ -249,6 +259,7 @@ const withoutComponent = (file: string) => () => {
 export function buildRouteTable(files: PageFiles) {
   const warnings: string[] = []
   const folders = new Map<string, Segment>()
+  let document: PageDocument = {}
   const pages: { parts: string[]; folder: string[]; module: PageModule }[] = []
   assertOnePagePerAddress(Object.keys(files))
 
@@ -266,6 +277,13 @@ export function buildRouteTable(files: PageFiles) {
         warnings.push(
           `${file.replace(/^(?:\.\.\/)+/, '')}: exporta \`${lost.join('`, `')}\`, que aqui não faz nada; por enquanto, ponha em cada página`,
         )
+      }
+      if ('document' in module && module.document) {
+        if (base === '_layout' && folder.length === 0 && !isClientComponent(module.document)) document = module.document
+        else
+          warnings.push(
+            `${file.replace(/^(?:\.\.\/)+/, '')}: \`document\` só vale no _layout.tsx da raiz de pages/, e sem 'use client'`,
+          )
       }
       const key = folder.join('/')
       const segment = folders.get(key) ?? { folder: key, depth: addressParts(folder).length }
@@ -356,5 +374,5 @@ export function buildRouteTable(files: PageFiles) {
     return { pathname, params: {}, segments: [] }
   }
 
-  return { routes, matchRoute, resolvePage, warnings }
+  return { routes, matchRoute, resolvePage, document, warnings }
 }

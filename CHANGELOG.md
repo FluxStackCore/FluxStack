@@ -4,11 +4,42 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.26.0]
 
+### Mudanças que pedem atenção ao atualizar
+
+- O cabeçalho saiu do framework: `framework/RscNav.tsx` e `UserMenu.tsx` agora são `components/SiteHeader.tsx` e `components/UserMenu.tsx`, e quem os põe na tela é `pages/_layout.tsx` (#128). `framework/RscHomePage.tsx`, a página inicial de exemplo, é `components/Welcome.tsx`. O `upgrade` leva junto o que você mudou neles; mudança nas mesmas linhas vira conflito, uma vez.
+- Quem já tem `pages/_layout.tsx` na raiz precisa pôr nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas", abaixo.
+- `<html>` e `<body>` com atributos seus: tire-os de `framework/RscRoot.tsx` e ponha em `export const document`, no `pages/_layout.tsx` da raiz (#128).
+- Página sem título mostra `APP_NAME` na aba, e não mais "FluxStack" (#128).
+
 ### Páginas
 
+- Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). O modelo traz `pages/_layout.tsx`:
+
+  ```tsx
+  export const document: PageDocument = { html: { className: 'dark' } } // opcional
+
+  export default function RootLayout({ children }: LayoutProps) {
+    return (
+      <>
+        <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-2 focus:text-black">
+          Pular para o conteúdo
+        </a>
+        <SiteHeader /> {/* import { SiteHeader } from '../components/SiteHeader' */}
+        <main id="conteudo" tabIndex={-1} className="outline-none">{children}</main>
+      </>
+    )
+  }
+  ```
+
+- As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
 - Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
 - O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
 - `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`; `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
+
+### `upgrade`
+
+- Página de exemplo que você trocou (`pages/index.tsx`) não vira mais conflito quando o modelo também a muda: fica a sua, e o plano diz isso (#128).
+- Arquivo de `app/client/src/framework/` que você mudou e a versão nova apagou vira conflito. Antes ficava no projeto sem uso, e a sua mudança sumia do site sem aviso (#128).
 
 ## [1.25.0]
 
