@@ -158,6 +158,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+- Com `--db postgres`, uma tarefa podia esperar até 1 minuto para começar, se o servidor olhasse a fila antes de a gravação chegar ao banco (#123).
 - Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
 
 ### Linha de comando

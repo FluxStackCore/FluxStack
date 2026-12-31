@@ -114,7 +114,8 @@ export class JobRunner {
         if (!Number.isFinite(runAt)) throw new Error(`Tarefa ${name}: \`at\` ou \`delay\` inválido`)
         this.warnVolatile(name)
         // Até o `add` sem nenhum `await`: dentro de uma transação do SQLite, a tarefa entra junto com os dados.
-        const id = this.store.add(name, JSON.stringify(payload ?? null), runAt)
+        const id = await this.store.add(name, JSON.stringify(payload ?? null), runAt)
+        // Só agora: num banco em rede, quem olhasse a fila antes de a gravação chegar dormiria até a próxima volta.
         this.wake()
         return id
       },

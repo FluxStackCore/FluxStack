@@ -31,6 +31,21 @@ describe('fila de tarefas', () => {
     expect(await store.counts(Date.now())).toEqual({ waiting: 0, running: 0, failed: 0 })
   })
 
+  it('num banco em rede, a tarefa começa assim que a gravação chega', async () => {
+    const add = store.add.bind(store)
+    vi.spyOn(store, 'add').mockImplementation(async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return add(...args)
+    })
+    const run = vi.fn()
+    const mail = runner.define({ name: 'mail', run })
+    runner.start()
+    await settle()
+    void mail.enqueue()
+    await vi.advanceTimersByTimeAsync(60)
+    expect(run).toHaveBeenCalledOnce()
+  })
+
   it('o que entrou antes de ligar roda ao ligar', async () => {
     const run = vi.fn()
     await runner.define({ name: 'cedo', run }).enqueue()
