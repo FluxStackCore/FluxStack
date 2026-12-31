@@ -1201,6 +1201,40 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 }
 ```
 
+## Testing
+
+`@fluxstack/live-client/testing` runs a real `LiveServer` in memory with real clients: auth,
+`publicActions`, `updatableFields`, rooms and reconnection are checked as in production. No browser,
+no ports.
+
+```ts
+import { testLive } from '@fluxstack/live-client/testing'
+import { LivePoll } from '@server/live/LivePoll'
+
+it('counts a vote and refuses what is not public', async () => {
+  const live = await testLive({ components: [LivePoll], rooms: [] })
+  const ana = await live.connect({ user: { id: 'ana', roles: ['admin'] } })
+  const poll = await ana.mount(LivePoll)
+
+  await poll.call('voteCoffee')
+  expect(poll.state.coffee).toBe(1)                    // the state has arrived when `call` resolves
+  await expect(poll.call('reset')).rejects.toThrow()   // not in publicActions
+
+  const bob = await (await live.connect()).mount(LivePoll)  // second client, anonymous
+  await bob.waitFor((s) => s.coffee === 1)
+  await ana.drop()                                          // connection loss; resolves when it is back
+  await live.close()
+})
+```
+
+- `component.set('field', value)` writes a field as `$field` does; `component.events` lists the room
+  events received; `component.room(id)` is `$room(id)`.
+- `client.goOffline()` / `goOnline()` keep a client away while others act; `client.login(user)` changes
+  the user of an open connection.
+- To test a screen, pass `live.transport` to `<LiveComponentsProvider transport={live.transport}>`.
+- Call `await live.settle()` before `drop()` when the test looks at the state the component resumes
+  with: the signed state is renewed a moment after each change.
+
 ## Critical Rules
 
 **ALWAYS:**

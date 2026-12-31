@@ -2,6 +2,16 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Precisa do `@fluxstack/live` 0.13.0.
+
+### Live Components
+
+- Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar
