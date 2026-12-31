@@ -6,6 +6,7 @@ import type { LiveConnection } from '@fluxstack/live-client'
 import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { setLiveServer } from '@core/server/live/live-server'
 import { LiveComponent } from '@core/types/types'
+import { authConfig } from '@config/system/auth.config'
 import { sessionConfig } from '@config/system/session.config'
 import { getAuthManager, getSessionManager, initAuth } from '@server/auth'
 import { actionGuard, login, register } from '@server/auth/action'
@@ -175,6 +176,14 @@ it('a sessão que vence sai na conferência periódica; a que é usada pelo Live
   await auth.check()
   await until(() => parada.name() === null, 'a sessão parada vencer')
   expect(await usada.call(notes, 'roles')).toEqual([])
+})
+
+it('a sessão mais antiga, tirada pelo teto por pessoa, sai também das telas abertas', async () => {
+  const { cookie } = await act('', () => register(ana))
+  const [oldest, next] = [await tab(cookie), await tab(await enter())]
+  for (let i = 0; i < authConfig.sessions.maxPerUser - 1; i++) await enter()
+  await until(() => oldest.name() === null, 'a mais antiga sair')
+  expect(next.name()).toBe('Ana')
 })
 
 it('encerrar todas as sessões derruba todos os aparelhos', async () => {

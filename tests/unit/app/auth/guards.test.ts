@@ -1,6 +1,6 @@
 import './setup'
 import { createHash } from 'node:crypto'
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { SessionGuard } from '@app/server/auth/guards/SessionGuard'
 import { TokenGuard } from '@app/server/auth/guards/TokenGuard'
 import { InMemoryUserProvider } from '@app/server/auth/providers/InMemoryProvider'
@@ -144,6 +144,20 @@ describe('SessionGuard', () => {
       await guard.logout()
       expect(await guard.check()).toBe(false)
       expect(await guard.user()).toBeNull()
+    })
+  })
+
+  describe('cookies', () => {
+    it('saem com os atributos da configuração', async () => {
+      const strict = { secure: true, sameSite: 'strict', path: '/app', domain: 'app.test' } as const
+      const secure = new SessionGuard('session', provider, new SessionManager(cache, strict))
+      const setCookie = vi.fn()
+      secure.setRequest(createMockRequestContext({ setCookie }))
+      await secure.login(await provider.createUser({ name: 'John', email: 'john@test.com', password: 'secret123' }))
+      expect(setCookie).toHaveBeenCalledTimes(2)
+      const [session, mark] = setCookie.mock.calls.map(([, , options]) => options)
+      expect(session).toMatchObject({ ...strict, httpOnly: true })
+      expect(mark).toMatchObject({ ...strict, httpOnly: false })
     })
   })
 
@@ -318,6 +332,16 @@ describe('TokenGuard', () => {
       await cache.set(key, { userId: 1, createdAt: Date.now(), expiresAt: null })
       expect(await userWith('antigo')).not.toBeNull()
     })
+  })
+
+  it('o token nunca é guardado como o cliente o recebe', async () => {
+    await provider.createUser({ name: 'John', email: 'john@test.com', password: 'secret123' })
+    const set = vi.spyOn(cache, 'set')
+    guard.setRequest(createMockRequestContext())
+    await guard.attempt({ email: 'john@test.com', password: 'secret123' })
+    const token = guard.getLastGeneratedToken()!
+    expect(set).toHaveBeenCalled()
+    expect(JSON.stringify(set.mock.calls)).not.toContain(token)
   })
 
   describe('revokeAllTokens', () => {
