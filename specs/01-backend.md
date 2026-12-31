@@ -32,6 +32,8 @@
 - As rotas do app respondem erro com `{ success: false, error }`; entrada fora do schema é 422 com `property` e `errors`
   (`core/framework/validation-error.ts`). O resto sai no mesmo formato, com `message`:
   `FluxStackError`, 404, JSON malformado, recusa de plugin e o 500.
+- Resposta em pedaços que falha no meio: o erro vai para o `onError` e a conexão cai (`core/server/http/stream-guard.ts`); o Elysia
+  sozinho a encerraria como completa.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os

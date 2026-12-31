@@ -21,6 +21,7 @@ import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
+import { cutOnFailure, watchStream } from '../server/http/stream-guard'
 import {
   elysiaErrorResponse,
   fileTypeResponse,
@@ -314,7 +315,11 @@ export class FluxStackFramework {
               received,
               () => {
                 devTools.current?.began(received, this.showsDetails(received))
-                return handle(received)
+                const answer = handle(received)
+                const scope = currentScope()
+                const cut = (response: unknown) =>
+                  scope && response instanceof Response ? cutOnFailure(response, scope) : response
+                return answer instanceof Promise ? answer.then(cut) : cut(answer)
               },
               (response) => this.logMissed(received, response),
             )) as unknown as Parameters<Elysia['wrap']>[0])
@@ -564,6 +569,11 @@ export class FluxStackFramework {
       if (scope) {
         scope.route ??= route // um HEAD já traz a do GET
         scope.logged = true
+        watchStream(response, scope, (error) => {
+          // Quem pediu já foi embora: o erro é só a consequência.
+          if (request.signal.aborted) return
+          reportError(error, { source: 'route', name: scope.route, requestId: scope.id })
+        })
       }
 
       // O cookie da rota do plugin CSRF sai com os mesmos atributos do cookie das páginas.

@@ -113,6 +113,18 @@ A **response** that does not match its schema is a bug in the route: the visitor
 
 `throw status(403, body)` works like `return status(403, body)`, from any function the route calls, but TypeScript does not check the body.
 
+## Sending the Answer in Pieces
+
+A generator route sends each `yield` as soon as it is ready:
+
+```typescript
+.get('/export', async function* () {
+  for await (const line of lines()) yield line // an error here drops the connection
+})
+```
+
+The status has already left by then, so an error in the middle cannot become a 500: it goes to [`onError`](./monitoring.md) and the connection drops, so the client knows a part is missing. Before the first `yield`, it is an ordinary 500.
+
 ## Compression
 
 In production, objects, arrays and text of 1 KB or more leave compressed (`br` or `gzip`). Nothing to configure, but know what is left alone:

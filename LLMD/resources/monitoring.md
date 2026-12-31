@@ -81,6 +81,8 @@ onError((error, { source, name, requestId }) => {
   escreveu: não ponha senha nem documento nela.
 - Não contam como erro: dados inválidos (422), `throw status(...)`, não encontrado, `notFound()`, `redirect()` e `LiveError`. Numa action, use
   `throw new LiveError('SEM_ESTOQUE', 'Produto esgotado')` para o que é esperado; um `Error` comum é tratado como falha.
+- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio chega aqui, e a conexão cai. Quem baixa vê a falha,
+  e não um arquivo pela metade com cara de completo. Numa `Response` montada por você a conexão também cai, mas o erro não chega aqui.
 - Um `onError` que falha vai para o log e não atrapalha o pedido. O desligamento espera os envios.
 
 É diferente do `onError` de um plugin, que só vê os erros das rotas da API, inclusive 404 e dados inválidos. Nenhum dos dois troca a resposta.
