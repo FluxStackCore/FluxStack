@@ -50,6 +50,9 @@ export default async function Post({ params }: PageProps<'posts/[slug]'>) {
 }
 ```
 
+Num arquivo `'use client'`, `title`, `metadata`, `cache`, `staticParams` e os outros exports não valem (há um aviso no dev e no
+build): deixe a página no servidor e ponha a parte interativa em outro arquivo.
+
 `title` em texto fixo também é o nome no menu (`export const nav = 'Outro'` muda, `nav = false` esconde).
 A página é igual para todos e fica em cache. Para usar login, cookies ou a busca (`?q=`) no render, declare
 `export const cache = false`: ver [Página por pessoa](../resources/page-cache.md#página-por-pessoa).
