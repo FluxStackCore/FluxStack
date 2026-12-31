@@ -106,8 +106,5 @@
   "engines": {
     "bun": ">=1.2.0"
   },
-  "preferredPackageManager": "bun",
-  "overrides": {
-    "zod": "^4.6.6"
-  }
+  "preferredPackageManager": "bun"
 }
