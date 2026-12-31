@@ -1,7 +1,8 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { Elysia, t } from 'elysia'
 import { apiRoutes } from '@app/server/routes'
 import { swaggerIntro, swaggerTags } from '@config/system/swagger.config'
+import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { documentation } from '@core/plugins/built-in/swagger'
 
 interface Operation {
@@ -58,13 +59,26 @@ describe('documentação das rotas', () => {
     expect(document.paths['/depois']?.post?.responses['200']?.content).toHaveProperty('text/plain')
   })
 
-  it('a página carrega os hooks dos plugins antes do Scalar e a explicação vai no JSON', async () => {
+  it('a página põe o token CSRF e roda os códigos dos plugins antes do Scalar, sem `new Function`; a explicação vai no JSON', async () => {
+    pluginClientHooks.register('onEdenInit', 'window.meu = "</script>" // fim')
     const page = await app.handle(new Request('http://localhost/swagger'))
     const html = await page.text()
     expect(page.headers.get('content-type')).toContain('text/html')
-    expect(html.indexOf('/api/__plugins/client-hooks')).toBeGreaterThan(0)
-    expect(html.indexOf('/api/__plugins/client-hooks')).toBeLessThan(html.indexOf('id="api-reference"'))
-    expect(html).not.toContain('X-CSRF-Token')
+    const scripts = [...html.slice(0, html.indexOf('</head>')).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+      ([, code = '']) => code,
+    )
+    expect(scripts).toHaveLength(2)
+    expect(html.indexOf('</head>')).toBeLessThan(html.indexOf('id="api-reference"'))
+    expect(html).not.toContain('new Function')
+    expect(html).not.toContain('Pedidos que gravam')
+
+    // Rodam sozinhos, como o navegador os recebe.
+    const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response())
+    const window: Record<string, unknown> = { fetch, location: { href: 'http://s/swagger', origin: 'http://s' } }
+    for (const code of scripts) new Function('window', 'document', code)(window, { cookie: 'XSRF-TOKEN=abc' })
+    await (window.fetch as typeof globalThis.fetch)('/api/users', { method: 'POST' })
+    expect(new Headers(fetch.mock.lastCall?.[1]?.headers).get('x-csrf-token')).toBe('abc')
+    expect(window.meu).toBe('</script>')
     expect(document.info.description).toContain('X-CSRF-Token')
   })
 })

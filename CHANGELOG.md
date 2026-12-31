@@ -48,6 +48,8 @@ All notable changes to FluxStack will be documented in this file.
 - No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
 - Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
 - O CSS importado numa página ou num `_layout.tsx` só vai para ela, ou para as páginas daquela pasta. Se o seu site conta com um CSS importado numa página qualquer para valer em todas, importe-o em `pages/_layout.tsx` ou em `src/index.css`.
+- Plugin que manda código para o navegador como texto (`context.clientHooks.register`) continua funcionando nesta versão, com um aviso ao ligar que diz qual é, e deixa de funcionar na próxima: publique o código como módulo ([guia](./LLMD/resources/plugins-external.md#browser-code)). O plugin de CSRF não depende mais disso, em nenhuma versão dele (#171).
+- (SPA) Se o `upgrade` apontar conflito em `app/client/src/main.tsx`, fique com a linha `import '@core/client/csrf-fetch'` no topo (#171).
 - `RSC_PRERENDER=false` não deixa mais passar uma página que importa uma biblioteca de tela no servidor: o build para, com o nome do arquivo. Em produção ela responderia 500.
 
 ### Cache
@@ -80,6 +82,12 @@ All notable changes to FluxStack will be documented in this file.
 - O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
 - Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
 - `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
+
+### Segurança no navegador
+
+- O site funciona com uma Content-Security-Policy sem `'unsafe-eval'`, com páginas no servidor e no SPA (#171). O token CSRF era posto por um código que chegava como texto e rodava com `new Function`: com essa política, todo pedido que gravava no SPA recebia 400. Agora ele entra pelo build, antes de qualquer tela, também no SPA. Política pronta em [Publicar o site](./LLMD/resources/deploy.md#content-security-policy).
+- Cookie CSRF apagado com a página aberta: a próxima gravação pede outro, em vez de receber 400 até recarregar (#171).
+- `CSRF_HEADER_NAME` e `CSRF_COOKIE_NAME` mudados valem também para Server Actions e para as páginas que não usam o `api` (#171).
 
 ### Live Components
 

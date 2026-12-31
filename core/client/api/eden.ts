@@ -3,6 +3,8 @@
  * Creates a type-safe API client with sensible defaults
  */
 
+// Para o projeto antigo cujo `main.tsx` ainda não importa este arquivo.
+import '../csrf-fetch'
 import { API_WRITE_EVENT } from '@core/utils/api-write-event'
 import { treaty, type Treaty } from '@elysiajs/eden'
 

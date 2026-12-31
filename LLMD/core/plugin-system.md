@@ -315,7 +315,7 @@ Every hook receives appropriate context:
   app: unknown,                  // Elysia app instance (narrow with getElysiaApp(context))
   utils: PluginUtils,            // Utility functions
   registry?: unknown,            // Plugin registry reference
-  clientHooks: PluginClientHooksAPI  // Inject client-side JS (e.g. 'onEdenInit')
+  clientHooks: PluginClientHooksAPI  // Deprecated: client-side JS as text (e.g. 'onEdenInit')
 }
 ```
 

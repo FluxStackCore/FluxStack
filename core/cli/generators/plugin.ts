@@ -182,8 +182,7 @@ export const {{pluginIdent}}: Plugin = {
   /**
    * Setup hook — runs once during framework.start().
    * Use it to initialize resources, mount Elysia routes via
-   * context.app, register client-side hooks via context.clientHooks,
-   * etc.
+   * context.app, etc.
    */
   setup: async (context: PluginContext) => {
     if (!{{camelName}}Config.enabled) {
@@ -343,10 +342,9 @@ export const {{camelName}}Service = new {{pascalName}}Service()
           content: `/**
  * Client-side code for {{pascalName}} plugin
  *
- * This runs in the browser. If you need the plugin's server-side
- * setup hook to inject a <script> tag or a fetch interceptor into
- * the client, use \`context.clientHooks.register()\` from within
- * the plugin's setup() in plugins/{{name}}/index.ts.
+ * This runs in the browser, once the project imports it: from a
+ * 'use client' file used in app/client/src/pages/_layout.tsx, or
+ * from app/client/src/main.tsx with RSC_ENABLED=false.
  */
 
 export class {{pascalName}}Client {

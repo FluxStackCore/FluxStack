@@ -239,7 +239,7 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | -------------------- | ------- | -------------------------------------------------------------------------- | -------------------------- |
 | `CSRF_ENABLED`       | boolean | `true`                                                                     | Enable the protection      |
 | `CSRF_COOKIE_NAME`   | string  | `'XSRF-TOKEN'`                                                             | Token cookie               |
-| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                                                           | Header checked on writes   |
+| `CSRF_HEADER_NAME`   | string  | `'X-CSRF-Token'`                                                           | Header checked on writes. `X-CSRF-Token`, which the browser sends, keeps working |
 | `CSRF_TOKEN_LENGTH`  | number  | `32`                                                                       | Token length (bytes)       |
 | `CSRF_SAFE_METHODS`  | array   | `['GET', 'HEAD', 'OPTIONS']`                                               | Methods that need no token |
 | `CSRF_EXCLUDE_PATHS` | array   | `/api/health`, `/api/auth/info`, `/swagger` and the Live send/close routes | Paths that need no token   |

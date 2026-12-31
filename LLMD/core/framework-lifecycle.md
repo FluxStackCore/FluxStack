@@ -258,7 +258,7 @@ Every plugin receives a `PluginContext` object:
   app: unknown,                  // Elysia app instance (narrow with getElysiaApp(context))
   utils: PluginUtils,            // Utility functions
   registry?: unknown,            // Plugin registry reference
-  clientHooks: PluginClientHooksAPI  // Inject client-side JS
+  clientHooks: PluginClientHooksAPI  // Deprecated: client-side JS as text
 }
 ```
 

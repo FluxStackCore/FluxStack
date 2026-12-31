@@ -2,9 +2,10 @@ import { swagger } from '@elysiajs/swagger'
 import { Elysia } from 'elysia'
 import type { FluxStack, PluginContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
-import { appConfig, serverConfig, pluginsConfig } from '@config'
+import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '@config'
 import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
-import { CLIENT_HOOKS_SCRIPT, completeDocument, type OpenApiDocument } from './document'
+import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+import { clientScripts, completeDocument, type OpenApiDocument } from './document'
 
 type Plugin = FluxStack.Plugin
 
@@ -38,8 +39,9 @@ export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>
         const result: unknown = typeof handler === 'function' ? await handler(context) : handler
         if (!(result instanceof Response)) return completeDocument(result as OpenApiDocument, intro)
         const html = await result.clone().text()
+        const scripts = clientScripts(csrfConfig.cookieName, pluginClientHooks.getHook('onEdenInit'))
         return new Response(
-          html.replace('</head>', () => `${CLIENT_HOOKS_SCRIPT}</head>`),
+          html.replace('</head>', () => `${scripts}</head>`),
           { headers: result.headers },
         )
       },

@@ -1,7 +1,6 @@
 // Server Actions no navegador: o React chama `callAction` quando um client component
 // (ou um <form action>) usa uma função 'use server'.
 import { createFromFetch, createTemporaryReferenceSet, encodeReply } from '@vitejs/plugin-rsc/browser'
-import { readCsrfToken } from '@core/utils/csrf'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
@@ -27,17 +26,6 @@ export const dataChanged = (): void => {
  */
 export const pageCacheMode = (): RequestCache => (changed ? 'no-cache' : 'default')
 
-/** O token vem num cookie junto com o HTML; se ele não estiver lá, pede um. */
-async function csrfToken(): Promise<string> {
-  const saved = readCsrfToken()
-  if (saved) return saved
-  const { token = '' }: { token?: string } = await fetch('/api/__csrf').then(
-    (response) => response.json(),
-    () => ({}),
-  )
-  return token
-}
-
 export async function offerReload(message: string, signal?: AbortSignal): Promise<void> {
   if (await showNotice(message, 'Recarregar', signal)) browserLoad.reload()
 }
@@ -55,8 +43,8 @@ interface Call {
 async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<ActionReply | null> {
   const { id, body, temporaryReferences, isForm } = call
   dataChanged()
-  const headers = { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() }
-  const response = await fetch(rscUrl, { method: 'POST', body, headers }).catch(() => null)
+  // O token CSRF é posto pelo `fetch` (core/client/csrf-fetch.ts).
+  const response = await fetch(rscUrl, { method: 'POST', body, headers: { [ACTION_HEADER]: id } }).catch(() => null)
   if (!response || (isForm && UNAVAILABLE.has(response.status))) {
     if (!isForm) throw new Error(NO_ANSWER)
     // Pode ter chegado ao servidor: só a pessoa decide enviar de novo.

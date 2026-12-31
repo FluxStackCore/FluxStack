@@ -62,7 +62,7 @@ export default function Painel() {
 ## axios, Better Auth e outras que fazem pedidos
 
 Todo pedido que grava leva o token CSRF. O `fetch` já o põe sozinho, também para quem guarda o `fetch` ao ser importado. O
-axios usa `XMLHttpRequest` e manda o dele, `X-XSRF-TOKEN`, aceito a partir do `@fluxstack/plugin-csrf-protection` 1.3.3. Com
+axios usa `XMLHttpRequest` e manda o dele, `X-XSRF-TOKEN`, aceito a partir do `@fluxstack/plugin-csrf-protection` 1.3.2. Com
 um mais antigo:
 
 ```ts

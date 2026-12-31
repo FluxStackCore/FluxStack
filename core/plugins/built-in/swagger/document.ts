@@ -1,4 +1,6 @@
-/** Completa o documento que o `@elysiajs/swagger` gera a partir das rotas. */
+/** Completa o documento que o `@elysiajs/swagger` gera a partir das rotas, e a página que o mostra. */
+
+import { installCsrfFetch } from '@core/client/csrf-fetch'
 
 interface MediaType {
   schema?: { type?: string }
@@ -81,12 +83,15 @@ export function completeDocument<T extends OpenApiDocument>(document: T, intro?:
   return { ...document, info: { ...document.info, description }, paths }
 }
 
+/** Um código num `<script>`, sem que um texto dentro dele o feche antes da hora. */
+const inlineScript = (code: string) =>
+  `<script>${code.replace(/<\/(?=script)/gi, '<\\/').replaceAll('<!--', '<\\!--')}</script>`
+
 /**
- * Roda os hooks de plugins na página da documentação, como o app faz: sem o do CSRF, o
- * botão de testar uma rota que grava responderia sempre 400.
+ * O que o app põe no navegador, na página da documentação, que não passa pelo Vite: sem o token CSRF, o botão de
+ * testar uma rota que grava responderia sempre 400. Os códigos dos plugins (`onEdenInit`) vêm depois.
  */
-export const CLIENT_HOOKS_SCRIPT = `<script>
-fetch('/api/__plugins/client-hooks').then((r) => r.json()).then(({ hooks }) => {
-  for (const code of hooks?.onEdenInit ?? []) new Function(code)()
-}).catch((error) => console.warn('[swagger] hooks de plugins não carregados', error))
-</script>`
+export const clientScripts = (cookieName: string, pluginCodes: string[]): string =>
+  [`(${installCsrfFetch})(${JSON.stringify(cookieName)})`, ...pluginCodes.map((code) => `(function(){${code}\n})()`)]
+    .map(inlineScript)
+    .join('')
