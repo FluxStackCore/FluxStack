@@ -159,8 +159,8 @@ O que muda no cache:
   seu, que não o grave, chame `refresh()` (`../framework/navigation`) depois de entrar e de sair.
 - **Garantia:** o que uma parte devolve só existe na resposta de quem pediu. A cópia guardada, a do build e a que vai
   para o CDN são montadas sem cookie, sem `Authorization` e sem a query, e levam só o `fallback`.
-  `tests/integration/rsc/personal-leak.test.ts` prova isso com carga, com um CDN que guarda tudo na frente e com uma
-  página de controle que vaza de propósito.
+  Os testes do framework conferem isso com carga, com um CDN que guarda tudo na frente e com uma página de controle que
+  vaza de propósito.
 - Num projeto criado antes da 1.26.0, o `upgrade` traz os arquivos de `app/client/src/framework/` de que a parte
   pessoal precisa (`personal.tsx`, `PersonalPart.tsx` e as mudanças em `entry.rsc.tsx`, `entry.browser.tsx`,
   `render-route.tsx`, `router.ts`, `navigation.ts`, `payload.ts` e `boundaries.tsx`).
