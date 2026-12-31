@@ -12,6 +12,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
 **Several Languages?** → [resources/i18n.md](resources/i18n.md)
 **Markdown Pages (docs, blog)?** → [resources/mdx.md](resources/mdx.md)
+**Redirects, Closed Areas, Response Headers?** → [resources/request-rules.md](resources/request-rules.md)
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
@@ -61,6 +62,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Several languages](resources/i18n.md) - Endereço por idioma, textos tipados, hreflang
 - [Markdown pages (MDX)](resources/mdx.md) - Documentação, blog e termos em `.mdx`, com código colorido no build
 - [Bibliotecas](resources/libraries.md) - shadcn/ui, MUI, Mantine, TanStack Query, axios, Drizzle, Sentry...
+- [Regras de pedido](resources/request-rules.md) - `defineProxy`: redirecionar, responder antes da página, cabeçalhos
 - [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
 ## Patterns & Rules

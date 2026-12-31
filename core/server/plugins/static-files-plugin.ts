@@ -144,7 +144,8 @@ export const staticFilesPlugin: Plugin = {
           return { error: 'Invalid path' }
         }
 
-        const filePath = resolve(baseDir, requestedPath)
+        // `join`: um caminho que começa com `/` continua dentro da pasta. É o mesmo que o `proxy` vê (core/server/proxy.ts).
+        const filePath = resolve(join(baseDir, requestedPath))
 
         // Path traversal protection
         if (!filePath.startsWith(baseDir + sep)) {

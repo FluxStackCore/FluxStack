@@ -9,7 +9,7 @@ import {
   loadServerAction,
   renderToReadableStream,
 } from '@vitejs/plugin-rsc/rsc'
-import { openAction } from '@core/plugins/built-in/rsc/action-context'
+import { openAction, requestRules } from '@core/plugins/built-in/rsc/action-context'
 import { refuse } from '@core/plugins/built-in/rsc/action-gate'
 import { onPage } from '@core/utils/page-language'
 import { isPageRoute } from '@core/utils/page-route'
@@ -105,7 +105,7 @@ async function answerCall(
     const target = parseRedirect(settled.thrown)
     if (target) {
       const location = resolveLocation(target.url, base)
-      const next = pageAt(location)
+      const next = requestRules.active ? null : pageAt(location)
       const result = next && (await renderRoute(next, { ...options, url: new URL(location, base) }))
       return result && 'body' in result
         ? new Response(result.body, {

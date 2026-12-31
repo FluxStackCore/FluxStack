@@ -26,6 +26,7 @@ import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
 import { keepCookiePrivate } from '../server/http/cookie-cache'
+import { applyRule } from '../server/http/rule-headers'
 import { cutOnFailure, watchStream } from '../server/http/stream-guard'
 import {
   elysiaErrorResponse,
@@ -325,7 +326,8 @@ export class FluxStackFramework {
                 // Depois de tudo: o Elysia já juntou à resposta o que o caminho pôs em `set.headers`.
                 const finish = (response: unknown) => {
                   if (!(response instanceof Response)) return response
-                  return keepCookiePrivate(scope ? cutOnFailure(response, scope) : response)
+                  const ruled = scope?.rule ? applyRule(response, scope.rule) : response
+                  return keepCookiePrivate(scope ? cutOnFailure(ruled, scope) : ruled)
                 }
                 return answer instanceof Promise ? answer.then(finish) : finish(answer)
               },

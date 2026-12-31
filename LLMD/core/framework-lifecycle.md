@@ -167,6 +167,9 @@ graph TD
 8. **[Automatic Request Logging]**
 9. **onResponse**: Final logging, metrics collection
 
+An `onRequest` in `app/server/app.ts` sees `/api` but not the pages, which answer in `onBeforeRoute`. For a rule that covers both
+(redirects, closed areas, headers), use `defineProxy`: [request-rules.md](../resources/request-rules.md).
+
 Steps 5 to 9 only run for answers of Elysia routes. Answers given before routing (RSC pages, Vite, refusals such as
 CSRF) and errors skip these hooks. Pages and statuses 400+ are still logged.
 

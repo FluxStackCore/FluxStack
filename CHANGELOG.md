@@ -59,6 +59,20 @@ All notable changes to FluxStack will be documented in this file.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
 - Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
 
+### Regras de pedido
+
+- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
+
+  ```ts
+  export const proxy = defineProxy(async ({ path, redirect, next }) => {
+    if (path === '/blog-antigo') return redirect('/blog', 308)
+    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
+    return next({ headers: { 'X-Frame-Options': 'DENY' } })
+  })
+  ```
+
+  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
+
 ### Páginas e formulários
 
 - `saveUpload(arquivo, { folder })`, de `@server/action` (#120): grava o arquivo de um formulário na pasta de envios, com nome sorteado e extensão de uma lista fixa, e devolve o endereço (`/api/uploads/fotos/3f9c…e1.png`). O [guia de Server Actions](./LLMD/resources/server-actions.md#arquivo-no-formulário) traz o formulário inteiro: validar com `t.File`, limitar tentativas, gravar e mostrar.
