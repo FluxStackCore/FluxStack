@@ -19,6 +19,7 @@ const moduleLoggers = new Map<string, winston.Logger>()
  */
 function createConsoleFormat() {
   return winston.format.printf(({ timestamp, level, message }) => {
+    if (LOGGER_CONFIG.format === 'json') return String(message)
     const levelSymbol = LOG_SYMBOLS[level as keyof typeof LOG_SYMBOLS] || LOG_SYMBOLS.default
     const levelColor = LEVEL_COLORS[level as keyof typeof LEVEL_COLORS] || LEVEL_COLORS.default
     const timestampFormatted = chalk.gray(`[${timestamp}]`)
@@ -32,6 +33,7 @@ function createConsoleFormat() {
  */
 function createFileFormat() {
   return winston.format.printf(({ timestamp, level, message }) => {
+    if (LOGGER_CONFIG.format === 'json') return String(message)
     // Remove ANSI color codes (o ESC  é intencional)
     // biome-ignore lint/suspicious/noControlCharactersInRegex: remove códigos ANSI (ESC)
     const cleanMessage = String(message).replace(/\u001b\[.*?m/g, '')

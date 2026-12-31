@@ -4,6 +4,9 @@
  */
 
 import chalk from 'chalk'
+import { currentScope } from '@core/utils/request-scope'
+import { LOGGER_CONFIG } from './config'
+import { formatJsonLine } from './json'
 import { getCallerInfo, formatCallerInfo, clearCallerCache } from './stack-trace'
 import { getColorForModule, clearColorCache } from './colors'
 import { getLoggerForModule, clearLoggerCache } from './winston-logger'
@@ -45,6 +48,9 @@ export interface Logger {
 // Re-export banner utilities for custom banners
 export { displayStartupBanner, type StartupInfo } from './startup-banner'
 
+/** O id do pedido no fim da linha: `#3f9a1c20b7de`. */
+const formatId = (id: string | undefined) => (id ? chalk.dim(` #${id}`) : '')
+
 /**
  * Core log function that handles all log levels
  */
@@ -52,6 +58,13 @@ function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown
   const { file: callerFile, line: callerLine, function: callerFunction } = getCallerInfo()
   const logger = getLoggerForModule(callerFile)
   const moduleColor = getColorForModule(callerFile)
+
+  const requestId = currentScope()?.id
+  if (LOGGER_CONFIG.format === 'json') {
+    const module = `${callerFile}:${callerLine}`
+    logger.log({ level, message: formatJsonLine(level, formatMessage(message, args), { module, requestId }) })
+    return
+  }
 
   // Format caller context
   const context = formatCallerInfo({ file: callerFile, line: callerLine, function: callerFunction }, (str) =>
@@ -64,7 +77,7 @@ function logMessage(level: 'debug' | 'info' | 'warn' | 'error', message: unknown
   // Log with appropriate level
   logger.log({
     level,
-    message: `${context} ${finalMessage}`,
+    message: `${context} ${finalMessage}${formatId(requestId)}`,
   })
 }
 
@@ -149,6 +162,13 @@ export function request(method: string, path: string, status?: number, duration?
   const fast = canUseFastRequestLog()
   if (fast ? !isRequestLevelEnabled(level) : !getLoggerForModule(REQUEST_LOG_MODULE).isLevelEnabled(level)) return
 
+  const requestId = currentScope()?.id
+  if (LOGGER_CONFIG.format === 'json') {
+    const text = `${method} ${path}${status ? ` ${status}` : ''}`
+    writeRequestLine(level, formatJsonLine(level, text, { requestId, method, path, status, ms: duration, ip }))
+    return
+  }
+
   // Color based on HTTP status
   let statusColor = chalk.gray
   if (status) {
@@ -188,7 +208,7 @@ export function request(method: string, path: string, status?: number, duration?
   const pathStr = chalk.white(path.padEnd(30))
   const statusStr = status ? `→ ${statusColor(status.toString())}` : ''
 
-  const message = `${ipStr}${methodStr} ${pathStr} ${statusStr}${durationStr}`
+  const message = `${ipStr}${methodStr} ${pathStr} ${statusStr}${durationStr}${formatId(requestId)}`
 
   if (fast) writeRequestLine(level, message)
   else getLoggerForModule(REQUEST_LOG_MODULE).log({ level, message })
