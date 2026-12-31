@@ -11,6 +11,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Live Components
 
+- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
 - Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
 - `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
 - Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.

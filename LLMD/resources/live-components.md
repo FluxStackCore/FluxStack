@@ -919,6 +919,64 @@ export function CounterDemo() {
 }
 ```
 
+### Optimistic Updates
+
+To show the result of a click before the server answers, use React's `useOptimistic` over
+`Live.use`. Nothing else is needed: React drops the guess when the action ends, so an action the
+server refuses rolls back by itself.
+
+```tsx
+import { startTransition, useOptimistic } from 'react'
+
+const poll = Live.use(LivePoll)
+// The guess is the value the screen should show, not "add one to whatever arrives".
+const [coffee, show] = useOptimistic(poll.$state.coffee, (_: number, next: number) => next)
+
+<button
+  onClick={() =>
+    startTransition(async () => {
+      show(poll.$state.coffee + 1)
+      await poll.voteCoffee().catch(() => {}) // refused: the screen goes back; report it with onError or $error
+    })
+  }
+>
+  Coffee: {coffee}
+</button>
+```
+
+What the screen shows, in order, with a slow action:
+
+| Case | Screen |
+| --- | --- |
+| accepted | 0, 1 |
+| refused by the server | 0, 1, 0 |
+| someone else adds 10 meanwhile | 0, 1, 11 |
+
+- **The action must change the state before it returns.** If it only writes to the database and the
+  state is refreshed later, the screen goes back to the old value in between.
+- While the action runs the screen shows the guess, not what other people did in that instant; it
+  catches up when the action ends.
+- A guess that adds (`(n: number) => n + 1`) also works, but shows one extra value (`0, 1, 2, 1`)
+  when the state change arrives just before the action's answer.
+- `tests/unit/app/live-optimistic.test.ts` keeps this recipe working.
+
+In Vue, keep the guess in a local `ref` and clear it when the action ends:
+
+```ts
+const poll = useLive('LivePoll', { coffee: 0 })
+const guess = ref<number | null>(null)
+const coffee = computed(() => guess.value ?? poll.state.coffee)
+
+async function vote() {
+  guess.value = poll.state.coffee + 1
+  try {
+    await poll.call('voteCoffee')
+  } finally {
+    guess.value = null
+  }
+}
+```
+
 ### Field Binding
 
 For form components, use `$field` helper:
