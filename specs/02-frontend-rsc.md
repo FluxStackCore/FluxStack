@@ -98,7 +98,9 @@ React dedicado**, **nunca tocado pela navegação** (a raiz do documento é sepa
 
 Quem abre uma página sem um token válido no cookie `XSRF-TOKEN` (não-httpOnly) o recebe na resposta. `csrf-cookie.ts`
 decide nome, `Secure`, `SameSite` e assinatura; `serve.ts` acrescenta o cookie a páginas e ações, nunca ao que vai para o cache. O token **não** vai no HTML,
-que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cookie e manda o header; sem cookie, busca em
+que é compartilhado. No navegador, `framework/csrf-fetch.ts` troca o `window.fetch` por um que lê o cookie e manda o header nos
+pedidos que gravam neste site. É o primeiro import do `entry.browser.tsx`, para valer também para quem guarda o `fetch` ao ser importado.
+O hook do plugin csrf-protection faz o mesmo depois, no modo SPA e com cookie ou header de outro nome; sem cookie, busca em
 `GET /api/__csrf`.
 
 ### 1.7 Envio aos poucos e cache — `core/plugins/built-in/rsc/{serve,broadcast,revalidate}.ts`

@@ -13,6 +13,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Uma página não derruba nem pesa nas outras. Cada uma é carregada por si também no build e em produção: a que falha ao ser importada responde 500 sozinha, e o build diz o arquivo de cada uma. Antes o site inteiro respondia 500 (#165).
 - O CSS de uma página só chega a quem a abre: com o Mantine numa página e o MUI em outra, a página vazia deixa de baixar o CSS dos dois (#165).
+- Biblioteca que guarda o `fetch` ao ser importada, como o cliente do Better Auth, manda o token CSRF. O `fetch` do navegador ganha o token antes de qualquer tela; antes ela recebia 400 `CSRF_TOKEN_MISSING` em produção (#162).
 
 ## [1.25.0]
 
