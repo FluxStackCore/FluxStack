@@ -14,7 +14,7 @@ import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { showNotice } from './notice'
 import { createRouter, NoAnswer, type Loaded } from './router'
-import { isOutdated, mayReload } from './version'
+import { isOutdated, mayReload, reloadWhenOutdated } from './version'
 import { onLoginChange } from '../lib/login-cookie'
 
 interface View {
@@ -95,6 +95,7 @@ async function readPage(rscUrl: string, response: Response): Promise<Loaded> {
 }
 
 async function main() {
+  reloadWhenOutdated()
   const initial = await createFromReadableStream<RscPayload>(readEmbeddedPayload())
 
   // Antes de hidratar: um redirect() tardio já pode precisar dele.

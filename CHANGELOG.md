@@ -8,6 +8,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
 - `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
+- `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
 
 ### Publicação
 
@@ -15,6 +16,10 @@ All notable changes to FluxStack will be documented in this file.
 - Guia novo, `LLMD/resources/deploy.md`: volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
 - `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
 - O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
+
+- Aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova. Antes mostrava a tela de erro (#145).
+- Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave. Não impede de ligar (#145).
+- O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
 
 ### API
 

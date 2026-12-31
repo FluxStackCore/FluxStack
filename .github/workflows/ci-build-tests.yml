@@ -29,6 +29,8 @@ jobs:
       - run: bunx tsc --noEmit
       - run: bun run check:strict
       - run: bun run check:any
+      # Sem ele, a troca de versão na mesma porta perde conexões: ver LLMD/resources/deploy.md.
+      - run: sudo sysctl -w net.ipv4.tcp_migrate_req=1
       - run: bunx vitest run
       - name: Desenvolvimento entrega CSS e JavaScript
         run: |

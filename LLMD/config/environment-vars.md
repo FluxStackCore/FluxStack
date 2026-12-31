@@ -120,7 +120,7 @@ and `BUILD_OPTIMIZE_IMAGES` are accepted but change nothing.
 | `CACHE_MAX_BYTES`             | number  | `33554432` | Estimated bytes each in-memory cache keeps (pages, `cached()`, `@server/cache`); the least recently used leaves. `0` = no limit | cache.config.ts |
 | `HTTP_COMPRESSION`            | boolean | `true`    | Send pages, JS, CSS and API answers compressed (production only). `false` leaves it to the proxy | server.config.ts |
 | `MAX_REQUEST_BODY_BYTES`      | number  | `10485760` | Largest request body on any route; above it, 413. 1 or more | server.config.ts |
-| `SERVER_REUSE_PORT`           | boolean | `false`   | Let several processes share the port (Linux). Off, a busy port stops the server from starting | server.config.ts |
+| `SERVER_REUSE_PORT`           | boolean | `false`   | Let several processes share the port (Linux), to [change version without losing requests](../resources/deploy.md#trocar-de-versão). Off, a busy port stops the server from starting | server.config.ts |
 | `SERVER_IDLE_TIMEOUT`         | number  | `120`     | Seconds a response may send nothing before the connection is cut (`0` = no limit, max `255`) | server.config.ts |
 | `SHUTDOWN_TIMEOUT_MS`         | number  | `8000`    | How long SIGTERM waits for requests in progress (`0` = does not wait). Keep it below Docker's stop timeout (10 s unless changed) | server.config.ts |
 | `RSC_ACTIONS_MAX_BODY_BYTES`  | number  | `1048576` | Max Server Action body                                         | plugins.config.ts |
@@ -137,7 +137,7 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `VITE_LIVE_TRANSPORT` | string  | `sse`   | Browser transport: `sse` (SSE → HTTP), `websocket` (WS → SSE → HTTP), `http` or `auto`                | env only          |
 | `LIVE_SSE_ENABLED`    | boolean | `true`  | SSE routes on the server                                                                              | plugins.config.ts |
 | `LIVE_HTTP_ENABLED`   | boolean | `true`  | HTTP long-polling routes on the server                                                                | plugins.config.ts |
-| `LIVE_STATE_SECRET`   | string  | random  | Signs the state each browser keeps for reconnecting. Without it a new key is drawn at every start and that state is lost. Generate: `openssl rand -hex 32` | env only          |
+| `LIVE_STATE_SECRET`   | string  | random  | Signs the state each browser keeps for reconnecting. Without it a new key is drawn at every start and that state is lost. Generate: `openssl rand -base64 32` | env only          |
 | `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production | plugins.config.ts |
 
 ## Live Component Logging

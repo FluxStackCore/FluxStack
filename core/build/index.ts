@@ -239,7 +239,8 @@ RUN bun install --production && rm -rf ~/.bun
 # Copy built application
 COPY --chown=fluxstack:fluxstack . .
 
-# Environment variables
+# Secrets come in at run time, never in the image. To keep open tabs working across versions, set
+# LIVE_STATE_SECRET and RSC_ACTIONS_KEY (each one: openssl rand -base64 32)
 ENV NODE_ENV=production
 ENV PORT=3000
 

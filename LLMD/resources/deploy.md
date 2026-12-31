@@ -54,6 +54,63 @@ O build monta as páginas de endereço fixo e **não vê o volume**, então enco
 A conferência de tipos é o que mais pede memória e pode derrubar a montagem num servidor pequeno. Se o CI já confere
 (`bunx tsc --noEmit`), monte com `--build-arg BUILD_TYPE_CHECK=false`.
 
+## Trocar de versão
+
+### Com um proxy que espera (o caminho recomendado)
+
+Parar a versão antiga e ligar a nova leva um ou dois segundos. Quem chega nesse intervalo não precisa ver erro: o Caddy segura o pedido até
+o servidor voltar.
+
+```
+meusite.com {
+  reverse_proxy app:3000 {
+    lb_try_duration 30s
+    lb_try_interval 100ms
+  }
+}
+```
+
+`lb_try_duration` precisa ser maior que a sua troca inteira, do `docker stop` ao `/api/ready` da nova. Medido com 8 visitantes e a troca de
+um contêiner: com 30 s, nenhum pedido perdido em três trocas de 2 a 4,4 s; com 10 s, uma troca que levou 16 s, numa máquina ocupada, perdeu
+6; sem as duas linhas, a troca sempre perde. Só o Caddy foi medido. Quem já estava com um pedido em andamento termina: o servidor espera por ele antes de sair.
+
+### Sem proxy, em Linux: uma versão liga antes de a outra parar
+
+1. Uma vez, na máquina: `sysctl -w net.ipv4.tcp_migrate_req=1` (Linux 5.14 ou mais novo).
+2. Ligue as duas com `SERVER_REUSE_PORT=true`, na mesma porta.
+3. Espere a nova dizer no log que está no ar.
+4. Mande `SIGTERM` à antiga: ela termina o que tem e sai.
+
+Medido com 8 visitantes, seis trocas de cada jeito: com o passo 1, nenhum pedido perdido; sem ele, de 1 a 5 em cerca de 2.500, porque o
+Linux corta as conexões que a antiga ainda não tinha aceitado.
+
+Por alguns segundos as duas atendem na mesma porta. Uma visita pode receber a página de uma e pedir o JavaScript à outra, que não o
+tem. Por isso a receita do proxy, em que isso não acontece, vem primeiro.
+
+Enquanto as duas convivem, com o mesmo SQLite:
+
+| Funciona nas duas                                       | Não funciona                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Login, sessões e limite de tentativas                    | Salas e Live Components: cada processo tem os seus                                |
+| Tarefas: cada uma roda uma vez, a agendada também       | Tarefas na fila da memória: a agendada roda nas duas                              |
+| `revalidateTag` com `FileCacheDriver` na mesma pasta     | `revalidateTag` com o cache na memória: vale só no processo que chamou            |
+|                                                         | Live por SSE ou HTTP: o envio pode cair no processo que não tem a conexão         |
+
+Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até a mudança acabar.
+
+### O que vê quem está com o site aberto
+
+| A pessoa                                     | O que acontece                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Clica num link                               | A página abre por inteiro, já na versão nova                                                          |
+| Está numa tela com Live Component            | Reconecta sozinha. Com `LIVE_STATE_SECRET`, volta de onde estava; sem ele, do começo                 |
+| Envia um formulário que já estava aberto     | Funciona. Se a ação usa um valor capturado da página, precisa de `RSC_ACTIONS_KEY`                    |
+| Abre algo carregado só na hora (`import()`)  | O arquivo não existe mais: a página recarrega uma vez, na versão nova                                |
+| Está logada                                  | Continua, se as sessões ficam no banco (`--db sqlite`)                                               |
+
+Gere cada chave uma vez (`openssl rand -base64 32`) e guarde nas variáveis do servidor. Em produção, ele avisa ao ligar se faltar
+uma. Com `RSC_ACTIONS_KEY` só ao rodar, e não no build, as páginas prontas do build são montadas de novo ao ligar.
+
 ## Plataformas
 
 O que vem da documentação de cada uma está sem teste nosso: confira ao publicar.

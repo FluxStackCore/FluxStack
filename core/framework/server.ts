@@ -15,6 +15,7 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { csrfCookieOptions } from '@core/utils/csrf-cookie'
+import { deploySecretWarnings } from '@core/utils/deploy-secrets'
 import { describeError } from '@core/utils/describe-error'
 import { devTools } from '@core/utils/dev-tools'
 import { isLocalVisitor } from '@core/utils/local-visitor'
@@ -1045,6 +1046,7 @@ export class FluxStackFramework {
     // Produção: aborta o boot se JWT_SECRET/APP_SESSION_SECRET estiverem com
     // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
     assertProductionSecretsFromEnv()
+    for (const warning of deploySecretWarnings()) logger.warn(warning)
 
     const port = this.cfg.server.port
     const apiPrefix = this.cfg.server.apiPrefix
