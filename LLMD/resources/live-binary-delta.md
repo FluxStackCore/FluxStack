@@ -160,6 +160,7 @@ Pass the `binaryDecoder` option when mounting the component. The decoder receive
 
 ```typescript
 // app/client/src/live/TrackerDemo.tsx
+'use client'
 import { useLiveComponent } from '@fluxstack/live-react'
 
 interface Position {
@@ -209,17 +210,18 @@ const tracker = new LiveComponentHandle(conn, 'LiveTracker', {
   initialState: { x: 0, y: 0, speed: 0 },
 })
 
-await tracker.mount()
-
-// Register binary decoder AFTER mount
-tracker.setBinaryDecoder(decodePosition)
-
-tracker.onStateChange((state, delta) => {
+// It connects and mounts on its own. The first call comes right after the mount
+let decoding = false
+tracker.onStateChange((state) => {
+  if (!decoding) {
+    decoding = true
+    tracker.setBinaryDecoder(decodePosition)
+  }
   console.log('Position:', state.x, state.y)
 })
 ```
 
-**Important:** `setBinaryDecoder()` must be called AFTER `mount()`. The component needs a `componentId` (assigned by the server on mount) to register the binary handler.
+**Important:** `setBinaryDecoder()` throws before the component is mounted (`tracker.mounted`). Once set, it survives reconnections.
 
 ## Writing Encoders and Decoders
 
@@ -557,7 +559,7 @@ Binary encoding is especially effective when state contains many numeric fields 
 - Put codec files in `app/shared/` so server and client share the same code
 - `sendBinaryDelta` only sends fields whose reference changed: pass new arrays/objects, never the ones already in `this.state`
 - Binary frames bypass the JSON batcher and message deduplication
-- Use `setBinaryDecoder()` only AFTER `mount()` (vanilla JS client)
+- Use `setBinaryDecoder()` only when the component is mounted (vanilla JS client)
 - With React, just pass `binaryDecoder` in options - lifecycle is handled automatically
 - If both `setState` and `sendBinaryDelta` are used on the same component, the client handles both (JSON messages go through the normal path, binary frames go through the decoder)
 

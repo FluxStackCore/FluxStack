@@ -10,7 +10,7 @@
 - Server-side room management — client cannot join typed rooms directly
 - Events propagate to all room members automatically
 - HTTP API integration for generic room events (webhooks, bots)
-- Current app examples: `ChatRoom`, `DirectoryRoom`, `CounterRoom`, and `PingRoom`
+- Current app examples: `ChatRoom`, `DirectoryRoom`, `CounterRoom`, `PingRoom` and `ProtectedChatRoom`
 - Powered by `@fluxstack/live` package
 
 ## Overview
@@ -355,6 +355,7 @@ app/server/live/rooms/
   DirectoryRoom.ts   -> registered as 'directory'
   CounterRoom.ts     -> registered as 'counter'
   PingRoom.ts        -> registered as 'ping'
+  ProtectedChatRoom.ts -> registered as 'protected-chat'
 ```
 
 No manual registration needed. The `websocket-plugin.ts` scans the directory and passes discovered rooms to `LiveServer`.
@@ -368,8 +369,9 @@ class VIPRoom extends LiveRoom<State, Meta, Events> {
   static roomName = 'vip'
 
   onJoin(ctx: RoomJoinContext) {
-    // Reject if caller does not satisfy room-specific rules
-    if (this.meta.requiredToken && ctx.payload?.token !== this.meta.requiredToken) {
+    // Reject if caller does not satisfy room-specific rules (the payload is `unknown`)
+    const { token } = (ctx.payload ?? {}) as { token?: unknown }
+    if (this.meta.requiredToken && token !== this.meta.requiredToken) {
       return false
     }
 
@@ -536,7 +538,8 @@ class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 
   onJoin(ctx: RoomJoinContext) {
     if (this.meta.password) {
-      if (!ctx.payload?.password || !ChatRoom.verifyPassword(ctx.payload.password, this.meta.password)) {
+      const provided = readPassword(ctx.payload) // see full example
+      if (!provided || !ChatRoom.verifyPassword(provided, this.meta.password)) {
         return false // Wrong password → rejected
       }
     }
@@ -812,6 +815,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
 ```tsx
 // app/client/src/live/RoomChatDemo.tsx
+'use client'
 import { Live } from '@/core/client'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
 
@@ -933,9 +937,12 @@ Send generic room events from external systems via REST API. These endpoints use
 
 For typed rooms, use the compound id (`chat:general`, `counter:global-counter`, `ping:global`). Also make sure the emitted event name matches what components are listening for. The demo `LiveRoomChat` listens for `chat:message` through `ChatRoom.addMessage()`; the convenience `POST /api/rooms/:roomId/messages` endpoint emits `message:new`, so it is best treated as a generic/untyped-room example unless you add a bridge listener for that event.
 
-In production these routes answer 403 unless `LIVE_API_TOKEN` is set and sent as `Authorization: Bearer <token>`. In development they are open.
+In production these routes answer 403 unless `LIVE_API_TOKEN` is set and sent as `Authorization: Bearer <token>`. In development they are open, but a POST still needs the CSRF token or any `Authorization: Bearer` value: with the variable
+empty, the commands below answer 400.
 
 ```bash
+LIVE_API_TOKEN=dev   # in production, the token of the server
+
 # Send a generic message event to an untyped room
 curl -X POST http://localhost:3000/api/rooms/notifications/messages \
   -H "Authorization: Bearer $LIVE_API_TOKEN" \

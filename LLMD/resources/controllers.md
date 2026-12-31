@@ -200,7 +200,7 @@ export class UsersController {
 Use FluxStackError classes for structured errors:
 
 ```typescript
-import { ValidationError, NotFoundError, ConflictError, UnauthorizedError, DatabaseError } from '@core/utils/errors'
+import { ValidationError, ResourceNotFoundError, ConflictError, DatabaseError } from '@core/utils/errors'
 
 export class UsersController {
   static async updateUser(id: number, data: UpdateUserRequest) {
@@ -212,7 +212,7 @@ export class UsersController {
     // Not found errors (404)
     const user = await findUser(id)
     if (!user) {
-      throw new NotFoundError('User', { id })
+      throw new ResourceNotFoundError('User', String(id))
     }
 
     // Conflict errors (409)
@@ -233,6 +233,9 @@ export class UsersController {
   }
 }
 ```
+
+The client receives `{ error: 'CONFLICT', message }`, where `message` is a fixed text of the class (`ResourceNotFoundError` includes
+the resource name). Your own text stays on the server. To show it, return it: `status(409, { success: false, error: 'Email already in use' })`.
 
 ## Available Error Classes
 

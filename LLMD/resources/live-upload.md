@@ -172,6 +172,7 @@ export class LiveUpload extends LiveComponent<typeof LiveUpload.defaultState> {
 
 ```tsx
 // app/client/src/live/UploadDemo.tsx
+'use client'
 import { Live, useLiveChunkedUpload } from '@/core/client'
 import { LiveUpload } from '@server/live/LiveUpload'
 
