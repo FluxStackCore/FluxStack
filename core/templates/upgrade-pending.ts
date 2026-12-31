@@ -180,10 +180,15 @@ export function generatorNamePending(root: string): string[] {
     )
   }
   if (found.length === 0) return []
-  return ['O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:', ...found]
+  return [
+    'O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:',
+    ...found,
+  ]
 }
 
-const TEXT_CODE = /\bclientHooks\s*(?:\?\.|\.)\s*register\s*\(/g
+const TEXT_CODE = /\bclientHooks\s*[!?]?\.\s*register\b/g
+/** Sem a chamada direta, quem pega `clientHooks` do contexto para usar com outro nome: `const hooks = context.clientHooks`. */
+const TEXT_CODE_ALIAS = /\.clientHooks\b|=\s*clientHooks\b|\bclientHooks\s*[,}]/g
 
 /**
  * Chamadas de `clientHooks.register` nos plugins do projeto: a função continua aceita, então tipos e build passam, e o
@@ -194,12 +199,13 @@ export function textCodePending(root: string): string[] {
   const files = ['app/server', 'plugins'].flatMap((dir) => sourceFiles(root, dir, /(?<!\.d)\.[cm]?[jt]sx?$/))
   for (const file of files.filter((path) => !path.includes('/dist/')).sort()) {
     const text = readFileSync(join(root, file), 'utf-8')
-    for (const match of text.matchAll(TEXT_CODE)) {
+    // O gerador de plugins antigo citava a chamada num comentário. `://` é endereço, e não comentário
+    const inCode = ({ index }: { index: number }) =>
+      !/^\s*(\*|\/\*)|(?<!:)\/\//.test(text.slice(text.lastIndexOf('\n', index) + 1, index))
+    const calls = [...text.matchAll(TEXT_CODE)].filter(inCode)
+    for (const match of calls.length > 0 ? calls : [...text.matchAll(TEXT_CODE_ALIAS)].filter(inCode)) {
       const lineStart = text.lastIndexOf('\n', match.index) + 1
       const lineEnd = text.indexOf('\n', match.index)
-      const before = text.slice(lineStart, match.index)
-      // O gerador de plugins antigo citava a chamada num comentário. `://` é endereço, e não comentário
-      if (/^\s*(\*|\/\*)|(?<!:)\/\//.test(before)) continue
       const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim()
       const number = text.slice(0, match.index).split('\n').length
       found.push(`  ${file}:${number}  ${line.length > 100 ? `${line.slice(0, 99)}…` : line}`)

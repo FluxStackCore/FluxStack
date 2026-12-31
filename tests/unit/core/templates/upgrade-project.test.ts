@@ -372,7 +372,8 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       'plugins/avisos/index.ts':
         "export default {\n  name: 'avisos',\n  setup: (context) => context.clientHooks.register('onEdenInit', 'avisar()'),\n}\n",
     })
-    const script = '  package.json:5  "placar": "bun run make:component Placar"\n    "placar": "bun run make:live Placar"'
+    const script =
+      '  package.json:5  "placar": "bun run make:component Placar"\n    "placar": "bun run make:live Placar"'
     const call =
       "  plugins/avisos/index.ts:3  setup: (context) => context.clientHooks.register('onEdenInit', 'avisar()'),"
 
@@ -410,6 +411,22 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await quiet.run()).toBe('planned')
     for (const note of notes) expect(quiet.output.join('\n')).not.toContain(note)
     expect(quiet.output.join('\n')).not.toContain('vai faltar você fazer')
+
+    // O gerador de plugins da 1.19 à 1.23 citava a chamada em comentários: quem só tem isso não a usa
+    const commented = project({
+      'package.json': pkg(before),
+      'plugins/limpo/client/index.ts':
+        "/**\n * use `context.clientHooks.register()` from within setup()\n */\n// make:component\nexport const VERSION = '1.0.0'\n",
+    })
+    const silent = upgrade(commented, { dryRun: true, ...templates, ...real })
+    expect(await silent.run()).toBe('planned')
+    for (const note of notes) expect(silent.output.join('\n')).not.toContain(note)
+
+    // Com um apelido no meio, a linha do CHANGELOG aparece do mesmo jeito
+    const alias = project({ 'package.json': pkg(before), 'plugins/x/index.ts': 'const hooks = context.clientHooks\n' })
+    const aliased = upgrade(alias, { dryRun: true, ...templates, ...real })
+    expect(await aliased.run()).toBe('planned')
+    expect(aliased.output.join('\n')).toContain(notes[1])
 
     const clean = upgrade(untouched, templates)
     expect(await clean.run()).toBe('done')

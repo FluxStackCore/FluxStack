@@ -10,7 +10,7 @@
  * Âmbito (todos precisam valer): `banco=sqlite,postgres`, `alvo=1.25.0` (só para quem para nessa versão).
  * Evidência (basta uma; sem nenhuma, a linha vale para todos):
  *   `mudou=trecho`  o dono mudou, criou ou apagou um arquivo cujo caminho tem o trecho;
- *   `usa=texto`     o código que o dono mudou ou criou tem o texto;
+ *   `usa=texto`     o código que o dono mudou ou criou tem o texto, fora de linhas de comentário;
  *   `script=texto`  um script do `package.json` do projeto, como fica depois de atualizar, tem o texto;
  *   `env=NOME`      o `.env` do projeto define a variável (`PREFIXO_*`, e `NOME=valor` para um valor);
  *   `tem=caminho`   o arquivo existe no projeto.

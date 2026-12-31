@@ -93,6 +93,10 @@ describe('os dois geradores de componente', () => {
     // Só a linha que diz o que usar: a lista de todos os comandos a esconderia
     expect(output).not.toContain('Comandos:')
     expect(bun(root, 'core/cli/index.ts', 'help', 'make:live').output).not.toContain('make:component')
+    const help = bun(root, 'core/cli/index.ts', 'help', 'make:component')
+    expect(help.code).toBe(1)
+    expect(help.output).toContain('make:component saiu na 1.27.0: use make:live')
+    expect(help.output).not.toContain('Comandos:')
   }, 60_000)
 
   it('make:live e o apelido create:live criam o componente', () => {

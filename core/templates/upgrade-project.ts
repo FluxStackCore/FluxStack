@@ -509,7 +509,10 @@ function rehearse(
       ? ''
       : git(repo, ['diff', '-U0', '--no-renames', base, own, '--', ...code])
           .split('\n')
-          .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
+          // Comentário não usa nada: o gerador de plugins da 1.19 à 1.23 citava `clientHooks.register` num
+          .filter(
+            (line) => line.startsWith('+') && !line.startsWith('+++') && !/^\+\s*(\/\/|\/\*|\*(\s|\/|$))/.test(line),
+          )
           .join('\n')
   const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)
   return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines, scripts }

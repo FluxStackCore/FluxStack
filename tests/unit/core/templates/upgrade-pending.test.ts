@@ -96,7 +96,8 @@ describe('textCodePending: plugins que mandam código para o navegador como text
       'app/server/plugins/metricas.ts':
         "export const metricas = {\r\n  name: 'metricas',\r\n  setup: ({ clientHooks }) => clientHooks.register('onEdenInit', codigo),\r\n}\r\n",
       'app/client/src/pages/index.tsx': "// clientHooks.register('x', 'y') num texto da tela não é plugin\n",
-      'plugins/rede.ts': "await fetch('https://exemplo.com/a.js').then(async (r) => clientHooks.register('onEdenInit', await r.text()))\n",
+      'plugins/rede.ts':
+        "await fetch('https://exemplo.com/a.js').then(async (r) => clientHooks.register('onEdenInit', await r.text()))\n",
     })
     expect(textCodePending(root)).toEqual([
       'Código de plugin mandado para o navegador como texto (clientHooks.register) não chega mais lá, e o servidor diz',
@@ -108,6 +109,25 @@ describe('textCodePending: plugins que mandam código para o navegador como text
       "  Apague a chamada, exporte a função de plugins/<nome>/client e chame-a de um arquivo 'use client' usado em",
       '  app/client/src/pages/_layout.tsx (com RSC_ENABLED=false, importe-a em app/client/src/main.tsx).',
       '  Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+    ])
+  })
+
+  it('apelido, desestruturação e chamada opcional também contam; só o tipo ou o comentário, não', () => {
+    const root = project({
+      'plugins/a.ts': "const hooks = context.clientHooks\nhooks.register('onEdenInit', codigo)\n",
+      'plugins/b.ts': 'export const setup = ({ logger, clientHooks }) => {\n  const { register } = clientHooks\n  register(a, b)\n}\n',
+      'plugins/c.ts': 'context.clientHooks!.register(a, b)\ncontext.clientHooks?.register?.(a, b)\n',
+      'plugins/d.ts': 'const clientHooks = context.clientHooks\nif (clientHooks) clientHooks.register(a, b)\n',
+      'plugins/e.ts':
+        'interface Contexto {\n  clientHooks: PluginClientHooksAPI\n}\n/**\n * register client-side hooks via context.clientHooks,\n */\n',
+    })
+    expect(textCodePending(root).filter((line) => line.startsWith('  plugins/'))).toEqual([
+      '  plugins/a.ts:1  const hooks = context.clientHooks',
+      '  plugins/b.ts:1  export const setup = ({ logger, clientHooks }) => {',
+      '  plugins/b.ts:2  const { register } = clientHooks',
+      '  plugins/c.ts:1  context.clientHooks!.register(a, b)',
+      '  plugins/c.ts:2  context.clientHooks?.register?.(a, b)',
+      '  plugins/d.ts:2  if (clientHooks) clientHooks.register(a, b)',
     ])
   })
 

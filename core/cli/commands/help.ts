@@ -24,6 +24,8 @@ export const helpCommand: CLICommand = {
       if (targetCommand) {
         cliRegistry.showCommandHelp(targetCommand)
       } else {
+        const removed = cliRegistry.removedMessage(String(args[0]))
+        if (removed) throw new Error(removed)
         cliRegistry.showHelp()
         throw new Error(`Comando desconhecido: ${args[0]}`)
       }

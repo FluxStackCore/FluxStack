@@ -101,6 +101,12 @@ export class CliCommandRegistry {
     return undefined
   }
 
+  /** O que dizer de um comando que já existiu. */
+  removedMessage(name: string): string | undefined {
+    const instead = REMOVED_NAMES.get(name)
+    return instead && `${name} ${instead}`
+  }
+
   has(name: string): boolean {
     return this.commands.has(name) || this.aliases.has(name)
   }
@@ -129,9 +135,9 @@ export class CliCommandRegistry {
     const command = this.get(commandName)
 
     if (!command) {
-      const removed = REMOVED_NAMES.get(commandName)
+      const removed = this.removedMessage(commandName)
       if (removed) {
-        buildLogger.error(`❌ ${commandName} ${removed}`)
+        buildLogger.error(`❌ ${removed}`)
         return 1
       }
       buildLogger.error(`❌ Comando desconhecido: ${commandName}`)
