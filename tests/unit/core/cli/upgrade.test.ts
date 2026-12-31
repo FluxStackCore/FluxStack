@@ -16,6 +16,6 @@ describe('flux upgrade', () => {
 
   it('recusa versão anterior e o que não é versão', () => {
     expect(() => upgradeArgs('1.23.2', {})).toThrow('already on')
-    expect(() => upgradeArgs('latest; rm', {})).toThrow('1.25.0')
+    expect(() => upgradeArgs('latest; rm', {})).toThrow('1.26.0')
   })
 })

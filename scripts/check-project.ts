@@ -244,7 +244,7 @@ async function step(name: string, action: () => Promise<unknown>): Promise<void>
   console.log(`✓ ${name} (${((Date.now() - from) / 1000).toFixed(1)} s)`)
 }
 
-/** `fluxstack-live-client-0.12.2.tgz` → `@fluxstack/live-client`. */
+/** `fluxstack-live-client-0.13.0.tgz` → `@fluxstack/live-client`. */
 function localPackages(): Record<string, string> {
   if (!options.packages) return {}
   const dir = resolve(options.packages)

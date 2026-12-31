@@ -1,7 +1,7 @@
 # 01 — Backend (Elysia, Auth, Cache, Live, Rooms, Routes)
 
 **Local:** `app/server/`
-**Conferido em:** 2026-12-31 (v1.25.0)
+**Conferido em:** 2026-12-31 (v1.26.0)
 **Cobre:** rotas REST, sistema de auth (Laravel-inspired), cache, Live Components da app, typed rooms.
 
 ---

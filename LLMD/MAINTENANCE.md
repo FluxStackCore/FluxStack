@@ -1,6 +1,6 @@
 # Documentation Maintenance Guide
 
-**Version:** 1.25.0 | **Updated:** 2026-12-27
+**Version:** 1.26.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 

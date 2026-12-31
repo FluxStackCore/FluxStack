@@ -1,6 +1,6 @@
 # CLI Commands Reference
 
-**Version:** 1.25.0 | **Updated:** 2026-04-14
+**Version:** 1.26.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -248,7 +248,7 @@ Update an existing project to a newer FluxStack.
 ```bash
 bun run cli upgrade --dry-run             # What would change; writes nothing
 bun run cli upgrade                       # Latest version, in the branch fluxstack-upgrade-<version>
-bun run cli upgrade 1.25.0                # A given version
+bun run cli upgrade 1.26.0                # A given version
 bunx create-fluxstack@latest upgrade      # Same, for projects older than 1.25 (from 1.20 on)
 ```
 

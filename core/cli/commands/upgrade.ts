@@ -13,7 +13,7 @@ import { FLUXSTACK_VERSION } from '@core/utils/version'
 /** Argumentos do `bun`. Uma versão anterior não teria o comando, e criaria um projeto chamado "upgrade". */
 export function upgradeArgs(version: unknown, options: Record<string, unknown>): string[] {
   if (version !== undefined) {
-    if (typeof version !== 'string' || !isVersion(version)) throw new Error('Use a version like 1.25.0')
+    if (typeof version !== 'string' || !isVersion(version)) throw new Error('Use a version like 1.26.0')
     if (compareVersions(version, FLUXSTACK_VERSION) < 0)
       throw new Error(`This project is already on ${FLUXSTACK_VERSION}`)
   }

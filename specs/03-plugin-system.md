@@ -1,7 +1,7 @@
 # 03 — Sistema de Plugins do FluxStack
 
 **Local:** `core/framework/server.ts`, `core/plugins/`, `core/server/live/`, `core/build/`, `core/cli/`, `config/system/plugins.config.ts`.
-**Conferido em:** 2026-12-31 (v1.25.0)
+**Conferido em:** 2026-12-31 (v1.26.0)
 **Base:** `@fluxstack/plugin-kit` **0.5.0** (ver `../../fluxstack-live/specs/06-plugin-kit.md` para o runtime do toolkit).
 
 Uso para quem escreve plugins: `LLMD/core/plugin-system.md` e `LLMD/resources/plugins-external.md`.

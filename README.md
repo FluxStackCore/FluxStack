@@ -265,7 +265,7 @@ bunx create-fluxstack@latest upgrade --dry-run   # what would change; writes not
 bunx create-fluxstack@latest upgrade             # updates, in a new branch
 ```
 
-It works from version 1.20 on, with or without the original Git history. In projects from 1.25 on, `bun run cli upgrade` does the same.
+It works from version 1.20 on, with or without the original Git history. In projects from 1.26 on, `bun run cli upgrade` does the same.
 
 The framework lives in your project, so an update is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
 
@@ -354,7 +354,16 @@ Up to you:
 
 ## New in 1.26
 
-Since 1.23: background jobs and `after()`, database migrations, metrics and request ids, sites in several languages, page groups, `<Image>`, compressed API answers, `--empty` projects, a `Dockerfile` to deploy straight from Git, Live Components that are closed to browser writes by default, and `upgrade` to update a project you already have.
+Since 1.23:
+
+- **Accounts that are finished:** forgot password, e-mail confirmation, changing password and e-mail, closed sign-up. The screens come with the project.
+- **A real database:** SQLite or Postgres (`--db sqlite`, `--db postgres`), with migrations and background jobs.
+- **Cached pages for logged-in people too:** the page leaves at once, and [`personal()`](./LLMD/resources/page-cache.md) fills in what belongs to each person in the same response.
+- **Smaller pages:** in the project we measured, a first visit went from 506 to 103 KB.
+- **Deploying:** a `Dockerfile` that builds straight from Git, `/api/ready`, and switching versions without dropping visitors.
+- **Real time:** who is in a room, long lists that send only the item that changed, and components closed to browser writes by default.
+
+Also: sites in several languages, `<Image>`, `<Script>`, typed links, request rules, `--empty` projects, metrics, and `upgrade` to update a project you already have.
 
 Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some defaults got stricter.
 

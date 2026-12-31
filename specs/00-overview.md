@@ -1,6 +1,6 @@
 # 00 — Overview da app FluxStack
 
-**Versão:** **v1.25.0** · conferido em **2026-12-31**
+**Versão:** **v1.26.0** · conferido em **2026-12-31**
 
 ## Stack
 
@@ -11,7 +11,7 @@
 | Frontend    | **React 19** + **Vite 8** + **Tailwind 4**                | RSC por padrão; SPA com `RSC_ENABLED=false`    |
 | SSR         | **RSC** (`@vitejs/plugin-rsc`)                            | 3 ambientes rsc/ssr/client                     |
 | Type-safety | **Eden Treaty**                                           | server → client                                |
-| Realtime    | `@fluxstack/live` **0.12.2**                              | via `liveComponentsPlugin` + `ElysiaTransport` |
+| Realtime    | `@fluxstack/live` **0.13.0**                              | via `liveComponentsPlugin` + `ElysiaTransport` |
 | Auth (REST) | Guards + Providers (Laravel-inspired)                     | SessionGuard + TokenGuard                      |
 | Plugins     | `@fluxstack/plugin-kit` **0.5.0**                         | registro manual `.use()`                       |
 | Qualidade   | **Biome** 2, **TypeScript 6.0**, **Vitest 5**, Playwright | `bun run lint` / `format`                      |

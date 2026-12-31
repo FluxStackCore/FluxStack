@@ -1,6 +1,6 @@
 # Build System
 
-**Version:** 1.25.0 | **Updated:** 2026-04-14
+**Version:** 1.26.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 

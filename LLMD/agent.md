@@ -1,6 +1,6 @@
 # FluxStack Agent Guide
 
-**Version:** 1.25.0 | **Updated:** 2026-12-27
+**Version:** 1.26.0 | **Updated:** 2026-12-27
 
 > Guia completo para agentes de IA que auxiliam desenvolvedores a configurar, construir e manter aplicações FluxStack.
 

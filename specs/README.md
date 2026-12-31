@@ -1,7 +1,7 @@
 # Specs — FluxStack (app principal)
 
 > **Como a app FluxStack funciona por dentro**, conferido no código entre **2026-12-27** e **2026-12-31**
-> (FluxStack **v1.25.0**, `@fluxstack/live` **0.12.2**). Para usar o framework, comece por
+> (FluxStack **v1.26.0**, `@fluxstack/live` **0.13.0**). Para usar o framework, comece por
 > [`../LLMD/INDEX.md`](../LLMD/INDEX.md); aqui está o porquê de cada parte e o que ainda falta.
 
 ## Estrutura de uma spec

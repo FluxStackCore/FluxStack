@@ -4,6 +4,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.26.0]
 
+Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 103 KB.
+
 ### Mudanças que pedem atenção ao atualizar
 
 - Em cada Live Component que a tela grava (`$field`, `$set`, `initialState` do `Live.use`), escreva `static updatableFields = ['nome', 'email'] as const` com esses campos: sem a lista, o navegador não grava mais campo nenhum (#169). Para os que só vão no `initialState`, `static mountFields = ['username'] as const`; para ficar como antes, `static updatableFields = '*'`; onde só as actions mudam o estado, `static updatableFields = []`. Para achar todos de uma vez, rode `bun run dev`: ao ligar, ele lista os componentes com estado e sem nenhuma das duas listas, com o arquivo e a linha da classe. Uma gravação recusada aparece no terminal e na tela do dev com o campo e a linha a escrever; em produção, o navegador recebe `PROPERTY_REJECTED`, o campo não muda e o servidor registra a primeira recusa de cada campo. O `upgrade` lista, no fim, cada classe sem a lista, com os campos que as telas gravam. Os componentes do modelo e os criados por `make:live` já declaravam a lista. <!-- upgrade: nunca -->
@@ -51,27 +53,51 @@ All notable changes to FluxStack will be documented in this file.
 - No Windows e no macOS, `/api/static/Logo.png` não abre mais `logo.png`: responde 404, como já era no Linux. Confira os endereços escritos à mão. <!-- upgrade: saber; usa=/api/static/ -->
 - `cached()` e `cachedComponent()` criados dentro do render de uma página com `cache = false` (ou de uma parte pessoal) deixam de guardar: a função roda a cada chamada, com um aviso no console. O que ela captura de fora não entra na chave, e o dado de uma pessoa ia para as outras. Defina-os no topo do módulo e passe o id da pessoa como argumento (#138). <!-- upgrade: saber; usa=cached(,cachedComponent( -->
 
-### Segurança no navegador
+### Contas
 
-- O site funciona com uma Content-Security-Policy sem `'unsafe-eval'`, com páginas no servidor e no SPA (#171). O token CSRF era posto por um código que chegava como texto e rodava com `new Function`: com essa política, todo pedido que gravava no SPA recebia 400. Agora ele entra pelo build, antes de qualquer tela, também no SPA. Política pronta em [Publicar o site](./LLMD/resources/deploy.md#content-security-policy).
-- Cookie CSRF apagado com a página aberta: a próxima gravação pede outro, em vez de receber 400 até recarregar (#171).
-- `CSRF_HEADER_NAME` e `CSRF_COOKIE_NAME` mudados valem também para Server Actions e para as páginas que não usam o `api` (#171).
+- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- Quando o e-mail da conta muda, as outras sessões da pessoa caem e o endereço antigo é avisado. Se ele estava confirmado, o aviso traz um link que desfaz a troca por 7 dias; se não, vai sem link, porque o endereço pode ser de um desconhecido (#123).
+- Mudou `AUTH_BCRYPT_ROUNDS` ou `AUTH_HASH_ALGORITHM`? O login certo regrava o hash da conta também no SQLite e no Postgres; só acontecia com as contas na memória. Subindo o custo, o tempo da senha errada não diz mais quem tem conta antiga (#123).
+- Limites de login que não prendem quem está certo (#123): muitos erros do mesmo IP não trancam mais quem já entrou na conta naquele navegador; `AUTH_FAILED_LOGINS_PER_ACCOUNT` (100 por dia) freia quem tenta uma conta a partir de muitos endereços, e a dona continua entrando pelo navegador que já usou ou pelo link do e-mail. IPv6 conta pelo `/64`. Em produção, o servidor avisa se há um proxy na frente e `TRUST_PROXY` está desligado.
+- Um estranho que pede "esqueci a senha" sem parar não impede mais a dona de pedir: passada a cota do endereço, a resposta é a de sempre e nada é enviado. Confirmar o próprio e-mail e trocar para outro têm cotas separadas (#123).
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe. Se o e-mail dela não foi confirmado, pede uma senha nova: um estranho pode tê-la criado (#123).
+- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
+- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
+- Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
 
-### Live Components
+### Banco de dados
 
-- Fechados por padrão: sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState` (#169). O que escrever em cada classe está em "Mudanças que pedem atenção". O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
-- `static updatableFields` basta para o `$field` e o `$set` gravarem: `'setValue'` não precisa mais estar em `publicActions` (#169). Só com a lista, o texto digitado sumia, e o `set` do `testLive` passava. Quem já lista `setValue` continua como estava.
-- `$ready` continua `true` depois de uma action ou de um campo recusado. Antes, um formulário que desabilitava os botões com `!$ready` travava na primeira recusa. As telas do modelo e do `make:live` passam a usá-lo, e o molde muda o estado sempre por `this.state`.
-- Quem perde um papel e o recebe de volta (`setRole`) vê o Live Component protegido voltar sozinho. Antes ele ficava em `AUTH_DENIED` até recarregar. Quem confere o papel é o servidor, a cada tentativa.
-- Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.
-- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
-- `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
-- Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
-- Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
-- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
-- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
-- Quem está na sala (FluxStackCore/fluxstack-live#51): `static presence = true` numa `LiveRoom`, `this.$room(ChatRoom, id).presence.set({ name, typing })` no componente e `chat.$room<ChatRoom>('chat:lobby').presence` na tela. Uma entrada por pessoa, com quantas abas tiver; uma queda de até 5 segundos não aparece para ninguém; só quem está na sala recebe a lista. O chat de exemplo (`/room-chat`) mostra quem está na sala e quem está digitando, no lugar do `onlineCount` contado à mão, que somava abas e nem aparecia na tela. Quem entrou com a conta conversa com o nome dela, o mesmo em todas as abas. [Guia](./LLMD/resources/live-rooms.md#presence-who-is-in-the-room).
-- `onAuthChange()` num Live Component roda depois de um login ou logout com a tela aberta, já com o `this.$auth` novo.
+- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. `bun test` usa um banco à parte (`app_test`), criado vazio a cada execução, e é nele que o `runAction` cria as contas: os testes nunca tocam no banco do desenvolvimento. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
+- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
+- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
+- Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
+
+### Cache
+
+- Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
+- Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
+- `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.
+- A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
+- `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
+- Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
+- `personal()`: uma parte de cada pessoa dentro de uma página guardada (#138). A página igual para todos sai do cache na hora, com um `fallback` no lugar da parte, e o servidor monta só a parte, enxergando quem pediu (`currentUser()`, `pageRequest()`), e a manda no fim da mesma resposta. É o que o Next chama de Partial Prerendering.
+
+  ```tsx
+  import { personal } from '../framework/personal'
+  const Cart = personal('cart', async ({ currency }: { currency: string }) => {
+    const user = await currentUser()
+    return <a href="/carrinho">{await countItems(user, currency)} itens</a>
+  })
+  export const cache = { tags: ['produtos'] }
+  export default () => <><Produto /><Cart currency="BRL" fallback={<a href="/carrinho">Carrinho</a>} /></>
+  ```
+
+  Na navegação por link a página vem do cache e as partes chegam num segundo pedido, de endereço próprio (`/produto.parts.rsc`), sempre `private, no-store`. A parte se atualiza depois de uma Server Action, de uma gravação pelo `api` do Eden e quando alguém entra ou sai, em qualquer aba. Se ela falha, fica o `fallback` e o resto da página segue; `redirect()` leva à outra página. Numa página com `cache = false` ela é montada no lugar. Medido no Chromium, num projeto criado e em produção, com uma página cujo conteúdo leva 300 ms para montar e um dado da pessoa de 50 ms: contra a mesma página com `cache = false`, o primeiro conteúdo de quem está logado caiu de 572 para 184 ms e o carrinho dele de 484 para 238 ms. Com conteúdo que não custa nada para montar, o primeiro conteúdo cai de 276 para 176 ms e o dado da pessoa aparece no mesmo tempo (214 e 222 ms): a parte depende do JavaScript da página. Guia em [Cache](./LLMD/resources/page-cache.md#parte-pessoal-personal).
+- O que uma parte pessoal devolve nunca entra na cópia guardada nem chega a outra pessoa, e isso não depende de quem escreve a página: as props vêm da cópia do servidor (o navegador não escolhe a parte nem as props), a resposta que leva uma parte não sai `public` nem vira 304, e `personal()` dentro de `cachedComponent()` lança. `tests/integration/rsc/personal-leak.test.ts` prova com carga: 24 pedidos juntos por rodada, cada um com um segredo, partes que demoram, falham, fazem `redirect()` e `notFound()` e invalidam a própria página enquanto ela vence e é remontada, um CDN na frente que guarda tudo que sai `public`, robôs, e uma página de controle que vaza de propósito e é acusada.
+- O HTML de uma página com parte pessoal sai `private, no-store`, também para o anônimo: não fica no CDN nem vira 304. O servidor continua sem montar a página, e a navegação por link continua usando a cópia `public`. Uma parte no `_layout` da raiz faz isso com todas as páginas.
+- O que é guardado para todos (`cached()`, `cachedComponent()` e a página em cache) é calculado fora de todo contexto de quem disparou o cálculo, e não só do pedido da página. Antes, uma leitura memorizada com o `cache()` do React no render de uma pessoa (numa página com `cache = false` ou numa parte pessoal) era devolvida, já pronta, a um `cached()` chamado em seguida, e o resultado ficava guardado para os outros. O mesmo valia para um `AsyncLocalStorage` que o app pusesse em volta do pedido. O id do pedido nos logs e o `after()` continuam valendo lá dentro.
+- As partes pessoais levam a marca do login de quem as pediu. Se alguém entra ou sai em outra aba entre o HTML e o JavaScript da página, a parte que veio no HTML não é mostrada: fica o `fallback` e as partes são pedidas de novo para quem está no navegador.
+- Uma regra do `proxy` que põe `CDN-Cache-Control`, `Surrogate-Control` ou `Cloudflare-CDN-Cache-Control` em toda resposta não vale mais para a resposta de uma pessoa (`private` ou `no-store`), como já era com o `Cache-Control`. Esses headers valem mais que o `Cache-Control` para o CDN que os lê.
 
 ### Páginas e formulários
 
@@ -104,58 +130,39 @@ All notable changes to FluxStack will be documented in this file.
 - `/api-test` existe nos dois modos; antes só abria no SPA.
 - Guias novos: páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build, em `LLMD/resources/mdx.md` (#143); e como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
 - Página montada a cada visita (de quem está logado, com `cache = false`) já vai compactada, e de uma vez, com o tamanho, quando terminou antes de sair; aos pedaços só vai a que ainda tem uma parte lenta. O servidor trabalha menos em cada visita.
+- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
 
-### Cache
+### Regras de pedido
 
-- Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
-- Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
-- `onRevalidate(tags, fn)`, de `@server/cache`: o servidor ouve `revalidateTag` (#130). Um Live Component chama no `onMount` e busca o dado de novo, e quem está com a tela aberta vê a mudança feita por uma rota, uma Server Action ou outra pessoa. Invalidações seguidas viram uma chamada; a mesma função nunca roda duas vezes ao mesmo tempo; vale no processo que invalidou. Guia: `LLMD/resources/page-cache.md`.
-- A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
-- `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
-- Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
-- `personal()`: uma parte de cada pessoa dentro de uma página guardada (#138). A página igual para todos sai do cache na hora, com um `fallback` no lugar da parte, e o servidor monta só a parte, enxergando quem pediu (`currentUser()`, `pageRequest()`), e a manda no fim da mesma resposta. É o que o Next chama de Partial Prerendering.
+- Página privada, ou com `Set-Cookie`, não leva mais `CDN-Cache-Control`, `Surrogate-Control` nem `X-Accel-Expires`: um CDN os põe acima do `Cache-Control` e guardaria a página de uma pessoa. Com um `proxy` no projeto, vale para toda resposta privada.
+- `/api/uploads/*` e `/api/static/*` só abrem o arquivo com o nome exato que está no disco. No Windows e no macOS, `PRIVADO/a.txt` e `privado/a.txt::$DATA` abriam `privado/a.txt`, e escapavam de uma regra para essa pasta.
+- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
 
-  ```tsx
-  import { personal } from '../framework/personal'
-  const Cart = personal('cart', async ({ currency }: { currency: string }) => {
-    const user = await currentUser()
-    return <a href="/carrinho">{await countItems(user, currency)} itens</a>
+  ```ts
+  export const proxy = defineProxy(async ({ path, redirect, next }) => {
+    if (path === '/blog-antigo') return redirect('/blog', 308)
+    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
+    return next({ headers: { 'X-Frame-Options': 'DENY' } })
   })
-  export const cache = { tags: ['produtos'] }
-  export default () => <><Produto /><Cart currency="BRL" fallback={<a href="/carrinho">Carrinho</a>} /></>
   ```
 
-  Na navegação por link a página vem do cache e as partes chegam num segundo pedido, de endereço próprio (`/produto.parts.rsc`), sempre `private, no-store`. A parte se atualiza depois de uma Server Action, de uma gravação pelo `api` do Eden e quando alguém entra ou sai, em qualquer aba. Se ela falha, fica o `fallback` e o resto da página segue; `redirect()` leva à outra página. Numa página com `cache = false` ela é montada no lugar. Medido no Chromium, num projeto criado e em produção, com uma página cujo conteúdo leva 300 ms para montar e um dado da pessoa de 50 ms: contra a mesma página com `cache = false`, o primeiro conteúdo de quem está logado caiu de 572 para 184 ms e o carrinho dele de 484 para 238 ms. Com conteúdo que não custa nada para montar, o primeiro conteúdo cai de 276 para 176 ms e o dado da pessoa aparece no mesmo tempo (214 e 222 ms): a parte depende do JavaScript da página. Guia em [Cache](./LLMD/resources/page-cache.md#parte-pessoal-personal).
-- O que uma parte pessoal devolve nunca entra na cópia guardada nem chega a outra pessoa, e isso não depende de quem escreve a página: as props vêm da cópia do servidor (o navegador não escolhe a parte nem as props), a resposta que leva uma parte não sai `public` nem vira 304, e `personal()` dentro de `cachedComponent()` lança. `tests/integration/rsc/personal-leak.test.ts` prova com carga: 24 pedidos juntos por rodada, cada um com um segredo, partes que demoram, falham, fazem `redirect()` e `notFound()` e invalidam a própria página enquanto ela vence e é remontada, um CDN na frente que guarda tudo que sai `public`, robôs, e uma página de controle que vaza de propósito e é acusada.
-- O HTML de uma página com parte pessoal sai `private, no-store`, também para o anônimo: não fica no CDN nem vira 304. O servidor continua sem montar a página, e a navegação por link continua usando a cópia `public`. Uma parte no `_layout` da raiz faz isso com todas as páginas.
-- O que é guardado para todos (`cached()`, `cachedComponent()` e a página em cache) é calculado fora de todo contexto de quem disparou o cálculo, e não só do pedido da página. Antes, uma leitura memorizada com o `cache()` do React no render de uma pessoa (numa página com `cache = false` ou numa parte pessoal) era devolvida, já pronta, a um `cached()` chamado em seguida, e o resultado ficava guardado para os outros. O mesmo valia para um `AsyncLocalStorage` que o app pusesse em volta do pedido. O id do pedido nos logs e o `after()` continuam valendo lá dentro.
-- As partes pessoais levam a marca do login de quem as pediu. Se alguém entra ou sai em outra aba entre o HTML e o JavaScript da página, a parte que veio no HTML não é mostrada: fica o `fallback` e as partes são pedidas de novo para quem está no navegador.
-- Uma regra do `proxy` que põe `CDN-Cache-Control`, `Surrogate-Control` ou `Cloudflare-CDN-Cache-Control` em toda resposta não vale mais para a resposta de uma pessoa (`private` ou `no-store`), como já era com o `Cache-Control`. Esses headers valem mais que o `Cache-Control` para o CDN que os lê.
+  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
 
-### Contas
+### Live Components
 
-- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
-- Quando o e-mail da conta muda, as outras sessões da pessoa caem e o endereço antigo é avisado. Se ele estava confirmado, o aviso traz um link que desfaz a troca por 7 dias; se não, vai sem link, porque o endereço pode ser de um desconhecido (#123).
-- Mudou `AUTH_BCRYPT_ROUNDS` ou `AUTH_HASH_ALGORITHM`? O login certo regrava o hash da conta também no SQLite e no Postgres; só acontecia com as contas na memória. Subindo o custo, o tempo da senha errada não diz mais quem tem conta antiga (#123).
-- Limites de login que não prendem quem está certo (#123): muitos erros do mesmo IP não trancam mais quem já entrou na conta naquele navegador; `AUTH_FAILED_LOGINS_PER_ACCOUNT` (100 por dia) freia quem tenta uma conta a partir de muitos endereços, e a dona continua entrando pelo navegador que já usou ou pelo link do e-mail. IPv6 conta pelo `/64`. Em produção, o servidor avisa se há um proxy na frente e `TRUST_PROXY` está desligado.
-- Um estranho que pede "esqueci a senha" sem parar não impede mais a dona de pedir: passada a cota do endereço, a resposta é a de sempre e nada é enviado. Confirmar o próprio e-mail e trocar para outro têm cotas separadas (#123).
-- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe. Se o e-mail dela não foi confirmado, pede uma senha nova: um estranho pode tê-la criado (#123).
-- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
-- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
-- Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
-
-### Banco de dados
-
-- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. `bun test` usa um banco à parte (`app_test`), criado vazio a cada execução, e é nele que o `runAction` cria as contas: os testes nunca tocam no banco do desenvolvimento. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
-- Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
-- Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
-- Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
-
-### API
-
-- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
-- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
-- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
+- Fechados por padrão: sem `static updatableFields`, o navegador não grava campo nenhum, nem no `initialState` (#169). O que escrever em cada classe está em "Mudanças que pedem atenção". O `CLAUDE.md` dos projetos novos passa a citar também `mountFields`, listas com `id`, `stateVersion`, `liveState` e `testLive`.
+- `static updatableFields` basta para o `$field` e o `$set` gravarem: `'setValue'` não precisa mais estar em `publicActions` (#169). Só com a lista, o texto digitado sumia, e o `set` do `testLive` passava. Quem já lista `setValue` continua como estava.
+- `$ready` continua `true` depois de uma action ou de um campo recusado. Antes, um formulário que desabilitava os botões com `!$ready` travava na primeira recusa. As telas do modelo e do `make:live` passam a usá-lo, e o molde muda o estado sempre por `this.state`.
+- Quem perde um papel e o recebe de volta (`setRole`) vê o Live Component protegido voltar sozinho. Antes ele ficava em `AUTH_DENIED` até recarregar. Quem confere o papel é o servidor, a cada tentativa.
+- Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.
+- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
+- `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
+- Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
+- Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
+- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
+- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
+- Quem está na sala (FluxStackCore/fluxstack-live#51): `static presence = true` numa `LiveRoom`, `this.$room(ChatRoom, id).presence.set({ name, typing })` no componente e `chat.$room<ChatRoom>('chat:lobby').presence` na tela. Uma entrada por pessoa, com quantas abas tiver; uma queda de até 5 segundos não aparece para ninguém; só quem está na sala recebe a lista. O chat de exemplo (`/room-chat`) mostra quem está na sala e quem está digitando, no lugar do `onlineCount` contado à mão, que somava abas e nem aparecia na tela. Quem entrou com a conta conversa com o nome dela, o mesmo em todas as abas. [Guia](./LLMD/resources/live-rooms.md#presence-who-is-in-the-room).
+- `onAuthChange()` num Live Component roda depois de um login ou logout com a tela aberta, já com o `this.$auth` novo.
 
 ### Publicação
 
@@ -166,11 +173,38 @@ All notable changes to FluxStack will be documented in this file.
 - Troca de versão com gente no site (#145): a aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova, em vez de mostrar a tela de erro. Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave; não impede de ligar. O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy.
 - Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP`. `X-Frame-Options` muda com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`): era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
 
+### Segurança no navegador
+
+- O site funciona com uma Content-Security-Policy sem `'unsafe-eval'`, com páginas no servidor e no SPA (#171). O token CSRF era posto por um código que chegava como texto e rodava com `new Function`: com essa política, todo pedido que gravava no SPA recebia 400. Agora ele entra pelo build, antes de qualquer tela, também no SPA. Política pronta em [Publicar o site](./LLMD/resources/deploy.md#content-security-policy).
+- Cookie CSRF apagado com a página aberta: a próxima gravação pede outro, em vez de receber 400 até recarregar (#171).
+- `CSRF_HEADER_NAME` e `CSRF_COOKIE_NAME` mudados valem também para Server Actions e para as páginas que não usam o `api` (#171).
+
+### API
+
+- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
+- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
+- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
+
+### Desenvolvimento
+
+- Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
+- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
+- Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
+- O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
+- Build mais rápido: os arquivos do navegador são compactados ao mesmo tempo, junto com a conferência de tipos, e a que procura código do servidor no navegador só refaz o caminho dos imports quando acha um erro.
+
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
 - Com `--db postgres`, uma tarefa podia esperar até 1 minuto para começar, se o servidor olhasse a fila antes de a gravação chegar ao banco (#123).
 - Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
+
+### Testes
+
+- Num projeto `--db sqlite`, `runAction` cria a conta no banco dos testes. Com ela só na memória, a ação que gravava numa tabela com `REFERENCES users (id)` falharia com `FOREIGN KEY constraint failed` (#129).
+- O que `saveUpload` grava num `bun test` vai para uma pasta temporária, apagada no fim, e não para `uploads/`. O projeto novo traz `bunfig.toml` e `tests/setup.ts` para isso.
+- `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127), com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122), e ao lado de uma pasta `fluxstack-live` (#170).
 
 ### Linha de comando
 
@@ -194,21 +228,6 @@ All notable changes to FluxStack will be documented in this file.
 - Os comandos de "Para desistir" apagam também as listas geradas (`auto-generated-rooms.ts`), que sobravam no `git status` do projeto de volta à versão antiga.
 - Ao ligar, o servidor avisa também das `CRYPTO_AUTH_*` que ficaram no `.env` de quem não usa mais o plugin: o aviso só citava `JWT_SECRET` e `APP_SESSION_SECRET`.
 
-### Desenvolvimento
-
-- Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
-- MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
-- Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
-- O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
-- Build mais rápido: os arquivos do navegador são compactados ao mesmo tempo, junto com a conferência de tipos, e a que procura código do servidor no navegador só refaz o caminho dos imports quando acha um erro.
-
-### Testes
-
-- Num projeto `--db sqlite`, `runAction` cria a conta no banco dos testes. Com ela só na memória, a ação que gravava numa tabela com `REFERENCES users (id)` falharia com `FOREIGN KEY constraint failed` (#129).
-- O que `saveUpload` grava num `bun test` vai para uma pasta temporária, apagada no fim, e não para `uploads/`. O projeto novo traz `bunfig.toml` e `tests/setup.ts` para isso.
-- `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127), com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122), e ao lado de uma pasta `fluxstack-live` (#170).
-
 ### Documentação
 
 - Tutorial do zero ao deploy, `LLMD/guides/tutorial.md`: um mural de recados feito com `--empty --db sqlite`, com tabela, página, formulário, login, rota da API, tempo real, teste e Docker. Cada passo foi rodado num projeto criado (#132).
@@ -217,27 +236,9 @@ All notable changes to FluxStack will be documented in this file.
 - De SPA para páginas no servidor, passo a passo, com a troca de cada função do React Router: `LLMD/reference/routing.md` (#131). Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
 - O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias, e um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
 
-### Regras de pedido
-
-- Página privada, ou com `Set-Cookie`, não leva mais `CDN-Cache-Control`, `Surrogate-Control` nem `X-Accel-Expires`: um CDN os põe acima do `Cache-Control` e guardaria a página de uma pessoa. Com um `proxy` no projeto, vale para toda resposta privada.
-- `/api/uploads/*` e `/api/static/*` só abrem o arquivo com o nome exato que está no disco. No Windows e no macOS, `PRIVADO/a.txt` e `privado/a.txt::$DATA` abriam `privado/a.txt`, e escapavam de uma regra para essa pasta.
-- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
-
-  ```ts
-  export const proxy = defineProxy(async ({ path, redirect, next }) => {
-    if (path === '/blog-antigo') return redirect('/blog', 308)
-    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
-    return next({ headers: { 'X-Frame-Options': 'DENY' } })
-  })
-  ```
-
-  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
-
-### Páginas
-
-- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
-
 ## [1.25.0]
+
+Não foi publicada: saiu junto com a 1.26.0.
 
 ### Mudanças que pedem atenção ao atualizar
 
@@ -358,6 +359,8 @@ All notable changes to FluxStack will be documented in this file.
 - O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
 ## [1.24.0]
+
+Não foi publicada: saiu junto com a 1.26.0.
 
 ### Mudanças que pedem atenção ao atualizar
 
