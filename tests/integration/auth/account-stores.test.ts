@@ -23,6 +23,7 @@ const EXPECTED = {
     deNovo: 'already',
   },
   custoDoHash: ['$2b$04$', '$2b$04$', '$2b$05$', true, 'antiga@x.com', true],
+  cotas: { respostas: [true], recebidas: 0, confirmaA: true },
   limites: {
     // Sem o cookie de quem já entrou, nem a senha certa passa; com ele, ou depois do link do e-mail, sim.
     trancada: [false, false, true],

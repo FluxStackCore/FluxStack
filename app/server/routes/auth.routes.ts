@@ -268,7 +268,7 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Esqueci a senha',
         description:
-          'Manda o link para criar uma senha nova. Responde 200 exista a conta ou não. 429 depois de muitos pedidos (`AUTH_EMAILS_PER_HOUR`), e 503 se o servidor não tem como enviar e-mail.',
+          'Manda o link para criar uma senha nova. Responde 200 exista a conta ou não. Passada a cota do e-mail (`AUTH_EMAILS_PER_HOUR`), continua 200 e nada é enviado. 429 depois de muitos pedidos do mesmo IP, e 503 se o servidor não tem como enviar e-mail.',
       },
     },
   )

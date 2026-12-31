@@ -47,7 +47,10 @@ interface AccountLink {
 }
 
 /** Só o endereço ou o id: o código do link nasce na hora do envio, e nunca vai para a fila. */
-type AskedLink = { kind: 'reset'; email: string } | (AccountLink & { kind: 'verify' })
+type AskedLink = ({ kind: 'reset'; email: string } | (AccountLink & { kind: 'verify' })) & {
+  /** O pedido tem o prazo do link: uma tarefa que falhou e voltou no dia seguinte não manda mais nada. */
+  askedAt: number
+}
 type UndoLink = EmailChange & { kind: 'undo' }
 type AccountEmail = AskedLink | UndoLink | { kind: 'changed'; email: string }
 
@@ -65,7 +68,12 @@ export async function requestPasswordReset(typed: string, ip: string): Promise<E
   assertReady()
   const email = normalizeEmail(typed)
   if (email.length > ACCOUNT_LIMITS.email) return { ok: true }
-  return request({ kind: 'reset', email }, ip)
+  const request = { kind: 'reset' as const, email, askedAt: Date.now() }
+  // Ao estourar a cota do endereço, a resposta é a de sempre: um estranho pode tê-la gasto, e a dona já tem as mensagens.
+  const quota = await emailQuota(ip, [`mail|reset|${email}`])
+  if (quota.over === 'ip') return { ok: false, retryAfter: quota.retryAfter }
+  if (!quota.over) await accountEmail.enqueue(request)
+  return { ok: true }
 }
 
 /** Manda o link que confirma o e-mail da conta. Com `newEmail`, a troca só acontece quando ele for confirmado. */
@@ -81,7 +89,13 @@ export async function requestEmailVerification(
   if (email.length > ACCOUNT_LIMITS.email) {
     throw new AuthValidationError(`email: at most ${ACCOUNT_LIMITS.email} characters`, 'email')
   }
-  return request({ kind: 'verify', userId: user.getAuthId(), email, from, mark: passwordMark(user) }, ip)
+  const userId = user.getAuthId()
+  // Cada um com a sua: quem pede a troca para o endereço de outra pessoa não gasta a confirmação dela.
+  const keys = email === from ? [`mail|confirm|${userId}`] : [`mail|move|${userId}`, `mail|move-to|${email}`]
+  const quota = await emailQuota(ip, keys)
+  if (quota.over) return { ok: false, retryAfter: quota.retryAfter }
+  await accountEmail.enqueue({ kind: 'verify', userId, email, from, mark: passwordMark(user), askedAt: Date.now() })
+  return { ok: true }
 }
 
 /** Dá para mandar e-mail daqui? Para o que é opcional, como a confirmação logo depois do cadastro. */
@@ -116,19 +130,21 @@ function assertReady(): void {
   accountUpdater()
 }
 
-async function request(payload: AccountEmail, ip: string): Promise<EmailRequest> {
+type Quota = { over?: undefined } | { over: 'ip' | 'email'; retryAfter: number }
+
+/** Conta o pedido em cada chave. Primeiro o IP: quem passou do limite não gasta a cota de outra pessoa. */
+async function emailQuota(ip: string, keys: string[]): Promise<Quota> {
+  const limiter = getRateLimiter()
   const { emailsPerHour } = authConfig.rateLimit
-  // Primeiro o IP: quem passou do limite não gasta a cota de outra pessoa.
-  for (const [key, max] of [
-    [`mail-requests|${limitAddress(ip)}`, emailsPerHour * REQUESTS_PER_EMAIL],
-    [`mail|${payload.kind}|${payload.email}`, emailsPerHour],
-  ] as const) {
-    if ((await getRateLimiter().hit(key, 3600)) > max) {
-      return { ok: false, retryAfter: await getRateLimiter().availableIn(key) }
-    }
+  const ipKey = `mail-requests|${limitAddress(ip)}`
+  if ((await limiter.hit(ipKey, 3600)) > emailsPerHour * REQUESTS_PER_EMAIL) {
+    return { over: 'ip', retryAfter: await limiter.availableIn(ipKey) }
   }
-  await accountEmail.enqueue(payload)
-  return { ok: true }
+  for (const key of keys) {
+    if ((await limiter.hit(key, 3600)) > emailsPerHour)
+      return { over: 'email', retryAfter: await limiter.availableIn(key) }
+  }
+  return {}
 }
 
 // ===== Enviar =====
@@ -146,6 +162,7 @@ const accountEmail = defineJob({
       if (left > 0 && (await canUndo(payload))) await send(payload, left)
       return
     }
+    if (Date.now() - payload.askedAt > LINK_SECONDS[payload.kind] * 1000) return
     const link = await linkFor(payload)
     if (link) await send(link, LINK_SECONDS[link.kind])
   },

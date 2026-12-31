@@ -67,7 +67,7 @@ páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as te
 Nas suas Server Actions, de `@server/auth/action`:
 
 ```ts
-await requestPasswordReset(email)             // { ok: true }, exista a conta ou não, ou { ok: false, retryAfter }
+await requestPasswordReset(email)             // { ok: true }, exista a conta ou não; { ok: false, retryAfter } só por excesso do IP
 await resetPassword(token, senha)             // true, ou false se o link não vale mais
 await requestEmailVerification(user)          // link que confirma o e-mail da conta
 await requestEmailVerification(user, novo)    // link que troca o e-mail: só vale depois de aberto
@@ -123,7 +123,9 @@ Component, `this.$auth.session?.emailVerified`.
   o anula desfazer uma troca anterior à dele.
 - Um código de confirmar e-mail não troca senha, nem o contrário.
 - A resposta de "esqueci a senha" é a mesma com e sem conta, e a conta só é procurada depois dela.
-- `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora para o mesmo endereço, inclusive o aviso de senha trocada, e dez vezes isso em pedidos de um IP. Atrás de um proxy,
+- Um pedido vale o prazo do link: se o serviço de e-mail volta depois disso, ou se a tarefa é reenviada no dia seguinte, nada é mandado.
+- `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora: "esqueci a senha", avisos e troca, por endereço de destino; confirmar o próprio e-mail e pedir
+  trocas, por conta. Assim ninguém gasta a confirmação de outra pessoa. Em "esqueci a senha", passada a cota, a tela responde como sempre e nada é enviado, e dez vezes isso em pedidos de um IP. Atrás de um proxy,
   `TRUST_PROXY=true`.
 - Quem confirma é o botão, e não a visita: programas de e-mail abrem os links para examiná-los.
 

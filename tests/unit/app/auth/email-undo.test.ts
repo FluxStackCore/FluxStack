@@ -39,8 +39,11 @@ async function token(to: string): Promise<string> {
   await idle()
   return /token=(\S+)/.exec(sent.findLast((message) => message.to === to)?.text ?? '')?.[1] ?? ''
 }
+/** Outra hora: a cota de pedidos de troca da conta recomeça. */
+const freshQuota = () => getRateLimiter().clear('mail|move|1')
 /** Troca o e-mail e devolve o código do aviso que foi para o antigo. */
 async function move(from: string, to: string): Promise<string> {
+  await freshQuota()
   await requestEmailVerification(await account(from), '10.0.0.1', to)
   expect(await verifyEmail(await token(to))).toEqual({ ok: true, email: to })
   return token(from)
@@ -179,6 +182,7 @@ it('teto próprio de avisos: trocar sem parar não enche a caixa do endereço an
   const { emailsPerHour } = authConfig.rateLimit
   for (let i = 0; i < emailsPerHour + 2; i++) {
     const from = ana.email
+    await freshQuota()
     await requestEmailVerification(await account(from), `10.0.1.${i}`, `v${i}@exemplo.com`)
     await verifyEmail(await token(`v${i}@exemplo.com`))
     await idle()

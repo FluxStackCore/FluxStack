@@ -14,7 +14,7 @@ import {
   verifyEmail,
 } from '@server/auth/accountEmails'
 import { attemptLogin, registerUser } from '@server/auth/accounts'
-import type { Mailer, MailMessage } from '@server/auth/contracts'
+import type { Authenticatable, Mailer, MailMessage } from '@server/auth/contracts'
 import type { InMemoryUserProvider } from '@server/auth/providers/InMemoryProvider'
 
 const service = vi.hoisted(() => ({ mailer: null as Mailer | null }))
@@ -34,6 +34,9 @@ const enters = async (password: string, email = ana.email) =>
   (await attemptLogin({ email, password }, context(), 'session')).ok
 
 let sent: MailMessage[] = []
+/** Faz o servidor olhar a fila já. */
+const wake = jobs.define({ name: 'acorda', run: () => {} })
+const tokenOf = ({ text }: MailMessage) => /token=(\S+)/.exec(text)?.[1] ?? ''
 const initial = { env: appConfig.env, url: appConfig.url }
 const site = (values: Partial<typeof initial>) => Object.assign(appConfig, values)
 
@@ -281,15 +284,68 @@ describe('confirmar e trocar o e-mail', () => {
 describe('limites', () => {
   const { emailsPerHour } = authConfig.rateLimit
 
-  it('por endereço, com ou sem conta, e por IP, sem gastar a cota de quem não pediu', async () => {
+  it('esqueci a senha: ao estourar a cota do endereço a resposta é a mesma, com ou sem conta, e nada é enviado', async () => {
     for (const email of [ana.email, 'ninguem@exemplo.com']) {
-      for (let i = 0; i < emailsPerHour; i++)
+      for (let i = 0; i < emailsPerHour + 3; i++)
         expect(await requestPasswordReset(email, `10.1.0.${i}`)).toEqual({ ok: true })
-      expect(await requestPasswordReset(email, IP)).toEqual({ ok: false, retryAfter: expect.any(Number) })
     }
+    await idle()
+    expect(sent).toHaveLength(emailsPerHour)
+    // Os links que já chegaram à dona continuam valendo.
+    expect(await linkWorks('reset', tokenOf(sent[0]!))).toBe(true)
+  })
+
+  it('por IP a espera aparece, e o pedido recusado não gasta a cota de ninguém', async () => {
     for (let i = 0; i < emailsPerHour * 10; i++) await requestPasswordReset(`p${i}@exemplo.com`, '10.2.0.1')
     expect(await requestPasswordReset('bia@exemplo.com', '10.2.0.1')).toMatchObject({ ok: false })
     expect(await getRateLimiter().attempts('mail|reset|bia@exemplo.com')).toBe(0)
+  })
+
+  it('pedir a troca para o e-mail de outra pessoa não gasta a confirmação dela, e tem teto por conta e por destino', async () => {
+    const people = await Promise.all(
+      ['bia', 'cris'].map((name) =>
+        accounts().createUser({ name, email: `${name}@exemplo.com`, password: 'segredo123' }),
+      ),
+    )
+    const [bia, cris] = people as [Authenticatable, Authenticatable]
+    const move = (user: Authenticatable, to: string) => requestEmailVerification(user, IP, to)
+    for (let i = 0; i < emailsPerHour; i++) expect(await move(bia, ana.email)).toEqual({ ok: true })
+    // O teto é da Bia, para qualquer destino; e o do destino vale para outra conta também.
+    expect(await move(bia, 'livre@exemplo.com')).toMatchObject({ ok: false, retryAfter: expect.any(Number) })
+    expect(await move(cris, ana.email)).toMatchObject({ ok: false })
+    expect(await move(cris, 'livre@exemplo.com')).toEqual({ ok: true })
+    expect(await requestEmailVerification(await account(), IP)).toEqual({ ok: true })
+    expect(await requestEmailVerification(bia, IP)).toEqual({ ok: true })
+  })
+})
+
+describe('pedido velho', () => {
+  /** O serviço de e-mail fora do ar na hora do pedido, e a tarefa mandada de novo depois. */
+  const retryAfter = async (ms: number, ask: () => Promise<unknown>) => {
+    vi.spyOn(serverLog, 'warn').mockImplementation(() => {})
+    const store = new MemoryJobStore()
+    jobs.use(store)
+    const run = service.mailer
+    service.mailer = () => {
+      throw new Error('fora do ar')
+    }
+    await ask()
+    await vi.waitFor(() => expect(vi.mocked(serverLog.warn).mock.calls.join()).toContain('nova tentativa'))
+    service.mailer = run
+    vi.useFakeTimers({ now: Date.now() + ms, toFake: ['Date'] })
+    await wake.enqueue()
+    await idle()
+    vi.useRealTimers()
+  }
+
+  it('a tarefa que volta depois do prazo do link não manda nada', async () => {
+    await retryAfter(3_700_000, () => requestPasswordReset(ana.email, IP))
+    expect(sent).toEqual([])
+    await retryAfter(3_500_000, () => requestPasswordReset(ana.email, IP))
+    expect(sent).toHaveLength(1)
+    const user = await account()
+    await retryAfter(87_000_000, () => requestEmailVerification(user, IP))
+    expect(sent).toHaveLength(1)
   })
 })
 

@@ -83,7 +83,8 @@ it('em produção sem `mailer`: 503, e o motivo só no log', async () => {
 })
 
 it('muitos pedidos: 429 com Retry-After', async () => {
-  for (let i = 0; i < authConfig.rateLimit.emailsPerHour; i++) await post('password/forgot', { email: 'x@exemplo.com' })
+  for (let i = 0; i < authConfig.rateLimit.emailsPerHour * 10; i++)
+    await post('password/forgot', { email: `x${i}@x.com` })
   const { status, headers } = await post('password/forgot', { email: 'x@exemplo.com' })
   expect(status).toBe(429)
   expect(Number(headers.get('retry-after'))).toBeGreaterThan(0)

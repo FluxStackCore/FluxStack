@@ -190,17 +190,29 @@ async function limits() {
   // O mesmo /64 é um endereço só.
   let checked = 0
   for (let i = 0; i < maxAttempts + 3; i++) {
-    const result = await attemptLogin(
-      { email, password: 'errada-1' },
-      browser(`2001:db9::${i + 1}`).context,
-      'session',
-    )
+    const result = await attemptLogin({ email, password: 'errada-1' }, browser(`2001:db9::${i + 1}`).context, 'session')
     if (!result.ok && result.retryAfter === undefined) checked++
   }
   return { trancada: locked, peloLink: released, mesmoEndereco: sameAddress, mesmaRede: checked - maxAttempts }
 }
 
+/** Um estranho gasta a cota de mensagens da dona: a resposta não muda, e ela já tem os links. */
+async function quotas() {
+  const email = 'cota@x.com'
+  await create(email)
+  const { emailsPerHour } = authConfig.rateLimit
+  const answers = []
+  for (let i = 0; i < emailsPerHour + 2; i++) answers.push((await requestPasswordReset(email, `203.0.113.${i}`)).ok)
+  const other = await create('outra@x.com')
+  for (let i = 0; i < emailsPerHour; i++) await requestEmailVerification(other, '203.0.113.7', email)
+  const own = await requestEmailVerification(await account(email), '198.51.100.1')
+  await idle()
+  const received = sent.filter((message) => message.to === email && message.page === '/entrar/nova-senha')
+  return { respostas: [...new Set(answers)], recebidas: received.length - emailsPerHour, confirmaA: own.ok }
+}
+
 const report = {
+  cotas: await quotas(),
   limites: await limits(),
   custoDoHash: await newHashCost(),
   admin: await admin(),
