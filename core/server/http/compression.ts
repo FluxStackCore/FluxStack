@@ -7,6 +7,7 @@
  */
 import { promisify } from 'util'
 import { brotliCompress, constants, createBrotliCompress, createGzip, gzip } from 'zlib'
+import { changeHeaders } from './change-headers'
 
 export type Encoding = 'br' | 'gzip'
 const ENCODINGS: readonly Encoding[] = ['br', 'gzip']
@@ -59,16 +60,12 @@ const compressors: Record<Encoding, (body: Uint8Array) => Promise<Uint8Array>> =
 const ready = new Map<string, Promise<Uint8Array>>()
 const MAX_READY = 500
 
-function compressOnce(etag: string, encoding: Encoding, body: Uint8Array): Promise<Uint8Array> {
-  const key = `${encoding}:${etag}`
-  const known = ready.get(key)
-  if (known) return known
+function keepReady(key: string, zipped: Promise<Uint8Array>): Promise<Uint8Array> {
   const oldest = ready.size >= MAX_READY ? ready.keys().next().value : undefined
   if (oldest !== undefined) ready.delete(oldest)
-  const result = compressors[encoding](body)
-  result.catch(() => ready.delete(key))
-  ready.set(key, result)
-  return result
+  zipped.catch(() => ready.delete(key))
+  ready.set(key, zipped)
+  return zipped
 }
 
 /** Compacta sem segurar: o que o render acabou de mandar sai na hora. */
@@ -114,33 +111,31 @@ export function compressStream(source: ReadableStream<Uint8Array>, encoding: Enc
 /** A mesma resposta, compactada se o cliente aceita e se vale a pena. */
 export async function compressResponse(request: Request, response: Response): Promise<Response> {
   if (response.headers.has('content-encoding')) return response
-  if (response.status === 304) {
-    const headers = new Headers(response.headers)
-    varyOn(headers, 'Accept-Encoding')
-    return new Response(null, { status: 304, headers })
-  }
-  if (!response.body || !isText(response.headers.get('content-type'))) return response
+  if (response.status !== 304 && !isText(response.headers.get('content-type'))) return response
+  const encoding = response.status === 304 ? null : pickEncoding(request.headers.get('accept-encoding'))
+  const varying = changeHeaders(response, (headers) => varyOn(headers, 'Accept-Encoding'))
+  if (!encoding) return varying
 
-  const headers = new Headers(response.headers)
-  varyOn(headers, 'Accept-Encoding')
-  const respond = (body: BodyInit | null) =>
-    new Response(body, { status: response.status, statusText: response.statusText, headers })
-  const encoding = pickEncoding(request.headers.get('accept-encoding'))
-  if (!encoding) return respond(response.body)
-
+  const { status, statusText, headers } = varying
   // Sem ETag a página pode ainda estar sendo montada.
   const etag = headers.get('etag')
   let body: BodyInit
   if (etag) {
-    const whole = new Uint8Array(await response.arrayBuffer())
-    if (whole.byteLength < MIN_BYTES) return respond(whole)
-    body = (await compressOnce(etag, encoding, whole)) as Uint8Array<ArrayBuffer>
+    const key = `${encoding}:${etag}`
+    let zipped = ready.get(key)
+    if (!zipped) {
+      const whole = new Uint8Array(await response.arrayBuffer())
+      if (whole.byteLength < MIN_BYTES) return new Response(whole, { status, statusText, headers })
+      zipped = ready.get(key) ?? keepReady(key, compressors[encoding](whole))
+    }
+    body = (await zipped) as Uint8Array<ArrayBuffer>
     // Outro conteúdo, outro ETag: um cache no caminho não pode misturar os dois.
     headers.set('ETag', etag.replace(/"$/, `-${encoding}"`))
-  } else body = compressStream(response.body, encoding)
+  } else if (response.body) body = compressStream(response.body, encoding)
+  else return varying
   headers.set('Content-Encoding', encoding)
   headers.delete('content-length')
-  return respond(body)
+  return new Response(body, { status, statusText, headers })
 }
 
 /** O pedido como o cache de página o conhece: com o ETag original no `If-None-Match`. */

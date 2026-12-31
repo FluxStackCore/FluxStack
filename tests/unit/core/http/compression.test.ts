@@ -48,6 +48,14 @@ describe('compressResponse', () => {
       expect(unpack(body).toString()).toBe(PAGE)
     }
   })
+  it('página guardada já compactada: a segunda visita nem lê o HTML', async () => {
+    const accept = req({ 'accept-encoding': 'br' })
+    const first = await compressResponse(accept, page({ ETag: '"repetida"' }))
+    const again = page({ ETag: '"repetida"' })
+    const second = await compressResponse(accept, again)
+    expect(again.bodyUsed).toBe(false)
+    expect(await bytes(second)).toEqual(await bytes(first))
+  })
   it('quem não aceita recebe normal, mas o cache no caminho sabe que varia', async () => {
     const response = await compressResponse(req(), page())
     expect(response.headers.get('content-encoding')).toBeNull()
