@@ -1,20 +1,48 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { BackButton } from '../components/BackButton'
+import { api } from '../lib/eden-api'
 
-export function ApiTestPage({
-  apiResponse,
-  isLoading,
-  onHealth,
-  onGetUsers,
-  onCreateUser,
-}: {
-  apiResponse: string
-  isLoading: boolean
-  onHealth: () => void
-  onGetUsers: () => void
-  onCreateUser: () => void
-}) {
+export function ApiTestPage() {
+  const [apiResponse, setApiResponse] = useState('')
+  const [isLoading, setIsLoading] = useState(false)
+
+  const testHealthCheck = async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await api.health.get()
+      setApiResponse(JSON.stringify(error ?? data, null, 2))
+    } catch (e) {
+      setApiResponse(`Error: ${e}`)
+    }
+    setIsLoading(false)
+  }
+
+  const testGetUsers = async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await api.users.get()
+      setApiResponse(JSON.stringify(error ?? data, null, 2))
+    } catch (e) {
+      setApiResponse(`Error: ${e}`)
+    }
+    setIsLoading(false)
+  }
+
+  const testCreateUser = async () => {
+    setIsLoading(true)
+    try {
+      const { data, error } = await api.users.post({
+        name: `Test User ${Date.now()}`,
+        email: `test${Date.now()}@example.com`,
+      })
+      setApiResponse(JSON.stringify(error ?? data, null, 2))
+    } catch (e) {
+      setApiResponse(`Error: ${e}`)
+    }
+    setIsLoading(false)
+  }
+
   return (
     <div className="container mx-auto px-3 sm:px-4 py-6 sm:py-8 max-w-4xl">
       <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8">
@@ -29,7 +57,7 @@ export function ApiTestPage({
           icon="🏥"
           title="GET /api/health"
           subtitle="Health Check"
-          onClick={onHealth}
+          onClick={testHealthCheck}
           disabled={isLoading}
           className="bg-emerald-500/20 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/30"
         />
@@ -37,7 +65,7 @@ export function ApiTestPage({
           icon="👥"
           title="GET /api/users"
           subtitle="List Users"
-          onClick={onGetUsers}
+          onClick={testGetUsers}
           disabled={isLoading}
           className="bg-blue-500/20 border-blue-500/30 text-blue-300 hover:bg-blue-500/30"
         />
@@ -45,7 +73,7 @@ export function ApiTestPage({
           icon="➕"
           title="POST /api/users"
           subtitle="Create User"
-          onClick={onCreateUser}
+          onClick={testCreateUser}
           disabled={isLoading}
           className="bg-theme-muted border-theme text-theme hover:bg-theme-accent"
         />
@@ -63,7 +91,7 @@ export function ApiTestPage({
         </div>
         <pre className="bg-black/60 rounded-xl p-4 overflow-auto max-h-96 text-sm font-mono">
           <code className="text-green-400">
-            {apiResponse || '// Click a button above to test the API\\n// Type inference works automatically!'}
+            {apiResponse || '// Click a button above to test the API\n// Type inference works automatically!'}
           </code>
         </pre>
       </div>

@@ -11,6 +11,7 @@ import type { CLICommand } from '../command-registry'
 import { buildConfig, serverConfig, clientConfig, pluginsConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
 import { isProduction } from '@core/utils/helpers'
+import { missingPagesNotice } from '@core/build/app-routes'
 import { watchTypes } from '@core/dev/watch-types'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
@@ -109,6 +110,10 @@ export const devCommand: CLICommand = {
     void startSecurityCheck({ enabled }).ready.then((notice) => {
       if (notice) buildLogger.warn(notice)
     })
+
+    // Aqui, e não no servidor, que religa a cada mudança e repetiria o aviso.
+    const missing = !backendOnly && pluginsConfig.rscEnabled ? missingPagesNotice() : null
+    if (missing) buildLogger.warn(missing)
 
     const stop = () => {
       devProcess.kill('SIGTERM')

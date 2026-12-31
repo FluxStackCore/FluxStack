@@ -26,6 +26,7 @@ All notable changes to FluxStack will be documented in this file.
 - Produção não exige mais `JWT_SECRET` e `APP_SESSION_SECRET`: nada era assinado com eles, e a senha e a sessão nunca dependeram dos dois. Quem os define continua ligando, com um aviso para apagá-los. O segredo que faz diferença é o `LIVE_STATE_SECRET`, que mantém as telas Live abertas entre um deploy e outro (#155).
 - `bun run start` passa pelo `core/cli`. Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`, que continua igual (#154).
 - `make:component` passa a se chamar `make:live`. O nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
+- (SPA) Ligar as páginas no servidor (`RSC_ENABLED=true`) tira de uso as rotas de `App.tsx`, e a página inicial passa a ser `pages/index.tsx`. O `dev` e o `build` listam as rotas que ainda não têm página (#152).
 
 ### Testes
 
@@ -38,6 +39,11 @@ All notable changes to FluxStack will be documented in this file.
 - `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
 - `upgrade` não mostra a um projeto SPA o que só vale para páginas no servidor, nem o contrário (#154).
 - `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
+
+### Páginas
+
+- Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
+- `/api-test` existe nos dois modos; antes só abria no SPA.
 
 ## [1.25.0]
 

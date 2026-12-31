@@ -82,8 +82,6 @@ function PluginHookExecutor() {
 
 function AppContent() {
   const [apiStatus, setApiStatus] = useState<'checking' | 'online' | 'offline'>('checking')
-  const [apiResponse, setApiResponse] = useState<string>('')
-  const [isLoading, setIsLoading] = useState(false)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: só ao abrir a página
   useEffect(() => {
@@ -99,58 +97,11 @@ function AppContent() {
     }
   }
 
-  const testHealthCheck = async () => {
-    setIsLoading(true)
-    try {
-      const { data, error } = await api.health.get()
-      setApiResponse(JSON.stringify(error ?? data, null, 2))
-    } catch (e) {
-      setApiResponse(`Error: ${e}`)
-    }
-    setIsLoading(false)
-  }
-
-  const testGetUsers = async () => {
-    setIsLoading(true)
-    try {
-      const { data, error } = await api.users.get()
-      setApiResponse(JSON.stringify(error ?? data, null, 2))
-    } catch (e) {
-      setApiResponse(`Error: ${e}`)
-    }
-    setIsLoading(false)
-  }
-
-  const testCreateUser = async () => {
-    setIsLoading(true)
-    try {
-      const { data, error } = await api.users.post({
-        name: `Test User ${Date.now()}`,
-        email: `test${Date.now()}@example.com`,
-      })
-      setApiResponse(JSON.stringify(error ?? data, null, 2))
-    } catch (e) {
-      setApiResponse(`Error: ${e}`)
-    }
-    setIsLoading(false)
-  }
-
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route path="/" element={<HomePage apiStatus={apiStatus} />} />
-        <Route
-          path="/api-test"
-          element={
-            <ApiTestPage
-              apiResponse={apiResponse}
-              isLoading={isLoading}
-              onHealth={testHealthCheck}
-              onGetUsers={testGetUsers}
-              onCreateUser={testCreateUser}
-            />
-          }
-        />
+        <Route path="/api-test" element={<ApiTestPage />} />
         <Route
           path="/form"
           element={

@@ -18,6 +18,7 @@ import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
 import { startTypeCheck } from './type-check'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
+import { missingPagesNotice } from './app-routes'
 import { assertOnePagePerAddress } from '../utils/page-files'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
@@ -523,6 +524,8 @@ LOG_LEVEL=info
     if (!pluginsConfig.rscEnabled || !existsSync(pages)) return
     const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx'))
     assertOnePagePerAddress(files.map((file) => `/pages/${file.replace(/\\/g, '/')}`))
+    const missing = missingPagesNotice()
+    if (missing) buildLogger.warn(missing)
   }
 
   private async validateConfig(): Promise<void> {
