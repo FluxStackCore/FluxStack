@@ -7,7 +7,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Se o seu código importa `core/server/live/auto-generated-components` ou `auto-generated-rooms`, troque por `loadLiveLists()`, de `@core/server/live/registry`: os dois arquivos saíram de `core/` (#116). O `bunx tsc` acusa o import. <!-- upgrade: precisa; usa=auto-generated-components,auto-generated-rooms -->
-- Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor não liga em produção e diz que faltam as listas. <!-- upgrade: saber; usa=Bun.build(,bun build -->
+- Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor de produção não leva os Live Components nem as salas. <!-- upgrade: saber; usa=Bun.build(,bun build -->
 
 ### Framework
 
