@@ -14,6 +14,7 @@ All notable changes to FluxStack will be documented in this file.
 - Para religar o servidor quando você salva uma migração, o `dev` regrava `.fluxstack/restart.ts`, gerado e fora do Git, e não mais `core/dev/restart.ts` (#116). Com o framework em `node_modules`, onde o `bun --watch` não vigia nada, o servidor deixaria de religar.
 - O `core/` não importa mais arquivo do projeto, fora a configuração (#116). O `dev` e o `make:admin` carregam `app/server/index.ts`, `app/server/auth` e `app/server/db/accounts.ts` ao rodar, pelo caminho a partir da pasta do projeto, e não por `@server/...` nem por `../../app`.
 - O build chama o Vite com `bun x --bun vite build`, e não mais com `bunx vite build`, que usava o Node.js quando havia um instalado (#116). O Node.js recusa TypeScript vindo de `node_modules`, onde o framework vai estar. O `dev` e a geração de páginas já rodavam no Bun.
+- O log do framework continua dizendo qual arquivo dele escreveu a linha quando o framework está em `node_modules` (#116). Quem acha o arquivo pulava tudo o que vem de lá: a linha ia para a conta de quem chamou o framework, e o terminal do `dev` a mostrava com `[unknown]` no fim.
 
 ## [1.26.0]
 
