@@ -35,8 +35,8 @@ describe('páginas', () => {
   it('página vazia só quebra a si mesma, com um erro que diz o arquivo e o que falta', () => {
     const { routes } = buildRouteTable({
       '../pages/index.tsx': { default: Page },
-      '../pages/nova.tsx': {},
-    } as PageFiles)
+      '../pages/nova.tsx': { default: undefined },
+    })
     expect(routes.find(({ path }) => path === '/nova')?.Component).toThrow('pages/nova.tsx não exporta a tela')
   })
 
