@@ -7,8 +7,9 @@
  * - Server component: usar um hook sem `'use client'`.
  */
 import { readFileSync } from 'fs'
+import { isBuiltin } from 'module'
 import { relative } from 'path'
-import type { Plugin } from 'vite'
+import type { Plugin, Rollup } from 'vite'
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 
@@ -41,25 +42,41 @@ export function findClientOnly(code: string): { name: string; line: number } | n
 }
 
 export function boundaryPlugin(root: string): Plugin {
-  /** Por ambiente: quem importou cada arquivo, para contar o caminho no erro. */
-  const importers = new Map<string, Map<string, string>>()
+  /** Por ambiente: o que cada arquivo nosso importa, como está escrito. */
+  const imports = new Map<string, Map<string, Set<string>>>()
   let hasActions = false
 
   const pathOf = (id: string) => relative(root, id.split('?')[0] ?? id).replace(/\\/g, '/')
   const isOurs = (path: string) => !/^(?:\.\.|\/|\0|[^/]*:)|node_modules\//.test(path)
 
+  /** Quem importou cada arquivo. Só no erro: achar o arquivo de cada import de todo o site custa caro no build. */
+  async function findImporters(context: Rollup.PluginContext): Promise<Map<string, string>> {
+    const known = new Map<string, string>()
+    for (const [importer, sources] of imports.get(context.environment.name) ?? []) {
+      for (const source of sources) {
+        const path = pathOf((await context.resolve(source, importer, { skipSelf: true }))?.id ?? '')
+        if (path && isOurs(path)) known.set(path, pathOf(importer))
+      }
+    }
+    return known
+  }
+
   /** Quem importou quem até `file`, sem a parte do framework, que é igual em toda página. */
-  function chain(environment: string, file: string): string {
-    const known = importers.get(environment)
+  function chain(importers: Map<string, string>, file: string): string {
     const steps = [file]
-    for (let next = known?.get(file); next && !steps.includes(next); next = known?.get(next)) steps.unshift(next)
+    for (let next = importers.get(file); next && !steps.includes(next); next = importers.get(next)) steps.unshift(next)
     return steps.filter((step) => !/^app\/client\/(?:index\.html|src\/framework\/)/.test(step)).join('\n    → ')
   }
 
-  const leak = (path: string, environment: string, from = importers.get(environment)?.get(path) ?? '') =>
-    `Código do servidor no navegador: ${from} importa ${path}.\n    ${chain(environment, from)}\n    → ${path}\n` +
-    'O que fazer: tipo entra com `import type`; constante dos dois lados mora em app/shared; dado, busque-o na ' +
-    "página (server component) e passe por props, ou chame uma rota da API ou uma Server Action ('use server')."
+  async function leak(context: Rollup.PluginContext, path: string, importer?: string): Promise<string> {
+    const importers = await findImporters(context)
+    const from = importer ?? importers.get(path) ?? ''
+    return (
+      `Código do servidor no navegador: ${from} importa ${path}.\n    ${chain(importers, from)}\n    → ${path}\n` +
+      'O que fazer: tipo entra com `import type`; constante dos dois lados mora em app/shared; dado, busque-o na ' +
+      "página (server component) e passe por props, ou chame uma rota da API ou uma Server Action ('use server')."
+    )
+  }
 
   function isServerFile(path: string, id: string): boolean {
     if (!/^(?:app\/server|config)\//.test(path)) return false
@@ -82,33 +99,34 @@ export function boundaryPlugin(root: string): Plugin {
       const from = pathOf(importer)
       if (!isOurs(from)) return null
 
+      const known = imports.get(environment) ?? new Map<string, Set<string>>()
+      imports.set(environment, known)
+      known.set(importer, (known.get(importer) ?? new Set()).add(source))
+
+      const ofBun = /^bun(?::|$)/.test(source)
+      if (environment !== 'client' || !(ofBun || isBuiltin(source))) return null
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
       // O Vite troca `fs`, `node:crypto`... por um módulo vazio, que só quebra quando a tela abre.
-      const builtin = /^bun(?::|$)/.test(source) || resolved?.id.startsWith('__vite-browser-external')
-      if (builtin && environment === 'client') this.error(leak(source, environment, from))
-      const path = resolved ? pathOf(resolved.id) : ''
-      const known = importers.get(environment) ?? new Map<string, string>()
-      importers.set(environment, known)
-      if (isOurs(path)) known.set(path, from)
+      if (ofBun || resolved?.id.startsWith('__vite-browser-external')) this.error(await leak(this, source, from))
       return resolved
     },
 
-    load(id) {
+    async load(id) {
       // `ssr` são os mesmos componentes montados no servidor: recusar ali mostra o erro já no lugar da página.
       const { name } = this.environment
       if (name !== 'client' && name !== 'ssr') return
       const path = pathOf(id)
       if (name === 'ssr' && path.startsWith('app/server/live/')) return // só o navegador recebe stubs em todo caso
-      if (isServerFile(path, id)) this.error(leak(path, name))
+      if (isServerFile(path, id)) this.error(await leak(this, path))
     },
 
-    transform(code, id) {
+    async transform(code, id) {
       const path = pathOf(id)
       if (this.environment.name !== 'rsc' || !isOurs(path) || !SCRIPT.test(path) || hasDirective(code, 'client'))
         return null
       const found = findClientOnly(code)
       if (!found) return null
-      const steps = chain('rsc', path)
+      const steps = chain(await findImporters(this), path)
       this.error(
         `${path}:${found.line} usa ${found.name}, que só funciona no navegador, dentro de um server component.\n` +
           (steps === path ? '' : `    ${steps}\n`) +

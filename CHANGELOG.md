@@ -162,7 +162,7 @@ All notable changes to FluxStack will be documented in this file.
 - MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
 - Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
 - O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
-- No build, os arquivos do navegador são compactados ao mesmo tempo, e junto com a conferência de tipos.
+- Build mais rápido: os arquivos do navegador são compactados ao mesmo tempo, junto com a conferência de tipos, e a que procura código do servidor no navegador só refaz o caminho dos imports quando acha um erro.
 
 ### Testes
 
