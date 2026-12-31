@@ -89,6 +89,28 @@ addSitemapPaths(async () => (await listProducts()).map(({ id }) => `/produto/${i
 
 Um arquivo em `app/client/public/` ou uma rota sua no mesmo endereço tem preferência. `RSC_SITEMAP=false` desliga.
 
+## Imagens
+
+```tsx
+import { Image } from '../framework/Image'
+import capa from './capa.jpg?image'
+
+<Image src={capa} alt="Fachada da loja" priority />
+<Image src={capa} alt="" width={400} />
+<Image src="/api/uploads/x.png" alt="Foto do perfil" width={200} height={200} />
+```
+
+- `bun add -d sharp` uma vez no projeto: o build gera WebP de 640, 1080 e 1920 px (nunca maior que a original), e o
+  navegador baixa só o que cabe na tela. Sem ele, vai a original, com um aviso no build. O `sharp` fica fora da
+  imagem Docker final. No Alpine ele precisa da versão 3.20 ou mais nova.
+- As medidas vêm do arquivo: o texto não pula quando a imagem chega. Foto de celular tirada em pé pode trazer o giro só
+  anotado; quem o lê é o `sharp`, e sem ele as medidas saem trocadas.
+- `priority` só na maior imagem do começo da página. As outras carregam ao se aproximar da tela.
+- Se a imagem não ocupa a largura toda, diga quanto: `sizes="(max-width: 700px) 100vw, 50vw"`.
+- Vale para PNG, JPEG, WebP e GIF (este sem conversão) guardados junto do código. SVG: `import logo from './logo.svg'`
+  e `<img>`. Imagem enviada por alguém vai como está, e o tipo pede `width` e `height`.
+- Em dev nada é convertido. As conversões ficam em `node_modules/.cache/fluxstack/images`.
+
 ## Fontes
 
 O modelo usa a fonte do sistema, que não pesa nada. Para outra, sirva-a pelo próprio site:

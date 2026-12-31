@@ -115,6 +115,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 1. Sync the version, validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
+   Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
 4. Bundle the server with Bun
 5. Meanwhile, `tsc` checks the types in its own process. A first check adds 10 to 20 s to the build and the next ones 1 to 2 s (the result is kept in `node_modules/.cache/fluxstack/`)

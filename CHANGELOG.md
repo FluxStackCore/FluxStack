@@ -12,6 +12,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas
 
+- `<Image>`: com `import capa from './capa.jpg?image'`, o build gera tamanhos menores em WebP, o navegador baixa o que cabe na tela e o texto não pula. A foto de teste, de 2400 px e 315 KB, virou de 17 a 72 KB, conforme a tela. Quem converte é o `sharp`, que não vem instalado: `bun add -d sharp`. Sem ele vai a original, com aviso. Guia: `LLMD/reference/routing.md`.
 - Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
 - O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
 

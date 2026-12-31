@@ -92,7 +92,6 @@ describe('RscLink na tela', () => {
     cleanup()
     vi.unstubAllEnvs()
     vi.unstubAllGlobals()
-    document.cookie = 'fluxstack_login=; max-age=0'
     delete window.__rscRouter
   })
   const link = (props: { href?: string; prefetch?: boolean } = {}) =>

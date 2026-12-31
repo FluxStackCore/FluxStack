@@ -3,6 +3,7 @@ import { existsSync, mkdirSync } from 'fs'
 import { join } from 'path'
 import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
+import { NOTICE } from './image-plugin'
 import { writeProductionEntry } from './production-entry'
 import { writeLiveRoomsFile } from './live-rooms-file'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
@@ -16,6 +17,7 @@ export const BUILD_ONLY_PACKAGES = [
   '@vitejs/plugin-react',
   'rollup',
   'vite-plugin-checker',
+  'sharp',
 ]
 
 export interface BundlerConfig {
@@ -60,6 +62,10 @@ export class Bundler {
 
       if (exitCode === 0) {
         buildLogger.success(`Client bundle completed in ${buildLogger.formatDuration(duration)}`)
+        const output = await new Response(buildProcess.stdout).text()
+        for (const line of new Set(output.split(/\r?\n/))) {
+          if (line.startsWith(NOTICE)) buildLogger.warn(line.slice(NOTICE.length))
+        }
         return {
           success: true,
           duration,
