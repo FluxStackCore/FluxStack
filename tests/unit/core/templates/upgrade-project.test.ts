@@ -334,6 +334,31 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(other.output.join('\n')).toContain('Bom saber (1)')
   })
 
+  it('nota com script=: vale para o script que o dono escreveu, e não para o do modelo, que a versão nova tira', async () => {
+    const changelog = `## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- Troque \`make:component\` por \`make:live\`. <!-- upgrade: precisa; script=make:component -->`
+    const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'loja', scripts }, null, 2)
+    const live = { 'make:live': 'bun run core/cli/index.ts make:live' }
+    const before = { ...live, 'make:component': 'bun run core/cli/index.ts make:component' }
+    const options = {
+      changelog,
+      dryRun: true,
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'package.json': pkg(before) }),
+      createNew: ({ path }: { path: string }) => write(path, { ...NEXT, 'package.json': pkg(live) }),
+    }
+    const untouched = upgrade(project({ 'package.json': pkg(before) }), options)
+    await untouched.run()
+    expect(untouched.output.join('\n')).not.toContain('Precisa fazer')
+
+    const own = { ...before, placar: 'bun run make:component Placar' }
+    const mine = upgrade(project({ 'package.json': pkg(own) }), options)
+    await mine.run()
+    expect(mine.output.join('\n')).toContain(
+      'Precisa fazer, pelo que há no seu projeto (1):\n  - Troque `make:component` por `make:live`.',
+    )
+  })
+
   it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
     const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
     const before = fingerprint(dir)

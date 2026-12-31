@@ -1,6 +1,6 @@
 // Mensagens da linha de comando que deixavam a pessoa sem saber o que fazer.
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -83,15 +83,34 @@ describe('flux plugin:deps', () => {
 })
 
 describe('os dois geradores de componente', () => {
-  it('make:component ainda funciona, e aponta para o make:live', () => {
+  it('make:component saiu: não cria nada e diz para usar o make:live', () => {
     const project = join(folder, 'gerador')
     mkdirSync(project)
     const { code, output } = bun(project, 'core/cli/index.ts', 'make:component', 'Placar')
-    expect(code).toBe(0)
-    expect(output).toContain('use make:live')
-    expect(existsSync(join(project, 'app/server/live/Placar.ts'))).toBe(true)
-    expect(bun(project, 'core/cli/index.ts', 'make:live', 'Outro').output).not.toContain('use make:live')
+    expect(code).toBe(1)
+    expect(output).toContain('make:component saiu na 1.27.0: use make:live')
+    expect(existsSync(join(project, 'app/server/live/Placar.ts'))).toBe(false)
+    // Só a linha que diz o que usar: a lista de todos os comandos a esconderia
+    expect(output).not.toContain('Comandos:')
+    expect(bun(root, 'core/cli/index.ts', 'help', 'make:live').output).not.toContain('make:component')
   }, 60_000)
+
+  it('make:live e o apelido create:live criam o componente', () => {
+    const project = join(folder, 'gerador-novo')
+    mkdirSync(project)
+    expect(bun(project, 'core/cli/index.ts', 'make:live', 'Placar').code).toBe(0)
+    expect(existsSync(join(project, 'app/server/live/Placar.ts'))).toBe(true)
+    expect(bun(project, 'core/cli/index.ts', 'create:live', 'Outro').code).toBe(0)
+    expect(existsSync(join(project, 'app/server/live/Outro.ts'))).toBe(true)
+  }, 60_000)
+
+  it('o package.json do modelo não tem mais o script make:component', () => {
+    const { scripts } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf-8')) as {
+      scripts: Record<string, string>
+    }
+    expect(scripts['make:live']).toBe('bun run core/cli/index.ts make:live')
+    expect(Object.entries(scripts).filter((entry) => entry.join(' ').includes('make:component'))).toEqual([])
+  })
 
   it('a ajuda de cada um cita o outro', () => {
     expect(bun(root, 'core/cli/index.ts', 'help', 'make:live').output).toContain('generate component')

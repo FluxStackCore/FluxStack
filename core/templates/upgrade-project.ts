@@ -404,6 +404,8 @@ interface Rehearsal extends Picked {
   deleted: string[]
   /** As linhas que ele escreveu nos arquivos de código: sem as do modelo que estavam no mesmo arquivo. */
   ownLines: string
+  /** Os comandos dos scripts do `package.json` já juntado. */
+  scripts: string[]
 }
 
 function rehearse(
@@ -509,7 +511,8 @@ function rehearse(
           .split('\n')
           .filter((line) => line.startsWith('+') && !line.startsWith('+++'))
           .join('\n')
-  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines }
+  const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)
+  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines, scripts }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -725,6 +728,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       target,
       changed: [...plan.mine, ...plan.deleted],
       code: plan.ownLines,
+      scripts: plan.scripts,
       env: envValues(projectPath),
       exists: (path) => existsSync(join(projectPath, path)),
     })

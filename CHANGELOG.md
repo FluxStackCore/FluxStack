@@ -2,6 +2,12 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Troque `make:component` por `make:live` nos seus scripts: o nome antigo saiu, como a 1.26.0 avisava, e quem o chama recebe "make:component saiu na 1.27.0: use make:live" (#173). O script `make:component` sai do `package.json` do projeto; os seus, que o chamam, continuam lá. <!-- upgrade: precisa; script=make:component; usa=make:component -->
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.

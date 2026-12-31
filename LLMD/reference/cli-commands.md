@@ -309,7 +309,7 @@ Create a Live Component: the server class in `app/server/live/` and a React comp
 
 ```bash
 bun run cli make:live Counter --type=counter
-# Alias: create:live. make:component still works in 1.26, with a warning, and goes away in the next version
+# Alias: create:live. make:component was removed in 1.27
 ```
 
 | Option        | Short | Description                                    |

@@ -8,6 +8,7 @@ const facts = (extra: Partial<ProjectFacts> = {}): ProjectFacts => ({
   target: '1.26.0',
   changed: [],
   code: '',
+  scripts: [],
   env: new Map(),
   exists: () => false,
   ...extra,
@@ -21,6 +22,7 @@ const changelog = `## [1.26.0]
 - Proxy conta do fim. Só para quem confia nele. <!-- upgrade: precisa; env=TRUST_PROXY=true -->
 - Tabelas vão para migrações. <!-- upgrade: precisa; banco=sqlite; mudou=app/server/db/index.ts -->
 - \`toResponse()\` saiu. <!-- upgrade: precisa; usa=toResponse( -->
+- O comando \`faz:antigo\` saiu. <!-- upgrade: precisa; script=faz:antigo -->
 - Ponha o cabeçalho no seu layout. <!-- upgrade: precisa; tem=app/client/src/pages/_layout.tsx -->
 - As sessões gravadas deixam de valer. As pessoas entram de novo. <!-- upgrade: saber; frases=2 -->
 - O build confere os tipos. <!-- upgrade: acusa -->
@@ -50,6 +52,11 @@ describe('projectNotes', () => {
     expect(shown({ env: new Map([['TRUST_PROXY', 'false']]) })).not.toContain('Proxy conta do fim.')
     expect(shown({ env: new Map([['TRUST_PROXY', 'true']]) })).toContain('Proxy conta do fim.')
     expect(shown({ code: 'return erro.toResponse()' })).toContain('`toResponse()` saiu.')
+    expect(shown({ scripts: ['bun run cli faz:antigo Placar'] })).toContain('O comando `faz:antigo` saiu.')
+    // O texto num arquivo de código não é um script do package.json
+    expect(shown({ scripts: ['bun run cli faz:novo'], code: 'faz:antigo' })).not.toContain(
+      'O comando `faz:antigo` saiu.',
+    )
     expect(shown({ exists: (path) => path === 'app/client/src/pages/_layout.tsx' })).toContain(
       'Ponha o cabeçalho no seu layout.',
     )
