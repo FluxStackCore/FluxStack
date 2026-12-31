@@ -13,7 +13,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Os campos da configuração do framework (porta, sessão, cache, plugins...) moram em `core/config/system/`, e nenhum arquivo de `core/` importa mais a pasta `config/` do projeto (#116). É mais um passo para o framework vir de `node_modules` e uma correção chegar com `bun update`. Para o seu código nada muda: `@config`, `@config/system/<parte>.config` e `config/index.ts` continuam valendo, os valores continuam vindo do `.env`, e um valor errado continua impedindo o servidor de ligar, com a variável e o campo na tela. As configurações do seu projeto seguem em `config/<nome>.config.ts`.
 - `swaggerPlugin.with({ intro, tags, securitySchemes })`: os textos da documentação são do projeto (`config/system/swagger.config.ts`) e entram no plugin por opção, em `app/server/index.ts` (#116).
-- O projeto novo guarda a escolha dos links conferidos em `"fluxstack": { "typedLinks": true }` no `package.json`; antes o gerador trocava um padrão em `config/system/build.config.ts` (#116). O `upgrade` de um projeto 1.26 escreve a linha, e `TYPED_LINKS` no `.env` continua tendo preferência.
+- O projeto novo guarda a escolha dos links conferidos em `"fluxstack": { "typedLinks": true }` no `package.json`; antes o gerador trocava um padrão em `config/system/build.config.ts` (#116). O `upgrade` de um projeto 1.26 escreve a linha, menos para quem os tinha desligados, que continua assim; e `TYPED_LINKS` no `.env` continua tendo preferência.
 
 ## [1.26.0]
 

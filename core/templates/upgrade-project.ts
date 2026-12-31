@@ -33,6 +33,8 @@ const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
 const OLDEST_SUPPORTED = '1.20.0'
 const TYPED_LINKS_SINCE = '1.26.0'
+/** Na 1.26 a escolha dos links conferidos era o padrão deste arquivo; depois dela, uma linha do package.json. */
+const TYPED_LINKS_FILE = 'config/system/build.config.ts'
 
 /** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
 const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
@@ -61,7 +63,7 @@ export interface TemplateRequest {
   db: ProjectDatabase | undefined
   /** Criado com `--empty`: base e novo também vêm sem os exemplos. */
   empty: boolean
-  /** A versão de que o projeto partiu já conferia os links? Se não, o código dele ganharia erros de tipo. */
+  /** O projeto já conferia os links? Se não, o código dele ganharia erros de tipo. */
   typedLinks?: boolean
 }
 
@@ -201,7 +203,23 @@ function creationChoices(path: string, version: string): { name: string } & Omit
     mode: rendering === 'false' || onlySpa(version) ? 'spa' : 'ssr',
     db: databaseOf(existsSync(entry) ? readFileSync(entry, 'utf-8') : ''),
     empty: isJsonObject(pkg.fluxstack) && pkg.fluxstack.empty === true,
+    typedLinks: hasTypedLinks(path, version),
   }
+}
+
+/** Quem chegou à 1.26 pelo `upgrade` ficou com os links conferidos desligados, e o modelo dela os traz ligados. */
+function hasTypedLinks(path: string, version: string): boolean {
+  if (compareVersions(version, TYPED_LINKS_SINCE) < 0) return false
+  const file = join(path, TYPED_LINKS_FILE)
+  return !existsSync(file) || !readFileSync(file, 'utf-8').includes("config.boolean('TYPED_LINKS', false)")
+}
+
+/** Deixa o modelo da 1.26 como o projeto que os tem desligados: essa linha não é uma mudança do dono. */
+function turnOffTypedLinks(path: string): void {
+  const file = join(path, TYPED_LINKS_FILE)
+  if (!existsSync(file)) return
+  const source = readFileSync(file, 'utf-8')
+  writeFileSync(file, source.replace("config.boolean('TYPED_LINKS', true)", "config.boolean('TYPED_LINKS', false)"))
 }
 
 function databaseOf(entry: string): ProjectDatabase | undefined {
@@ -726,12 +744,8 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const dir of Object.values(dirs)) mkdirSync(join(dir, '..'), { recursive: true })
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
     await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
-    await (options.createNew ?? createFromThisVersion)({
-      version: target,
-      path: dirs.next,
-      ...choices,
-      typedLinks: compareVersions(from, TYPED_LINKS_SINCE) >= 0,
-    })
+    if (!choices.typedLinks) turnOffTypedLinks(dirs.old)
+    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, ...choices })
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)

@@ -501,6 +501,43 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(text).not.toContain('Pronto no branch')
     })
 
+    it('quem deixa o arquivo novo e põe nele um campo seu não é avisado: ele já aponta para core/', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      write(dir, {
+        [file]: `import { config, defineConfig } from '../../core/config/define'\n${pointer}export const loja = defineConfig({ frete: config.number('FRETE', 20) })\n`,
+      })
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    // Quem veio da 1.25 para a 1.26 pelo `upgrade` ficou com eles desligados; o modelo da 1.26 os traz ligados.
+    it('links conferidos desligados na 1.26 continuam desligados, sem conflito num arquivo que o dono não mudou', async () => {
+      const build = 'config/system/build.config.ts'
+      const links = (on: boolean) => `export const build = {\n  typedLinks: config.boolean('TYPED_LINKS', ${on}),\n}\n`
+      const moved = `export * from '../../core/config/system/build.config'\n`
+      const asked: (boolean | undefined)[] = []
+      const run = (dir: string) =>
+        upgrade(dir, {
+          from: '1.26.0',
+          targetVersion: '1.27.0',
+          createOld: ({ path }) => write(path, { ...OLD, [build]: links(true) }),
+          createNew: ({ path, typedLinks }) => {
+            asked.push(typedLinks)
+            write(path, { ...NEXT, [build]: moved, [`core/${build}`]: links(false) })
+          },
+        }).run()
+
+      const upgraded = project({ [build]: links(false) })
+      expect(await run(upgraded)).toBe('done')
+      expect(read(upgraded, build)).toBe(moved)
+      expect(await run(project({ [build]: links(true) }))).toBe('done')
+      expect(asked).toEqual([false, true])
+    })
+
     it('o arquivo dos textos do Swagger é do projeto: mudado, não é conflito nem pendência', async () => {
       const swagger = 'config/system/swagger.config.ts'
       const texts = (...groups: string[]) =>

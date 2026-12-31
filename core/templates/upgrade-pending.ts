@@ -165,7 +165,7 @@ export function systemConfigPending(root: string): string[] {
     (file) =>
       SYSTEM_CONFIG.test(file) &&
       existsSync(join(root, 'core', file)) &&
-      /\bdefine(?:Nested|Reactive)?Config\s*\(/.test(readFileSync(join(root, file), 'utf-8')),
+      !readFileSync(join(root, file), 'utf-8').includes('core/config/system/'),
   )
   if (kept.length === 0) return []
   return [
