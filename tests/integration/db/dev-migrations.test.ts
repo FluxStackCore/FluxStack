@@ -1,6 +1,6 @@
 // Salvar uma migração com o `bun run dev` ligado. Um `bun --watch` de verdade: é dele que depende religar.
 import { spawn } from 'child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
@@ -11,7 +11,11 @@ const save = (name: string, sql: string) => writeFileSync(join(folder, name), sq
 
 mkdirSync(folder, { recursive: true })
 save('0001_tarefas.sql', 'CREATE TABLE tasks (id INTEGER PRIMARY KEY);')
-const dev = spawn('bun', ['--watch', 'tests/fixtures/dev-migrations.ts', root], { stdio: ['ignore', 'pipe', 'inherit'] })
+const written = () => statSync('core/dev/restart.ts').mtimeMs
+const before = written()
+const dev = spawn('bun', ['--watch', 'tests/fixtures/dev-migrations.ts', root], {
+  stdio: ['ignore', 'pipe', 'inherit'],
+})
 let output = ''
 dev.stdout.on('data', (text: Buffer) => (output += text))
 
@@ -46,3 +50,7 @@ it('editar uma já aplicada avisa e não religa; salvar sem mudar não diz nada'
   await new Promise((done) => setTimeout(done, 500))
   expect(output).not.toContain('LIGOU')
 }, 60_000)
+
+it('religar não regrava nada em core/: o framework vai morar em node_modules, que o `bun --watch` nem vigia', () => {
+  expect(written()).toBe(before)
+})

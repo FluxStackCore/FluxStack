@@ -5,7 +5,7 @@
  * Ensures version consistency between package.json and version.ts
  */
 
-import { readFileSync, writeFileSync } from 'fs'
+import { existsSync, readFileSync, writeFileSync } from 'fs'
 import { join } from 'path'
 import { buildLogger } from './build-logger'
 
@@ -40,6 +40,8 @@ function updateVersionFile(version: string, silent = false): void {
  */
 export const FLUXSTACK_VERSION = '${version}'
 `
+  // O build chama isto toda vez: com a versão já certa, não regrava um arquivo do framework.
+  if (existsSync(versionPath) && readFileSync(versionPath, 'utf-8').replaceAll('\r\n', '\n') === versionContent) return
   writeFileSync(versionPath, versionContent)
   if (!silent) {
     buildLogger.success(`✅ version.ts atualizado para a v${version}`)
