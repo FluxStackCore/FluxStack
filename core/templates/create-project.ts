@@ -145,11 +145,18 @@ export function resolveProjectTarget(projectName: string, cwd: string = process.
 /** Nome válido de pacote npm derivado do nome do diretório. */
 export function toPackageName(dirName: string): string {
   const cleaned = dirName
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '') // "ação" vira "acao", e não "a-o"
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '-')
     .replace(/^[._-]+/, '')
     .replace(/-+$/, '')
   return cleaned || 'fluxstack-app'
+}
+
+/** O que mostrar em "Next steps" para entrar na pasta criada. */
+export function cdCommand(projectName: string): string {
+  return /^[\w./\\:~@-]+$/.test(projectName) ? `cd ${projectName}` : `cd "${projectName}"`
 }
 
 // ─── Prompts interativos (compartilhados pelos dois entry points) ────────────
@@ -224,7 +231,15 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   if (!isCurrentDir && existsSync(projectPath)) {
     throw new CreateProjectError(`Directory ${options.projectName} already exists`)
   }
-  if (isCurrentDir && existsSync(projectPath)) {
+  const existing = new Set(existsSync(projectPath) ? readdirSync(projectPath) : [])
+  const replaced = [...FILES_TO_COPY, 'tests', 'CLAUDE.md', '.env'].filter((name) => existing.has(name))
+  if (replaced.length > 0) {
+    throw new CreateProjectError(
+      `A pasta ${projectPath} já tem ${replaced.join(', ')}, que o projeto novo substituiria. Nada foi escrito: use outra pasta.` +
+        (existing.has('core') ? '\nPara atualizar um projeto FluxStack: bunx create-fluxstack@latest upgrade' : ''),
+    )
+  }
+  if (isCurrentDir && existing.size > 0) {
     const files = readdirSync(projectPath).filter((f) => !f.startsWith('.'))
     if (files.length > 0) {
       reporter.warn(`Current directory is not empty (${files.length} file(s)). FluxStack will be initialized here.`)
@@ -236,10 +251,14 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   const repoUrl = typeof frameworkPkg.homepage === 'string' ? frameworkPkg.homepage : undefined
   const liveVersion = dependencyVersion(frameworkPkg, '@fluxstack/live')
 
-  reporter.start('Creating project structure...')
   try {
     mkdirSync(projectPath, { recursive: true })
+  } catch (error) {
+    throw new CreateProjectError(`Não consegui criar a pasta ${projectPath}: ${reasonOf(error)}`)
+  }
 
+  reporter.start('Creating project structure...')
+  try {
     for (const file of FILES_TO_COPY) {
       const sourcePath = join(frameworkRoot, file)
       if (!existsSync(sourcePath)) continue
@@ -255,7 +274,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     const pluginsDir = join(projectPath, 'plugins')
     mkdirSync(pluginsDir, { recursive: true })
     writeFileSync(join(pluginsDir, 'README.md'), renderPluginsReadme(repoUrl))
-    writeFileSync(join(projectPath, '.gitignore'), GITIGNORE)
+    // Um repositório recém-clonado já traz .gitignore e README.md: o README fica, e o .gitignore ganha as nossas linhas,
+    // sem as quais o .env iria para o Git.
+    const ignored = existing.has('.gitignore') ? readFileSync(join(projectPath, '.gitignore'), 'utf-8') : ''
+    writeFileSync(join(projectPath, '.gitignore'), ignored ? `${ignored.trimEnd()}\n\n${GITIGNORE}` : GITIGNORE)
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
@@ -264,7 +286,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
     writeEnvFiles(projectPath, packageName, mode)
 
-    writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
+    if (!existing.has('README.md')) {
+      writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
+    }
     writeFileSync(
       join(projectPath, 'CLAUDE.md'),
       renderClaudeMd({ packageName, mode, db: options.db, frameworkVersion: FLUXSTACK_VERSION, liveVersion, repoUrl }),
@@ -279,29 +303,43 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   let installed = false
   if (options.install !== false) {
     reporter.start('Installing dependencies with Bun...')
-    installed = await runQuiet(['bun', 'install'], projectPath)
-    if (installed) reporter.succeed('Dependencies installed!')
+    const failure = await runQuiet(['bun', 'install'], projectPath)
+    installed = failure === null
+    if (failure === null) reporter.succeed('Dependencies installed!')
     else {
       reporter.fail('Failed to install dependencies')
+      reporter.info(failure)
       reporter.info('You can install them manually with: bun install')
     }
   }
 
   let gitInitialized = false
-  if (options.git !== false) {
+  const outer = options.git === false ? undefined : await outerRepository(projectPath)
+  if (outer) {
+    reporter.info(`Já existe um repositório Git em ${outer}: não criei outro dentro dele. O commit é seu.`)
+  } else if (options.git !== false) {
     reporter.start('Initializing git repository...')
-    gitInitialized =
-      (await runQuiet(['git', 'init', '--quiet'], projectPath)) &&
-      (await runQuiet(['git', 'add', '.'], projectPath)) &&
+    const failure =
+      (await runQuiet(['git', 'init', '--quiet'], projectPath)) ??
+      (await runQuiet(['git', 'add', '.'], projectPath)) ??
       (await runQuiet(['git', 'commit', '--quiet', '-m', `feat: initial ${packageName} with FluxStack`], projectPath))
-    if (gitInitialized) reporter.succeed('Git repository initialized!')
+    gitInitialized = failure === null
+    if (failure === null) reporter.succeed('Git repository initialized!')
     else {
-      reporter.fail('Failed to initialize git')
-      reporter.info('You can initialize it manually with: git init')
+      reporter.fail('Failed to create the first commit')
+      reporter.info(failure)
+      reporter.info('You can do it later with: git init && git add . && git commit -m "first commit"')
     }
   }
 
-  return { projectPath, packageName, isCurrentDir, mode, installed, gitInitialized }
+  return {
+    projectPath,
+    packageName,
+    isCurrentDir: projectPath === resolve(options.cwd ?? process.cwd()),
+    mode,
+    installed,
+    gitInitialized,
+  }
 }
 
 // ─── Passos de customização ──────────────────────────────────────────────────
@@ -425,6 +463,7 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
   const rscComment = '# Render mode (escolhido na criação): true = RSC/SSR, false = SPA'
 
   let example = sanitizeEnvExample(readFileSync(envExamplePath, 'utf-8'))
+  example = setEnvVar(example, 'APP_NAME', packageName)
   example = setEnvVar(example, 'VITE_APP_NAME', packageName)
   example = setEnvVar(example, 'RSC_ENABLED', rscValue, rscComment)
   writeFileSync(envExamplePath, example)
@@ -434,13 +473,36 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
   writeFileSync(join(projectPath, '.env'), env)
 }
 
-async function runQuiet(cmd: string[], cwd: string): Promise<boolean> {
+const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+/** Roda sem mostrar a saída. Devolve `null`, ou o motivo da falha. */
+async function runQuiet(cmd: string[], cwd: string): Promise<string | null> {
   try {
-    const proc = Bun.spawn(cmd, { cwd, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' })
-    return (await proc.exited) === 0
-  } catch {
-    return false
+    const proc = Bun.spawn(cmd, { cwd, stdin: 'ignore', stdout: 'ignore', stderr: 'pipe' })
+    const [stderr, code] = await Promise.all([new Response(proc.stderr).text(), proc.exited])
+    if (code === 0) return null
+    return stderr.trim().split('\n').slice(0, 12).join('\n') || `${cmd.join(' ')} saiu com código ${code}`
+  } catch (error) {
+    return reasonOf(error)
   }
+}
+
+/**
+ * O repositório em que a pasta do projeto já está, se ele não a ignora. Um segundo dentro dele viraria, no commit do
+ * de fora, um link sem conteúdo: quem o clonasse receberia a pasta vazia.
+ */
+async function outerRepository(cwd: string): Promise<string | undefined> {
+  const git = async (...args: string[]) => {
+    try {
+      const proc = Bun.spawn(['git', ...args], { cwd, stdin: 'ignore', stdout: 'pipe', stderr: 'ignore' })
+      const [stdout, code] = await Promise.all([new Response(proc.stdout).text(), proc.exited])
+      return code === 0 ? stdout.trim() : undefined
+    } catch {
+      return undefined
+    }
+  }
+  if (!(await git('rev-parse', '--show-prefix')) || (await git('check-ignore', '.')) !== undefined) return undefined
+  return git('rev-parse', '--show-toplevel')
 }
 
 // ─── Templates de texto ──────────────────────────────────────────────────────
@@ -483,7 +545,7 @@ Projeto criado com FluxStack v${input.frameworkVersion}. Modo de renderização:
 \`\`\`bash
 bun run dev            # full-stack em http://localhost:3000
 bun run dev:backend    # só backend
-bun run dev:frontend   # só o Vite (modo SPA; com RSC as páginas dão 404)
+bun run dev:frontend   # só frontend (Vite); só no modo SPA
 bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam

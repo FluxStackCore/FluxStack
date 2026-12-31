@@ -54,7 +54,30 @@ describe('flux plugin:*', () => {
   }, 60_000)
 })
 
+describe('flux em CI', () => {
+  it('--template desconhecido é erro, com os que existem', () => {
+    const { code, output } = flux('generate', 'component', 'Nada', '--template', 'errado')
+    expect(code).toBe(1)
+    expect(output).toContain('basic, functional, page, form, full')
+  }, 60_000)
+
+  it('sem terminal para confirmar, o plugin não é tirado nem o comando sai com 0', () => {
+    const result = spawnSync('bun', ['core/cli/index.ts', 'plugin:remove', 'fluxstack-plugin-ausente'], {
+      encoding: 'utf-8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    expect(result.stdout + result.stderr).toContain('--skip-confirmation')
+    expect(result.status).toBe(1)
+  }, 60_000)
+})
+
 describe('flux dev', () => {
+  it('--frontend-only com RSC diz o que usar, em vez de ligar um servidor que só responde 404', () => {
+    const { code, output } = flux('dev', '--frontend-only')
+    expect(code).toBe(1)
+    expect(output).toContain('Use bun run dev')
+  }, 60_000)
+
   it('--port e --frontend-port chegam nas variáveis que o servidor e o Vite leem', () => {
     expect(devEnv({ port: 4000, 'frontend-port': 8080, 'backend-only': true })).toEqual({
       PORT: '4000',

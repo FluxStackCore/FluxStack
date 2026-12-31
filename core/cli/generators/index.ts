@@ -10,6 +10,8 @@ import { buildLogger } from '@core/utils/build-logger'
 export interface Generator {
   name: string
   description: string
+  /** Valores aceitos em `--template`; o primeiro é o padrão. */
+  templates: readonly string[]
   generate(context: GeneratorContext, options: GeneratorOptions): Promise<void>
 }
 
@@ -108,6 +110,11 @@ export const generateCommand: CliCommand = {
     if (!generator) {
       const types = generatorRegistry.getAll().map((gen) => gen.name)
       throw new Error(`Unknown generator type: ${type}. Available: ${types.join(', ')}`)
+    }
+
+    const { template } = options
+    if (typeof template === 'string' && !generator.templates.includes(template)) {
+      throw new Error(`--template of ${type} is one of: ${generator.templates.join(', ')}`)
     }
 
     const generatorContext: GeneratorContext = {

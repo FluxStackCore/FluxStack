@@ -8,7 +8,9 @@ import { readFileSync, writeFileSync, existsSync } from 'fs'
 import { join } from 'path'
 import { $ } from 'bun'
 import { buildLogger } from '@core/utils/build-logger'
+import { advisoriesFor } from '../security-notice'
 import { allowPlugin } from './plugin-env'
+import { requireTerminal, shellReason } from './shell'
 
 interface PluginAddOptions {
   skipAudit?: boolean
@@ -19,7 +21,7 @@ export function createPluginAddCommand(): Command {
   const command = new Command('plugin:add')
     .description('Install and whitelist an NPM plugin securely')
     .argument('<plugin-name>', 'Name of the plugin to install (e.g., fluxstack-plugin-auth)')
-    .option('--skip-audit', 'Skip npm audit check')
+    .option('--skip-audit', 'Skip the check for known vulnerabilities')
     .option('--skip-confirmation', 'Skip confirmation prompt')
     .action(async (pluginName: string, options: PluginAddOptions) => {
       buildLogger.info('')
@@ -63,18 +65,14 @@ export function createPluginAddCommand(): Command {
           buildLogger.info('')
 
           try {
-            // Get plugin info
-            const info = await $`npm view ${pluginName} repository homepage version description`.text()
-            buildLogger.info(info)
-
-            // Run audit
-            buildLogger.info('')
-            buildLogger.info('🛡️  Running npm audit...')
-            buildLogger.info('')
-            const auditResult = await $`npm audit ${pluginName}`.text()
-            buildLogger.info(auditResult)
+            const version = (await $`bun pm view ${pluginName} version`.quiet().text()).trim()
+            const about = (await $`bun pm view ${pluginName} description`.quiet().nothrow().text()).trim()
+            buildLogger.info(`${pluginName} ${version}${about ? `: ${about}` : ''}`)
+            const known = await advisoriesFor(pluginName, version)
+            if (known.length === 0) buildLogger.success('No known vulnerability in this version')
+            for (const { severity, title, url } of known) buildLogger.warn(`⚠️  ${severity}: ${title} (${url})`)
           } catch (error) {
-            buildLogger.warn(`⚠️  Could not audit plugin: ${error instanceof Error ? error.message : 'Unknown error'}`)
+            buildLogger.warn(`⚠️  Could not audit plugin: ${shellReason(error)}`)
           }
         }
 
@@ -86,6 +84,7 @@ export function createPluginAddCommand(): Command {
           buildLogger.warn('   Only install plugins from trusted sources')
           buildLogger.info('')
 
+          requireTerminal()
           const answer = prompt('Continue with installation? (yes/no): ')
           if (answer?.toLowerCase() !== 'yes' && answer?.toLowerCase() !== 'y') {
             buildLogger.error('❌ Installation cancelled')
@@ -126,7 +125,7 @@ export function createPluginAddCommand(): Command {
       } catch (error) {
         buildLogger.error('')
         buildLogger.error('❌ Failed to install plugin:')
-        buildLogger.error(error instanceof Error ? error.message : String(error))
+        buildLogger.error(shellReason(error))
         process.exit(1)
       }
     })

@@ -53,6 +53,9 @@ export class TemplateEngine {
       })
     }
 
+    if (files.length > 0 && files.every((file) => file.action === 'skip')) {
+      throw new Error('Nothing to create: every file already exists. Use --force to overwrite.')
+    }
     return files
   }
 

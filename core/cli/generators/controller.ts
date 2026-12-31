@@ -1,11 +1,13 @@
 import type { Generator } from './index'
 import type { GeneratorContext, GeneratorOptions, Template } from './types'
 import { templateEngine } from './template-engine'
+import { crudServiceFiles } from './service'
 import { buildLogger } from '@core/utils/build-logger'
 
 export class ControllerGenerator implements Generator {
   name = 'controller'
   description = 'Generate a new controller with CRUD operations'
+  templates = ['crud', 'minimal'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
     const template = this.getTemplate(options.template)
@@ -54,7 +56,12 @@ export class ControllerGenerator implements Generator {
           path: 'app/server/controllers/{{kebabName}}.controller.ts',
           content: `import { Elysia, t } from 'elysia'
 import { {{pascalName}}Service } from '../services/{{kebabName}}.service'
-import { {{pascalName}}Schema, Create{{pascalName}}Schema, Update{{pascalName}}Schema } from '../schemas/{{kebabName}}.schema'
+import {
+  Create{{pascalName}}Schema,
+  Update{{pascalName}}Schema,
+  type Create{{pascalName}},
+  type Update{{pascalName}},
+} from '../schemas/{{kebabName}}.schema'
 import { NotFoundError, ValidationError } from '@core/utils/errors'
 
 export class {{pascalName}}Controller {
@@ -121,7 +128,7 @@ export class {{pascalName}}Controller {
     }
   }
 
-  async create({ body }: { body: Record<string, unknown> }) {
+  async create({ body }: { body: Create{{pascalName}} }) {
     try {
       const {{camelName}} = await this.service.create(body)
 
@@ -138,7 +145,7 @@ export class {{pascalName}}Controller {
     }
   }
 
-  async update({ params, body }: { params: { id: string }, body: Record<string, unknown> }) {
+  async update({ params, body }: { params: { id: string }, body: Update{{pascalName}} }) {
     try {
       const {{camelName}} = await this.service.update(params.id, body)
       
@@ -181,37 +188,7 @@ export class {{pascalName}}Controller {
 }
 `,
         },
-        {
-          path: 'app/server/schemas/{{kebabName}}.schema.ts',
-          content: `import { t } from 'elysia'
-
-export const {{pascalName}}Schema = t.Object({
-  id: t.String(),
-  name: t.String(),
-  description: t.Optional(t.String()),
-  createdAt: t.Date(),
-  updatedAt: t.Date()
-})
-
-export const Create{{pascalName}}Schema = t.Object({
-  name: t.String({
-    minLength: 1,
-    maxLength: 100,
-    error: 'Name must be between 1 and 100 characters'
-  }),
-  description: t.Optional(t.String({
-    maxLength: 500,
-    error: 'Description must be less than 500 characters'
-  }))
-})
-
-export const Update{{pascalName}}Schema = t.Partial(Create{{pascalName}}Schema)
-
-export type {{pascalName}} = typeof {{pascalName}}Schema.static
-export type Create{{pascalName}} = typeof Create{{pascalName}}Schema.static
-export type Update{{pascalName}} = typeof Update{{pascalName}}Schema.static
-`,
-        },
+        ...crudServiceFiles,
       ],
       hooks: {
         afterGenerate: async (context, options, files) => {
@@ -220,9 +197,13 @@ export type Update{{pascalName}} = typeof Update{{pascalName}}Schema.static
             context.logger.info(`  - ${file}`)
           })
           context.logger.info(`\nNext steps:`)
-          context.logger.info(`1. Generate the corresponding service: flux generate service ${options.name}`)
-          context.logger.info(`2. Add the controller to your routes in app/server/routes/`)
-          context.logger.info(`3. Implement the business logic in the service`)
+          const { kebabName, pascalName } = templateEngine.names(options.name)
+          context.logger.info(`1. Register it in app/server/routes/index.ts:`)
+          context.logger.info(
+            `     import { ${pascalName}Controller } from '@server/controllers/${kebabName}.controller'`,
+          )
+          context.logger.info(`     .use(new ${pascalName}Controller().routes())   // answers at /api/${kebabName}s`)
+          context.logger.info(`2. Replace the in-memory repository with your database`)
         },
       },
     }
@@ -265,7 +246,7 @@ export class {{pascalName}}Controller {
     }
   }
 
-  async create({ body }: { body: Record<string, unknown> }) {
+  async create({ body }: { body: unknown }) {
     // TODO: Implement create logic
     return {
       success: true,
@@ -274,11 +255,11 @@ export class {{pascalName}}Controller {
     }
   }
 
-  async update({ params, body }: { params: { id: string }, body: Record<string, unknown> }) {
+  async update({ params, body }: { params: { id: string }, body: unknown }) {
     // TODO: Implement update logic
     return {
       success: true,
-      data: { id: params.id, ...body },
+      data: { id: params.id, changes: body },
       message: '{{pascalName}} updated'
     }
   }

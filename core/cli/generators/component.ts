@@ -6,8 +6,11 @@ import { buildLogger } from '@core/utils/build-logger'
 export class ComponentGenerator implements Generator {
   name = 'component'
   description = 'Generate a new React component'
+  templates = ['basic', 'functional', 'page', 'form', 'full'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
+    // `ContactForm --template form` é ContactForm, e não ContactFormForm
+    if (options.template === 'form') options = { ...options, name: options.name.replace(/(?<=.)[-_]?form$/i, '') }
     const template = this.getTemplate(options.template)
 
     if (template.hooks?.beforeGenerate) {
@@ -123,8 +126,9 @@ export { default } from './{{pascalName}}'
             context.logger.info(`  - ${file}`)
           })
           context.logger.info(`\nUsage example:`)
-          context.logger.info(`import { ${options.name} } from './components/${options.name}'`)
-          context.logger.info(`\n<${options.name}>Content here</${options.name}>`)
+          const { pascalName } = templateEngine.names(options.name)
+          context.logger.info(`import { ${pascalName} } from '@client/src/components/${pascalName}'`)
+          context.logger.info(`\n<${pascalName}>Content here</${pascalName}>`)
         },
       },
     }
@@ -137,7 +141,9 @@ export { default } from './{{pascalName}}'
       files: [
         {
           path: 'app/client/src/components/{{pascalName}}/{{pascalName}}.tsx',
-          content: `import React, { useState, useEffect } from 'react'
+          content: `'use client'
+
+import React, { useState, useEffect } from 'react'
 import './{{pascalName}}.css'
 
 export interface {{pascalName}}Props {
@@ -151,7 +157,7 @@ export const {{pascalName}}: React.FC<{{pascalName}}Props> = ({
   ...props 
 }) => {
   const [loading, setLoading] = useState(false)
-  const [data, setData] = useState<Record<string, unknown> | null>(null)
+  const [data, setData] = useState<{ message: string; timestamp: Date } | null>(null)
 
   useEffect(() => {
     // Component initialization logic
@@ -186,7 +192,7 @@ export const {{pascalName}}: React.FC<{{pascalName}}Props> = ({
         {data && (
           <div className="{{kebabName}}__data">
             <p>Last action: {data.message}</p>
-            <small>{data.timestamp?.toLocaleString()}</small>
+            <small>{data.timestamp.toLocaleString()}</small>
           </div>
         )}
         
@@ -324,7 +330,9 @@ export default function {{pascalName}}Page() {
       files: [
         {
           path: 'app/client/src/components/{{pascalName}}Form/{{pascalName}}Form.tsx',
-          content: `import React, { useState } from 'react'
+          content: `'use client'
+
+import React, { useState } from 'react'
 import './{{pascalName}}Form.css'
 
 export interface {{pascalName}}FormData {
@@ -574,80 +582,24 @@ export { default } from './{{pascalName}}Form'
   private getFullTemplate(): Template {
     return {
       name: 'full-component',
-      description: 'Complete component with tests and stories',
+      description: 'Component with a test',
       files: [
         ...this.getBasicTemplate().files,
         {
           path: 'app/client/src/components/{{pascalName}}/{{pascalName}}.test.tsx',
-          content: `import React from 'react'
-import { render, screen } from '@testing-library/react'
+          content: `import { expect, it } from 'bun:test'
+import { renderToString } from 'react-dom/server'
 import { {{pascalName}} } from './{{pascalName}}'
 
-describe('{{pascalName}}', () => {
-  it('renders without crashing', () => {
-    render(<{{pascalName}} />)
-    expect(screen.getByText('{{pascalName}} Component')).toBeInTheDocument()
-  })
-
-  it('applies custom className', () => {
-    const { container } = render(<{{pascalName}} className="custom-class" />)
-    expect(container.firstChild).toHaveClass('{{kebabName}}', 'custom-class')
-  })
-
-  it('renders children content', () => {
-    render(
-      <{{pascalName}}>
-        <p>Test content</p>
-      </{{pascalName}}>
-    )
-    expect(screen.getByText('Test content')).toBeInTheDocument()
-  })
+it('{{pascalName}} shows its children and the className', () => {
+  const html = renderToString(
+    <{{pascalName}} className="custom-class">
+      <p>Test content</p>
+    </{{pascalName}}>,
+  )
+  expect(html).toContain('Test content')
+  expect(html).toContain('class="{{kebabName}} custom-class"')
 })
-`,
-        },
-        {
-          path: 'app/client/src/components/{{pascalName}}/{{pascalName}}.stories.tsx',
-          content: `import type { Meta, StoryObj } from '@storybook/react'
-import { {{pascalName}} } from './{{pascalName}}'
-
-const meta: Meta<typeof {{pascalName}}> = {
-  title: 'Components/{{pascalName}}',
-  component: {{pascalName}},
-  parameters: {
-    layout: 'centered',
-  },
-  tags: ['autodocs'],
-  argTypes: {
-    className: {
-      control: 'text',
-      description: 'Additional CSS classes'
-    }
-  },
-}
-
-export default meta
-type Story = StoryObj<typeof meta>
-
-export const Default: Story = {
-  args: {},
-}
-
-export const WithCustomClass: Story = {
-  args: {
-    className: 'custom-styling',
-  },
-}
-
-export const WithChildren: Story = {
-  args: {
-    children: (
-      <div>
-        <p>This is custom content inside the {{pascalName}} component.</p>
-        <button>Click me</button>
-      </div>
-    ),
-  },
-}
 `,
         },
       ],

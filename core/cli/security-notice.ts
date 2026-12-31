@@ -93,6 +93,13 @@ export function findingsIn(response: unknown, installed: InstalledPackages, sati
   return findings
 }
 
+/** Falhas conhecidas de uma versão de um pacote do npm. */
+export async function advisoriesFor(name: string, version: string): Promise<Finding[]> {
+  const installed = { [name]: [version] }
+  const response = await askNpm(JSON.stringify(installed), AbortSignal.timeout(TIMEOUT_MS))
+  return findingsIn(response, installed, Bun.semver.satisfies)
+}
+
 /** `>=19.0.0 <19.3.1 || <18.2.1`, com a 19.2.0 instalada → 19.3.1. */
 function fixedIn(finding: Finding, satisfies: Satisfies): string {
   const part = finding.range.split('||').find((range) => satisfies(finding.version, range)) ?? ''

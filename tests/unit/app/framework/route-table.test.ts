@@ -32,6 +32,14 @@ describe('páginas', () => {
     expect(routes.map((r) => r.path)).toEqual(['/', '/blog', '/blog/:slug', '/docs/*', '/sobre'])
   })
 
+  it('página vazia só quebra a si mesma, com um erro que diz o arquivo e o que falta', () => {
+    const { routes } = buildRouteTable({
+      '../pages/index.tsx': { default: Page },
+      '../pages/nova.tsx': { default: undefined },
+    })
+    expect(routes.find(({ path }) => path === '/nova')?.Component).toThrow('pages/nova.tsx não exporta a tela')
+  })
+
   it('export com nome quase certo gera aviso; auxiliar com outro nome, não', () => {
     const module = { default: Page, titel: 'x', metdata: {}, staticParam: [], POSTS: [], formatDate: 1, title: 'ok' }
     const { warnings } = buildRouteTable({ '../pages/blog/index.tsx': module })

@@ -6,6 +6,7 @@ import { buildLogger } from '@core/utils/build-logger'
 export class ServiceGenerator implements Generator {
   name = 'service'
   description = 'Generate a new service with business logic'
+  templates = ['crud', 'repository', 'minimal'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
     const template = this.getTemplate(options.template)
@@ -49,10 +50,141 @@ export class ServiceGenerator implements Generator {
     return {
       name: 'crud-service',
       description: 'Full CRUD service with validation and error handling',
+      files: [...crudServiceFiles],
+      hooks: {
+        afterGenerate: async (context, _options, files) => {
+          context.logger.info(`Generated service files:`)
+          files.forEach((file) => {
+            context.logger.info(`  - ${file}`)
+          })
+          context.logger.info(`\nNext steps:`)
+          context.logger.info(`1. Replace the in-memory repository with your database implementation`)
+          context.logger.info(`2. Add any additional business logic methods`)
+          context.logger.info(`3. Configure proper error handling and logging`)
+        },
+      },
+    }
+  }
+
+  private getMinimalTemplate(): Template {
+    return {
+      name: 'minimal-service',
+      description: 'Minimal service with basic structure',
       files: [
         {
           path: 'app/server/services/{{kebabName}}.service.ts',
-          content: `import { {{pascalName}}, Create{{pascalName}}, Update{{pascalName}} } from '../schemas/{{kebabName}}.schema'
+          content: `export class {{pascalName}}Service {
+  async findAll() {
+    // TODO: Implement find all logic
+    return []
+  }
+
+  async findById(id: string) {
+    // TODO: Implement find by id logic
+    return null
+  }
+
+  async create(data: Record<string, unknown>) {
+    // TODO: Implement create logic
+    return data
+  }
+
+  async update(id: string, data: Record<string, unknown>) {
+    // TODO: Implement update logic
+    return { id, ...data }
+  }
+
+  async delete(id: string) {
+    // TODO: Implement delete logic
+    return true
+  }
+}
+`,
+        },
+      ],
+    }
+  }
+
+  private getRepositoryTemplate(): Template {
+    return {
+      name: 'repository-service',
+      description: 'Service with repository pattern',
+      files: [
+        {
+          path: 'app/server/services/{{kebabName}}.service.ts',
+          content: `import { {{pascalName}}Repository } from '../repositories/{{kebabName}}.repository'
+
+export class {{pascalName}}Service {
+  private repository: {{pascalName}}Repository
+
+  constructor() {
+    this.repository = new {{pascalName}}Repository()
+  }
+
+  async findAll() {
+    return await this.repository.findAll()
+  }
+
+  async findById(id: string) {
+    return await this.repository.findById(id)
+  }
+
+  async create(data: Record<string, unknown>) {
+    // Add business logic here
+    return await this.repository.create(data)
+  }
+
+  async update(id: string, data: Record<string, unknown>) {
+    // Add business logic here
+    return await this.repository.update(id, data)
+  }
+
+  async delete(id: string) {
+    return await this.repository.delete(id)
+  }
+}
+`,
+        },
+        {
+          path: 'app/server/repositories/{{kebabName}}.repository.ts',
+          content: `export class {{pascalName}}Repository {
+  async findAll() {
+    // TODO: Implement database query
+    return []
+  }
+
+  async findById(id: string) {
+    // TODO: Implement database query
+    return null
+  }
+
+  async create(data: Record<string, unknown>) {
+    // TODO: Implement database insert
+    return data
+  }
+
+  async update(id: string, data: Record<string, unknown>) {
+    // TODO: Implement database update
+    return { id, ...data }
+  }
+
+  async delete(id: string) {
+    // TODO: Implement database delete
+    return true
+  }
+}
+`,
+        },
+      ],
+    }
+  }
+}
+
+/** O service com o que ele importa: o controller CRUD usa os mesmos, e cada gerador compila sozinho. */
+export const crudServiceFiles: Template['files'] = [
+  {
+    path: 'app/server/services/{{kebabName}}.service.ts',
+    content: `import type { {{pascalName}}, Create{{pascalName}}, Update{{pascalName}} } from '../schemas/{{kebabName}}.schema'
 import { {{pascalName}}Repository } from '../repositories/{{kebabName}}.repository'
 import { ValidationError, NotFoundError } from '@core/utils/errors'
 import { logger } from '@core/utils/logger'
@@ -263,10 +395,10 @@ export class {{pascalName}}Service {
   }
 }
 `,
-        },
-        {
-          path: 'app/server/repositories/{{kebabName}}.repository.ts',
-          content: `import { {{pascalName}} } from '../schemas/{{kebabName}}.schema'
+  },
+  {
+    path: 'app/server/repositories/{{kebabName}}.repository.ts',
+    content: `import type { {{pascalName}} } from '../schemas/{{kebabName}}.schema'
 
 // In-memory storage for demo purposes
 // Replace with your preferred database implementation
@@ -295,14 +427,10 @@ export class {{pascalName}}Repository {
   }
 
   async update(id: string, data: Partial<{{pascalName}}>): Promise<{{pascalName}} | null> {
-    const index = {{camelName}}Store.findIndex(item => item.id === id)
-    
-    if (index === -1) {
-      return null
-    }
-    
-    {{camelName}}Store[index] = { ...{{camelName}}Store[index], ...data }
-    return {{camelName}}Store[index]
+    const current = {{camelName}}Store.find(item => item.id === id)
+    if (!current) return null
+
+    return Object.assign(current, data)
   }
 
   async delete(id: string): Promise<boolean> {
@@ -333,133 +461,36 @@ export class {{pascalName}}Repository {
   }
 }
 `,
-        },
-      ],
-      hooks: {
-        afterGenerate: async (context, _options, files) => {
-          context.logger.info(`Generated service files:`)
-          files.forEach((file) => {
-            context.logger.info(`  - ${file}`)
-          })
-          context.logger.info(`\nNext steps:`)
-          context.logger.info(`1. Replace the in-memory repository with your database implementation`)
-          context.logger.info(`2. Add any additional business logic methods`)
-          context.logger.info(`3. Configure proper error handling and logging`)
-        },
-      },
-    }
-  }
+  },
+  {
+    path: 'app/server/schemas/{{kebabName}}.schema.ts',
+    content: `import { t } from 'elysia'
 
-  private getMinimalTemplate(): Template {
-    return {
-      name: 'minimal-service',
-      description: 'Minimal service with basic structure',
-      files: [
-        {
-          path: 'app/server/services/{{kebabName}}.service.ts',
-          content: `export class {{pascalName}}Service {
-  async findAll() {
-    // TODO: Implement find all logic
-    return []
-  }
+export const {{pascalName}}Schema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  description: t.Optional(t.String()),
+  createdAt: t.Date(),
+  updatedAt: t.Date()
+})
 
-  async findById(id: string) {
-    // TODO: Implement find by id logic
-    return null
-  }
+export const Create{{pascalName}}Schema = t.Object({
+  name: t.String({
+    minLength: 1,
+    maxLength: 100,
+    error: 'Name must be between 1 and 100 characters'
+  }),
+  description: t.Optional(t.String({
+    maxLength: 500,
+    error: 'Description must be less than 500 characters'
+  }))
+})
 
-  async create(data: Record<string, unknown>) {
-    // TODO: Implement create logic
-    return data
-  }
+export const Update{{pascalName}}Schema = t.Partial(Create{{pascalName}}Schema)
 
-  async update(id: string, data: Record<string, unknown>) {
-    // TODO: Implement update logic
-    return { id, ...data }
-  }
-
-  async delete(id: string) {
-    // TODO: Implement delete logic
-    return true
-  }
-}
+export type {{pascalName}} = typeof {{pascalName}}Schema.static
+export type Create{{pascalName}} = typeof Create{{pascalName}}Schema.static
+export type Update{{pascalName}} = typeof Update{{pascalName}}Schema.static
 `,
-        },
-      ],
-    }
-  }
-
-  private getRepositoryTemplate(): Template {
-    return {
-      name: 'repository-service',
-      description: 'Service with repository pattern',
-      files: [
-        {
-          path: 'app/server/services/{{kebabName}}.service.ts',
-          content: `import { {{pascalName}}Repository } from '../repositories/{{kebabName}}.repository'
-
-export class {{pascalName}}Service {
-  private repository: {{pascalName}}Repository
-
-  constructor() {
-    this.repository = new {{pascalName}}Repository()
-  }
-
-  async findAll() {
-    return await this.repository.findAll()
-  }
-
-  async findById(id: string) {
-    return await this.repository.findById(id)
-  }
-
-  async create(data: Record<string, unknown>) {
-    // Add business logic here
-    return await this.repository.create(data)
-  }
-
-  async update(id: string, data: Record<string, unknown>) {
-    // Add business logic here
-    return await this.repository.update(id, data)
-  }
-
-  async delete(id: string) {
-    return await this.repository.delete(id)
-  }
-}
-`,
-        },
-        {
-          path: 'app/server/repositories/{{kebabName}}.repository.ts',
-          content: `export class {{pascalName}}Repository {
-  async findAll() {
-    // TODO: Implement database query
-    return []
-  }
-
-  async findById(id: string) {
-    // TODO: Implement database query
-    return null
-  }
-
-  async create(data: Record<string, unknown>) {
-    // TODO: Implement database insert
-    return data
-  }
-
-  async update(id: string, data: Record<string, unknown>) {
-    // TODO: Implement database update
-    return { id, ...data }
-  }
-
-  async delete(id: string) {
-    // TODO: Implement database delete
-    return true
-  }
-}
-`,
-        },
-      ],
-    }
-  }
-}
+  },
+]

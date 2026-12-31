@@ -241,6 +241,11 @@ function misspelledExports(file: string, module: object): string[] {
     })
 }
 
+/** Arquivo recém-criado, ainda vazio: só ele quebra, e o erro diz o que falta. */
+const withoutComponent = (file: string) => () => {
+  throw new Error(`${file.replace(/^(?:\.\.\/)+/, '')} não exporta a tela: falta \`export default function ...\``)
+}
+
 export function buildRouteTable(files: PageFiles) {
   const warnings: string[] = []
   const folders = new Map<string, Segment>()
@@ -273,7 +278,11 @@ export function buildRouteTable(files: PageFiles) {
       )
     }
     const readable = { ...module, ...Object.fromEntries(unreadable.map(([name]) => [name, undefined])) } as PageModule
-    pages.push({ parts: pageParts(parts), folder, module: readable })
+    pages.push({
+      parts: pageParts(parts),
+      folder,
+      module: { ...readable, default: readable.default ?? withoutComponent(file) },
+    })
   }
 
   /** Pastas com telas especiais em `folder` e acima, da raiz para baixo. */

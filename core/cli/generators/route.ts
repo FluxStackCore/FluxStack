@@ -17,6 +17,7 @@ const afterGenerate = async (context: GeneratorContext, options: GeneratorOption
 export class RouteGenerator implements Generator {
   name = 'route'
   description = 'Generate API routes'
+  templates = ['crud', 'minimal'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
     const template = this.getTemplate(options.template)

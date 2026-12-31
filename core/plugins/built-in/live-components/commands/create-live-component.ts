@@ -1,6 +1,7 @@
 import type { CliCommand } from '@core/plugins/types'
 import { promises as fs } from 'fs'
 import path from 'path'
+import { templateEngine } from '@core/cli/generators/template-engine'
 
 // ===== SERVER TEMPLATES =====
 
@@ -353,7 +354,10 @@ export const createLiveComponentCommand: CliCommand = {
     const room = rawRoom as string | undefined
 
     if (!name || !/^[A-Z][a-zA-Z0-9]*$/.test(name)) {
-      throw new Error('Nome inválido. Use PascalCase (ex: MeuComponente)')
+      const suggested = templateEngine
+        .names((name ?? '').normalize('NFD').replace(/[^\w-]/g, ''))
+        .pascalName.replace(/^\d+/, '')
+      throw new Error(`Nome inválido. Use PascalCase, como ${suggested || 'MeuComponente'}`)
     }
 
     const serverPath = path.join(context.workingDir, 'app', 'server', 'live', `${name}.ts`)
@@ -385,6 +389,8 @@ export const createLiveComponentCommand: CliCommand = {
       await fs.writeFile(clientPath, getClientTemplate(name, type))
       context.logger.info(`   ✅ Client: app/client/src/live/${name}.tsx`)
     }
+
+    if (noClient) return
 
     context.logger.info('')
     context.logger.info('🚀 Uso:')

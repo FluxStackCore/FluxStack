@@ -42,7 +42,7 @@ async function registerBuiltInCommands() {
     options: [
       {
         name: 'skip-audit',
-        description: 'Skip npm audit check',
+        description: 'Skip the check for known vulnerabilities',
         type: 'boolean',
       },
       {

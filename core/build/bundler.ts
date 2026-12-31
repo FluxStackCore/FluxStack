@@ -308,11 +308,19 @@ export class Bundler {
     }
   }
 
+  private liveComponents: number | undefined
+
   /**
-   * Scan and generate the Live Components registration file.
+   * Refaz as listas de Live Components e de salas, uma vez por build. Antes da conferência de tipos: a lista antiga
+   * ainda importaria um componente apagado.
    */
+  writeLiveLists(): number {
+    this.liveComponents ??= writeLiveFiles()
+    return this.liveComponents
+  }
+
   private discoverLiveComponents(): void {
-    const count = writeLiveFiles()
+    const count = this.writeLiveLists()
     if (count >= 0) {
       buildLogger.success(`Discovered ${count} Live Components`)
     } else {

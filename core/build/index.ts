@@ -417,6 +417,7 @@ LOG_LEVEL=info
       // Execute onBuild hooks
       await this.executePluginHooks('onBuild', buildContext)
 
+      this.bundler.writeLiveLists()
       const typeErrors = this.startTypeCheck(typeCheck)
 
       // Build client and server

@@ -14,7 +14,7 @@
 import { spawnSync } from 'child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { basename, join, relative, resolve } from 'path'
+import { basename, join, posix, relative, resolve } from 'path'
 import { FLUXSTACK_VERSION } from '../utils/version'
 import {
   createProject,
@@ -32,11 +32,13 @@ const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
 const OLDEST_SUPPORTED = '1.20.0'
 
-/** Versões publicadas com o número de outra em `version.ts`, e o arquivo que as distingue. */
-const MISLABELED: Record<string, { real: string; marker: string; present: boolean }> = {
-  '1.18.1': { real: '1.20.0', marker: 'core/plugins/registry.ts', present: false },
-  '1.21.1': { real: '1.22.0', marker: 'core/plugins/built-in/rsc/index.ts', present: true },
-}
+/** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
+const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
+
+const GENERATED_UNTRACKED = /^\?\? (.*\/)?(core|app)\/server\/live\/auto-generated-(components|rooms)\.ts$/
+
+const isPublished = (version: string) => isVersion(version) && compareVersions(version, OLDEST_SUPPORTED) >= 0
+const FROM_HELP = 'Se a versão não for essa, diga a certa com --from <versão>.'
 
 export class UpgradeError extends Error {
   constructor(message: string) {
@@ -131,12 +133,43 @@ function readVersion(path: string): string {
         'Para criar um projeto chamado "upgrade": create-fluxstack ./upgrade',
     )
   }
-  const mislabeled = MISLABELED[version]
-  return mislabeled && existsSync(join(path, mislabeled.marker)) === mislabeled.present ? mislabeled.real : version
+  return version
+}
+
+/**
+ * A versão pelos arquivos que o projeto tem, da mais nova para a mais velha; `undefined` a partir da 1.23.1.
+ * Até a 1.23.0, `version.ts` não é confiável: `bun run build` trocava a versão do framework pela do app, e a 1.20.0 e
+ * a 1.22.0 saíram com o número de outra. Dentro de cada linha, o framework é o mesmo.
+ */
+function versionFromFiles(path: string): string | undefined {
+  const has = (file: string) => existsSync(join(path, file))
+  if (has('core/build/runtime-dependencies.ts')) return undefined
+  if (has('core/build/prerender.ts')) return '1.23.0'
+  if (has('core/plugins/built-in/rsc/index.ts')) return '1.22.1'
+  // Até a 1.18 o runtime de plugins ficava em core/
+  if (has('core/plugins/registry.ts') || !has('core/plugins/built-in/live-components/index.ts')) return undefined
+  return has('core/client/hooks/useLiveUpload.ts') ? '1.20.1' : '1.21.1'
+}
+
+function detectVersion(path: string, log: (line: string) => void): string {
+  const declared = readVersion(path)
+  const found = versionFromFiles(path)
+  const line = (version: string) => version.split('.').slice(0, 2).join('.')
+  if (!found || (isPublished(declared) && line(declared) === line(found))) return declared
+  log(`${VERSION_FILE} diz ${declared}, mas os arquivos são da ${found}: até a 1.23.0, o build trocava esse número.`)
+  log(`${FROM_HELP}\n`)
+  return found
 }
 
 /** Até a 1.21 não havia páginas no servidor. */
 const onlySpa = (version: string) => compareVersions(version, '1.22.0') < 0
+
+const rscEnabled = (path: string, file: string) =>
+  existsSync(join(path, file)) ? /^RSC_ENABLED=(\w+)/m.exec(readFileSync(join(path, file), 'utf-8'))?.[1] : undefined
+
+/** Projeto SPA cujo `.env` não diz isso: sem a linha, a versão nova liga as páginas no servidor. */
+const spaWithoutLine = (path: string) =>
+  rscEnabled(path, '.env.example') === 'false' && rscEnabled(path, '.env') === undefined
 
 /** As escolhas feitas ao criar: com as mesmas, base e novo só diferem no que o framework mudou. */
 function creationChoices(
@@ -146,10 +179,7 @@ function creationChoices(
   const pkg = readJson(join(path, 'package.json'))
   const described = /^(\S+) - FluxStack application$/.exec(String(pkg.description ?? ''))?.[1]
   // A 1.22 só escrevia o modo no .env. Dele, só esta linha interessa.
-  const rendering = ['.env.example', '.env']
-    .filter((file) => existsSync(join(path, file)))
-    .map((file) => /^RSC_ENABLED=(\w+)/m.exec(readFileSync(join(path, file), 'utf-8'))?.[1])
-    .find(Boolean)
+  const rendering = rscEnabled(path, '.env.example') ?? rscEnabled(path, '.env')
   const entry = join(path, 'app/server/index.ts')
   return {
     name: toPackageName(described ?? String(pkg.name ?? basename(path))),
@@ -194,7 +224,8 @@ interface Picked {
  * dele que saiu do modelo continua: são telas e exemplos, que o framework não usa.
  */
 function pick(cwd: string, commit: string, prefix = ''): Picked {
-  const options = prefix ? [`-Xsubtree=${prefix}`] : []
+  // O CR: um arquivo com os dois fins de linha não fica igual a nenhum dos lados, e seria um conflito do começo ao fim.
+  const options = ['-Xignore-cr-at-eol', ...(prefix ? [`-Xsubtree=${prefix}`] : [])]
   const result = tryGit(cwd, ['-c', 'merge.directoryRenames=false', 'cherry-pick', ...options, commit])
   if (result.ok) return { conflicts: [], kept: [] }
 
@@ -210,6 +241,12 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
   for (const [fullPath, sides] of stages) {
     const path = prefix ? fullPath.slice(prefix.length + 1) : fullPath
     const [mine, theirs] = [sides.has('2'), sides.has('3')]
+    if (GENERATED.test(path)) {
+      git(root, theirs ? ['checkout', '--theirs', '--', fullPath] : ['rm', '-q', '--cached', '--', fullPath])
+      if (theirs) git(root, ['add', '-f', '--', fullPath])
+      else rmSync(join(root, fullPath), { force: true })
+      continue
+    }
     if (mine && theirs) {
       picked.conflicts.push({ path, reason: 'os dois lados mudaram as mesmas linhas' })
       continue
@@ -245,7 +282,47 @@ function matchLineEndings(dir: string, crlf: Set<string>): void {
   }
 }
 
+const ALIASES: [string, string][] = [
+  ['@client/', 'app/client/'],
+  ['@server/', 'app/server/'],
+  ['@shared/', 'app/shared/'],
+  ['@app/', 'app/'],
+]
+const withoutExtension = (path: string) => path.replace(/(\/index)?\.tsx?$/, '')
+
+/**
+ * Tira da versão nova os arquivos de app/ que ela acrescenta e que importam um exemplo que o dono apagou (ou outro
+ * tirado aqui): sem o exemplo, nem os tipos passariam.
+ */
+function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): string[] {
+  const gone = new Set(deleted.map(withoutExtension))
+  const old = new Set(listFiles(dirs.old))
+  const added = listFiles(dirs.next).filter((path) => /^app\/.*\.tsx?$/.test(path) && !old.has(path))
+  const dropped: string[] = []
+  const usesGone = (path: string) =>
+    [...readFileSync(join(dirs.next, path), 'utf-8').matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].some(
+      ([, name = '']) => {
+        const alias = ALIASES.find(([prefix]) => name.startsWith(prefix))
+        if (!alias && !name.startsWith('.')) return false
+        const target = alias ? alias[1] + name.slice(alias[0].length) : posix.join(posix.dirname(path), name)
+        return gone.has(withoutExtension(target))
+      },
+    )
+  for (let found = true; found; ) {
+    const orphans = added.filter((path) => !dropped.includes(path) && usesGone(path))
+    for (const path of orphans) {
+      rmSync(join(dirs.next, path))
+      gone.add(withoutExtension(path))
+    }
+    dropped.push(...orphans)
+    found = orphans.length > 0
+  }
+  return dropped
+}
+
 interface Rehearsal extends Picked {
+  /** Novos na versão nova, mas feitos em cima de um exemplo que o dono apagou. */
+  orphans: string[]
   repo: string
   /** Commit com o que a versão nova muda, sobre a base. */
   commit: string
@@ -299,7 +376,7 @@ function rehearse(
 
   const crlf = new Set(
     nulList(git(repo, ['ls-files', '--eol', '-z']))
-      .filter((line) => line.startsWith('i/crlf'))
+      .filter((line) => /^i\/(crlf|mixed)/.test(line))
       .map((line) => line.slice(line.indexOf('\t') + 1)),
   )
   for (const dir of [dirs.old, dirs.next]) {
@@ -335,6 +412,8 @@ function rehearse(
     crlf.has('package.json') ? mergedText.replaceAll('\n', '\r\n') : mergedText,
   )
 
+  const deleted = nulList(git(repo, ['diff', '--name-only', '--no-renames', '--diff-filter=D', '-z', base, own]))
+  const orphans = dropOrphans(dirs, deleted)
   const commit = commitOf(treeOf(dirs.next), base)
   git(repo, ['branch', 'fluxstack', commit])
   const picked = pick(repo, commit)
@@ -344,9 +423,9 @@ function rehearse(
   for (let i = 0; i + 1 < pairs.length; i += 2) changes.push([pairs[i] ?? '', pairs[i + 1] ?? ''])
   const inConflict = new Set(picked.conflicts.map(({ path }) => path))
   const joined = changes
-    .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path))
+    .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
     .map(([, path]) => path)
-  return { ...picked, repo, commit, changes, joined, packageNotes }
+  return { ...picked, orphans, repo, commit, changes, joined, packageNotes }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -379,6 +458,7 @@ function describePlan(
     'Fica como você deixou:',
     plan.kept.map(({ path, reason }) => `${path} (${reason})`),
   )
+  list('Novos, mas não vieram: usam um exemplo que você apagou:', plan.orphans)
   if (mode === 'ssr')
     list(
       'Páginas novas, que passam a existir no seu site (apague as que não quiser):',
@@ -399,6 +479,9 @@ function describePlan(
   )
   return lines
 }
+
+const SPA_LINE =
+  'Falta uma linha sua: ponha RSC_ENABLED=false no .env, aqui e no servidor. Sem ela, o projeto deixa de ser SPA.'
 
 const cli = (version: string) => `bunx create-fluxstack@${version} upgrade`
 
@@ -446,9 +529,11 @@ function interruptedLines(path: string, { branch, origin }: { branch: string; or
 const isPicking = (path: string) => tryGit(path, ['rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD']).ok
 
 function requireCleanTree(path: string): void {
-  const dirty = git(path, ['status', '--porcelain'])
-  if (!dirty) return
-  const lines = dirty.split('\n')
+  // Quem desistiu de uma atualização fica com os gerados pela versão nova, que o .gitignore antigo não conhece.
+  const lines = git(path, ['status', '--porcelain'])
+    .split('\n')
+    .filter((line) => line && !GENERATED_UNTRACKED.test(line))
+  if (lines.length === 0) return
   throw new UpgradeError(
     `Há mudanças sem commit. Faça um commit (ou git stash -u) e rode de novo:\n${lines.slice(0, 10).join('\n')}` +
       (lines.length > 10 ? `\n... e mais ${lines.length - 10}` : ''),
@@ -476,12 +561,14 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
   const target = options.targetVersion ?? FLUXSTACK_VERSION
   if (!tryGit(projectPath, ['--version']).ok) throw new UpgradeError('A atualização precisa do Git instalado.')
 
-  const from = options.from ?? readVersion(projectPath)
+  if (!options.from) readVersion(projectPath)
   const pending = pendingUpgrade(projectPath)
   if (pending) {
     const { branch, origin } = pending
     if (tryGit(projectPath, ['config', checkedKey(branch)]).ok) {
-      log(`Este branch já está na ${from}. Para aceitar: git switch ${origin} && git merge ${branch}`)
+      log(
+        `Este branch já está na ${branch.slice(BRANCH_PREFIX.length)}. Para aceitar: git switch ${origin} && git merge ${branch}`,
+      )
       return 'current'
     }
     if (!isPicking(projectPath) && !isApplied(projectPath, branch)) {
@@ -496,12 +583,15 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     )
   }
 
+  const from = options.from ?? detectVersion(projectPath, log)
   if (!isVersion(from)) throw new UpgradeError(`Versão inválida: ${from}. Use --from 1.23.2, por exemplo.`)
   if (compareVersions(from, OLDEST_SUPPORTED) < 0) {
-    throw new UpgradeError(`O projeto está na ${from}, e a atualização automática começa na ${OLDEST_SUPPORTED}.`)
+    throw new UpgradeError(
+      `O projeto está na ${from}, e a atualização automática começa na ${OLDEST_SUPPORTED}. ${FROM_HELP}`,
+    )
   }
   if (compareVersions(from, target) >= 0) {
-    log(`O projeto já está na ${from}; esta é a ${target}. Nada a fazer.`)
+    log(`O projeto já está na ${from}; esta é a ${target}. Nada a fazer. ${FROM_HELP}`)
     return 'current'
   }
 
@@ -540,7 +630,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       for (const note of notes) log(`  - ${note}`)
       log('  Texto completo: https://github.com/FluxStackCore/FluxStack/blob/main/CHANGELOG.md')
     }
-    if (onlySpa(from)) log('\nPonha RSC_ENABLED=false no .env: sem a linha, o projeto deixa de ser SPA.')
+    if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
     if (options.dryRun) {
       log('\n--dry-run: nada foi escrito no projeto.')
@@ -603,11 +693,25 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
   return finish(path, options, log)
 }
 
+/**
+ * As listas geradas pela versão antiga, que o Git ignora, ainda importam o Live Component que o dono apagou. O dev e o
+ * build refazem as de core/; a de app/ ninguém mais usa.
+ */
+function removeStaleLists(path: string): void {
+  for (const name of ['core', 'app'].flatMap((dir) =>
+    ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
+  )) {
+    if (!tryGit(path, ['ls-files', '--error-unmatch', '--', name]).ok) rmSync(join(path, name), { force: true })
+  }
+}
+
 /** Dependências, tipos, testes e build, e como aceitar ou desistir. */
 function finish(path: string, options: UpgradeOptions, log: (line: string) => void): UpgradeStatus {
   const { branch, origin } = pendingUpgrade(path) ?? { branch: '', origin: '' }
   // Sem o aviso de segurança: a saída daqui não aparece, e ele é uma vez por dia. CI: o Vitest não fica esperando.
-  const env = { SECURITY_CHECK: 'false', CI: 'true' }
+  const missingLine = spaWithoutLine(path)
+  removeStaleLists(path)
+  const env = { SECURITY_CHECK: 'false', CI: 'true', ...(missingLine ? { RSC_ENABLED: 'false' } : {}) }
   const failed: string[] = []
   const step = (title: string, args: string[]) => {
     log(`  ${title}...`)
@@ -634,6 +738,7 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
   } else log('\nFalta: bun install, bunx tsc --noEmit, bun run test e bun run build.')
 
   if (failed.length === 0) git(path, ['config', checkedKey(branch), 'true'])
+  if (missingLine) log(`\n${SPA_LINE}`)
   log(
     failed.length > 0
       ? `\nOs arquivos já são da versão nova, mas falhou: ${failed.join(', ')}. Corrija, faça o commit e confira de novo com:\n  ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`
