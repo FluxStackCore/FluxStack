@@ -72,19 +72,26 @@ function spinnerReporter(): CreateProjectReporter {
   }
 }
 
+const HELP_TITLES: Record<string, string> = {
+  'Usage:': 'Uso:',
+  'Arguments:': 'Argumentos:',
+  'Options:': 'Opções:',
+  'Commands:': 'Comandos:',
+}
+
 program
   .name('create-fluxstack')
-  .description('⚡ Create FluxStack apps with zero configuration')
-  .version(FLUXSTACK_VERSION)
-  .argument('[project-name]', 'Name of the project to create (use "." for current dir; omit for interactive mode)')
-  .option('--no-install', 'Skip dependency installation')
-  .option('--no-git', 'Skip git initialization')
-  .option('--mode <mode>', 'Render mode: "spa" or "ssr" (skips the prompt)')
-  .option(
-    '--db <database>',
-    'Keep accounts, sessions and jobs in a database: "sqlite" or "postgres" (default: in memory)',
-  )
-  .option('--empty', 'Without the demos: a home page, the login API and the health routes')
+  .description('⚡ Cria um projeto FluxStack pronto para rodar')
+  .version(FLUXSTACK_VERSION, '-V, --version', 'Mostra a versão')
+  .helpOption('-h, --help', 'Mostra a ajuda')
+  .configureHelp({ styleTitle: (title) => HELP_TITLES[title] ?? title })
+  .usage('[opções] [comando] [nome-do-projeto]')
+  .argument('[project-name]', 'Nome do projeto ("." é a pasta atual; sem ele, o comando pergunta)')
+  .option('--no-install', 'Não instala as dependências')
+  .option('--no-git', 'Não cria o repositório Git')
+  .option('--mode <mode>', 'Modo das páginas: "spa" ou "ssr" (sem ele, o comando pergunta)')
+  .option('--db <database>', 'Guarda contas, sessões e tarefas num banco: "sqlite" ou "postgres" (padrão: na memória)')
+  .option('--empty', 'Sem as demonstrações: uma página inicial, a API de login e as rotas de saúde')
   .action(async (projectNameArg: string | undefined, options: CliOptions) => {
     console.clear()
     console.log(chalk.magenta(logo))
@@ -96,10 +103,10 @@ program
         )
       }
       if (options.mode !== undefined && !isRenderMode(options.mode)) {
-        throw new CreateProjectError('--mode must be "ssr" or "spa"')
+        throw new CreateProjectError('--mode aceita "ssr" ou "spa"')
       }
       if (options.db !== undefined && !isProjectDatabase(options.db)) {
-        throw new CreateProjectError('--db must be "sqlite" or "postgres"')
+        throw new CreateProjectError('--db aceita "sqlite" ou "postgres"')
       }
       const { projectName, mode } = await promptCreateOptions(
         { projectName: projectNameArg, mode: options.mode },
@@ -109,8 +116,8 @@ program
         },
       )
 
-      console.log(chalk.cyan(`\n🚀 Creating FluxStack project: ${chalk.bold(projectName)}`))
-      console.log(chalk.gray(`🎨 Render mode: ${chalk.bold(mode === 'ssr' ? 'SSR (RSC)' : 'SPA')}`))
+      console.log(chalk.cyan(`\n🚀 Criando o projeto FluxStack ${chalk.bold(projectName)}`))
+      console.log(chalk.gray(`🎨 Páginas: ${chalk.bold(mode === 'ssr' ? 'no servidor (RSC)' : 'SPA')}`))
 
       const result = await createProject({
         projectName,
@@ -122,22 +129,24 @@ program
         reporter: spinnerReporter(),
       })
 
-      console.log(chalk.gray(`📁 Location: ${result.projectPath}`))
-      console.log(chalk.green('\n🎉 Project created successfully!'))
-      console.log(chalk.cyan('\nNext steps:'))
+      console.log(chalk.gray(`📁 Pasta: ${result.projectPath}`))
+      console.log(chalk.green('\n🎉 Projeto criado!'))
+      console.log(chalk.cyan('\nPróximos passos:'))
       if (!result.isCurrentDir) console.log(chalk.white(`  ${cdCommand(projectName)}`))
       if (!result.installed) console.log(chalk.white('  bun install'))
       if (options.db === 'postgres') {
-        console.log(chalk.white('  bun run db:up') + chalk.gray('   # Postgres in Docker, or set DATABASE_URL in .env'))
+        console.log(
+          chalk.white('  bun run db:up') + chalk.gray('   # Postgres no Docker, ou defina DATABASE_URL no .env'),
+        )
       }
       console.log(chalk.white('  bun run dev'))
-      console.log(chalk.magenta('\nHappy coding with the divine Bun runtime! ⚡🔥'))
-      console.log(chalk.gray('\nVisit http://localhost:3000 when ready!'))
+      console.log(chalk.magenta('\nBom trabalho! ⚡'))
+      console.log(chalk.gray('\nDepois do `bun run dev`, abra http://localhost:3000'))
     } catch (error) {
       if (error instanceof CreateProjectError) {
         console.log(chalk.red(`❌ ${error.message}`))
       } else {
-        console.log(chalk.red('❌ Failed to create project'))
+        console.log(chalk.red('❌ Não foi possível criar o projeto'))
         console.error(error)
       }
       process.exit(1)
@@ -161,6 +170,7 @@ async function confirmUpgrade(): Promise<boolean> {
 
 program
   .command('upgrade')
+  .usage('[opções]')
   .description(`Atualiza o projeto da pasta atual para o FluxStack ${FLUXSTACK_VERSION}, num branch novo`)
   .option('--dry-run', 'Só mostra o que mudaria; não escreve nada')
   .option('--continue', 'Continua depois de resolver os conflitos, ou de uma interrupção')

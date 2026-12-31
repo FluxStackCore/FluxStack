@@ -60,7 +60,7 @@ export function createPluginDepsCommand(): Command {
       new Command('install')
         .description('Instalar dependências de todos os plugins')
         .option('--dry-run', 'Mostrar o que seria instalado sem executar')
-        .option('--package-manager <pm>', 'Package manager a usar (npm, yarn, pnpm, bun)', 'bun')
+        .option('--package-manager <pm>', 'Gerenciador de pacotes (npm, yarn, pnpm, bun)', 'bun')
         .action(async (options: { dryRun?: boolean; packageManager: PackageManager }) => {
           const { manager, resolutions } = await readDependencies(undefined, options.packageManager)
           printDependencies(resolutions)

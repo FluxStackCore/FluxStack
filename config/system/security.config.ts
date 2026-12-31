@@ -28,7 +28,7 @@ export const securityConfig = defineConfig({
       value === '' ||
       value === 'padrao' ||
       /^[a-z-]+ [\x20-\x7e]+$/.test(value) ||
-      "SECURITY_CSP must be empty, `padrao`, or a policy in one line, like: default-src 'self'",
+      "SECURITY_CSP aceita vazio, `padrao` ou uma política em uma linha, como: default-src 'self'",
   },
   // O navegador só anota no console o que a política bloquearia.
   cspReportOnly: config.boolean('SECURITY_CSP_REPORT_ONLY', false),

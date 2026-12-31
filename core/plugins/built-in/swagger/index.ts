@@ -17,7 +17,7 @@ function parseServers(str: string): Array<{ url: string; description: string }> 
     .split(',')
     .map((s) => {
       const [url, desc] = s.split('|').map((p) => p.trim())
-      return { url: url || '', description: desc || 'Server' }
+      return { url: url || '', description: desc || 'Servidor' }
     })
     .filter((s) => s.url)
 }
@@ -54,7 +54,7 @@ export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>
 export const swaggerPlugin: Plugin = {
   name: 'swagger',
   version: '1.0.0',
-  description: 'Swagger documentation plugin for FluxStack',
+  description: 'Documentação da API em /swagger',
   author: 'FluxStack Team',
   priority: 500,
   category: 'documentation',
@@ -63,12 +63,14 @@ export const swaggerPlugin: Plugin = {
 
   setup: async (context: PluginContext) => {
     if (!pluginsConfig.swaggerEnabled) {
-      context.logger.debug('Swagger plugin disabled')
+      context.logger.debug('Swagger desligado')
       return
     }
 
     if (pluginsConfig.swaggerAuthEnabled && !pluginsConfig.swaggerAuthPassword) {
-      throw new Error('SWAGGER_AUTH_ENABLED=true needs SWAGGER_AUTH_PASSWORD: without it the docs would be open')
+      throw new Error(
+        'SWAGGER_AUTH_ENABLED=true precisa de SWAGGER_AUTH_PASSWORD: sem ela a documentação ficaria aberta',
+      )
     }
 
     // Build servers list
@@ -126,18 +128,18 @@ export const swaggerPlugin: Plugin = {
         return undefined
       })
 
-      context.logger.debug(`Swagger auth enabled (user: ${pluginsConfig.swaggerAuthUsername})`)
+      context.logger.debug(`Swagger com senha (usuário: ${pluginsConfig.swaggerAuthUsername})`)
     }
 
     getElysiaApp(context).use(documentation(config, swaggerIntro))
-    context.logger.debug(`Swagger enabled at ${pluginsConfig.swaggerPath}`)
+    context.logger.debug(`Swagger ligado em ${pluginsConfig.swaggerPath}`)
   },
 
   onServerStart: async (context: PluginContext) => {
     if (!pluginsConfig.swaggerEnabled) return
 
     const url = `http://${serverConfig.server.host}:${serverConfig.server.port}${pluginsConfig.swaggerPath}`
-    context.logger.debug(`Swagger available at: ${url}`)
+    context.logger.debug(`Swagger em ${url}`)
   },
 }
 

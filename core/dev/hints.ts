@@ -91,7 +91,7 @@ const HINTS: Hint[] = [
     ([, a, b]) => `falta importar ou declarar \`${a ?? b}\`.`,
   ],
   [
-    /^Vite: port (\d+) is already in use/,
+    /^Vite: a porta (\d+) já está em uso/,
     ([, port]) =>
       `outro programa usa a porta ${port}, dos arquivos da tela. Pare-o, ou ponha outra em VITE_PORT no .env.`,
   ],
@@ -101,7 +101,7 @@ const HINTS: Hint[] = [
       'a rota devolveu algo diferente do `response` declarado nela. Corrija o retorno ou o schema: a tela confia nele.',
   ],
   [
-    /^EADDRINUSE: port (\d+)|EADDRINUSE/,
+    /^EADDRINUSE: a porta (\d+)|EADDRINUSE/,
     ([, port]) =>
       `outro programa usa a porta${port ? ` ${port}` : ''}. Pare-o, ou escolha outra: bun run dev --port 4000`,
   ],

@@ -5,7 +5,7 @@ import { buildLogger } from '@core/utils/build-logger'
 
 export class ServiceGenerator implements Generator {
   name = 'service'
-  description = 'Generate a new service with business logic'
+  description = 'Gera um service com as regras de negócio'
   templates = ['crud', 'repository', 'minimal'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
@@ -18,7 +18,7 @@ export class ServiceGenerator implements Generator {
     const files = await templateEngine.processTemplate(template, context, options)
 
     if (options.dryRun) {
-      buildLogger.info(`\n📋 Would generate service '${options.name}':\n`)
+      buildLogger.info(`\n📋 O service '${options.name}' teria estes arquivos:\n`)
       for (const file of files) {
         buildLogger.info(`${file.action === 'create' ? '📄' : '✏️'} ${file.path}`)
       }
@@ -32,7 +32,7 @@ export class ServiceGenerator implements Generator {
       await template.hooks.afterGenerate(context, options, filePaths)
     }
 
-    buildLogger.success(`Generated service '${options.name}' with ${files.length} files`)
+    buildLogger.success(`Service '${options.name}' gerado, com ${files.length} arquivos`)
   }
 
   private getTemplate(templateName?: string): Template {
@@ -49,18 +49,18 @@ export class ServiceGenerator implements Generator {
   private getCrudTemplate(): Template {
     return {
       name: 'crud-service',
-      description: 'Full CRUD service with validation and error handling',
+      description: 'Service com CRUD completo, validação e tratamento de erros',
       files: [...crudServiceFiles],
       hooks: {
         afterGenerate: async (context, _options, files) => {
-          context.logger.info(`Generated service files:`)
+          context.logger.info(`Arquivos do service:`)
           files.forEach((file) => {
             context.logger.info(`  - ${file}`)
           })
-          context.logger.info(`\nNext steps:`)
-          context.logger.info(`1. Replace the in-memory repository with your database implementation`)
-          context.logger.info(`2. Add any additional business logic methods`)
-          context.logger.info(`3. Configure proper error handling and logging`)
+          context.logger.info(`\nPróximos passos:`)
+          context.logger.info(`1. Troque o repositório em memória pelo seu banco de dados`)
+          context.logger.info(`2. Acrescente as suas regras de negócio`)
+          context.logger.info(`3. Ajuste o tratamento de erros e o log`)
         },
       },
     }
@@ -69,7 +69,7 @@ export class ServiceGenerator implements Generator {
   private getMinimalTemplate(): Template {
     return {
       name: 'minimal-service',
-      description: 'Minimal service with basic structure',
+      description: 'Service mínimo, só com a estrutura',
       files: [
         {
           path: 'app/server/services/{{kebabName}}.service.ts',
@@ -108,7 +108,7 @@ export class ServiceGenerator implements Generator {
   private getRepositoryTemplate(): Template {
     return {
       name: 'repository-service',
-      description: 'Service with repository pattern',
+      description: 'Service com repositório',
       files: [
         {
           path: 'app/server/services/{{kebabName}}.service.ts',
@@ -198,13 +198,13 @@ export class {{pascalName}}Service {
 
   async findAll(): Promise<{{pascalName}}[]> {
     try {
-      logger.debug('Fetching all {{camelName}}s')
+      logger.debug('Listando {{camelName}}s')
       const {{camelName}}s = await this.repository.findAll()
-      logger.info(\`Found \${{{camelName}}s.length} {{camelName}}s\`)
+      logger.info(\`\${{{camelName}}s.length} {{camelName}}s encontrados\`)
       return {{camelName}}s
     } catch (error) {
-      logger.error('Failed to fetch {{camelName}}s', { error })
-      throw new Error('Failed to fetch {{camelName}}s')
+      logger.error('Não foi possível listar {{camelName}}s', { error })
+      throw new Error('Não foi possível listar {{camelName}}s')
     }
   }
 
@@ -212,22 +212,22 @@ export class {{pascalName}}Service {
     try {
       this.validateId(id)
       
-      logger.debug(\`Fetching {{camelName}} with id: \${id}\`)
+      logger.debug(\`Buscando {{camelName}} com o id \${id}\`)
       const {{camelName}} = await this.repository.findById(id)
       
       if (!{{camelName}}) {
-        logger.warn(\`{{pascalName}} not found with id: \${id}\`)
+        logger.warn(\`{{pascalName}} não existe com o id \${id}\`)
         return null
       }
       
-      logger.info(\`Found {{camelName}}: \${{{camelName}}.name}\`)
+      logger.info(\`{{camelName}} encontrado: \${{{camelName}}.name}\`)
       return {{camelName}}
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error
       }
-      logger.error(\`Failed to fetch {{camelName}} with id: \${id}\`, { error })
-      throw new Error('Failed to fetch {{camelName}}')
+      logger.error(\`Não foi possível buscar {{camelName}} com o id \${id}\`, { error })
+      throw new Error('Não foi possível buscar {{camelName}}')
     }
   }
 
@@ -235,12 +235,12 @@ export class {{pascalName}}Service {
     try {
       this.validateCreateData(data)
       
-      logger.debug('Creating new {{camelName}}', { data })
+      logger.debug('Criando {{camelName}}', { data })
       
       // Check for duplicates
       const existing = await this.repository.findByName(data.name)
       if (existing) {
-        throw new ValidationError('{{pascalName}} with this name already exists')
+        throw new ValidationError('Já existe {{pascalName}} com este nome')
       }
       
       const {{camelName}} = await this.repository.create({
@@ -250,14 +250,14 @@ export class {{pascalName}}Service {
         updatedAt: new Date()
       })
       
-      logger.info(\`Created {{camelName}}: \${{{camelName}}.name}\`, { id: {{camelName}}.id })
+      logger.info(\`{{camelName}} criado: \${{{camelName}}.name}\`, { id: {{camelName}}.id })
       return {{camelName}}
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error
       }
-      logger.error('Failed to create {{camelName}}', { error, data })
-      throw new Error('Failed to create {{camelName}}')
+      logger.error('Não foi possível criar {{camelName}}', { error, data })
+      throw new Error('Não foi possível criar {{camelName}}')
     }
   }
 
@@ -266,11 +266,11 @@ export class {{pascalName}}Service {
       this.validateId(id)
       this.validateUpdateData(data)
       
-      logger.debug(\`Updating {{camelName}} with id: \${id}\`, { data })
+      logger.debug(\`Alterando {{camelName}} com o id \${id}\`, { data })
       
       const existing = await this.repository.findById(id)
       if (!existing) {
-        logger.warn(\`{{pascalName}} not found for update with id: \${id}\`)
+        logger.warn(\`{{pascalName}} a alterar não existe com o id \${id}\`)
         return null
       }
       
@@ -278,7 +278,7 @@ export class {{pascalName}}Service {
       if (data.name && data.name !== existing.name) {
         const nameConflict = await this.repository.findByName(data.name)
         if (nameConflict && nameConflict.id !== id) {
-          throw new ValidationError('{{pascalName}} with this name already exists')
+          throw new ValidationError('Já existe {{pascalName}} com este nome')
         }
       }
       
@@ -287,14 +287,14 @@ export class {{pascalName}}Service {
         updatedAt: new Date()
       })
       
-      logger.info(\`Updated {{camelName}}: \${updated{{pascalName}}?.name}\`, { id })
+      logger.info(\`{{camelName}} alterado: \${updated{{pascalName}}?.name}\`, { id })
       return updated{{pascalName}}
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error
       }
-      logger.error(\`Failed to update {{camelName}} with id: \${id}\`, { error, data })
-      throw new Error('Failed to update {{camelName}}')
+      logger.error(\`Não foi possível alterar {{camelName}} com o id \${id}\`, { error, data })
+      throw new Error('Não foi possível alterar {{camelName}}')
     }
   }
 
@@ -302,18 +302,18 @@ export class {{pascalName}}Service {
     try {
       this.validateId(id)
       
-      logger.debug(\`Deleting {{camelName}} with id: \${id}\`)
+      logger.debug(\`Removendo {{camelName}} com o id \${id}\`)
       
       const existing = await this.repository.findById(id)
       if (!existing) {
-        logger.warn(\`{{pascalName}} not found for deletion with id: \${id}\`)
+        logger.warn(\`{{pascalName}} a remover não existe com o id \${id}\`)
         return false
       }
       
       const deleted = await this.repository.delete(id)
       
       if (deleted) {
-        logger.info(\`Deleted {{camelName}}: \${existing.name}\`, { id })
+        logger.info(\`{{camelName}} removido: \${existing.name}\`, { id })
       }
       
       return deleted
@@ -321,72 +321,72 @@ export class {{pascalName}}Service {
       if (error instanceof ValidationError) {
         throw error
       }
-      logger.error(\`Failed to delete {{camelName}} with id: \${id}\`, { error })
-      throw new Error('Failed to delete {{camelName}}')
+      logger.error(\`Não foi possível remover {{camelName}} com o id \${id}\`, { error })
+      throw new Error('Não foi possível remover {{camelName}}')
     }
   }
 
   async search(query: string): Promise<{{pascalName}}[]> {
     try {
       if (!query || query.trim().length === 0) {
-        throw new ValidationError('Search query cannot be empty')
+        throw new ValidationError('Informe o que buscar')
       }
       
-      logger.debug(\`Searching {{camelName}}s with query: \${query}\`)
+      logger.debug(\`Buscando {{camelName}}s por \${query}\`)
       const results = await this.repository.search(query.trim())
-      logger.info(\`Found \${results.length} {{camelName}}s matching query: \${query}\`)
+      logger.info(\`\${results.length} {{camelName}}s encontrados para \${query}\`)
       
       return results
     } catch (error) {
       if (error instanceof ValidationError) {
         throw error
       }
-      logger.error(\`Failed to search {{camelName}}s with query: \${query}\`, { error })
-      throw new Error('Failed to search {{camelName}}s')
+      logger.error(\`Não foi possível buscar {{camelName}}s por \${query}\`, { error })
+      throw new Error('Não foi possível buscar {{camelName}}s')
     }
   }
 
   private validateId(id: string): void {
     if (!id || typeof id !== 'string' || id.trim().length === 0) {
-      throw new ValidationError('Invalid ID provided')
+      throw new ValidationError('Id inválido')
     }
   }
 
   private validateCreateData(data: Create{{pascalName}}): void {
     if (!data) {
-      throw new ValidationError('{{pascalName}} data is required')
+      throw new ValidationError('Faltam os dados de {{pascalName}}')
     }
     
     if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
-      throw new ValidationError('{{pascalName}} name is required')
+      throw new ValidationError('Informe o nome de {{pascalName}}')
     }
     
     if (data.name.length > 100) {
-      throw new ValidationError('{{pascalName}} name must be less than 100 characters')
+      throw new ValidationError('O nome de {{pascalName}} tem no máximo 100 caracteres')
     }
     
     if (data.description && data.description.length > 500) {
-      throw new ValidationError('{{pascalName}} description must be less than 500 characters')
+      throw new ValidationError('A descrição de {{pascalName}} tem no máximo 500 caracteres')
     }
   }
 
   private validateUpdateData(data: Update{{pascalName}}): void {
     if (!data || Object.keys(data).length === 0) {
-      throw new ValidationError('Update data is required')
+      throw new ValidationError('Faltam os dados a alterar')
     }
     
     if (data.name !== undefined) {
       if (!data.name || typeof data.name !== 'string' || data.name.trim().length === 0) {
-        throw new ValidationError('{{pascalName}} name cannot be empty')
+        throw new ValidationError('O nome de {{pascalName}} não pode ser vazio')
       }
       
       if (data.name.length > 100) {
-        throw new ValidationError('{{pascalName}} name must be less than 100 characters')
+        throw new ValidationError('O nome de {{pascalName}} tem no máximo 100 caracteres')
       }
     }
     
     if (data.description !== undefined && data.description && data.description.length > 500) {
-      throw new ValidationError('{{pascalName}} description must be less than 500 characters')
+      throw new ValidationError('A descrição de {{pascalName}} tem no máximo 500 caracteres')
     }
   }
 
@@ -478,11 +478,11 @@ export const Create{{pascalName}}Schema = t.Object({
   name: t.String({
     minLength: 1,
     maxLength: 100,
-    error: 'Name must be between 1 and 100 characters'
+    error: 'O nome tem de 1 a 100 caracteres'
   }),
   description: t.Optional(t.String({
     maxLength: 500,
-    error: 'Description must be less than 500 characters'
+    error: 'A descrição tem no máximo 500 caracteres'
   }))
 })
 

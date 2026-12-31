@@ -142,7 +142,7 @@ export class AuthManager {
     if (!this.config.providers[name]) {
       const names = Object.keys(this.config.providers).join(', ')
       throw new Error(
-        `Auth provider '${name}' não existe (há: ${names}). Para trocar o das contas: initAuth({ provider })`,
+        `O provider '${name}' não existe (há: ${names}). Para trocar o das contas: initAuth({ provider })`,
       )
     }
     this.providerInstances.set(name, provider)
@@ -176,7 +176,7 @@ export class AuthManager {
     const guardConfig = this.config.guards[name]
     if (!guardConfig) {
       throw new Error(
-        `Auth guard '${name}' not configured. ` + `Available: ${Object.keys(this.config.guards).join(', ')}`,
+        `O guard '${name}' não está configurado. ` + `Os que existem: ${Object.keys(this.config.guards).join(', ')}`,
       )
     }
 
@@ -204,8 +204,8 @@ export class AuthManager {
 
       default:
         throw new Error(
-          `Auth guard driver '${guardConfig.driver}' not supported. ` +
-            `Use auth.extend('${guardConfig.driver}', factory) to register it.`,
+          `Não há driver de guard '${guardConfig.driver}'. ` +
+            `Registre com auth.extend('${guardConfig.driver}', factory).`,
         )
     }
   }
@@ -220,7 +220,8 @@ export class AuthManager {
     const providerConfig = this.config.providers[name]
     if (!providerConfig) {
       throw new Error(
-        `Auth provider '${name}' not configured. ` + `Available: ${Object.keys(this.config.providers).join(', ')}`,
+        `O provider '${name}' não está configurado. ` +
+          `Os que existem: ${Object.keys(this.config.providers).join(', ')}`,
       )
     }
 
@@ -232,9 +233,9 @@ export class AuthManager {
     }
 
     throw new Error(
-      `Auth provider driver '${providerConfig.driver}' not supported. ` +
-        `Use auth.extendProvider('${providerConfig.driver}', factory) to register it, ` +
-        `or use auth.registerProvider('${name}', providerInstance) to register directly.`,
+      `Não há driver de provider '${providerConfig.driver}'. ` +
+        `Registre com auth.extendProvider('${providerConfig.driver}', factory), ` +
+        `ou passe a instância com auth.registerProvider('${name}', provider).`,
     )
   }
 }

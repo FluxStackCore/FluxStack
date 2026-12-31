@@ -47,7 +47,7 @@ it('make:admin sem terminal: só com --yes, e só numa conta de e-mail confirmad
     status: 1,
     output: expect.stringMatching(/Ana <nova@x\.com>, created .*--yes/),
   })
-  expect(make('nova@x.com', '--yes')).toMatchObject({ status: 0, output: expect.stringContaining('is now an admin') })
-  expect(make('NOVA@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('already an admin') })
-  expect(make('ninguem@x.com')).toMatchObject({ status: 1, output: expect.stringContaining('no account') })
+  expect(make('nova@x.com', '--yes')).toMatchObject({ status: 0, output: expect.stringContaining('agora é admin') })
+  expect(make('NOVA@x.com')).toMatchObject({ status: 0, output: expect.stringContaining('já é admin') })
+  expect(make('ninguem@x.com')).toMatchObject({ status: 1, output: expect.stringContaining('Não há conta') })
 }, 60_000)

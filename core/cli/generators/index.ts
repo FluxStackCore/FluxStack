@@ -55,28 +55,28 @@ export { interactiveGenerateCommand } from './interactive'
 // CLI command for code generation
 export const generateCommand: CliCommand = {
   name: 'generate',
-  description: 'Generate code from templates (`component` is plain React; for a Live Component, make:live)',
-  usage: 'flux generate <type> <name> [options]',
+  description: 'Gera código a partir de modelos (`component` é React comum; para um Live Component, make:live)',
+  usage: 'flux generate <tipo> <nome> [opções]',
   aliases: ['g', 'gen'],
-  category: 'Development',
+  category: 'Desenvolvimento',
   examples: [
     'flux generate controller user',
     'flux generate component UserCard',
     'flux generate service auth',
     'flux generate route product',
-    'flux generate plugin my-plugin',
+    'flux generate plugin meu-plugin',
   ],
   arguments: [
     {
       name: 'type',
-      description: 'Type of code to generate',
+      description: 'Tipo de código a gerar',
       required: true,
       type: 'string',
       choices: ['controller', 'route', 'component', 'service', 'plugin'],
     },
     {
       name: 'name',
-      description: 'Name of the generated item',
+      description: 'Nome do que será gerado',
       required: true,
       type: 'string',
     },
@@ -85,19 +85,19 @@ export const generateCommand: CliCommand = {
     {
       name: 'template',
       short: 't',
-      description: 'Template variant to use',
+      description: 'Modelo a usar',
       type: 'string',
     },
     {
       name: 'force',
       short: 'f',
-      description: 'Overwrite existing files',
+      description: 'Sobrescreve os arquivos que já existem',
       type: 'boolean',
       default: false,
     },
     {
       name: 'dry-run',
-      description: 'Show what would be generated without creating files',
+      description: 'Mostra o que seria gerado, sem criar arquivos',
       type: 'boolean',
       default: false,
     },
@@ -109,12 +109,12 @@ export const generateCommand: CliCommand = {
     const generator = generatorRegistry.get(type)
     if (!generator) {
       const types = generatorRegistry.getAll().map((gen) => gen.name)
-      throw new Error(`Unknown generator type: ${type}. Available: ${types.join(', ')}`)
+      throw new Error(`Tipo desconhecido: ${type}. Os que existem: ${types.join(', ')}`)
     }
 
     const { template } = options
     if (typeof template === 'string' && !generator.templates.includes(template)) {
-      throw new Error(`--template of ${type} is one of: ${generator.templates.join(', ')}`)
+      throw new Error(`--template de ${type} aceita: ${generator.templates.join(', ')}`)
     }
 
     const generatorContext: GeneratorContext = {
@@ -132,6 +132,6 @@ export const generateCommand: CliCommand = {
     }
 
     await generator.generate(generatorContext, generatorOptions)
-    if (!options['dry-run']) buildLogger.success(`Successfully generated ${type}: ${name}`)
+    if (!options['dry-run']) buildLogger.success(`Gerado: ${type} ${name}`)
   },
 }

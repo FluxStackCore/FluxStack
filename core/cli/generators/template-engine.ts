@@ -41,7 +41,7 @@ export class TemplateEngine {
           action = 'overwrite'
         } else {
           action = 'skip'
-          context.logger.warn(`File already exists: ${processedPath}`)
+          context.logger.warn(`O arquivo já existe: ${processedPath}`)
         }
       }
 
@@ -54,7 +54,7 @@ export class TemplateEngine {
     }
 
     if (files.length > 0 && files.every((file) => file.action === 'skip')) {
-      throw new Error('Nothing to create: every file already exists. Use --force to overwrite.')
+      throw new Error('Nada a criar: todos os arquivos já existem. Use --force para sobrescrever.')
     }
     return files
   }
@@ -111,7 +111,7 @@ export class TemplateEngine {
             if (variable.default !== undefined) {
               variables[variable.name] = variable.default
             } else {
-              throw new Error(`Required variable '${variable.name}' not provided`)
+              throw new Error(`Falta a variável obrigatória '${variable.name}'`)
             }
           } else {
             variables[variable.name] = variable.default

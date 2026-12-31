@@ -48,8 +48,8 @@ export function displayStartupBanner(info: StartupInfo): void {
   // plugin acts as a static-file fallback (serving the compiled
   // dist/client bundle), so the "Vite: embedded" label is misleading.
   const isDev = environment === 'development'
-  const viteLabel = viteEmbedded && isDev ? ' | Vite: embedded' : ''
-  console.log(chalk.green('\nServer ready!') + chalk.gray(` Environment: ${environment}${viteLabel}`))
+  const viteLabel = viteEmbedded && isDev ? ' | Vite: embutido' : ''
+  console.log(chalk.green('\nServidor no ar!') + chalk.gray(` Ambiente: ${environment}${viteLabel}`))
   console.log(chalk.cyan(`  → ${serverUrl}`))
 
   // Display Live Components

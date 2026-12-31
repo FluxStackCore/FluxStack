@@ -83,7 +83,7 @@ required in production up to 1.25; since 1.26 nothing asks for them.
 
 ### Problem: Port Already in Use
 
-**Symptom:** `EADDRINUSE: port 3000 is already in use`, or `Port 5173 is already in use`
+**Symptom:** `EADDRINUSE: a porta 3000 já está em uso`, or `Vite: a porta 5173 já está em uso`
 
 **Solution:**
 

@@ -99,7 +99,7 @@ const isHidden = (path: string): boolean =>
 
 export const staticFilesPlugin: Plugin = {
   name: 'static-files',
-  description: 'Serve static files and uploads',
+  description: 'Serve os arquivos públicos e os enviados',
   author: 'FluxStack Team',
   priority: 'normal',
   category: 'core',
@@ -107,7 +107,7 @@ export const staticFilesPlugin: Plugin = {
 
   setup: async (context: PluginContext) => {
     if (!pluginsConfig.staticFilesEnabled) {
-      context.logger.debug('Static files plugin disabled')
+      context.logger.debug('Plugin de arquivos estáticos desligado')
       return
     }
 
@@ -203,7 +203,7 @@ export const staticFilesPlugin: Plugin = {
     // Container sem permissão de escrita não impede o servidor de subir: sem a pasta, a rota dá 404.
     const ensureDir = (path: string) =>
       mkdir(path, { recursive: true }).catch((error: NodeJS.ErrnoException) =>
-        context.logger.warn(`Static files: could not create ${path} (${error.code})`),
+        context.logger.warn(`Arquivos estáticos: não foi possível criar ${path} (${error.code})`),
       )
 
     // Register routes based on config flags
@@ -211,19 +211,19 @@ export const staticFilesPlugin: Plugin = {
     if (enablePublic) {
       await ensureDir(publicDir)
       app.get('/api/static/*', serveFile(publicDir, false))
-      context.logger.debug('Static public files route registered: /api/static/*')
+      context.logger.debug('Rota dos arquivos públicos registrada: /api/static/*')
     }
 
     if (enableUploads) {
       await ensureDir(uploadsDir)
       app.get('/api/uploads/*', serveFile(uploadsDir, true))
-      context.logger.debug('Static uploads route registered: /api/uploads/*')
+      context.logger.debug('Rota dos arquivos enviados registrada: /api/uploads/*')
     }
 
     const routes = [...(enablePublic ? ['/api/static/*'] : []), ...(enableUploads ? ['/api/uploads/*'] : [])]
 
     if (routes.length > 0) {
-      context.logger.debug('Static files plugin ready', { routes })
+      context.logger.debug('Plugin de arquivos estáticos pronto', { routes })
     }
   },
 }

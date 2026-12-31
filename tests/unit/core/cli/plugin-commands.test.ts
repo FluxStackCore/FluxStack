@@ -15,7 +15,7 @@ function flux(...args: string[]) {
 describe('flux plugin:*', () => {
   it('plugin:add recebe o nome digitado', () => {
     const { code, output } = flux('plugin:add', 'nome-invalido')
-    expect(output).toContain('Invalid plugin name: nome-invalido')
+    expect(output).toContain('Nome de plugin inválido: nome-invalido')
     expect(code).toBe(1)
   }, 60_000)
 
@@ -37,7 +37,7 @@ describe('flux plugin:*', () => {
   it('make:plugin recusa nome que não serve para uma variável', () => {
     expect(flux('make:plugin', '2fa')).toMatchObject({
       code: 1,
-      output: expect.stringContaining('start with a letter'),
+      output: expect.stringContaining('começa com uma letra'),
     })
     expect(existsSync('plugins/2fa')).toBe(false)
   }, 60_000)

@@ -10,10 +10,10 @@ import { buildLogger } from '@core/utils/build-logger'
 
 export function createPluginListCommand(): Command {
   const command = new Command('plugin:list')
-    .description('List all plugins (installed, whitelisted, and from plugins/)')
-    .option('--installed', 'Show only installed NPM plugins')
-    .option('--whitelisted', 'Show only whitelisted plugins')
-    .option('--json', 'Output as JSON')
+    .description('Lista os plugins: instalados, liberados e os da pasta plugins/')
+    .option('--installed', 'Só os plugins do npm instalados')
+    .option('--whitelisted', 'Só os plugins liberados')
+    .option('--json', 'Saída em JSON')
     .action(async (options: { installed?: boolean; whitelisted?: boolean; json?: boolean }) => {
       try {
         const info = getPluginInfo()
@@ -25,18 +25,18 @@ export function createPluginListCommand(): Command {
         }
 
         buildLogger.info('')
-        buildLogger.info('🔌 FluxStack Plugin Status')
+        buildLogger.info('🔌 FluxStack: plugins')
         buildLogger.info('')
 
         // Whitelisted plugins
         if (!options.installed) {
-          buildLogger.info('🛡️  Whitelisted NPM Plugins:')
+          buildLogger.info('🛡️  Plugins do npm liberados (PLUGINS_ALLOWED):')
           if (info.whitelisted.length === 0) {
-            buildLogger.info('   (none)')
+            buildLogger.info('   (nenhum)')
           } else {
             info.whitelisted.forEach((plugin) => {
               const isInstalled = info.installed.includes(plugin)
-              const status = isInstalled ? '✓ installed' : '⚠ not installed'
+              const status = isInstalled ? '✓ instalado' : '⚠ não instalado'
               buildLogger.info(`   • ${plugin} ${status}`)
             })
           }
@@ -45,12 +45,12 @@ export function createPluginListCommand(): Command {
 
         // Installed NPM plugins
         if (!options.whitelisted) {
-          buildLogger.info('📦 Installed NPM Plugins:')
+          buildLogger.info('📦 Plugins do npm instalados:')
           if (info.installed.length === 0) {
-            buildLogger.info('   (none)')
+            buildLogger.info('   (nenhum)')
           } else {
             info.installed.forEach((plugin) => {
-              const status = info.whitelisted.includes(plugin) ? '✓ whitelisted' : '✗ not whitelisted'
+              const status = info.whitelisted.includes(plugin) ? '✓ liberado' : '✗ não liberado'
               buildLogger.info(`   • ${plugin} ${status}`)
             })
           }
@@ -58,9 +58,9 @@ export function createPluginListCommand(): Command {
         }
 
         // Project plugins (from plugins/ directory)
-        buildLogger.info('📁 Project Plugins (plugins/):')
+        buildLogger.info('📁 Plugins do projeto (plugins/):')
         if (info.projectPlugins.length === 0) {
-          buildLogger.info('   (none found)')
+          buildLogger.info('   (nenhum)')
         } else {
           info.projectPlugins.forEach((plugin) => {
             buildLogger.info(`   • ${plugin}`)
@@ -69,22 +69,24 @@ export function createPluginListCommand(): Command {
         buildLogger.info('')
 
         // Summary
-        buildLogger.info('📊 Summary:')
-        buildLogger.info(`   Total NPM plugins installed: ${info.installed.length}`)
-        buildLogger.info(`   Total NPM plugins whitelisted: ${info.whitelisted.length}`)
-        buildLogger.info(`   Total project plugins: ${info.projectPlugins.length}`)
+        buildLogger.info('📊 Resumo:')
+        buildLogger.info(`   Plugins do npm instalados: ${info.installed.length}`)
+        buildLogger.info(`   Plugins do npm liberados: ${info.whitelisted.length}`)
+        buildLogger.info(`   Plugins do projeto: ${info.projectPlugins.length}`)
 
         buildLogger.info('')
 
         // Help
-        buildLogger.info('💡 A plugin only runs after you import it and call .use() in app/server/index.ts.')
+        buildLogger.info('💡 Um plugin só roda depois de importado e registrado com .use() em app/server/index.ts.')
         if (info.installed.some((plugin) => !info.whitelisted.includes(plugin))) {
-          buildLogger.info('   If the boot fails with PLUGIN_NOT_WHITELISTED: bun run cli plugin:add <plugin-name>')
+          buildLogger.info(
+            '   Se o servidor não ligar por PLUGIN_NOT_WHITELISTED: bun run cli plugin:add <nome-do-plugin>',
+          )
         }
         buildLogger.info('')
       } catch (error) {
         buildLogger.error('')
-        buildLogger.error('❌ Failed to list plugins:')
+        buildLogger.error('❌ Não foi possível listar os plugins:')
         buildLogger.error(error instanceof Error ? error.message : String(error))
         process.exit(1)
       }

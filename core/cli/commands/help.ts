@@ -8,13 +8,13 @@ import { cliRegistry } from '../command-registry'
 
 export const helpCommand: CLICommand = {
   name: 'help',
-  description: 'Show help information',
-  category: 'General',
+  description: 'Mostra a ajuda',
+  category: 'Geral',
   aliases: ['h', '--help', '-h'],
   arguments: [
     {
       name: 'command',
-      description: 'Command to show help for',
+      description: 'Comando sobre o qual mostrar a ajuda',
       required: false,
     },
   ],
@@ -25,7 +25,7 @@ export const helpCommand: CLICommand = {
         cliRegistry.showCommandHelp(targetCommand)
       } else {
         cliRegistry.showHelp()
-        throw new Error(`Unknown command: ${args[0]}`)
+        throw new Error(`Comando desconhecido: ${args[0]}`)
       }
     } else {
       cliRegistry.showHelp()

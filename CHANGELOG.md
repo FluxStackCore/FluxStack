@@ -53,6 +53,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 - No Windows e no macOS, `/api/static/Logo.png` não abre mais `logo.png`: responde 404, como já era no Linux. Confira os endereços escritos à mão. <!-- upgrade: saber; usa=/api/static/ -->
 - `cached()` e `cachedComponent()` criados dentro do render de uma página com `cache = false` (ou de uma parte pessoal) deixam de guardar: a função roda a cada chamada, com um aviso no console. O que ela captura de fora não entra na chave, e o dado de uma pessoa ia para as outras. Defina-os no topo do módulo e passe o id da pessoa como argumento (#138). <!-- upgrade: saber; usa=cached(,cachedComponent( -->
 - Quem comparava o `message` de uma resposta da API deve comparar o status ou o campo `error`: os textos em inglês passaram para português (#81). "You must be logged in to access this resource." agora é "Entre na sua conta para acessar isto.", "Route not found" é "Esta rota não existe", e assim com login, cadastro, senha, limite de tentativas e os `FluxStackError`. Os códigos (`Unauthenticated`, `NOT_FOUND`, `TooManyAttempts`...) não mudaram. <!-- upgrade: saber; usa=message).to,.message ==,message.includes -->
+- Se um script seu espera um texto do log ou de um comando, troque pelo texto novo ou, melhor, por `/api/ready` e pelo código de saída: o servidor, o build e a linha de comando passaram a escrever em português (#81). `Server ready!` agora é `Servidor no ar!`, e `Build Completed Successfully` é `Build concluído`. <!-- upgrade: saber; usa=Server ready,Build Completed -->
 
 ### Contas
 
@@ -191,6 +192,7 @@ Do `create` ao site no ar, com login, banco e tempo real já prontos: contas com
 
 ### Desenvolvimento
 
+- A linha de comando, o log do servidor, o build, o gerador de projetos (`create-fluxstack`) e o código que `generate` e `make:plugin` escrevem estão em português, com a ajuda de todos os comandos (#81). Nomes de comandos e de opções não mudaram, e as perguntas de sim ou não aceitam `sim` e `yes`.
 - Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
 - MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
 - Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).

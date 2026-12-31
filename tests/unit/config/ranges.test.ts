@@ -36,7 +36,7 @@ describe('valores recusados', () => {
     ['server', 'SHUTDOWN_TIMEOUT_MS', '-1'],
     ['server', 'SHUTDOWN_TIMEOUT_MS', '3000000000'],
   ] as const)('%s: %s=%s', async (file, variable, value) => {
-    await expect(start(file, variable, value)).rejects.toThrow(`${variable} must be a whole number`)
+    await expect(start(file, variable, value)).rejects.toThrow(`${variable} precisa ser um número inteiro`)
   })
 })
 

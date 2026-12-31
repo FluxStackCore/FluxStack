@@ -8,5 +8,9 @@ export function shellReason(error: unknown): string {
 
 /** Em CI ou script, o `prompt` responde vazio, e o comando sairia com 0 sem ter feito nada. */
 export function requireTerminal(): void {
-  if (!process.stdin.isTTY) throw new Error('No terminal to confirm. Run again with --skip-confirmation')
+  if (!process.stdin.isTTY) throw new Error('Não há terminal para confirmar. Rode de novo com --skip-confirmation')
 }
+
+/** Resposta a uma pergunta de sim ou não. */
+export const saidYes = (answer: string | null): boolean =>
+  ['sim', 's', 'yes', 'y'].includes(answer?.trim().toLowerCase() ?? '')

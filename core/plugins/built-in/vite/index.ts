@@ -28,7 +28,7 @@ function clientDir(): string {
 export function createStaticFallback(baseDir = clientDir()) {
   if (!existsSync(baseDir)) {
     throw new Error(
-      `Static file directory "${baseDir}" does not exist. Run the client build first or check your configuration.`,
+      `A pasta de arquivos estáticos "${baseDir}" não existe. Rode o build antes, ou confira a configuração.`,
     )
   }
   const serve = createAssetServer(baseDir, { compress: serverConfig.server.compression })
@@ -130,7 +130,7 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
 export const vitePlugin: Plugin = {
   name: 'vite',
   version: FLUXSTACK_VERSION,
-  description: 'Vite integration plugin for FluxStack',
+  description: 'Vite no desenvolvimento e arquivos do build em produção',
   author: 'FluxStack Team',
   priority: PLUGIN_PRIORITY,
   category: 'development',
@@ -139,7 +139,7 @@ export const vitePlugin: Plugin = {
 
   setup: async (context: PluginContext) => {
     if (!pluginsConfig.viteEnabled) {
-      context.logger.debug('Vite plugin disabled')
+      context.logger.debug('Plugin do Vite desligado')
       return
     }
 
@@ -148,10 +148,10 @@ export const vitePlugin: Plugin = {
       // (app/client/dist/client). O static fallback do vite procuraria dist/client
       // (que não existe nesse layout) e quebraria — então pulamos.
       if ((pluginsConfig as Record<string, unknown>).rscEnabled) {
-        context.logger.debug('Production + RSC: static serving handled by rsc plugin')
+        context.logger.debug('Produção com RSC: quem serve os arquivos é o plugin rsc')
         return
       }
-      context.logger.debug('Production mode: static file serving enabled')
+      context.logger.debug('Produção: servindo os arquivos do build')
       getElysiaApp(context).all('*', createStaticFallback())
       return
     }
@@ -165,11 +165,11 @@ export const vitePlugin: Plugin = {
     if (!pluginsConfig.viteEnabled) return
 
     if (!IS_DEV) {
-      context.logger.debug('Static files ready')
+      context.logger.debug('Arquivos estáticos prontos')
       return
     }
 
-    context.logger.debug(`Vite active - ${clientConfig.vite.host}:${clientConfig.vite.port}`)
+    context.logger.debug(`Vite ligado em ${clientConfig.vite.host}:${clientConfig.vite.port}`)
   },
 
   onBeforeRoute: async (ctx: RequestContext) => {

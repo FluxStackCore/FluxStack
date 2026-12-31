@@ -25,7 +25,7 @@ import { buildLogger } from '@core/utils/build-logger'
  */
 export class PluginGenerator implements Generator {
   name = 'plugin'
-  description = 'Generate a new FluxStack plugin'
+  description = 'Gera um plugin do FluxStack'
   templates = ['basic', 'full', 'server', 'client'] as const
 
   async generate(context: GeneratorContext, options: GeneratorOptions): Promise<void> {
@@ -61,7 +61,7 @@ export class PluginGenerator implements Generator {
     const files = await templateEngine.processTemplate(template, context, enrichedOptions)
 
     if (options.dryRun) {
-      buildLogger.info(`\n📋 Would generate plugin '${options.name}':\n`)
+      buildLogger.info(`\n📋 O plugin '${options.name}' teria estes arquivos:\n`)
       for (const file of files) {
         buildLogger.info(`${file.action === 'create' ? '📄' : '✏️'} ${file.path}`)
       }
@@ -75,24 +75,24 @@ export class PluginGenerator implements Generator {
       await template.hooks.afterGenerate(context, enrichedOptions, filePaths)
     }
 
-    buildLogger.success(`Generated plugin '${options.name}' with ${files.length} files`)
+    buildLogger.success(`Plugin '${options.name}' gerado, com ${files.length} arquivos`)
 
     const importPath = `../../plugins/${options.name}`
 
-    buildLogger.info(`\n📝 Next steps:`)
-    buildLogger.info(`   1. Implement your plugin logic in plugins/${options.name}/index.ts`)
-    buildLogger.info(`   2. Configure it (optional) in plugins/${options.name}/config/index.ts`)
+    buildLogger.info(`\n📝 Próximos passos:`)
+    buildLogger.info(`   1. Escreva o plugin em plugins/${options.name}/index.ts`)
+    buildLogger.info(`   2. Configure (se quiser) em plugins/${options.name}/config/index.ts`)
     buildLogger.info(``)
-    buildLogger.info(`   3. Register the plugin in app/server/index.ts:`)
+    buildLogger.info(`   3. Registre o plugin em app/server/index.ts:`)
     buildLogger.info(``)
     buildLogger.info(`        import { ${pluginIdent} } from '${importPath}'`)
     buildLogger.info(``)
     buildLogger.info(`        framework.use(${pluginIdent})`)
     buildLogger.info(``)
-    buildLogger.info(`   ⚠️  Plugins are NOT auto-discovered. They must be explicitly`)
-    buildLogger.info(`      registered via framework.use() to be loaded at runtime.`)
+    buildLogger.info(`   ⚠️  Não há descoberta automática: o plugin só roda depois de`)
+    buildLogger.info(`      registrado com framework.use().`)
     buildLogger.info(``)
-    buildLogger.info(`   4. Run: bun run dev`)
+    buildLogger.info(`   4. Rode: bun run dev`)
   }
 
   // Local copies of the same case helpers the template engine uses
@@ -124,7 +124,7 @@ export class PluginGenerator implements Generator {
   private getBasicTemplate(): Template {
     return {
       name: 'basic-plugin',
-      description: 'Basic plugin template (plain object literal)',
+      description: 'Plugin básico (um objeto simples)',
       files: [
         {
           path: 'plugins/{{name}}/config/index.ts',
@@ -186,11 +186,11 @@ export const {{pluginIdent}}: Plugin = {
    */
   setup: async (context: PluginContext) => {
     if (!{{camelName}}Config.enabled) {
-      context.logger.info('[{{name}}] disabled by configuration')
+      context.logger.info('[{{name}}] desligado pela configuração')
       return
     }
 
-    context.logger.info('[{{name}}] initialized')
+    context.logger.info('[{{name}}] iniciado')
 
     // Add your initialization logic here
   },
@@ -200,7 +200,7 @@ export const {{pluginIdent}}: Plugin = {
    */
   onServerStart: async (context: PluginContext) => {
     if (!{{camelName}}Config.enabled) return
-    context.logger.debug('[{{name}}] ready')
+    context.logger.debug('[{{name}}] pronto')
   },
 
   /**
@@ -225,7 +225,7 @@ export const {{pluginIdent}}: Plugin = {
    * Error hook — runs when an error is thrown from a handler.
    */
   onError: async (context: ErrorContext) => {
-    console.error('[{{name}}] error:', context.error.message)
+    console.error('[{{name}}] erro:', context.error.message)
   },
 }
 
@@ -301,7 +301,7 @@ MIT
     return {
       ...basic,
       name: 'server-plugin',
-      description: 'Plugin with server-side service code',
+      description: 'Plugin com código de servidor',
       files: [
         ...basic.files,
         {
@@ -316,7 +316,7 @@ MIT
 
 export class {{pascalName}}Service {
   async initialize(): Promise<void> {
-    console.log('[{{name}}] server service initialized')
+    console.log('[{{name}}] serviço do servidor iniciado')
   }
 
   // Add your server-side methods here
@@ -334,7 +334,7 @@ export const {{camelName}}Service = new {{pascalName}}Service()
     return {
       ...basic,
       name: 'client-plugin',
-      description: 'Plugin with client-side code',
+      description: 'Plugin com código de navegador',
       files: [
         ...basic.files,
         {
@@ -349,7 +349,7 @@ export const {{camelName}}Service = new {{pascalName}}Service()
 
 export class {{pascalName}}Client {
   initialize(): void {
-    console.log('[{{name}}] client initialized')
+    console.log('[{{name}}] código do navegador iniciado')
   }
 
   // Add your client-side methods here
@@ -368,7 +368,7 @@ export const {{camelName}}Client = new {{pascalName}}Client()
     return {
       ...basic,
       name: 'full-plugin',
-      description: 'Complete plugin with server + client code',
+      description: 'Plugin completo, com código de servidor e de navegador',
       files: [
         ...basic.files,
         {
@@ -379,7 +379,7 @@ export const {{camelName}}Client = new {{pascalName}}Client()
 
 export class {{pascalName}}Service {
   async initialize(): Promise<void> {
-    console.log('[{{name}}] server service initialized')
+    console.log('[{{name}}] serviço do servidor iniciado')
   }
 
   // Add your server-side methods here
@@ -396,7 +396,7 @@ export const {{camelName}}Service = new {{pascalName}}Service()
 
 export class {{pascalName}}Client {
   initialize(): void {
-    console.log('[{{name}}] client initialized')
+    console.log('[{{name}}] código do navegador iniciado')
   }
 
   // Add your client-side methods here

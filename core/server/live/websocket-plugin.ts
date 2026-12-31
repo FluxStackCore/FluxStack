@@ -33,7 +33,7 @@ const getRemoteAddress = (request: Request, socketAddress: string) =>
 export const liveComponentsPlugin: Plugin = {
   name: 'live-components',
   version: '2.0.0',
-  description: 'Real-time Live Components powered by @fluxstack/live',
+  description: 'Live Components em tempo real, com o @fluxstack/live',
   author: 'FluxStack Team',
   priority: 'normal',
   category: 'core',
@@ -95,11 +95,11 @@ export const liveComponentsPlugin: Plugin = {
     pendingRoomClasses.length = 0
 
     await liveServer.start()
-    context.logger.debug('Live Components started via @fluxstack/live')
+    context.logger.debug('Live Components iniciados com o @fluxstack/live')
   },
 
   onServerStart: async (context: PluginContext) => {
-    context.logger.debug('Live Components WebSocket ready on /api/live/ws')
+    context.logger.debug('WebSocket dos Live Components em /api/live/ws')
   },
 
   // Antes de esperar os pedidos em andamento: SSE e long-polling não terminam sozinhos.

@@ -9,7 +9,7 @@ export async function assertPortFree(port: number, host: string): Promise<void> 
   const addresses = await lookup(host, { all: true }).catch(() => [])
   const busy = await Promise.all(addresses.map(({ address }) => answers(port, address)))
   if (busy.includes(true)) {
-    throw new Error(`EADDRINUSE: port ${port} is already in use. Stop the other server or set another PORT`)
+    throw new Error(`EADDRINUSE: a porta ${port} já está em uso. Pare o outro servidor ou escolha outra em PORT`)
   }
 }
 

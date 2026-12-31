@@ -17,7 +17,7 @@ export class Optimizer {
   }
 
   async optimize(buildPath: string): Promise<OptimizationResult> {
-    buildLogger.section('Build Optimization', '🔧')
+    buildLogger.section('Otimização do build', '🔧')
 
     const startTime = Date.now()
     const results: OptimizationResult = {
@@ -32,7 +32,7 @@ export class Optimizer {
     try {
       // Get original size
       results.originalSize = await this.calculateDirectorySize(buildPath)
-      buildLogger.step(`Original size: ${buildLogger.formatSize(results.originalSize)}`)
+      buildLogger.step(`Tamanho original: ${buildLogger.formatSize(results.originalSize)}`)
 
       // Apply optimizations (minification removed for compatibility)
 
@@ -51,7 +51,7 @@ export class Optimizer {
 
       results.duration = Date.now() - startTime
 
-      buildLogger.success(`Optimization completed in ${buildLogger.formatDuration(results.duration)}`)
+      buildLogger.success(`Otimização concluída em ${buildLogger.formatDuration(results.duration)}`)
 
       // Create optimization summary table
       const optimizationData = results.optimizations.map((opt) => ({
@@ -63,9 +63,9 @@ export class Optimizer {
       if (optimizationData.length > 0) {
         buildLogger.table(
           [
-            { header: 'Optimization', key: 'type', width: 20, align: 'left', color: 'cyan' },
-            { header: 'Description', key: 'description', width: 35, align: 'left' },
-            { header: 'Size Saved', key: 'saved', width: 12, align: 'right', color: 'green' },
+            { header: 'Otimização', key: 'type', width: 20, align: 'left', color: 'cyan' },
+            { header: 'Descrição', key: 'description', width: 35, align: 'left' },
+            { header: 'Economia', key: 'saved', width: 12, align: 'right', color: 'green' },
           ],
           optimizationData,
         )
@@ -75,9 +75,9 @@ export class Optimizer {
     } catch (error) {
       results.success = false
       results.duration = Date.now() - startTime
-      results.error = error instanceof Error ? error.message : 'Unknown optimization error'
+      results.error = error instanceof Error ? error.message : 'Erro desconhecido na otimização'
 
-      buildLogger.error(`Optimization failed: ${results.error}`)
+      buildLogger.error(`A otimização falhou: ${results.error}`)
       return results
     }
   }
@@ -86,7 +86,7 @@ export class Optimizer {
 
   /** Só o que o navegador baixa. O servidor escolhe a versão a mandar (core/server/http/assets.ts). */
   private async compressAssets(buildPath: string, results: OptimizationResult): Promise<void> {
-    buildLogger.step('Compressing assets...')
+    buildLogger.step('Compactando os arquivos...')
     let files = 0
     let saved = 0
     // Páginas no servidor (o Vite escreve em app/client/dist) e SPA (na pasta do build).
@@ -95,16 +95,16 @@ export class Optimizer {
       files += result.files
       saved += result.before - result.after
     }
-    buildLogger.success(`Compressed ${files} files (br, gzip)`)
+    buildLogger.success(`${files} arquivos compactados (br, gzip)`)
     results.optimizations.push({
       type: 'compression',
-      description: `${files} files smaller to download`,
+      description: `${files} arquivos menores para baixar`,
       sizeSaved: saved,
     })
   }
 
   private async analyzeBundles(buildPath: string, results: OptimizationResult): Promise<void> {
-    buildLogger.step('Analyzing bundles...')
+    buildLogger.step('Analisando os pacotes...')
 
     const files = this.getFilesRecursively(buildPath)
     const jsFiles = files.filter((f) => extname(f) === '.js')
@@ -116,7 +116,7 @@ export class Optimizer {
 
     results.optimizations.push({
       type: 'bundle-analysis',
-      description: `Analyzed ${jsFiles.length} JS bundles (${(totalJSSize / 1024).toFixed(2)} KB total)`,
+      description: `${jsFiles.length} pacotes JS analisados (${(totalJSSize / 1024).toFixed(2)} KB no total)`,
       sizeSaved: 0,
     })
   }

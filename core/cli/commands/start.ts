@@ -17,9 +17,9 @@ export async function startProduction(): Promise<void> {
 
 export const startCommand: CLICommand = {
   name: 'start',
-  description: 'Run the production build',
+  description: 'Roda o build de produção',
   category: 'Build',
   usage: 'flux start',
-  examples: ['flux start                  # Runs what `flux build` wrote; the port comes from PORT'],
+  examples: ['flux start                  # Roda o que o `flux build` montou; a porta vem de PORT'],
   handler: startProduction,
 }

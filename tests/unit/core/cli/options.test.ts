@@ -57,13 +57,13 @@ describe('opções', () => {
   })
 
   it.each([
-    ['--dryrun', 'Did you mean --dry-run?'],
-    ['--prot=4000', 'Did you mean --port?'],
-    ['--qualquer', 'Unknown option: --qualquer'],
-    ['-x', 'Unknown option: -x'],
-    ['--port=abc', '--port needs a number'],
+    ['--dryrun', 'Você quis dizer --dry-run?'],
+    ['--prot=4000', 'Você quis dizer --port?'],
+    ['--qualquer', 'Opção desconhecida: --qualquer'],
+    ['-x', 'Opção desconhecida: -x'],
+    ['--port=abc', '--port precisa de um número'],
     ['--dry-run=talvez', '--dry-run'],
-    ['--template', '--template needs a value'],
+    ['--template', '--template precisa de um valor'],
   ])('%s é recusado e nada roda', async (arg, message) => {
     expect(await cli.execute('demo', ['x', arg])).toBe(1)
     expect(errors).toContain(message)
@@ -86,7 +86,7 @@ describe('nomes', () => {
     const context = { workingDir: join(project, '1/2/3/4/5/6/7'), config: {}, logger: console, utils: {} }
     for (const name of ['../../../../../fora', 'a/b', 'a\\b', '1a', 'a b', '']) {
       const run = generatorRegistry.get(type)!.generate(context as unknown as GeneratorContext, { name })
-      await expect(run, name).rejects.toThrow(/Name/)
+      await expect(run, name).rejects.toThrow(/nome/i)
     }
     expect(readdirSync(project)).toEqual([])
   })

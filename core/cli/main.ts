@@ -29,25 +29,25 @@ async function registerBuiltInCommands() {
   // Register plugin commands that use Commander.js (dynamic imports)
   cliRegistry.register({
     name: 'plugin:add',
-    description: 'Install and whitelist an NPM plugin securely',
+    description: 'Instala um plugin do npm e o libera em PLUGINS_ALLOWED',
     category: 'Plugins',
     passOptions: true,
     arguments: [
       {
         name: 'plugin-name',
-        description: 'Name of the plugin to install (e.g., fluxstack-plugin-auth)',
+        description: 'Nome do plugin a instalar (por exemplo, fluxstack-plugin-auth)',
         required: true,
       },
     ],
     options: [
       {
         name: 'skip-audit',
-        description: 'Skip the check for known vulnerabilities',
+        description: 'Não procura falhas de segurança conhecidas',
         type: 'boolean',
       },
       {
         name: 'skip-confirmation',
-        description: 'Skip confirmation prompt',
+        description: 'Não pede confirmação',
         type: 'boolean',
       },
     ],
@@ -60,26 +60,26 @@ async function registerBuiltInCommands() {
 
   cliRegistry.register({
     name: 'plugin:remove',
-    description: 'Remove plugin from whitelist and optionally uninstall',
+    description: 'Tira o plugin de PLUGINS_ALLOWED e o desinstala',
     category: 'Plugins',
     passOptions: true,
     aliases: ['plugin:rm'],
     arguments: [
       {
         name: 'plugin-name',
-        description: 'Name of the plugin to remove',
+        description: 'Nome do plugin a remover',
         required: true,
       },
     ],
     options: [
       {
         name: 'skip-confirmation',
-        description: 'Skip confirmation prompt',
+        description: 'Não pede confirmação',
         type: 'boolean',
       },
       {
         name: 'keep-installed',
-        description: 'Keep plugin installed, only remove from whitelist',
+        description: 'Mantém o plugin instalado: só o tira de PLUGINS_ALLOWED',
         type: 'boolean',
       },
     ],
@@ -92,24 +92,24 @@ async function registerBuiltInCommands() {
 
   cliRegistry.register({
     name: 'plugin:list',
-    description: 'List all plugins (installed, whitelisted, and discovered)',
+    description: 'Lista os plugins: instalados, liberados e os da pasta plugins/',
     category: 'Plugins',
     passOptions: true,
     aliases: ['plugin:ls'],
     options: [
       {
         name: 'installed',
-        description: 'Show only installed NPM plugins',
+        description: 'Só os plugins do npm instalados',
         type: 'boolean',
       },
       {
         name: 'whitelisted',
-        description: 'Show only whitelisted plugins',
+        description: 'Só os plugins liberados',
         type: 'boolean',
       },
       {
         name: 'json',
-        description: 'Output as JSON',
+        description: 'Saída em JSON',
         type: 'boolean',
       },
     ],
@@ -128,17 +128,17 @@ async function registerBuiltInCommands() {
     handler: async () => {
       if (args.length === 0) {
         buildLogger.info(`
-⚡ FluxStack Plugin Dependencies Manager
+⚡ FluxStack: dependências dos plugins
 
-Usage:
-  flux plugin:deps install     Install plugin dependencies
-  flux plugin:deps list        List plugin dependencies
-  flux plugin:deps check       Check for dependency conflicts
+Uso:
+  flux plugin:deps install     Instala as dependências dos plugins
+  flux plugin:deps list        Lista as dependências dos plugins
+  flux plugin:deps check       Procura conflitos entre elas
 
-Examples:
-  flux plugin:deps install --dry-run    # Show what would be installed
-  flux plugin:deps list --plugin my-plugin  # Show specific plugin deps
-  flux plugin:deps check                # Check for conflicts
+Exemplos:
+  flux plugin:deps install --dry-run          # Mostra o que seria instalado
+  flux plugin:deps list --plugin meu-plugin   # Só as de um plugin
+  flux plugin:deps check                      # Procura conflitos
         `)
         return
       }
@@ -172,8 +172,8 @@ Examples:
           break
         }
         default:
-          buildLogger.error(`❌ Unknown subcommand: ${subcommand}`)
-          buildLogger.error('Available subcommands: install, list, check')
+          buildLogger.error(`❌ Subcomando desconhecido: ${subcommand}`)
+          buildLogger.error('Subcomandos: install, list, check')
           process.exitCode = 1
       }
     },
@@ -197,6 +197,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  buildLogger.error('CLI Error:', error)
+  buildLogger.error('Erro na linha de comando:', error)
   process.exit(1)
 })

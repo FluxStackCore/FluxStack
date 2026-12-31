@@ -9,19 +9,19 @@ const FAMILIES = {
     total: 'fluxstack_http_requests_total',
     duration: 'fluxstack_http_request_duration_seconds',
     result: 'status',
-    help: 'HTTP requests, by route pattern',
+    help: 'Pedidos HTTP, por padrão de rota',
   },
   live: {
     total: 'fluxstack_live_actions_total',
     duration: 'fluxstack_live_action_duration_seconds',
     result: 'result',
-    help: 'Live Component actions',
+    help: 'Actions de Live Components',
   },
   job: {
     total: 'fluxstack_jobs_total',
     duration: 'fluxstack_job_duration_seconds',
     result: 'result',
-    help: 'Background job runs',
+    help: 'Execuções de tarefas em segundo plano',
   },
 } as const
 
@@ -77,7 +77,7 @@ export class Metrics {
       head(total, 'counter', help)
       for (const { labels, results } of all)
         for (const [value, count] of results) lines.push(`${total}${format({ ...labels, [result]: value })} ${count}`)
-      head(duration, 'histogram', `${help}: time in seconds`)
+      head(duration, 'histogram', `${help}: tempo em segundos`)
       for (const { labels, sum, buckets } of all) {
         let count = 0
         buckets.forEach((amount, slot) => {
@@ -88,7 +88,7 @@ export class Metrics {
         lines.push(`${duration}_sum${format(labels)} ${sum / 1000}`, `${duration}_count${format(labels)} ${count}`)
       }
     }
-    head('fluxstack_errors_total', 'counter', 'Unexpected errors, by where they happened')
+    head('fluxstack_errors_total', 'counter', 'Erros inesperados, por onde aconteceram')
     for (const [source, count] of this.errors) lines.push(`fluxstack_errors_total${format({ source })} ${count}`)
     for (const [name, value] of Object.entries(values)) {
       head(name, name.endsWith('_total') ? 'counter' : 'gauge', name.replace(/_/g, ' '))

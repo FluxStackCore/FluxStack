@@ -78,7 +78,7 @@ ${constructorBlock}
       throw new Error('Nome e email são obrigatórios')
     }
     this.setState({ submitted: true, submittedAt: new Date().toISOString() })
-    console.log(\`📝 Form submitted:\`, { name: this.state.name, email: this.state.email })
+    console.log(\`📝 Formulário enviado:\`, { name: this.state.name, email: this.state.email })
     return { success: true, data: this.state }
   }
 
@@ -105,7 +105,7 @@ export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   }
 ${constructorBlock}
   async sendMessage(payload: { text: string }) {
-    if (!payload.text?.trim()) throw new Error('Message cannot be empty')
+    if (!payload.text?.trim()) throw new Error('Escreva a mensagem')
     const message = {
       id: \`msg-\${Date.now()}-\${Math.random().toString(36).slice(2, 9)}\`,
       text: payload.text.trim(),
@@ -119,7 +119,7 @@ ${constructorBlock}
 
   async setUsername(payload: { username: string }) {
     if (!payload.username?.trim() || payload.username.length > 20) {
-      throw new Error('Username must be 1-20 characters')
+      throw new Error('O nome tem de 1 a 20 caracteres')
     }
     this.setState({ username: payload.username.trim() })
     return { success: true }
@@ -137,13 +137,13 @@ export class ${name} extends LiveComponent<typeof ${name}.defaultState> {
   static publicActions = ['updateMessage', 'increment', 'reset'] as const
   static updatableFields = [] // o navegador só muda o estado pelas actions
   static defaultState = {
-    message: 'Hello from ${name}!',
+    message: 'Olá, aqui é ${name}!',
     count: 0
   }
 
 ${constructorBlock}
   async updateMessage(payload: { message: string }) {
-    if (!payload.message?.trim()) throw new Error('Message cannot be empty')
+    if (!payload.message?.trim()) throw new Error('Escreva a mensagem')
     this.state.message = payload.message.trim()
     return { success: true }
   }
@@ -184,7 +184,7 @@ export function ${name}Demo() {
       <div className="flex gap-2 justify-center">
         <button onClick={() => counter.decrement()} disabled={counter.count <= 0} className="px-4 py-2 bg-red-500 text-white rounded-lg disabled:opacity-50">-</button>
         <button onClick={() => counter.increment()} className="px-4 py-2 bg-blue-500 text-white rounded-lg">+</button>
-        <button onClick={() => counter.reset()} className="px-4 py-2 bg-gray-500 text-white rounded-lg">Reset</button>
+        <button onClick={() => counter.reset()} className="px-4 py-2 bg-gray-500 text-white rounded-lg">Zerar</button>
       </div>
     </div>
   )
@@ -295,9 +295,9 @@ export function ${name}Demo() {
         <p className="text-lg text-blue-600">{component.message}</p>
         <p className="text-gray-600">Count: <span className="font-bold text-2xl">{component.count}</span></p>
         <div className="flex gap-2">
-          <button onClick={() => component.updateMessage({ message: 'Hello!' })} className="px-4 py-2 bg-blue-500 text-white rounded-lg">Update</button>
+          <button onClick={() => component.updateMessage({ message: 'Olá!' })} className="px-4 py-2 bg-blue-500 text-white rounded-lg">Mudar</button>
           <button onClick={() => component.increment()} className="px-4 py-2 bg-green-500 text-white rounded-lg">+1</button>
-          <button onClick={() => component.reset()} className="px-4 py-2 bg-gray-500 text-white rounded-lg">Reset</button>
+          <button onClick={() => component.reset()} className="px-4 py-2 bg-gray-500 text-white rounded-lg">Zerar</button>
         </div>
       </div>
     </div>
@@ -309,29 +309,30 @@ export function ${name}Demo() {
 
 export const createLiveComponentCommand: CliCommand = {
   name: 'make:live',
-  description: 'Create a Live Component: server class and its React component (plain React: generate component)',
+  description:
+    'Cria um Live Component: a classe do servidor e o componente React dela (React comum: generate component)',
   category: 'Live Components',
   aliases: ['make:component', 'create:live'],
-  usage: 'flux make:live <Name> [options]',
+  usage: 'flux make:live <Nome> [opções]',
   examples: [
     'flux make:live Counter --type=counter',
     'flux make:live ContactForm --type=form',
     'flux make:live Chat --type=chat',
-    'flux make:live MyComponent',
+    'flux make:live MeuComponente',
   ],
-  arguments: [{ name: 'Name', description: 'Component name in PascalCase', required: true, type: 'string' }],
+  arguments: [{ name: 'Nome', description: 'Nome do componente, em PascalCase', required: true, type: 'string' }],
   options: [
     {
       name: 'type',
       short: 't',
-      description: 'Template type',
+      description: 'Modelo',
       type: 'string',
       default: 'basic',
       choices: ['basic', 'counter', 'form', 'chat'],
     },
-    { name: 'no-client', description: 'Server only', type: 'boolean' },
-    { name: 'room', short: 'r', description: 'Default room', type: 'string' },
-    { name: 'force', short: 'f', description: 'Overwrite', type: 'boolean' },
+    { name: 'no-client', description: 'Só a parte do servidor', type: 'boolean' },
+    { name: 'room', short: 'r', description: 'Sala padrão', type: 'string' },
+    { name: 'force', short: 'f', description: 'Sobrescreve os arquivos', type: 'boolean' },
   ],
   handler: async (args, options, context) => {
     const [rawName] = args

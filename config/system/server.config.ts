@@ -28,7 +28,7 @@ const serverSchema = {
     required: true,
     validate: (value: number) => {
       if (value < 1 || value > 65535) {
-        return 'Port must be between 1 and 65535'
+        return 'PORT precisa estar entre 1 e 65535'
       }
       return true
     },

@@ -164,7 +164,7 @@ export function toPackageName(dirName: string): string {
   return cleaned || 'fluxstack-app'
 }
 
-/** O que mostrar em "Next steps" para entrar na pasta criada. */
+/** O que mostrar em "Próximos passos" para entrar na pasta criada. */
 export function cdCommand(projectName: string): string {
   return /^[\w./\\:~@-]+$/.test(projectName) ? `cd ${projectName}` : `cd "${projectName}"`
 }
@@ -177,8 +177,12 @@ export interface PromptInput {
 }
 
 const MODE_CHOICES = [
-  { title: 'SSR (RSC)', description: 'Server-rendered + React Server Components + ilhas Live (padrão)', value: 'ssr' },
-  { title: 'SPA', description: 'Client-side puro (mais simples)', value: 'spa' },
+  {
+    title: 'SSR (RSC)',
+    description: 'Páginas renderizadas no servidor (React Server Components), com Live onde precisar (padrão)',
+    value: 'ssr',
+  },
+  { title: 'SPA', description: 'Tudo no navegador (mais simples)', value: 'spa' },
 ]
 
 /**
@@ -239,7 +243,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   const { projectPath, isCurrentDir } = target
 
   if (!isCurrentDir && existsSync(projectPath)) {
-    throw new CreateProjectError(`Directory ${options.projectName} already exists`)
+    throw new CreateProjectError(`A pasta ${options.projectName} já existe`)
   }
   const existing = new Set(existsSync(projectPath) ? readdirSync(projectPath) : [])
   const replaced = [...FILES_TO_COPY, 'tests', 'CLAUDE.md', '.env'].filter((name) => existing.has(name))
@@ -252,7 +256,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   if (isCurrentDir && existing.size > 0) {
     const files = readdirSync(projectPath).filter((f) => !f.startsWith('.'))
     if (files.length > 0) {
-      reporter.warn(`Current directory is not empty (${files.length} file(s)). FluxStack will be initialized here.`)
+      reporter.warn(`A pasta atual não está vazia (${files.length} arquivo(s)). O projeto será criado nela.`)
     }
   }
 
@@ -267,7 +271,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     throw new CreateProjectError(`Não consegui criar a pasta ${projectPath}: ${reasonOf(error)}`)
   }
 
-  reporter.start('Creating project structure...')
+  reporter.start('Criando os arquivos do projeto...')
   try {
     for (const file of FILES_TO_COPY) {
       const sourcePath = join(frameworkRoot, file)
@@ -327,22 +331,22 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     })
     writeFileSync(join(projectPath, 'CLAUDE.md'), options.empty ? withoutExampleLinks(claudeMd) : claudeMd)
 
-    reporter.succeed('Project structure created!')
+    reporter.succeed('Arquivos do projeto criados!')
   } catch (error) {
-    reporter.fail('Failed to create project structure')
+    reporter.fail('Não foi possível criar os arquivos do projeto')
     throw error
   }
 
   let installed = false
   if (options.install !== false) {
-    reporter.start('Installing dependencies with Bun...')
+    reporter.start('Instalando as dependências com o Bun...')
     const failure = await runQuiet(['bun', 'install'], projectPath)
     installed = failure === null
-    if (failure === null) reporter.succeed('Dependencies installed!')
+    if (failure === null) reporter.succeed('Dependências instaladas!')
     else {
-      reporter.fail('Failed to install dependencies')
+      reporter.fail('Não foi possível instalar as dependências')
       reporter.info(failure)
-      reporter.info('You can install them manually with: bun install')
+      reporter.info('Instale depois com: bun install')
     }
   }
 
@@ -351,17 +355,17 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   if (outer) {
     reporter.info(`Já existe um repositório Git em ${outer}: não criei outro dentro dele. O commit é seu.`)
   } else if (options.git !== false) {
-    reporter.start('Initializing git repository...')
+    reporter.start('Criando o repositório Git...')
     const failure =
       (await runQuiet(['git', 'init', '--quiet'], projectPath)) ??
       (await runQuiet(['git', 'add', '.'], projectPath)) ??
-      (await runQuiet(['git', 'commit', '--quiet', '-m', `feat: initial ${packageName} with FluxStack`], projectPath))
+      (await runQuiet(['git', 'commit', '--quiet', '-m', `feat: ${packageName} criado com o FluxStack`], projectPath))
     gitInitialized = failure === null
-    if (failure === null) reporter.succeed('Git repository initialized!')
+    if (failure === null) reporter.succeed('Repositório Git criado!')
     else {
-      reporter.fail('Failed to create the first commit')
+      reporter.fail('Não foi possível fazer o primeiro commit')
       reporter.info(failure)
-      reporter.info('You can do it later with: git init && git add . && git commit -m "first commit"')
+      reporter.info('Faça depois com: git init && git add . && git commit -m "primeiro commit"')
     }
   }
 
