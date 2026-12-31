@@ -126,7 +126,7 @@ que é compartilhado. No navegador, quem o manda é o `fetch` (seção 1.8).
   porque ainda não se sabe se vai dar certo.
 - **Página montada só para quem pediu** (`serveDynamic`): `takeReady` (`core/server/http/ready-body.ts`) junta o que já está
   pronto, sem esperar. Se é a página toda, até 64 KB, ela sai de uma vez, com `Content-Length`, e é compactada de uma vez;
-  senão sai aos pedaços. Compactar e enviar aos pedaços uma página que já terminou custava 0,4 a 0,7 ms.
+  senão sai aos pedaços. Compactar e enviar aos pedaços uma página que já terminou custava 0,3 a 0,5 ms a mais por visita.
 - **Desconexão:** o render continua até o fim; só aquele visitante sai da lista.
 - **Tags e prazo dos dados** (`cached`) só ficam completos no fim do envio; é ali que o `compute` do registro os lê.
 - **Falha:** `reportRenderError` marca o escopo, inclusive para erros que viraram tela de erro com status 200.

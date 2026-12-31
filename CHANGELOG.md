@@ -96,7 +96,7 @@ All notable changes to FluxStack will be documented in this file.
 - Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
 - `/api-test` existe nos dois modos; antes só abria no SPA.
 - Guias novos: páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build, em `LLMD/resources/mdx.md` (#143); e como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
-- Página montada a cada visita (de quem está logado, com `cache = false`) já vai compactada, e de uma vez, com o tamanho, quando terminou antes de sair; aos pedaços só vai a que ainda tem uma parte lenta. É cerca de 30% mais rápida do que com a compactação aos pedaços.
+- Página montada a cada visita (de quem está logado, com `cache = false`) já vai compactada, e de uma vez, com o tamanho, quando terminou antes de sair; aos pedaços só vai a que ainda tem uma parte lenta. O servidor trabalha menos em cada visita.
 
 ### Cache
 
