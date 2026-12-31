@@ -42,7 +42,7 @@ export function CommentForm({ slug }: { slug: string }) {
 function Sending() {
   const { data } = useFormStatus()
   const text = data?.get('text')
-  return typeof text === 'string' ? <p className="text-gray-500">{text} (enviando)</p> : null
+  return typeof text === 'string' ? <p className="text-gray-400">{text} (enviando)</p> : null
 }
 
 function SubmitButton() {

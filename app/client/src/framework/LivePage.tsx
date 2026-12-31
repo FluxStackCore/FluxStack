@@ -52,7 +52,7 @@ export function LivePage({
         {title && (
           <div>
             <h1 className="text-3xl font-semibold text-white">{title}</h1>
-            {description && <p className="mt-1 text-sm text-gray-500">{description}</p>}
+            {description && <p className="mt-1 text-sm text-gray-400">{description}</p>}
           </div>
         )}
         <LiveShell params={params} ssr={ssr} preload={ssr ? clientComponents(children) : []}>

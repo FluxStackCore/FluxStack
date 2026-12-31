@@ -11,7 +11,7 @@ import type { RouteParams } from './routes'
 
 function Loading() {
   return (
-    <div className="flex w-full items-center justify-center rounded-lg border border-white/10 bg-white/[0.02] p-12 text-sm text-gray-500">
+    <div className="flex w-full items-center justify-center rounded-lg border border-white/10 bg-white/[0.02] p-12 text-sm text-gray-400">
       <span className="mr-2 inline-block h-3 w-3 animate-pulse rounded-full bg-theme" />
       Conectando ao Live…
     </div>

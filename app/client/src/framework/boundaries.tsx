@@ -116,7 +116,7 @@ export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
     <div className="flex min-h-[calc(100vh-57px)] flex-col items-center justify-center gap-4 px-4 text-center">
       <h1 className="text-4xl font-black text-white">Algo deu errado</h1>
       <p className="text-gray-400">{error.message}</p>
-      {error.digest && <p className="text-xs text-gray-500">Código: {error.digest}</p>}
+      {error.digest && <p className="text-xs text-gray-400">Código: {error.digest}</p>}
       <button type="button" onClick={reset} className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">
         Tentar de novo
       </button>
