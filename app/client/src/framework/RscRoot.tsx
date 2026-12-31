@@ -5,7 +5,7 @@ import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '@config'
 import { AddressProvider } from './address'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
-import { MetadataTags, readMetadata, readSiteMetadata, withLanguages } from './metadata'
+import { fixedMetadata, MetadataTags, readMetadata, readSiteMetadata, withLanguages, type PageHead } from './metadata'
 import { withDefaultScreens } from './route-table'
 import { addressOf, document, type ResolvedPage, type Segment } from './routes'
 
@@ -98,21 +98,26 @@ const FALLBACK_TITLE = {
   en: { 200: appConfig.name, 404: 'Page not found', 500: 'Error' },
 }
 
-/** Documento completo. Controle client (navegação) vive no
- *  entry.browser; o body renderiza o RscPage direto. */
-export async function RscDocument({
-  page,
-  outcome,
-  pluginHooksHash,
-}: {
+interface DocumentProps {
   page: ResolvedPage
   outcome: Outcome
   pluginHooksHash?: string
-}) {
-  const metadata =
-    outcome.status === 200
-      ? withLanguages(page, await readMetadata(page.route, page.params))
-      : await readSiteMetadata(page)
+}
+
+/** Documento completo. Controle client (navegação) vive no
+ *  entry.browser; o body renderiza o RscPage direto. */
+export function RscDocument(props: DocumentProps) {
+  const { page, outcome } = props
+  if (outcome.status !== 200) return readSiteMetadata(page).then((head) => drawDocument(props, head))
+  const draw = (head: PageHead) => drawDocument(props, withLanguages(page, head))
+  const fixed = page.route && fixedMetadata(page.route)
+  return fixed ? draw(fixed) : readMetadata(page.route, page.params).then(draw)
+}
+
+function drawDocument(
+  { page, outcome, pluginHooksHash }: DocumentProps,
+  metadata: ReturnType<typeof withLanguages>,
+): ReactNode {
   const lang = metadata.lang ?? page.lang ?? appConfig.lang
   const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
   return (

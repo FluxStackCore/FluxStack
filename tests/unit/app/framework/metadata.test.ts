@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { appConfig } from '@config'
 import {
+  fixedMetadata,
   MetadataTags,
   readMetadata,
   readSiteMetadata,
@@ -68,6 +69,16 @@ describe('o que a página herda dos _layout', () => {
     const { route, params } = page(address, files)
     return readMetadata(route, params)
   }
+
+  it('sem função em lugar nenhum, a leitura sem espera dá o mesmo; com uma, não vale', async () => {
+    const { route, params } = page('/busca', { _layout: { metadata: shop }, busca: { title: 'Busca' } })
+    expect(fixedMetadata(route!)).toEqual(await readMetadata(route, params))
+    for (const files of [
+      { _layout: { metadata: () => shop }, busca: {} },
+      { _layout: { metadata: shop }, busca: { title: () => 'Busca' } },
+    ])
+      expect(fixedMetadata(page('/busca', files).route!)).toBeUndefined()
+  })
 
   it('página sem nada: título padrão, prévia, ícone; nunca o endereço oficial', async () => {
     expect(await headOf('/busca', { _layout: { metadata: shop }, busca: {} })).toEqual({

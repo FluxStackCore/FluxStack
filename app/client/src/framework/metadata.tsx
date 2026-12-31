@@ -50,6 +50,22 @@ export interface HeadExports {
   metadata?: PageMetadata
 }
 
+/** Sem função: igual em toda visita. */
+interface FixedHead {
+  title?: string | undefined
+  description?: string | undefined
+  metadata?: Metadata | undefined
+}
+
+const isFixed = (head: HeadExports): head is FixedHead =>
+  ![head.title, head.description, head.metadata].some((value) => typeof value === 'function')
+
+const written = ({ title, description, metadata }: FixedHead): Metadata => ({
+  ...(title && { title }),
+  ...(description && { description }),
+  ...metadata,
+})
+
 async function readOne(from: HeadExports, params: RouteParams): Promise<Metadata> {
   const read = (text?: PageText) => (typeof text === 'function' ? text(params) : text)
   const [title, description, metadata] = await Promise.all([
@@ -57,7 +73,7 @@ async function readOne(from: HeadExports, params: RouteParams): Promise<Metadata
     read(from.description),
     typeof from.metadata === 'function' ? from.metadata(params) : from.metadata,
   ])
-  return { ...(title && { title }), ...(description && { description }), ...metadata }
+  return written({ title, description, metadata })
 }
 
 const headsOf = (segments: Segment[]) => segments.flatMap(({ head }) => (head ? [head] : []))
@@ -86,6 +102,13 @@ function join(all: Metadata[]): PageHead {
 function inherited({ canonical: _, openGraph, ...rest }: Metadata): Metadata {
   const { url: __, ...shared } = openGraph ?? {}
   return { ...rest, ...(openGraph && { openGraph: shared }) }
+}
+
+/** O mesmo que `readMetadata`, sem esperar, se nada ali é função. Um `await` no documento parte em dois todo envio. */
+export function fixedMetadata({ segments, title, description, metadata }: RouteEntry): PageHead | undefined {
+  const [layouts, own] = [headsOf(segments), { title, description, metadata }]
+  if (!layouts.every(isFixed) || !isFixed(own)) return undefined
+  return join([...layouts.map((head) => inherited(written(head))), written(own)])
 }
 
 export async function readMetadata(route: RouteEntry | undefined, params: RouteParams): Promise<PageHead> {
