@@ -34,7 +34,7 @@
  */
 import { everyLanguage } from '@core/utils/page-language'
 import { describeError } from '@core/utils/describe-error'
-import { outsideRequests } from '@core/utils/request-scope'
+import { currentScope as currentRequest, outsideRequests, runInScope as inRequest } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
 import { outsideAction } from './action-context'
 import {
@@ -123,6 +123,19 @@ export interface RegistryOptions {
   ttl?: number
   /** Em dev, editar o código descarta os dados que ele calculou. */
   dev?: boolean
+}
+
+/**
+ * Roda o que vai ser guardado para todos (página, `cached()`, `cachedComponent()`) sem nada de quem disparou o
+ * cálculo. Não basta esconder a requisição: o render do React de quem pediu também é um contexto, e nele o
+ * `cache()` do React devolveria o que essa pessoa já leu; e o app pode ter o seu próprio `AsyncLocalStorage` em
+ * volta do pedido. Por isso sai de TODOS os contextos, e só volta ao pedido em si (id nos logs, `after()`), que
+ * não diz quem a pessoa é.
+ */
+function forEveryone<T>(run: () => T): T {
+  const request = currentRequest()
+  const apart = () => outsideAction(run)
+  return outsideRequests(() => (request ? inRequest(request, apart) : apart()))
 }
 
 /** Endereço da página a partir da chave (`rsc:page:html:/blog` → `/blog`). */
@@ -279,7 +292,8 @@ export class PageCacheRegistry {
     } catch (err) {
       serverLog.error(`[cache] driver indisponível, calculando sem cache: ${describeError(err)}`)
       // Dividido com quem pediu junto. As tags continuam indo para o render de quem chamou.
-      const data = await outsideAction(() => runInScope({ ...(currentScope() ?? newScope()), data: true }, run))
+      const scope = { ...(currentScope() ?? newScope()), data: true }
+      const data = await forEveryone(() => runInScope(scope, run))
       return { entry: { data, tags: request.tags, createdAt: Date.now(), ttl: 0 }, stored: false }
     }
     const ttl = request.revalidate ?? (request.tags.length > 0 ? 0 : (this.options?.ttl ?? DEFAULT_TTL))
@@ -311,7 +325,7 @@ export class PageCacheRegistry {
   private async isolated<T>(run: () => Promise<T>): Promise<{ result: T; scope: CacheScope }> {
     const parent = currentScope()
     const scope = newScope()
-    const result = await outsideAction(() => runInScope(scope, run)).finally(() => parent?.errors.push(...scope.errors))
+    const result = await forEveryone(() => runInScope(scope, run)).finally(() => parent?.errors.push(...scope.errors))
     return { result, scope }
   }
 
