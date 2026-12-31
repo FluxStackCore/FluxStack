@@ -404,10 +404,24 @@ LOG_LEVEL=info
       // Build client and server
       const clientResult = await this.buildClient()
       const serverResult = await this.buildServer()
+      const bundled = clientResult.success && serverResult.success
+
+      let optimizationResult: Awaited<ReturnType<typeof this.optimizer.optimize>> | undefined
+      if (bundled) {
+        // Process assets and execute onBuildAsset hooks
+        await this.processAssets(this.config.build.outDir ?? 'dist')
+
+        // Optimize build if enabled
+        if (this.config.build.optimize) {
+          optimizationResult = await this.optimizer.optimize(this.config.build.outDir ?? 'dist')
+        }
+      }
+
+      // Por último: a conferência é o que mais demora, e tudo acima anda junto com ela.
       const typeError = await typeErrors()
 
       // Check if builds were successful
-      if (!clientResult.success || !serverResult.success || typeError) {
+      if (!bundled || typeError) {
         const errorMessage = clientResult.error || serverResult.error || typeError || 'Build failed'
 
         // Execute onBuildError hooks
@@ -436,15 +450,6 @@ LOG_LEVEL=info
             dependencies: [],
           },
         }
-      }
-
-      // Process assets and execute onBuildAsset hooks
-      await this.processAssets(this.config.build.outDir ?? 'dist')
-
-      // Optimize build if enabled
-      let optimizationResult: Awaited<ReturnType<typeof this.optimizer.optimize>> | undefined
-      if (this.config.build.optimize) {
-        optimizationResult = await this.optimizer.optimize(this.config.build.outDir ?? 'dist')
       }
 
       // Create Docker files
