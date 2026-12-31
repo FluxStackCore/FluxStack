@@ -39,6 +39,9 @@ antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas)
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
 O cabeçalho é do projeto (`pages/_layout.tsx`); atributos de `<html>` e `<body>` vêm do `export const document` dele.
 
+`metadata.tsx` junta a `metadata` dos `_layout.tsx` (guardada em `Segment.head`) com a da página. Num 404 ou erro lê só ícones, manifest
+e cor, e nem isso se a leitura falhar, porque pode ser ela a causa.
+
 `notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um
 erro que o React leva ao navegador em produção. Os que ocorrem depois do início do envio são
 tratados no navegador por `boundaries.tsx`.

@@ -5,7 +5,7 @@ import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '@config'
 import { AddressProvider } from './address'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
-import { MetadataTags, readMetadata, withLanguages } from './metadata'
+import { MetadataTags, readMetadata, readSiteMetadata, withLanguages } from './metadata'
 import { withDefaultScreens } from './route-table'
 import { addressOf, document, type ResolvedPage, type Segment } from './routes'
 
@@ -109,7 +109,10 @@ export async function RscDocument({
   outcome: Outcome
   pluginHooksHash?: string
 }) {
-  const metadata = outcome.status === 200 ? withLanguages(page, await readMetadata(page.route, page.params)) : {}
+  const metadata =
+    outcome.status === 200
+      ? withLanguages(page, await readMetadata(page.route, page.params))
+      : await readSiteMetadata(page)
   const lang = metadata.lang ?? page.lang ?? appConfig.lang
   const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
   return (
@@ -122,7 +125,6 @@ export async function RscDocument({
             O cookie é setado por-request pelo rscPlugin / entry.rsc. */}
         {/* SRI-style integrity for plugin client-hooks — estável, pode cachear. */}
         {pluginHooksHash && <meta name="plugin-hooks-hash" content={pluginHooksHash} />}
-        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <MetadataTags {...metadata} title={metadata.title ?? fallbackTitle} />
       </head>
       <body {...document.body}>

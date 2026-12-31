@@ -1,5 +1,5 @@
 import { RscLink } from '@client/src/framework/RscLink'
-import type { LayoutProps, PageDocument } from '@client/src/framework/routes'
+import type { LayoutProps, Metadata, PageDocument } from '@client/src/framework/routes'
 import { Menu } from './_menu'
 import { Counter } from './_widgets'
 
@@ -31,6 +31,8 @@ export const document: PageDocument = {
   html: { className: 'tema', 'data-tema': 'escuro' },
   body: { className: 'corpo' },
 }
+
+export const metadata: Metadata = { openGraph: { siteName: 'Testes' }, themeColor: '#123456' }
 
 export default function RootLayout({ children }: LayoutProps) {
   return (

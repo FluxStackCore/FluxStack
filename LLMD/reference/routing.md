@@ -74,12 +74,38 @@ export const metadata: Metadata = {
 }
 ```
 
+- O que é de todas as páginas vai uma vez só, no [`_layout.tsx`](#para-o-site-inteiro-ou-uma-parte-dele).
 - Página dinâmica: uma função, `export const metadata = async ({ slug }: Params): Promise<Metadata> => ({ ... })`.
 - `title` e `description` soltos continuam valendo; o que estiver em `metadata` vence.
 - Defina `APP_URL=https://site.com`: ele completa `canonical` e `og:image`, que só valem com o endereço inteiro. Defina-o
   no build e no servidor: as páginas geradas saem com o do build e são remontadas com o do servidor logo depois de ligar.
 - Anote o tipo `Metadata`: sem ele, um campo com nome errado passa. Um export com nome quase certo (`titel`,
   `metdata`) gera um aviso no terminal do dev e no `bun run build`.
+
+### Para o site inteiro, ou uma parte dele
+
+`metadata`, `title` e `description` num `_layout.tsx` valem para as páginas da pasta e das de dentro:
+
+```tsx
+// pages/_layout.tsx
+export const metadata: Metadata = {
+  title: { template: '%s | Minha loja', default: 'Minha loja' },
+  openGraph: { siteName: 'Minha loja', image: '/capa.jpg' },
+  icons: { icon: '/loja.png', apple: '/loja-180.png' }, // em app/client/public; sem `icon`, vale /favicon.svg
+  manifest: '/manifest.webmanifest',
+  themeColor: '#111111',
+}
+
+// pages/busca.tsx
+export const title = 'Busca' // na aba: "Busca | Minha loja", com a capa e o nome do site na prévia
+```
+
+- Da raiz para a página, vale o mais próximo. `openGraph` e `twitter` juntam campo a campo; o resto é trocado inteiro.
+- O `template` vale para os títulos de dentro, não para o `default` ao lado dele. Página que já escreve `Busca | Minha loja`
+  ficaria com o nome duas vezes: tire-o dela ao pôr o modelo.
+- `canonical` e `openGraph.url` são de uma página só e não passam adiante.
+- As telas de 404 e de erro têm título próprio e ficam só com ícones, manifest e cor.
+- Pode ser função, como na página: recebe os `params` dela.
 
 ### sitemap.xml e robots.txt
 

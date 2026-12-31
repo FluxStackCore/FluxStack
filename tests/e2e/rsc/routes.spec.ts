@@ -53,6 +53,16 @@ test.describe('status HTTP no primeiro acesso', () => {
     expect(html).toContain('<meta property="og:title" content="Artigo a"/>')
   })
 
+  test('a página herda a metadata da moldura; o 404, só o que é do site', async ({ request }) => {
+    const page = await (await request.get('/artigos/a')).text()
+    for (const tag of ['property="og:site_name" content="Testes"', 'property="og:image" content="/capa.jpg"'])
+      expect(page).toContain(`<meta ${tag}/>`)
+    const missing = await (await request.get('/nao-existe')).text()
+    for (const html of [page, missing]) expect(html).toContain('<meta name="theme-color" content="#123456"/>')
+    expect(missing).toContain('<title>Página não encontrada</title>')
+    expect(missing).not.toContain('og:site_name')
+  })
+
   test('sitemap.xml e robots.txt', async ({ request, baseURL }) => {
     const sitemap = await request.get('/sitemap.xml')
     expect(sitemap.headers()['content-type']).toBe('application/xml')

@@ -9,6 +9,7 @@ All notable changes to FluxStack will be documented in this file.
 - O cabeçalho saiu do framework: `framework/RscNav.tsx` e `UserMenu.tsx` agora são `components/SiteHeader.tsx` e `components/UserMenu.tsx`, e quem os põe na tela é `pages/_layout.tsx` (#128). `framework/RscHomePage.tsx`, a página inicial de exemplo, é `components/Welcome.tsx`. O `upgrade` leva junto o que você mudou neles; mudança nas mesmas linhas vira conflito, uma vez.
 - Quem já tem `pages/_layout.tsx` na raiz precisa pôr nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas", abaixo.
 - `<html>` e `<body>` com atributos seus: tire-os de `framework/RscRoot.tsx` e ponha em `export const document`, no `pages/_layout.tsx` da raiz (#128).
+- `title`, `description` ou `metadata` que já existia num `_layout.tsx`, e era ignorada, passa a valer para as páginas da pasta (#142).
 - Página sem título mostra `APP_NAME` na aba, e não mais "FluxStack" (#128).
 
 ### Páginas
@@ -31,6 +32,8 @@ All notable changes to FluxStack will be documented in this file.
   }
   ```
 
+- `metadata`, `title` e `description` num `_layout.tsx` valem para as páginas de dentro: nome do site, imagem de prévia e modelo de título (`{ template: '%s | Minha loja', default: 'Minha loja' }`) são escritos uma vez só (#142). A 1.25 avisava que não valiam.
+- `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
 - As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
 - Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
 - O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).

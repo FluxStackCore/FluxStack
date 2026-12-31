@@ -3,10 +3,12 @@ import { describe, expect, expectTypeOf, it } from 'vitest'
 import {
   buildRouteTable,
   withDefaultScreens,
+  type PageDocument,
   type PageFiles,
   type PageProps,
   type RouteParams,
 } from '@client/src/framework/route-table'
+import type { Metadata } from '@client/src/framework/metadata'
 
 const Page = () => null
 const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })
@@ -227,16 +229,27 @@ it('`document` vale no _layout da raiz; em outro lugar, avisa', () => {
     ['../pages/blog/_layout.tsx', root],
     ['../pages/(site)/_layout.tsx', root],
     ['../pages/_error.tsx', { ...root, default: Client }],
-    ['../pages/_layout.tsx', { default: Client, document: Client }],
-  ] as const) {
+    ['../pages/_layout.tsx', { default: Client, document: Client as unknown as PageDocument }],
+  ] as [string, PageFiles[string]][]) {
     const { document, warnings } = buildRouteTable({ [file]: module })
-    expect([document, warnings]).toEqual([{}, [expect.stringContaining('`document` só vale')]])
+    expect([document, warnings]).toEqual([{}, [expect.stringMatching(/`document`.*vale/)]])
   }
 })
 
-it('título ou metadata num _layout não vale para as páginas: avisa', () => {
-  const Layout = () => null
-  const { warnings } = buildRouteTable({ '../pages/_layout.tsx': { default: Layout, metadata: { title: 'Loja' } } })
-  expect(warnings).toEqual([expect.stringMatching(/pages\/_layout\.tsx.*`metadata`.*cada página/)])
-  expect(buildRouteTable({ '../pages/_layout.tsx': { default: Layout } }).warnings).toEqual([])
+it('_layout: avisa do que não vale nele, e do que não se lê num arquivo de tela', () => {
+  const warningsOf = (file: string, module: PageFiles[string]) =>
+    buildRouteTable({ [`../pages/${file}`]: module }).warnings
+  expect(warningsOf('_layout.tsx', { default: Page, metadata: { title: 'Loja' } })).toEqual([])
+  expect(warningsOf('_layout.tsx', { default: Page, metadata: { canonical: '/' } })).toEqual([
+    expect.stringMatching(/^pages\/_layout\.tsx: `canonical`/),
+  ])
+  expect(warningsOf('_layout.tsx', { default: Page, ...{ metdata: {} } })).toEqual([
+    expect.stringContaining('Seria `metadata`?'),
+  ])
+  expect(warningsOf('_layout.tsx', { default: Client, metadata: Client as unknown as Metadata })).toEqual([
+    expect.stringContaining("`metadata` não vale num arquivo 'use client'"),
+  ])
+  expect(warningsOf('blog/_not-found.tsx', { default: Page, title: 'Sumiu' })).toEqual([
+    expect.stringContaining('exporta `title`, que só vale'),
+  ])
 })
