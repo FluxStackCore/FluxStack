@@ -499,6 +499,27 @@ this.setState((prev) => ({
 
 > `setState` writes directly to `_state` (bypasses proxy) and emits a single `STATE_DELTA` with all changed keys. More efficient than N individual assignments.
 
+### Lists: give each item an `id`
+
+A list at the top level of the state whose items are objects with a unique `id` (string or number)
+travels as operations: only the item that was added, changed or removed goes to the browser.
+Nothing to call: keep reassigning the list.
+
+```typescript
+static defaultState = { messages: [] as { id: number; text: string }[] }
+
+this.state.messages = [...this.state.messages, message]            // sends the new message only
+this.state.messages = this.state.messages.slice(-100)              // sends the ids that left
+this.state.messages = this.state.messages.map((m) => (m.id === id ? { ...m, text } : m)) // sends that item
+```
+
+With 1,000 messages, adding one costs about 200 bytes instead of 94 KB. In the browser, items that
+did not change stay the same objects, so `React.memo` rows do not render again.
+
+The whole list goes, as before, when an item has no `id` (or ids repeat), when more than half of the
+list changed, for a list inside an object (`state.board.cards`), for room state, and for the first
+change of each list after the component mounts.
+
 ### setValue (Generic Action)
 
 Built-in action to set any state key from the client. **Must be explicitly included in `publicActions` to be callable:**

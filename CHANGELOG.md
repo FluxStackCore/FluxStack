@@ -7,9 +7,11 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Precisa do `@fluxstack/live` 0.13.0.
+- No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
 
 ### Live Components
 
+- Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.
 - Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
 
 ## [1.25.0]
