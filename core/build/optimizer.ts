@@ -91,7 +91,7 @@ export class Optimizer {
     let saved = 0
     // Páginas no servidor (o Vite escreve em app/client/dist) e SPA (na pasta do build).
     for (const dir of [join('app', 'client', 'dist', 'client'), join(buildPath, 'client')]) {
-      const result = compressFiles(dir)
+      const result = await compressFiles(dir)
       files += result.files
       saved += result.before - result.after
     }

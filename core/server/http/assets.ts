@@ -4,7 +4,8 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs'
 import { extname, join, relative } from 'path'
-import { brotliCompressSync, constants, gzipSync } from 'zlib'
+import { promisify } from 'util'
+import { brotliCompress, constants, gzip } from 'zlib'
 import { MIN_BYTES, pickEncoding, plainEtag, type Encoding } from './compression'
 import { decodePath } from './path'
 
@@ -52,26 +53,35 @@ function filesIn(dir: string): string[] {
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
 }
 
-/** Usado no build. Compacta ao máximo: é feito uma vez e baixado muitas. */
-export function compressFiles(dir: string): { files: number; before: number; after: number } {
-  const total = { files: 0, before: 0, after: 0 }
-  for (const file of filesIn(dir)) {
-    if (PACKED.test(file) || !TEXT_FILES.has(extname(file).toLowerCase())) continue
-    const path = join(dir, file)
-    const content = readFileSync(path)
-    if (content.length < MIN_BYTES) continue
-    const br = brotliCompressSync(content, {
-      params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: content.length },
-    })
-    const gz = gzipSync(content, { level: 9 })
-    if (gz.length > content.length * 0.9) continue
-    writeFileSync(path + SUFFIX.br, br)
-    writeFileSync(path + SUFFIX.gzip, gz)
-    total.files++
-    total.before += content.length
-    total.after += br.length
+const brotli = promisify(brotliCompress)
+const gzipped = promisify(gzip)
+
+/** Usado no build. Compacta ao máximo: é feito uma vez e baixado muitas. Todos juntos, um por núcleo do processador. */
+export async function compressFiles(dir: string): Promise<{ files: number; before: number; after: number }> {
+  const sizes = await Promise.all(
+    filesIn(dir).map(async (file) => {
+      if (PACKED.test(file) || !TEXT_FILES.has(extname(file).toLowerCase())) return null
+      const path = join(dir, file)
+      const content = readFileSync(path)
+      if (content.length < MIN_BYTES) return null
+      const [br, gz] = await Promise.all([
+        brotli(content, {
+          params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: content.length },
+        }),
+        gzipped(content, { level: 9 }),
+      ])
+      if (gz.length > content.length * 0.9) return null
+      writeFileSync(path + SUFFIX.br, br)
+      writeFileSync(path + SUFFIX.gzip, gz)
+      return { before: content.length, after: br.length }
+    }),
+  )
+  const done = sizes.filter((size) => size !== null)
+  return {
+    files: done.length,
+    before: done.reduce((sum, { before }) => sum + before, 0),
+    after: done.reduce((sum, { after }) => sum + after, 0),
   }
-  return total
 }
 
 interface Asset {

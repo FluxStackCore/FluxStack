@@ -103,6 +103,7 @@ All notable changes to FluxStack will be documented in this file.
 - Com páginas no servidor, o `dev` e o `build` avisam das rotas de `App.tsx` que não têm arquivo em `pages/`, com o arquivo a criar. Ao trocar o modo de um projeto SPA, elas viravam 404 sem aviso (#152).
 - `/api-test` existe nos dois modos; antes só abria no SPA.
 - Guias novos: páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build, em `LLMD/resources/mdx.md` (#143); e como pré-carregar a fonte própria e evitar o pulo do texto ao abrir a página, em `LLMD/reference/routing.md` (#114).
+- Página montada a cada visita (de quem está logado, com `cache = false`) já vai compactada, e de uma vez, com o tamanho, quando terminou antes de sair; aos pedaços só vai a que ainda tem uma parte lenta. O servidor trabalha menos em cada visita.
 
 ### Cache
 
@@ -199,6 +200,7 @@ All notable changes to FluxStack will be documented in this file.
 - MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
 - Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
 - O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
+- Build mais rápido: os arquivos do navegador são compactados ao mesmo tempo, junto com a conferência de tipos, e a que procura código do servidor no navegador só refaz o caminho dos imports quando acha um erro.
 
 ### Testes
 

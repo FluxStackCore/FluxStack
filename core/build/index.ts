@@ -302,6 +302,22 @@ coverage
       throw error
     }
 
+    // Só o que o servidor pronto usa: o resto do node_modules já cumpriu o papel no build. Antes de copiar as páginas:
+    // elas seriam lidas duas vezes, e um arquivo recém-gravado demora a abrir num Windows com antivírus.
+    const { name = 'fluxstack-app', version = '1.0.0' } = existsSync('package.json')
+      ? (JSON.parse(readFileSync('package.json', 'utf-8')) as { name?: string; version?: string })
+      : {}
+    const needed = runtimeManifest(
+      distDir,
+      [distDir, join(CLIENT_DIST, 'rsc'), join(CLIENT_DIST, 'ssr')],
+      BUILD_ONLY_PACKAGES,
+    )
+    writeFileSync(
+      join(distDir, 'package.json'),
+      `${JSON.stringify({ name, version, private: true, type: 'module', ...needed }, null, 2)}\n`,
+    )
+    buildLogger.success(`package.json: ${Object.keys(needed.dependencies).length} runtime dependencies`)
+
     // A imagem usa só esta pasta: leva junto o cliente e as páginas geradas.
     if (existsSync(CLIENT_DIST)) {
       const target = join(distDir, CLIENT_DIST)
@@ -347,21 +363,6 @@ LOG_LEVEL=info
       buildLogger.success('Default environment file created')
     }
 
-    // Só o que o servidor pronto usa: o resto do node_modules já cumpriu o papel no build.
-    const { name = 'fluxstack-app', version = '1.0.0' } = existsSync('package.json')
-      ? (JSON.parse(readFileSync('package.json', 'utf-8')) as { name?: string; version?: string })
-      : {}
-    const needed = runtimeManifest(
-      distDir,
-      [distDir, join(CLIENT_DIST, 'rsc'), join(CLIENT_DIST, 'ssr')],
-      BUILD_ONLY_PACKAGES,
-    )
-    writeFileSync(
-      join(distDir, 'package.json'),
-      `${JSON.stringify({ name, version, private: true, type: 'module', ...needed }, null, 2)}\n`,
-    )
-    buildLogger.success(`package.json: ${Object.keys(needed.dependencies).length} runtime dependencies`)
-
     buildLogger.success('Docker configuration completed')
   }
 
@@ -404,10 +405,24 @@ LOG_LEVEL=info
       // Build client and server
       const clientResult = await this.buildClient()
       const serverResult = await this.buildServer()
+      const bundled = clientResult.success && serverResult.success
+
+      let optimizationResult: Awaited<ReturnType<typeof this.optimizer.optimize>> | undefined
+      if (bundled) {
+        // Process assets and execute onBuildAsset hooks
+        await this.processAssets(this.config.build.outDir ?? 'dist')
+
+        // Optimize build if enabled
+        if (this.config.build.optimize) {
+          optimizationResult = await this.optimizer.optimize(this.config.build.outDir ?? 'dist')
+        }
+      }
+
+      // Por último: a conferência é o que mais demora, e tudo acima anda junto com ela.
       const typeError = await typeErrors()
 
       // Check if builds were successful
-      if (!clientResult.success || !serverResult.success || typeError) {
+      if (!bundled || typeError) {
         const errorMessage = clientResult.error || serverResult.error || typeError || 'Build failed'
 
         // Execute onBuildError hooks
@@ -436,15 +451,6 @@ LOG_LEVEL=info
             dependencies: [],
           },
         }
-      }
-
-      // Process assets and execute onBuildAsset hooks
-      await this.processAssets(this.config.build.outDir ?? 'dist')
-
-      // Optimize build if enabled
-      let optimizationResult: Awaited<ReturnType<typeof this.optimizer.optimize>> | undefined
-      if (this.config.build.optimize) {
-        optimizationResult = await this.optimizer.optimize(this.config.build.outDir ?? 'dist')
       }
 
       // Create Docker files

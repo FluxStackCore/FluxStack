@@ -63,6 +63,7 @@ import {
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope, runInScope, type CacheScope, type PagePart } from './scope'
+import { takeReady } from '@core/server/http/ready-body'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
 import { untilSent } from '@core/utils/request-scope'
 import { reportError } from '@core/server/monitoring/errors'
@@ -153,9 +154,12 @@ const pageCookie = (request: Request): string | null =>
   new URL(request.url).pathname.endsWith('.rsc') ? null : newCsrfCookie(request)
 
 /** Resposta feita só para este visitante, com o cookie CSRF se faltar. */
-export function serveDynamic(request: Request, response: Response): Response {
-  const { body } = response
-  const result = toPrivateResponse(body ? new Response(untilSent(body), response) : response)
+export async function serveDynamic(request: Request, response: Response): Promise<Response> {
+  const body = response.body && (await takeReady(response.body))
+  const result = toPrivateResponse(
+    body ? new Response(body instanceof ReadableStream ? untilSent(body) : body, response) : response,
+  )
+  if (body && 'byteLength' in body) result.headers.set('Content-Length', String(body.byteLength))
   const cookie = pageCookie(request)
   if (cookie) result.headers.append('Set-Cookie', cookie)
   return result
@@ -219,7 +223,12 @@ function appendParts(
  * Página igual para todos mais as partes de quem pediu, numa resposta só. Único lugar em que o que foi montado
  * para uma pessoa entra num HTML, e o resultado é sempre `private, no-store`.
  */
-function servePersonal(request: Request, page: Response, find: () => PagePart[], opts: ServePageOptions): Response {
+async function servePersonal(
+  request: Request,
+  page: Response,
+  find: () => PagePart[],
+  opts: ServePageOptions,
+): Promise<Response> {
   const { renderParts } = opts
   if (!page.body || !renderParts || !isHtml(page.headers.get('content-type'))) return serveDynamic(request, page)
   const visitor = asVisitor(request, opts)
@@ -243,6 +252,11 @@ async function serveParts(request: Request, parts: PagePart[], opts: ServePageOp
 async function partsAfter(response: Response, find: () => PagePart[]): Promise<PagePart[]> {
   await response.arrayBuffer().catch(() => {})
   return find()
+}
+
+/** Página ainda em render: cada pedaço sai assim que fica pronto. */
+function serveBroadcast(request: Request, broadcast: PageBroadcast): Promise<Response> {
+  return serveDynamic(request, new Response(broadcast.stream(), { headers: { 'Content-Type': broadcast.contentType } }))
 }
 
 /** Serve uma página a partir do valor cacheado (user-agnostic). */

@@ -22,11 +22,15 @@ export function mayBePage(path: string): boolean {
 export const encodeSegment = (value: string) =>
   encodeURIComponent(value).replace(/%(3A|40|24|2C|2B|3D|26|3B)/g, decodeURIComponent)
 
+/** Endereço sem nada a codificar nem a decodificar. É o caso comum, e cada link de cada página passa por aqui. */
+const PLAIN = /^[\w\-.~!*'():@$,+=&;/]*$/
+
 /**
  * A mesma escrita para todas as formas de um endereço: `/preços` e `/pre%c3%a7os` → `/pre%C3%A7os`.
  * `%2F` continua `%2F`: não vira separador. null se a codificação estiver quebrada.
  */
 export function canonicalPath(path: string): string | null {
+  if (PLAIN.test(path)) return path
   try {
     return path
       .split('/')
