@@ -873,6 +873,11 @@ The HTML already carries the initial state; use `<LivePage ssr={false}>` for a c
 
 The transport comes from `VITE_LIVE_TRANSPORT`: `sse` (default, falls back to HTTP), `websocket` (lowest latency, falls back to SSE and HTTP), `http` or `auto` (same as `websocket`).
 
+**Many tabs.** Over HTTP/1.1 a browser opens at most 6 connections to a site, all tabs together, and
+each tab on SSE holds one. The client handles it: the first 4 tabs keep SSE and the others connect by
+WebSocket, so `bun run dev` and a server with no proxy work with any number of tabs. In production
+put HTTP/2 in the proxy: there is no such limit and every tab stays on SSE.
+
 ### Using Components
 
 ```tsx
