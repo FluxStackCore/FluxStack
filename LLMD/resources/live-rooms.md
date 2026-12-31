@@ -141,6 +141,10 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents, ChatPers
 }
 ```
 
+> **`emit` de um componente não volta para ele.** `this.$room(ChatRoom, id).emit(...)` chega a todos os outros da sala. Para mudar a
+> tela de quem chamou, mude `this.state` na mesma ação, ou passe `{ includeSelf: true }`. Um `this.emit(...)` dentro da classe da sala,
+> como o de `addMessage` acima, chega a todos.
+
 ### LiveRoom Base Class API
 
 ```typescript

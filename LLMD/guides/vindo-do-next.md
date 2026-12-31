@@ -23,8 +23,6 @@ Antes de migrar, confira se você depende de algo desta lista.
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Roda em Node.js, em Edge e sem servidor        | **Só Bun, e um servidor que fica ligado.** Não cabe em hospedagem sem servidor (Vercel, Lambda) |
 | Várias instâncias atrás de um balanceador      | **Um servidor é o que tem suporte.** Vários, com Redis, é experimental, e as salas não cruzam instâncias |
-| `proxy.ts` (`middleware.ts` até o Next 15)     | **Ainda não há um lugar só para regras de pedido.** Redirecionar e pôr cabeçalhos é com um plugin ([abaixo](#middleware)); proteger uma página é na página |
-| Links conferidos pelos tipos (`typedRoutes`)   | **Ainda não.** `href` é texto: um link para uma página que não existe só aparece ao clicar. Os `params` da página têm tipo |
 | Framework em `node_modules`, atualizado com `npm update` | **O framework é copiado para o projeto**, em `core/`. Atualizar é um merge, feito por `bun run cli upgrade`; o que você mudou em `core/` vira conflito |
 | Rotas paralelas (`@modal`) e interceptadas     | Não há. Um client component para o modal                                                     |
 | Imagem convertida na hora do pedido            | Conversão no build, só das imagens do repositório. As enviadas por alguém vão como estão     |
@@ -57,6 +55,8 @@ Antes de migrar, confira se você depende de algo desta lista.
 | `app/api/produtos/route.ts`                               | rota do Elysia em `app/server/routes/`, chamada com tipos pelo `api`       |
 | `after()`                                                 | `after()`, de `@server/background`                                         |
 | `sitemap.ts`, `robots.ts`                                 | já existem; endereços a mais com `addSitemapPaths()`                       |
+| `proxy.ts` (`middleware.ts` até o Next 15)                | `defineProxy()`, em `app/server/proxy.ts`: [abaixo](#middleware)            |
+| `typedRoutes`                                             | já vem ligado: link para página que não existe é erro de tipo              |
 | `instrumentation.ts`                                      | `onError()`, de `@core/server/monitoring`                                  |
 | `next.config.ts`, `process.env`                           | `config/`, lido do `.env` e conferido ao ligar                             |
 
@@ -69,7 +69,7 @@ Antes de migrar, confira se você depende de algo desta lista.
 | Cliente da API com tipos (`api.produtos.get()`)        | `fetch` com tipos à mão, ou tRPC           |
 | Login, sessão e limite de tentativas                   | Uma biblioteca de auth                     |
 | Documentação da API em `/swagger`                      | Uma biblioteca                             |
-| Banco SQLite com migrações (`--db sqlite`)             | Um ORM e um banco à parte                  |
+| Banco com migrações (`--db sqlite` ou `--db postgres`) | Um ORM e um banco à parte                  |
 
 ## Rotas e layouts
 
@@ -330,12 +330,13 @@ alguém, de outro site) sai como está, e o tipo pede `width` e `height`.
 
 ## Middleware
 
-Não há, ainda, um arquivo como o `proxy.ts`. O que ele costuma fazer se divide assim:
+O `proxy.ts` daqui é o `defineProxy`. A regra vale na primeira visita, na navegação pelos links, nas Server Actions e na API; quem
+filtra os endereços é o seu `if`, e não um `matcher`.
 
 | No `proxy.ts`                    | Aqui                                                                |
 | -------------------------------- | ------------------------------------------------------------------- |
-| Redirecionar endereços antigos   | Um plugin com `onBeforeRoute`, como abaixo                          |
-| Barrar quem não entrou           | Na página (`cache = false` e `currentUser()`) e em cada action      |
+| Redirecionar endereços antigos   | `redirect()` no `defineProxy`, como abaixo                          |
+| Levar quem não entrou ao login   | `currentUser()` no `defineProxy`; a permissão se confere também na página e em cada action |
 | Proteger rotas da API            | `.use(auth())`, de `@server/auth`, no grupo de rotas                |
 | Idioma pelo endereço             | Já vem: [vários idiomas](../resources/i18n.md)                      |
 | Cabeçalhos de segurança          | Já vêm; mudam pelo `.env` (`SECURITY_*`)                            |
@@ -352,21 +353,17 @@ export const config = { matcher: '/antigo/:path*' }
 ```
 
 ```ts
-// FluxStack: app/server/enderecos-antigos.ts
-import type { Plugin } from '@core/plugins/types'
+// FluxStack: app/server/proxy.ts
+import { defineProxy } from '@core/server/proxy'
 
-export const enderecosAntigos: Plugin = {
-  name: 'enderecos-antigos',
-  priority: 'highest', // antes das páginas
-  onBeforeRoute: (ctx) => {
-    if (!ctx.path.startsWith('/antigo/')) return
-    ctx.handled = true
-    ctx.response = Response.redirect(new URL(ctx.path.replace('/antigo/', '/produtos/'), ctx.request.url), 308)
-  },
-}
+export const proxy = defineProxy(({ path, redirect, next }) => {
+  if (path.startsWith('/antigo/')) return redirect(path.replace('/antigo/', '/produtos/'), 308)
+  return next()
+})
 ```
 
-Em `app/server/index.ts`, registre-o junto dos outros: `.use(enderecosAntigos)`.
+Em `app/server/index.ts`: `framework.use(proxy)`. O que a regra recebe e o que ela **não** protege:
+[Regras de pedido](../resources/request-rules.md).
 
 ## Rotas da API
 
