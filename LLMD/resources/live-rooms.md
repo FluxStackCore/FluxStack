@@ -34,7 +34,7 @@ Room classes live in `app/server/live/rooms/` and are auto-discovered on startup
 ```typescript
 // app/server/live/rooms/ChatRoom.ts
 import { LiveRoom } from '@fluxstack/live'
-import type { RoomJoinContext, RoomLeaveContext } from '@fluxstack/live'
+import type { RoomJoinContext } from '@fluxstack/live'
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 
 export interface ChatMessage {
@@ -47,8 +47,13 @@ export interface ChatMessage {
 // Public state — synced to all room members via WebSocket
 interface ChatState {
   messages: ChatMessage[]
-  onlineCount: number
   isPrivate: boolean
+}
+
+// What each person shows to the others in the room
+interface ChatPerson {
+  name: string
+  typing: boolean
 }
 
 // Private metadata — NEVER leaves the server
@@ -70,12 +75,15 @@ function readPassword(payload: unknown): string | undefined {
   return typeof password === 'string' ? password : undefined
 }
 
-export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
+export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents, ChatPerson> {
   // Required: unique room type name (used as prefix in compound IDs)
   static roomName = 'chat'
 
+  // Keep who is in the room (see "Presence")
+  static presence = true
+
   // Initial state templates (cloned per instance)
-  static defaultState: ChatState = { messages: [], onlineCount: 0, isPrivate: false }
+  static defaultState: ChatState = { messages: [], isPrivate: false }
   static defaultMeta: ChatMeta = { password: null, createdBy: null }
 
   // Room options
@@ -110,11 +118,6 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
         return false // Reject join
       }
     }
-    this.setState({ onlineCount: this.state.onlineCount + 1 })
-  }
-
-  onLeave(_ctx: RoomLeaveContext) {
-    this.setState({ onlineCount: Math.max(0, this.state.onlineCount - 1) })
   }
 
   // === Custom Methods ===
@@ -141,12 +144,14 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
 ### LiveRoom Base Class API
 
 ```typescript
-abstract class LiveRoom<TState, TMeta, TEvents> {
+abstract class LiveRoom<TState, TMeta, TEvents, TPresence> {
   // === Static Fields (required in subclass) ===
   static roomName: string                      // Unique type name (e.g. 'chat')
   static defaultState: object                  // Initial public state
   static defaultMeta: object                   // Initial private metadata
   static $options?: LiveRoomOptions             // { maxMembers?, deepDiff?, deepDiffDepth? }
+
+  static presence?: boolean | { graceMs?: number }  // Keep who is in the room
 
   // === Instance Properties ===
   readonly id: string      // Compound ID (e.g. 'chat:lobby')
@@ -265,7 +270,37 @@ export class PingRoom extends LiveRoom<PingState, {}, PingEvents> {
 }
 ```
 
-Presence counts should live in room state (`onlineCount`) and be updated from `onJoin` / `onLeave`. Do not calculate presence from each component instance's local state.
+`onlineCount` in these two rooms counts connected components, tabs included. To count or list people, use presence.
+
+### Presence: who is in the room
+
+`static presence = true` keeps one entry per person. The fourth generic of `LiveRoom` types what your components write.
+
+```typescript
+// Server, in a component: after joining
+const room = this.$room(ChatRoom, 'lobby')
+await room.join()
+room.presence.set({ name: this.state.username })
+room.presence.set({ typing: true }) // merges; `null` removes a field
+room.presence.list // [{ id, tabs: 2, me: true, name: 'Ana', typing: true }]
+```
+
+```tsx
+// Client: renders again when someone enters, leaves or changes
+import type { ChatRoom } from '@server/live/rooms/ChatRoom'
+
+const people = chat.$room<ChatRoom>('chat:lobby').presence
+const typing = people.filter((person) => person.typing && !person.me)
+```
+
+- `id` is `$auth.session.id`, or a random id for a visitor who is not logged in. `tabs` is how many tabs the person has in the room. `me` marks whose screen this is.
+- A person logged in with three tabs is one entry. Without login, each tab is a person.
+- A lost connection stays in the list for 5 seconds, so coming back does not blink. Change it with `static presence = { graceMs: 10_000 }`. `leave()` and unmounting leave at once. Reloading the page without login makes a new person: the old one stays until the 5 seconds pass.
+- What a tab wrote goes away with it: `typing: true` does not get stuck when the tab closes. Clear it with a timer when the person stops typing, as `LiveRoomChat` does.
+- After a login or logout with the room open the entry is of the new user and starts empty. Write the name again in `onAuthChange()`.
+- Only members of the room receive the list, but they receive all of it, ids included. Do not put an e-mail there. Limit: 2 KB per person.
+- It is not in `room.state` and is never saved. Only what changed is sent: with 500 people, one of them typing costs 64 bytes for each.
+- Several servers: with `roomPubSub` in the `LiveServer` the list includes the people on all of them. Messages and state of the room do not cross servers.
 
 ### Using Typed Rooms in Components
 
@@ -311,7 +346,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // Framework properties
     console.log(room.id) // 'chat:lobby'
     console.log(room.memberCount) // 5
-    console.log(room.state) // { messages: [...], onlineCount: 5, isPrivate: true }
+    console.log(room.state) // { messages: [...], isPrivate: true }
 
     return { success: true }
   }

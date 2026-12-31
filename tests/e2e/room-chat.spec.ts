@@ -23,3 +23,30 @@ test.describe('Room Chat', () => {
     await expect(page.getByText('Engineering').first()).toBeVisible()
   })
 })
+
+test('duas pessoas veem quem está na sala e quem está digitando', async ({ page, browser }) => {
+  const join = async (tab: typeof page) => {
+    await tab.goto('/room-chat')
+    await tab.getByRole('button', { name: 'Support' }).click({ timeout: 25_000 })
+    await expect(tab.getByLabel('Message', { exact: true })).toBeVisible()
+  }
+  const people = (tab: typeof page) => tab.getByRole('list', { name: 'People in this room' }).getByRole('listitem')
+  await join(page)
+  await expect(people(page)).toHaveCount(1)
+  await expect(people(page)).toContainText('(you)')
+
+  const visitor = await browser.newContext()
+  const other = await visitor.newPage()
+  await join(other)
+  await expect(people(page)).toHaveCount(2)
+  await expect(page.getByText('2 online')).toBeVisible()
+
+  await other.getByLabel('Message', { exact: true }).pressSequentially('oi')
+  await expect(page.getByTestId('typing')).toContainText('is typing…')
+  await expect(other.getByTestId('typing')).toBeEmpty()
+  await expect(page.getByTestId('typing')).toBeEmpty({ timeout: 8_000 })
+
+  await other.getByRole('button', { name: 'Leave', exact: true }).click()
+  await expect(people(page)).toHaveCount(1)
+  await visitor.close()
+})
