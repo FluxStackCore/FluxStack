@@ -15,6 +15,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Build
 
+- O segundo `bun run build` seguido não falha mais, às vezes, com `TS6053: File ... app/client/dist/... not found`: o tsc lia arquivos que o build estava trocando. Num projeto já criado, ponha `"app/client/dist/**/*"` no `exclude` do `tsconfig.json`.
 - Módulo do Node (`fs`, `crypto`...) importado por uma tela falha também no build de produção, com o caminho até ele. Só o dev avisava; em produção a tela quebrava ao abrir.
 
 ## [1.24.0]

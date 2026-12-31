@@ -48,6 +48,7 @@
     "**/*.test.ts",
     "**/__tests__/**/*",
     "dist/**/*",
+    "app/client/dist/**/*", // o build refaz a pasta enquanto o tsc lê
     "run-env-tests.ts",
     "plugins/**/scripts/**/*"
   ]
