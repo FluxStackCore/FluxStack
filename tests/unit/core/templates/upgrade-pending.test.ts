@@ -115,7 +115,8 @@ describe('textCodePending: plugins que mandam código para o navegador como text
   it('apelido, desestruturação e chamada opcional também contam; só o tipo ou o comentário, não', () => {
     const root = project({
       'plugins/a.ts': "const hooks = context.clientHooks\nhooks.register('onEdenInit', codigo)\n",
-      'plugins/b.ts': 'export const setup = ({ logger, clientHooks }) => {\n  const { register } = clientHooks\n  register(a, b)\n}\n',
+      'plugins/b.ts':
+        'export const setup = ({ logger, clientHooks }) => {\n  const { register } = clientHooks\n  register(a, b)\n}\n',
       'plugins/c.ts': 'context.clientHooks!.register(a, b)\ncontext.clientHooks?.register?.(a, b)\n',
       'plugins/d.ts': 'const clientHooks = context.clientHooks\nif (clientHooks) clientHooks.register(a, b)\n',
       'plugins/e.ts':
