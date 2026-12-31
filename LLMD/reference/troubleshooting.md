@@ -309,6 +309,14 @@ bun run cli plugin:add plugin-name
 PLUGINS_ALLOWED=existing-plugins,new-plugin
 ```
 
+### Problem: The Browser Part of a Plugin Stopped After Updating to 1.27
+
+**Symptom:** At startup the server logs `O plugin 'x' manda código para o navegador como texto (clientHooks.register)`
+
+**Cause:** Since 1.27 nothing reaches the browser as text: `context.clientHooks.register()` is still accepted, so the server starts, but it sends nothing
+
+**Solution:** Move that code to a module of the plugin and import it in the project: [Browser Code](../resources/plugins-external.md#browser-code). For a plugin from npm, update it or ask who maintains it
+
 ## Frontend/React Issues
 
 ### Problem: State Not Updating After API Call

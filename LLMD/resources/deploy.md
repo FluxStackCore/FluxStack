@@ -104,7 +104,7 @@ Para acrescentar um serviço de fora (fontes, analytics, imagens), copie essa li
 - Só vai no HTML, em produção. Vale também em `/swagger`, que não busca nada fora do seu servidor.
 - Uma `Content-Security-Policy` posta por uma [regra de pedido](./request-rules.md) vale no lugar desta: use para uma página que precisa de outra.
 - Se o proxy também manda uma, as duas valem juntas, e o navegador bloqueia o que qualquer uma proibir. Deixe uma só.
-- Um plugin que ainda manda código como texto é bloqueado: o servidor avisa ao ligar e diz qual é.
+- Nenhum código chega ao navegador como texto: o que os plugins mandavam assim (`clientHooks.register`) saiu na 1.27.0, e o servidor diz ao ligar qual plugin ainda tenta.
 
 ## Variáveis que são do build
 

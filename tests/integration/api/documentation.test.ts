@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { Elysia, t } from 'elysia'
 import { apiRoutes } from '@app/server/routes'
 import { swaggerIntro, swaggerTags } from '@config/system/swagger.config'
-import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { documentation } from '@core/plugins/built-in/swagger'
 
 interface Operation {
@@ -79,8 +78,13 @@ describe('documentação das rotas', () => {
     expect(document.info.description).toContain('X-CSRF-Token')
   })
 
-  it('antes de a tela abrir: token CSRF, códigos dos plugins e as opções da configuração, sem `new Function`', async () => {
-    pluginClientHooks.register('onEdenInit', 'window.meu = "</script>" // fim')
+  it('a rota que entregava código de plugin como texto saiu (#173)', async () => {
+    expect((await app.handle(new Request('http://localhost/api/__plugins/client-hooks'))).status).toBe(404)
+    expect(Object.keys(document.paths).filter((path) => path.includes('__plugins'))).toEqual([])
+    expect(swaggerTags.map(({ name }) => name)).not.toContain('Plugins')
+  })
+
+  it('antes de a tela abrir: token CSRF e as opções da configuração, sem `new Function`', async () => {
     const code = await (await app.handle(new Request('http://localhost/swagger/start.js'))).text()
     expect(code).not.toContain('new Function')
 
@@ -97,7 +101,6 @@ describe('documentação das rotas', () => {
     )
     await (window.fetch as typeof globalThis.fetch)('/api/users', { method: 'POST' })
     expect(new Headers(fetch.mock.lastCall?.[1]?.headers).get('x-csrf-token')).toBe('abc')
-    expect(window.meu).toBe('</script>')
 
     expect(open).not.toHaveBeenCalled()
     onLoad.forEach((run) => run())

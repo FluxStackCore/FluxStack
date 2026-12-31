@@ -17,7 +17,6 @@ import { resolvePage, type ResolvedPage } from './routes'
 export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
   variant: 'html' | 'rsc'
-  pluginHooksHash?: string
   /** Espera tudo ficar pronto: a página vai para o cache, não para alguém. */
   whole?: boolean
   /** Vem de uma Server Action: vai junto com a página. */
@@ -85,7 +84,7 @@ async function attempt(
   }
 
   const payload: RscPayload = {
-    root: <RscDocument page={page} outcome={outcome} pluginHooksHash={options.pluginHooksHash} />,
+    root: <RscDocument page={page} outcome={outcome} />,
     ...options.extra,
   }
   const [forSsr, flight] = renderToReadableStream(payload, {

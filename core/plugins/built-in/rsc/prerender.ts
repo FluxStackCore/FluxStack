@@ -17,12 +17,6 @@ import { join } from 'path'
 import { makeCachedPage, PAGE_CACHE_PREFIX, type CachedPage, type RscCacheStore } from './cache'
 import { DATA_CACHE_PREFIX, PATH_MARK_PREFIX, TAG_MARK_PREFIX, pathOf } from './revalidate'
 
-/**
- * No build os plugins não estão registrados, então o hash dos hooks deles é trocado
- * ao servir. Mesmo tamanho do real: o payload RSC pode ter trechos com tamanho declarado.
- */
-export const HOOKS_HASH_PLACEHOLDER = `sha256-${'0'.repeat(64)}`
-
 /** Prazo (s) do que "não vence": num driver persistente, limpa o que era de builds antigos. */
 const MAX_AGE = 30 * 24 * 3600
 
@@ -56,14 +50,10 @@ export function readPrerenderManifest(rscDir: string): PrerenderManifest {
 export interface BuildStoreOptions {
   rscDir: string
   manifest: PrerenderManifest
-  hooksHash: () => string
 }
 
 /** O driver, visto por um build: chaves próprias e as páginas geradas como reserva. */
-export function createBuildStore(
-  driver: RscCacheStore,
-  { rscDir, manifest, hooksHash }: BuildStoreOptions,
-): RscCacheStore {
+export function createBuildStore(driver: RscCacheStore, { rscDir, manifest }: BuildStoreOptions): RscCacheStore {
   const { buildId } = manifest
   const startedAt = Date.now()
   const pages = new Map(manifest.pages.map((page) => [page.key, page]))
@@ -75,10 +65,9 @@ export function createBuildStore(
     // O prazo conta de quando o servidor ligou.
     if (!page || (page.maxAge > 0 && Date.now() > startedAt + page.maxAge * 1000)) return null
     // A pasta leva o id do build: trocada por outro build em uso, o arquivo só não existe.
-    const text = await readFile(join(prerenderDir(rscDir), buildId, page.file), 'utf8').catch(() => null)
-    if (text === null) return null
+    const body = await readFile(join(prerenderDir(rscDir), buildId, page.file), 'utf8').catch(() => null)
+    if (body === null) return null
     const { contentType, tags, createdAt, ttl, dataTtl, parts } = page
-    const body = text.replaceAll(HOOKS_HASH_PLACEHOLDER, hooksHash())
     return { ...makeCachedPage(body, contentType), tags, createdAt, ttl, dataTtl, parts, provisional: true }
   }
 

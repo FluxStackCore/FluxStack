@@ -27,7 +27,7 @@
 | GET                | `/api/rooms/stats` · `/api/live/stats`        | salas e componentes ativos                                        |
 | GET                | `/api/metrics` · `/api/jobs`                  | Prometheus; fila e tarefas que falharam                           |
 | POST               | `/api/jobs/:id/retry`                         | manda de novo uma que falhou                                      |
-| GET                | `/api/__csrf` · `/api/__plugins/client-hooks` | token CSRF; código dos plugins para o navegador                   |
+| GET                | `/api/__csrf`                                 | token CSRF                                                        |
 
 - `/api/rooms/*` e `/api/live/stats` são abertas em desenvolvimento. Em produção exigem
   `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403. `/api/metrics` e `/api/jobs*`: o mesmo, com

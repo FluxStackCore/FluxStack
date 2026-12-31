@@ -59,7 +59,7 @@ const CUTS: Record<string, [RegExp, string][]> = {
   [`${CLIENT}/App.tsx`]: [
     [/^import .* from '\.\/(live|components|pages|lib\/eden-api).*'\n/gm, ''],
     [/^import \{ useState, (.*) from 'react'\n/m, "import { $1 from 'react'\n"],
-    [/^(import \{ executeHook \}.*\n)\n*/m, "$1import HomePage from './pages/index'\n\n"],
+    [/^(import \{ LiveConnection \}.*\n)\n*/m, "$1import HomePage from './pages/index'\n\n"],
     [
       /^function AppContent\(\) \{[\s\S]*?^\}\n/m,
       `function AppContent() {

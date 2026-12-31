@@ -28,7 +28,6 @@ export const swaggerTags = [
     description: 'Métricas e tarefas em segundo plano. Em produção exige `Authorization: Bearer <MONITORING_TOKEN>`',
   },
   { name: 'Security', description: 'Token CSRF' },
-  { name: 'Plugins', description: 'Código que os plugins mandam para o navegador' },
 ]
 
 export const swaggerSecuritySchemes = {

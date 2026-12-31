@@ -32,7 +32,6 @@ function setup({ shared = true, personal = false, page = {}, renderParts }: Setu
     sessionCookie: 'fluxstack_session',
     shared,
     personal,
-    handlerHeaders: { 'x-plugin-hooks-hash': 'h' },
     ...(renderParts === null
       ? {}
       : {

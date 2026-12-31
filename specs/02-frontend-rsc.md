@@ -144,25 +144,20 @@ que é compartilhado. No navegador, quem o manda é o `fetch` (seção 1.8).
 - **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`
   espera o render novo, que é o que fica guardado.
 
-### 1.8 Token CSRF, Eden Treaty e código de plugins — `core/client/csrf-fetch.ts`, `lib/eden-api.ts`, `lib/plugin-hooks.ts`
+### 1.8 Token CSRF e Eden Treaty — `core/client/csrf-fetch.ts`, `lib/eden-api.ts`
 
 `csrf-fetch.ts` é o primeiro import de `entry.browser.tsx` e de `main.tsx` (e do Eden, para um `main.tsx` antigo). Troca o
 `window.fetch`: `POST`, `PUT`, `PATCH` e `DELETE` para este site levam o cookie no header `X-CSRF-Token`. Sem o cookie (primeira
 gravação do SPA, cookie apagado, `CSRF_COOKIE_NAME` mudado), pede um a `/api/__csrf` antes e descobre o nome do cookie pelo valor.
 Com `CSRF_HEADER_NAME` mudado, `core/framework/server.ts` passa o valor de `X-CSRF-Token` para o nome que o plugin confere. A página
-do Swagger recebe a mesma função em `/swagger/start.js`. O plugin csrf-protection ainda registra o código em texto dele, para versões
-anteriores; `plugin-client-hooks.ts` o ignora.
+do Swagger recebe a mesma função em `/swagger/start.js`. `eden-api.ts` cria o client tipado.
 
-Os hooks em texto são obsoletos: continuam na 1.26 para plugins de terceiros, com aviso ao ligar.
-
-`eden-api.ts` cria o client tipado e executa hooks `onEdenInit`. O endpoint
-`/api/__plugins/client-hooks` devolve **strings de JS** registradas por plugins do
-server, cacheadas por page-load e executadas via `new Function()`. Duas defesas:
-
-1. **Integridade:** o HTML traz `<meta name="plugin-hooks-hash" content="sha256-...">`; o client recalcula o hash
-   do que recebeu e **recusa executar** se não bater. O hash é calculado no `rscPlugin` (o entry RSC roda num ambiente
-   isolado, onde o registro de hooks está vazio). Sem HTML do servidor (SPA), só a segunda defesa vale.
-2. **Allowlist:** `sanitizeHooks()` só aceita `onEdenInit` e `onLiveConnect`, com entradas string.
+Nenhum código chega ao navegador como texto. `context.clientHooks.register` (ganchos `onEdenInit` e `onLiveConnect`, que rodavam com
+`new Function`) saiu na 1.27.0, com a rota `/api/__plugins/client-hooks`, `lib/plugin-hooks.ts` e o `<meta name="plugin-hooks-hash">`
+das páginas. A função continua no contexto dos plugins (`refuseClientCode`, em `core/framework/server.ts`), para o plugin antigo não
+quebrar ao ligar: não manda nada e registra um erro com o nome do plugin. O csrf-protection publicado ainda a chama, para os frameworks
+anteriores, e é o único ignorado em silêncio. O código de navegador de um plugin é um módulo que o projeto importa
+(`LLMD/resources/plugins-external.md#browser-code`).
 
 ### 1.8.1 Página por pessoa — `cache = false`
 
@@ -238,8 +233,6 @@ importa o bundle RSC, pede os endereços (`prerenderPaths` do entry, a partir de
 - **`buildId`** entra nas chaves de página e de dado, não nas marcas de invalidação: na troca de versão,
   uma invalidação vale para as duas. O que "não vence" sai do driver em 30 dias, para builds antigos não
   acumularem.
-- **Hash dos plugin client-hooks:** no build os plugins não estão registrados; grava-se um marcador do
-  mesmo tamanho, trocado pelo hash real ao servir.
 
 ### 1.11 Server Actions — `core/plugins/built-in/rsc/action-*.ts`, `framework/{run-action,call-action}`
 
@@ -317,5 +310,5 @@ Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle
 ## 5. Arquivos-chave
 
 `framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
-`framework/{routes,route-table,control-flow,navigation,router,version,notice,prefetch,scroll,payload,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
+`framework/{routes,route-table,control-flow,navigation,router,version,notice,prefetch,scroll,payload,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/eden-api.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).

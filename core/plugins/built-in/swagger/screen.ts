@@ -62,10 +62,10 @@ export const screenHtml = (title: string, path: string): string => `<!doctype ht
 `
 
 /** Roda antes da Swagger UI, para ela já usar o `fetch` com o token CSRF, e a abre quando a página termina de carregar. */
-export function screenStart(options: object, cookieName: string, pluginCodes: string[]): string {
+export function screenStart(options: object, cookieName: string): string {
   // `validatorUrl`: sem isto, a tela mandaria o endereço do site a um serviço de fora.
   const all = { ...options, dom_id: '#swagger-ui', deepLinking: true, validatorUrl: null }
-  return `${clientCode(cookieName, pluginCodes)}
+  return `${clientCode(cookieName)}
 if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark-mode')
 addEventListener('load', () => SwaggerUIBundle(${JSON.stringify(all)}))
 `

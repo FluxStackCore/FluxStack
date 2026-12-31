@@ -85,10 +85,6 @@ export function completeDocument<T extends OpenApiDocument>(document: T, intro?:
 
 /**
  * O que o app põe no navegador, na página da documentação, que não passa pelo Vite: sem o token CSRF, o botão de
- * testar uma rota que grava responderia sempre 400. Os códigos dos plugins (`onEdenInit`) vêm depois.
+ * testar uma rota que grava responderia sempre 400.
  */
-export const clientCode = (cookieName: string, pluginCodes: string[]): string =>
-  [
-    `;(${installCsrfFetch})(${JSON.stringify(cookieName)})`,
-    ...pluginCodes.map((code) => `;(function(){${code}\n})()`),
-  ].join('\n')
+export const clientCode = (cookieName: string): string => `;(${installCsrfFetch})(${JSON.stringify(cookieName)})`
