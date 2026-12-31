@@ -14,6 +14,7 @@ import { Elysia, t } from 'elysia'
 import { auth, buildRequestContext, getAuthManager, SessionGuard } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
+import { reportError } from '@core/server/monitoring'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser } from '@server/auth/accounts'
 import { ACTION_GUARD } from '@server/auth/action'
 import { issueLiveTicket } from '@server/auth/live'
@@ -67,6 +68,13 @@ function issuedToken(guard: Guard): { token?: string } {
   return token ? { token } : {}
 }
 
+/** O que responder. Falha do servidor (banco fora do ar) vai para o log e o `onError`: a resposta não diz o motivo. */
+function failure(error: unknown) {
+  const classified = classifyAuthError(error)
+  if (classified.status >= 500) reportError(error, { source: 'route' })
+  return classified
+}
+
 // ===== Routes =====
 
 export const authRoutes = new Elysia({
@@ -107,7 +115,7 @@ export const authRoutes = new Elysia({
           ...issuedToken(account.guard),
         }
       } catch (error: unknown) {
-        const classified = classifyAuthError(error)
+        const classified = failure(error)
         set.status = classified.status as 422 | 500
         return {
           success: false as const,
@@ -162,7 +170,7 @@ export const authRoutes = new Elysia({
 
         return { success: true as const, user: user.toJSON(), ...issuedToken(guard) }
       } catch (error: unknown) {
-        const classified = classifyAuthError(error)
+        const classified = failure(error)
         set.status = classified.status as 500
         return {
           success: false as const,
@@ -241,7 +249,7 @@ export const authRoutes = new Elysia({
           message: 'Logged out successfully.',
         }
       } catch (error: unknown) {
-        const classified = classifyAuthError(error)
+        const classified = failure(error)
         ctx.set.status = classified.status as 500
         return {
           success: false as const,

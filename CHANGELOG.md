@@ -19,7 +19,6 @@ All notable changes to FluxStack will be documented in this file.
 - O `bun run dev` liga `core/dev/start.ts`, que por sua vez liga o `app/server/index.ts`. Quem chama `bun --watch app/server/index.ts` direto continua funcionando, sem a tela de erro nem o terminal novos.
 - Saiu a dependência `vite-plugin-checker`: os erros de tipo aparecem no terminal do dev, e não mais num quadro sobre a página. Tire-a do seu `package.json`.
 - Em desenvolvimento, a mensagem e a pilha de um erro só vão para quem abre o site nesta máquina (`localhost`). Pela rede, com `HOST=0.0.0.0`, ou por um túnel, chega só o aviso, como em produção.
-- Rota que devolve algo fora do `response` do schema: a resposta continua 422, e agora o erro também vai para o log e o `onError()`.
 - `react`, `react-dom`, `react-server-dom-webpack` e `@vitejs/plugin-rsc` ficam numa versão exata: as peças das páginas no servidor podem quebrar entre versões menores do React. Não atualize uma delas sozinha.
 - Precisa do `@fluxstack/live` 0.12.2. Com um mais antigo, o `bunx tsc` acusa e as actions ficam sem métricas.
 
@@ -64,8 +63,19 @@ All notable changes to FluxStack will be documented in this file.
 
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
 
+- `throw status(403, ...)` numa rota responde 403. Virava 500 e contava como falha do servidor, também no `onError`. Um erro com `toResponse()` responde o que ele diz.
+- `throw new NotFoundError(...)` responde 404. Saía 500, com os detalhes internos no corpo, porque o código dele é igual ao do Elysia; o mesmo valia para qualquer erro com `code` `PARSE` ou `VALIDATION`.
+- `t.File({ type: 'image/*' })` com um arquivo de outro tipo por dentro (um texto chamado `foto.png`) responde 422 com o campo; era 500.
+- Rota que devolve algo fora do próprio schema responde 500, e o erro vai para o log e o `onError` com o campo e o motivo. Antes o visitante recebia um 422, como se os dados dele estivessem errados, com o valor que o schema não deixou sair, e ninguém era avisado.
+
+- `parseInput`: campo de arquivo em que ninguém escolheu nada conta como ausente. Com `t.Optional(t.File(...))` ele era recusado, e um arquivo obrigatório sem `type` passava vazio (#119).
+- Falha do servidor em `/api/auth/login`, `/register` e `/logout` (banco fora do ar) vai para o log com o motivo, para o `onError` e para as métricas. Só se via um 500.
+
 ### Atualizar e segurança
 
+- Trocar a senha encerra também os tokens (`AUTH_DEFAULT_GUARD=token`); só as sessões paravam de valer. Os tokens criados antes desta versão valem até vencer.
+- Sair apaga o cookie de sessão também com `SESSION_DOMAIN` ou `SESSION_PATH`. Ele ficava no navegador, sem dar acesso, e tirava a pessoa do cache das páginas.
+- A senha do `/swagger` pode ter `:`; com ele o login nunca entrava.
 - `bunx create-fluxstack@latest upgrade` atualiza um projeto já criado, a partir da 1.20: compara com a versão original, criada de novo pelo npm, e traz num branch só o que mudou. As suas mudanças, dependências e o `bun.lock` ficam; onde os dois lados mudaram as mesmas linhas, para e diz o que fazer. No fim roda tipos, testes e build. `--dry-run` mostra o plano sem escrever nada, e não é preciso ter o primeiro commit nem Git. Nos projetos novos, também `bun run cli upgrade`.
 - `bun run dev` e `bun run build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências, com o que atualizar. Saem da máquina só nome e versão dos pacotes que vieram do npm público. Não atrasa, não falha sem internet e não roda no `start` nem em CI; `SECURITY_CHECK=false` desliga.
 

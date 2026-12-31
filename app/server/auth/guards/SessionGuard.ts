@@ -10,15 +10,11 @@
  * 3. POST /logout → logout() → destroi sessão → remove cookie
  */
 
-import { createHash } from 'node:crypto'
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import { Hash } from '../HashManager'
+import { passwordMark } from '../passwordMark'
 import type { SessionManager } from '../sessions/SessionManager'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
-
-/** Muda quando a senha muda. Não é a senha nem o hash dela, que não precisam ir para o storage das sessões. */
-const passwordMark = (user: Authenticatable) =>
-  createHash('sha256').update(`sessão:${user.getAuthPassword()}`).digest('hex').slice(0, 32)
 
 /**
  * Quem está numa sessão, ou null se ela venceu, se a conta foi apagada ou se a senha mudou depois do login.
@@ -152,10 +148,11 @@ export class SessionGuard implements Guard {
     // 1. Destruir a sessão (todas que o navegador trouxe: ver sessionIds)
     for (const id of this.sessionIds()) await this.sessions.destroy(id)
 
-    // 2. Remover cookie
-    this.request.removeCookie(config.cookieName)
+    // 2. Remover cookies. O navegador só apaga com o mesmo domínio e caminho com que gravou.
     const { secure, sameSite, path, domain } = config
-    this.request.setCookie(LOGIN_COOKIE, '', { maxAge: 0, httpOnly: false, secure, sameSite, path, domain })
+    const options = { maxAge: 0, secure, sameSite, path, domain }
+    this.request.setCookie(config.cookieName, '', { ...options, httpOnly: config.httpOnly })
+    this.request.setCookie(LOGIN_COOKIE, '', { ...options, httpOnly: false })
 
     // 3. Limpar cache
     this.resolvedUser = null

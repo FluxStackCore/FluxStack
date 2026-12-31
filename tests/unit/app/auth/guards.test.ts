@@ -1,4 +1,5 @@
 import './setup'
+import { createHash } from 'node:crypto'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { SessionGuard } from '@app/server/auth/guards/SessionGuard'
 import { TokenGuard } from '@app/server/auth/guards/TokenGuard'
@@ -285,6 +286,37 @@ describe('TokenGuard', () => {
 
       const user = await checkGuard.user()
       expect(user).toBeNull()
+    })
+  })
+
+  describe('troca de senha', () => {
+    const userWith = (token: string) => {
+      const checkGuard = new TokenGuard('token', provider, cache, 3600)
+      checkGuard.setRequest(createMockRequestContext({ headers: { authorization: `Bearer ${token}` } }))
+      return checkGuard.user()
+    }
+
+    it('os tokens de antes deixam de valer', async () => {
+      const john = await provider.createUser({ name: 'John', email: 'john@test.com', password: 'secret123' })
+      guard.setRequest(createMockRequestContext())
+      await guard.login(john)
+      const token = guard.getLastGeneratedToken()!
+      expect(await userWith(token)).not.toBeNull()
+
+      const account = provider.getAll()[0]!
+      account.passwordHash = await new HashManager({ bcryptRounds: 4 }).make('outra-senha')
+      expect(await userWith(token)).toBeNull()
+
+      guard.setRequest(createMockRequestContext())
+      await guard.login(account)
+      expect(await userWith(guard.getLastGeneratedToken()!)).not.toBeNull()
+    })
+
+    it('token guardado por uma versão anterior, sem a marca da senha, continua até vencer', async () => {
+      await provider.createUser({ name: 'John', email: 'john@test.com', password: 'secret123' })
+      const key = `auth_token:${createHash('sha256').update('antigo').digest('hex')}`
+      await cache.set(key, { userId: 1, createdAt: Date.now(), expiresAt: null })
+      expect(await userWith('antigo')).not.toBeNull()
     })
   })
 

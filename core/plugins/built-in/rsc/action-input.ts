@@ -19,10 +19,13 @@ export type ParsedInput<T> =
   /** Mensagem por campo; `''` é a entrada como um todo. */
   | { ok: false; errors: Record<string, string> }
 
+/** O que o navegador manda por um campo de arquivo em que ninguém escolheu nada: sem nome (no Bun, `undefined`) e vazio. */
+const isBlankFile = (value: unknown) => value instanceof File && !value.name && value.size === 0
+
 function fromForm(schema: TObject, form: FormData): Record<string, unknown> {
   const input: Record<string, unknown> = {}
   for (const [name, field] of Object.entries<TSchema>(schema.properties)) {
-    const values = form.getAll(name)
+    const values = form.getAll(name).filter((value) => !isBlankFile(value))
     if (field.type === 'array') {
       if (values.length > 0) input[name] = values
       continue

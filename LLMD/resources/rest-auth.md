@@ -117,6 +117,9 @@ AUTH_TOKEN_TTL=86400          # 24 horas
 Authorization: Bearer a1b2c3d4e5f6...
 ```
 
+**Trocar a senha** também invalida os tokens de antes. Os criados antes da 1.25 não têm a marca da senha e valem até vencer; para
+encerrá-los já, `revokeAllTokens(userId)`.
+
 ### Quando usar cada guard
 
 | Guard   | Melhor para                                 |

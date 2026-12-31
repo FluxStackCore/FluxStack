@@ -70,10 +70,10 @@ describe('id do pedido', () => {
 it('resposta fora do schema é erro da rota: vai para o onError; pedido inválido, não', async () => {
   const errors: string[] = []
   const off = onError((error, { name }) => void errors.push(`${name} ${(error as Error).message}`))
-  expect((await get('/promessa/1')).status).toBe(422)
+  expect((await get('/promessa/1')).status).toBe(500)
   expect((await get('/numero/abc')).status).toBe(422)
   off()
-  expect(errors).toEqual(['/promessa/:id A resposta não é a que o schema promete: /total Expected number'])
+  expect(errors).toEqual(['/promessa/:id A resposta da rota não segue o schema dela: /total: Expected number'])
 })
 
 it('401 do auth(), 403 e 422: uma linha de log cada, com o id, e a métrica da rota certa', async () => {

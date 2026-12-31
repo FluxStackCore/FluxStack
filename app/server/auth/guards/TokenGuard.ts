@@ -14,6 +14,7 @@
 
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
 import { Hash } from '../HashManager'
+import { passwordMark } from '../passwordMark'
 import type { CacheDriver } from '@server/cache/contracts'
 import { addToUserList, takeUserList } from '../userList'
 
@@ -21,6 +22,8 @@ interface StoredToken {
   userId: string | number
   createdAt: number
   expiresAt: number | null
+  /** Os guardados antes da 1.25 não têm. */
+  passwordMark?: string
 }
 
 export class TokenGuard implements Guard {
@@ -81,9 +84,9 @@ export class TokenGuard implements Guard {
       return null
     }
 
-    // 4. Buscar usuário
+    // 4. Buscar usuário. Trocou a senha depois de entrar: o token não vale mais.
     const user = await this.provider.retrieveById(tokenData.userId)
-    if (user) {
+    if (user && (tokenData.passwordMark ?? passwordMark(user)) === passwordMark(user)) {
       this.resolvedUser = user
     }
 
@@ -131,6 +134,7 @@ export class TokenGuard implements Guard {
       userId: user.getAuthId(),
       createdAt: Date.now(),
       expiresAt: this.tokenTtl > 0 ? Date.now() + this.tokenTtl * 1000 : null,
+      passwordMark: passwordMark(user),
     }
     await this.cache.set(`auth_token:${hashedToken}`, tokenData, this.tokenTtl || undefined)
 

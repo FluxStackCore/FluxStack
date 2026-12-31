@@ -1,6 +1,6 @@
 // O que quem usa celular, zoom, teclado ou leitor de tela encontra nas páginas do modelo.
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures'
+import { expect, test } from '@playwright/test'
 
 test.skip(process.env.RSC_ENABLED === 'false', 'só no modo RSC')
 

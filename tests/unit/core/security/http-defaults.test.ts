@@ -91,6 +91,16 @@ describe('Swagger', () => {
     await expect(boot(swaggerPlugin)).rejects.toThrow('SWAGGER_AUTH_PASSWORD')
   })
 
+  it('a senha pode ter dois-pontos', async () => {
+    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: true, swaggerAuthPassword: 'ab:cd' })
+    const send = await boot(swaggerPlugin)
+    const open = async (login: string) =>
+      (await send('/swagger', { headers: { authorization: `Basic ${btoa(login)}` } })).status
+    expect(await open('admin:ab:cd')).toBe(200)
+    expect(await open('admin:ab')).toBe(401)
+    expect(await open('admin:ab:cd:e')).toBe(401)
+  })
+
   it('a página usa uma versão fixa do Scalar', async () => {
     Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: false })
     const html = await (await (await boot(swaggerPlugin))('/swagger')).text()

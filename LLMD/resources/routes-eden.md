@@ -109,6 +109,10 @@ Use `status()`: TypeScript checks each body against the schema of that status.
 
 A body that does not match the schema never reaches the handler: the answer is 422 with `{ success: false, error, property, errors, ... }`.
 
+A **response** that does not match its schema is a bug in the route: the visitor gets a 500, and the field and the reason (never the value) go to the log and to [`onError`](./monitoring.md).
+
+`throw status(403, body)` works like `return status(403, body)`, from any function the route calls, but TypeScript does not check the body.
+
 ## Compression
 
 In production, objects, arrays and text of 1 KB or more leave compressed (`br` or `gzip`). Nothing to configure, but know what is left alone:

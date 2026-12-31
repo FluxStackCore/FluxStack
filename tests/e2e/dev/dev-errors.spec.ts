@@ -143,7 +143,8 @@ test('erro escrito com a página aberta aparece sem recarregar', async ({ page }
   await expect(page.getByRole('heading', { name: 'corrigida' })).toBeVisible()
 })
 
-for (const wait of [0, 300, 3000]) {
+// Abaixo de uns 50 ms, o vigia de arquivos do Vite junta dois salvamentos num só no Linux.
+for (const wait of [100, 300, 3000]) {
   test(`edição certa, errada e certa, com ${wait} ms entre elas: a aba acompanha todas`, async ({ page }) => {
     const file = `seguida-${wait}.tsx`
     const saying = (text: string) => `export default function Pagina() {\n  return <h1>${text}</h1>\n}\n`

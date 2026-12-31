@@ -1,4 +1,4 @@
-import type { ValidationError } from 'elysia'
+import type { InvalidFileType, ValidationError } from 'elysia'
 
 /**
  * Corpo do 422: o campo e o motivo, sem o que a pessoa enviou. O padrão do Elysia devolve o corpo
@@ -24,3 +24,30 @@ export function validationResponse(error: Pick<ValidationError, 'all' | 'customE
     errors: problems,
   }
 }
+
+/** O mesmo formato, para o arquivo cujo conteúdo não é do tipo pedido (`t.File({ type })`). */
+export function fileTypeResponse({ property, expected }: Pick<InvalidFileType, 'property' | 'expected'>) {
+  const message = `Expected a file of type ${[expected].flat().join(', ')}`
+  const problem = { property: `/${property.replace(/^body\./, '').replaceAll('.', '/')}`, message, summary: message }
+  return {
+    success: false as const,
+    error: message,
+    type: 'validation' as const,
+    on: 'body' as const,
+    ...problem,
+    errors: [problem],
+  }
+}
+
+/** Para o log e o `onError`: o campo e o motivo, sem o valor, que é justo o que o schema não deixou sair. */
+export function responseSchemaError(error: Pick<ValidationError, 'all'>): Error {
+  const problems = error.all.map((problem) => {
+    const { path, message } = problem as { path?: string; message?: string }
+    return `${path || 'root'}: ${message}`
+  })
+  return new Error(`A resposta da rota não segue o schema dela: ${problems.join('; ')}`)
+}
+
+/** Erro com `toResponse()`, o jeito do Elysia de um erro dizer a própria resposta. */
+export const hasOwnResponse = (error: unknown): error is Error & { toResponse: () => Response } =>
+  error instanceof Error && 'toResponse' in error && typeof error.toResponse === 'function'

@@ -42,9 +42,21 @@ function browser() {
     logged: () => guard().check(),
     login: async () => (await guard().attempt(account)) !== null,
     cookieAge: () => options?.maxAge,
+    cookie: () => cookie,
+    options: () => options,
   }
 }
 const later = (ms: number) => vi.setSystemTime(Date.now() + ms)
+
+it('sair apaga o cookie de sessão com o domínio e o caminho com que ele foi gravado', async () => {
+  sessions = new SessionManager(new MemoryCacheDriver(), { domain: 'site.com', path: '/app', secure: true })
+  await provider.createUser(account)
+  const ana = browser()
+  await ana.login()
+  await ana.guard().logout()
+  expect(ana.cookie()).toBe('')
+  expect(ana.options()).toMatchObject({ maxAge: 0, domain: 'site.com', path: '/app', secure: true })
+})
 
 it('quem usa o site continua logado depois do prazo; quem some, sai', async () => {
   await provider.createUser(account)

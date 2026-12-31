@@ -79,7 +79,7 @@ onError((error, { source, name, requestId }) => {
   `await`, exceção solta). `name` é o padrão da rota, `Componente.action` ou o nome da tarefa. `digest` é o código da tela de erro.
 - O endereço, os headers e o corpo do pedido não vão junto, porque podem ter dado pessoal. A mensagem do erro vai como o seu código a
   escreveu: não ponha senha nem documento nela.
-- Não contam como erro: dados inválidos (422), não encontrado, `notFound()`, `redirect()` e `LiveError`. Numa action, use
+- Não contam como erro: dados inválidos (422), `throw status(...)`, não encontrado, `notFound()`, `redirect()` e `LiveError`. Numa action, use
   `throw new LiveError('SEM_ESTOQUE', 'Produto esgotado')` para o que é esperado; um `Error` comum é tratado como falha.
 - Um `onError` que falha vai para o log e não atrapalha o pedido. O desligamento espera os envios.
 

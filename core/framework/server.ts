@@ -21,7 +21,7 @@ import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
-import { validationResponse } from './validation-error'
+import { fileTypeResponse, hasOwnResponse, responseSchemaError, validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { currentScope } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
@@ -673,23 +673,41 @@ export class FluxStackFramework {
         return handledResponse
       }
 
-      if (code === 'VALIDATION') {
+      // O `code` é o do erro, e um erro do app ou de uma biblioteca pode ter o mesmo texto (`NOT_FOUND`). Os do Elysia têm `status`.
+      const fromElysia =
+        error instanceof Error &&
+        !(error instanceof FluxStackError) &&
+        typeof (error as { status?: unknown }).status === 'number'
+
+      // O que a rota devolveu fora do próprio schema é falha dela, não de quem pediu.
+      const failure =
+        fromElysia && code === 'VALIDATION' && error.type === 'response' ? responseSchemaError(error) : error
+
+      if (fromElysia && code === 'VALIDATION' && failure === error) {
         const answer = validationResponse(error)
         const { on, property = '', summary = '' } = answer
-        // A resposta fora do schema é erro da rota, não de quem pediu.
-        if (error.type === 'response') {
-          reportError(new Error(`A resposta não é a que o schema promete: ${property} ${summary}`), {
-            source: 'route',
-          })
-        } else devTools.current?.note(`${on} ${property}: ${summary}`)
+        devTools.current?.note(`${on} ${property}: ${summary}`)
         this.logEarlyResponse(request, url.pathname, error.status)
         set.status = error.status
         return answer
       }
 
-      // Not found and parse: Elysia sets proper status codes and messages natively
-      if (code === 'PARSE' || code === 'NOT_FOUND') {
+      // O conteúdo do arquivo não é do tipo que o nome dele diz.
+      if (fromElysia && code === 'INVALID_FILE_TYPE') {
         this.logEarlyResponse(request, url.pathname, error.status)
+        set.status = error.status
+        return fileTypeResponse(error)
+      }
+
+      // Not found and parse: Elysia sets proper status codes and messages natively
+      if (fromElysia && (code === 'PARSE' || code === 'NOT_FOUND')) {
+        this.logEarlyResponse(request, url.pathname, error.status)
+        return
+      }
+
+      // `throw status(403, ...)`: quem monta a resposta é o Elysia.
+      if (error instanceof ElysiaCustomStatusResponse) {
+        this.logEarlyResponse(request, url.pathname, responseStatus(error, undefined))
         return
       }
 
@@ -705,16 +723,23 @@ export class FluxStackFramework {
         }
       }
 
-      reportError(error, { source: 'route' })
+      // Erro do app que sabe a própria resposta.
+      if (hasOwnResponse(failure)) {
+        const response = failure.toResponse()
+        this.logEarlyResponse(request, url.pathname, response.status)
+        return response
+      }
+
+      reportError(failure, { source: 'route' })
 
       set.status = 500
       this.logEarlyResponse(request, url.pathname, 500)
       return {
         error: 'INTERNAL_SERVER_ERROR',
         message: this.showsDetails(request)
-          ? error instanceof Error
-            ? error.message
-            : String(error)
+          ? failure instanceof Error
+            ? failure.message
+            : String(failure)
           : 'An unexpected error occurred',
         requestId: scope?.id,
       }

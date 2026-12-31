@@ -69,6 +69,35 @@ describe('parseInput', () => {
     ).toEqual({ ok: true, data: { text: 'oi' } })
   })
 
+  describe('campo de arquivo em que ninguém escolheu nada', () => {
+    // O que o navegador manda: um arquivo sem nome e sem conteúdo.
+    const blank = () => {
+      const part = 'Content-Disposition: form-data; name="foto"; filename=""\r\nContent-Type: application/octet-stream'
+      const headers = { 'content-type': 'multipart/form-data; boundary=x' }
+      return new Response(`--x\r\n${part}\r\n\r\n\r\n--x--\r\n`, { headers }).formData()
+    }
+
+    it('opcional: conta como ausente', async () => {
+      for (const foto of [t.File({ type: 'image/png' }), t.Files(), t.Array(t.File())])
+        expect(parseInput(t.Object({ foto: t.Optional(foto) }), await blank())).toEqual({ ok: true, data: {} })
+    })
+
+    it('obrigatório: é erro, com a mensagem do schema', async () => {
+      const input = parseInput(t.Object({ foto: t.File({ error: 'Escolha a foto' }) }), await blank())
+      expect(input).toEqual({ ok: false, errors: { foto: 'Escolha a foto' } })
+      expect(parseInput(t.Object({ foto: t.Files() }), await blank()).ok).toBe(false)
+    })
+
+    it('arquivo escolhido chega, mesmo sem conteúdo', () => {
+      const data = new FormData()
+      data.append('foto', new File([], 'vazio.txt'))
+      expect(parseInput(t.Object({ foto: t.Optional(t.File()) }), data)).toMatchObject({
+        ok: true,
+        data: { foto: { name: 'vazio.txt' } },
+      })
+    })
+  })
+
   it('erros por campo, com a mensagem do schema', () => {
     expect(
       parseInput(
