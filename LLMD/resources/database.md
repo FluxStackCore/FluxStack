@@ -26,9 +26,10 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | `index.ts`    | `db()` e as tabelas (`SCHEMA`); acrescente as suas ali                      |
 | `accounts.ts` | `SqliteUserProvider`, `setRole(id, 'admin')` e `changePassword(id, senha)`   |
 | `sessions.ts` | `SqliteSessionStore`: sessões; apaga as vencidas a cada minuto              |
+| `jobs.ts`     | `SqliteJobStore`: a fila das [tarefas em segundo plano](./background-jobs.md) |
 
 Num projeto que já existe, copie essa pasta do repositório do FluxStack, com `core/utils/process-singleton.ts` e a linha
-`sqliteFile` de `config/system/database.config.ts`, e troque o `initAuth()`.
+`sqliteFile` de `config/system/database.config.ts`, troque o `initAuth()` e ponha `jobs.use(new SqliteJobStore())` depois dele.
 
 ```tsx
 // Em rotas, Live Components, Server Actions e páginas:

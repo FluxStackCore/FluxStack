@@ -22,10 +22,13 @@
 | GET                | `/api/auth/me` · `/api/auth/session`          | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
 | POST               | `/api/rooms/:roomId/messages` · `.../emit`    | falar com salas de fora (webhook, bot)                            |
 | GET                | `/api/rooms/stats` · `/api/live/stats`        | salas e componentes ativos                                        |
+| GET                | `/api/metrics` · `/api/jobs`                  | Prometheus; fila e tarefas que falharam                           |
+| POST               | `/api/jobs/:id/retry`                         | manda de novo uma que falhou                                      |
 | GET                | `/api/__csrf` · `/api/__plugins/client-hooks` | token CSRF; código dos plugins para o navegador                   |
 
 - `/api/rooms/*` e `/api/live/stats` são abertas em desenvolvimento. Em produção exigem
-  `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403.
+  `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403. `/api/metrics` e `/api/jobs*`: o mesmo, com
+  `MONITORING_TOKEN` (`core/server/http/service-token.ts`).
 - Erros vêm como `{ success: false, error }`; entrada fora do schema é 422 do próprio Elysia.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
@@ -108,6 +111,20 @@ if (error) return error.status // corpo do erro em error.value; `data` é null
 data.user
 ```
 
+### 1.7 Segundo plano e acompanhamento — `core/server/{after.ts,jobs/,monitoring/}`
+
+- **Escopo do pedido** (`core/utils/request-scope.ts`): `AsyncLocalStorage` aberto por `app.wrap` em volta de cada pedido, que cobre também
+  páginas, recusas e erros. Guarda id, início, padrão da rota e a fila do `after()`. Páginas e Server Actions rodam noutra cópia dos
+  módulos, então o que é compartilhado fica em `processSingleton`. Cada action de Live Component tem o seu (`wrapAction` do LiveServer).
+- **`after()`**: roda quando a resposta fica pronta; em página enviada aos poucos, `untilSent()` espera o fim do envio.
+- **Fila** (`jobs/runner.ts`): `JobStore` na memória ou `app/server/db/jobs.ts`. `run_at` é a hora de rodar e, enquanto roda, até quando
+  vale a entrega (30 s, renovada a cada 10): queda = entrega vencida. `attempts` faz de número da entrega: quem a perdeu não mexe mais nela.
+  O servidor dorme até o próximo `run_at`, no máximo 60 s.
+- **Métricas** (`monitoring/metrics.ts`): na memória, por padrão de rota. Página: `pagePattern` do entry RSC.
+- **`reportError()`**: log, contagem e os `onError()`. Usado por rotas, páginas, actions, `after`, tarefas e erros soltos do processo.
+
+Guias: `LLMD/resources/background-jobs.md` e `monitoring.md`.
+
 ---
 
 ## 2. Pontos em aberto
@@ -131,7 +148,6 @@ pedidos que gravam) e, sem `sessionStore`, sessões em memória, perdidas ao rei
 | 🟡      | **OAuth2/OIDC guard** via `guard.extend()` (Google/GitHub) — exemplo.                               |
 | 🟡      | **Session activity tracking** + auto-logout por inatividade.                                        |
 | ⚪      | **WebAuthn/FIDO2** guard (passwordless).                                                            |
-| ⚪      | **Distributed tracing** (X-Request-ID) propagado nos fluxos de auth.                                |
 
 ---
 

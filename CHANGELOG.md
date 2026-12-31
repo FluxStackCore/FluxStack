@@ -2,6 +2,29 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [Unreleased]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Saíram o plugin `monitoring` (`core/plugins/built-in/monitoring`), `MetricsCollector` e as variáveis dele (`ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `PROFILING_*`, `ENABLE_ALERTS`...): não era registrado e não contava pedidos. `monitoringConfig` agora só tem `token` e `slowRequestMs`. No lugar, `/api/metrics`.
+- `/api/metrics` e `/api/jobs` são rotas novas do modelo (`app/server/routes/monitoring.routes.ts`). Se o seu projeto já usa um desses endereços, mude um deles. Em produção respondem 403 até você definir `MONITORING_TOKEN`.
+- `LOG_FORMAT=json` agora vale; antes era aceito e ignorado. Se o seu `.env` já o traz, o log muda de formato.
+- Um `Error` comum lançado numa action de Live Component agora vai para o log do servidor e o `onError()`. Para o que é esperado (estoque esgotado, campo vazio), lance `LiveError`.
+- Precisa do `@fluxstack/live` com `wrapAction`. Com um mais antigo, o `bunx tsc` acusa e as actions ficam sem métricas.
+
+### Tarefas em segundo plano
+
+- `after(fn)`, de `@server/background`, roda depois de a resposta sair, em rota, Server Action, página e action de Live Component. Um erro vai para o log e o desligamento espera.
+- `defineJob()`, também de `@server/background`: tarefa com novas tentativas, hora marcada (`delay`, `at`), repetição por cron (`every`) e uma de cada vez (`single`). Fica no SQLite nos projetos com `--db sqlite`, e volta depois de uma queda ou de um deploy; sem banco fica na memória, e o servidor avisa que ela se perde ao reiniciar.
+- `GET /api/jobs` mostra as que falharam e `POST /api/jobs/:id/retry` manda uma de novo. Guia: `LLMD/resources/background-jobs.md`.
+
+### Acompanhar em produção
+
+- Todo pedido tem um id, no header `X-Request-Id`, no log e nos erros. Com `TRUST_PROXY`, vale o que o proxy mandar.
+- `GET /api/metrics` no formato do Prometheus: pedidos e tempos por rota, página e action de Live Component, sempre pelo padrão da rota.
+- Rota, página ou action acima de `SLOW_REQUEST_MS` (1 s em produção) vai para o log.
+- `onError()`, de `@core/server/monitoring`, recebe todo erro inesperado do servidor, para mandar ao Sentry ou outro serviço. Guia: `LLMD/resources/monitoring.md`, com um exemplo de OpenTelemetry.
+
 ## [1.24.0]
 
 ### Mudanças que pedem atenção ao atualizar

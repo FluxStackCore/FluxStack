@@ -309,6 +309,8 @@ Variables you are likely to touch:
 | `MAX_REQUEST_BODY_BYTES` | `10485760`                                   | Larger uploads through your own routes                                              |
 | `SHUTDOWN_TIMEOUT_MS` | `8000`                                          | How long a deploy waits for requests in progress                                    |
 | `LIVE_API_TOKEN`      | empty                                           | Opens `/api/rooms/*` and `/api/live/stats` to your bots and webhooks                |
+| `MONITORING_TOKEN`    | empty                                           | Opens `/api/metrics` (Prometheus) and `/api/jobs` to your monitoring                |
+| `LOG_FORMAT`          | `pretty`                                        | `json` for a log collector                                                          |
 | `VITE_LIVE_TRANSPORT` | `sse`                                           | `websocket` for the lowest latency                                                  |
 | `HTTP_COMPRESSION`    | `true`                                          | `false` when nginx or a CDN in front should compress. Leaving it on is safe: a proxy passes on what is already compressed |
 | `RSC_ENABLED`         | `true`                                          | `false` turns the app into an SPA                                                   |
@@ -326,7 +328,7 @@ On by default:
 - **CSRF tokens** on every request that writes. The typed client and the Swagger page send them for you; a request with `Authorization: Bearer` and no cookie does not need one.
 - **Nothing is callable by accident.** A Live Component method not listed in `publicActions` cannot be reached from a browser.
 - **No personal data in shared HTML.** Requests with a session or `Authorization` skip the page cache, and responses carry `Vary: Cookie, Authorization`. The page is the same for everyone and asks who you are afterwards; one that declares `export const cache = false` is rendered for each visitor and never stored. Without it, reading the user while rendering is an error, not a leak.
-- **Production closes what development leaves open.** `/api/rooms/*` and `/api/live/stats` answer 403 until you set `LIVE_API_TOKEN`, and the demo tokens are never registered.
+- **Production closes what development leaves open.** `/api/rooms/*` and `/api/live/stats` answer 403 until you set `LIVE_API_TOKEN`, `/api/metrics` and `/api/jobs` until you set `MONITORING_TOKEN`, and the demo tokens are never registered.
 
 Up to you:
 
@@ -335,7 +337,7 @@ Up to you:
 
 ## Before you commit to it
 
-- **Accounts and sessions are kept in memory** and vanish on restart, unless the project was created with `--db sqlite`. Any other database works with `initAuth({ provider, sessionStore })`: [Database](./LLMD/resources/database.md).
+- **Accounts, sessions and queued background jobs are kept in memory** and vanish on restart, unless the project was created with `--db sqlite`. Any other database works with `initAuth({ provider, sessionStore })`: [Database](./LLMD/resources/database.md).
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
@@ -355,6 +357,8 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 | Create pages and cache them        | [Routing](./LLMD/reference/routing.md), [page and data cache](./LLMD/resources/page-cache.md)                |
 | Handle forms without an API route  | [Server Actions](./LLMD/resources/server-actions.md)                                                         |
 | Write API routes                   | [Routes and Eden Treaty](./LLMD/resources/routes-eden.md)                                                    |
+| Send e-mail, run cron, retry       | [Background jobs](./LLMD/resources/background-jobs.md)                                                       |
+| Watch it in production             | [Metrics, request id, errors](./LLMD/resources/monitoring.md)                                                |
 | Receive files                      | [Live upload](./LLMD/resources/live-upload.md)                                                               |
 | Configure and extend               | [Configuration](./LLMD/config/declarative-system.md), [plugins](./LLMD/resources/plugins-external.md)        |
 | Find a command or fix an error     | [CLI](./LLMD/reference/cli-commands.md), [troubleshooting](./LLMD/reference/troubleshooting.md)              |
