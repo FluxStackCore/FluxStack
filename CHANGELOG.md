@@ -36,8 +36,13 @@ All notable changes to FluxStack will be documented in this file.
 - `t.File({ type: 'image/*' })` com um arquivo de outro tipo por dentro (um texto chamado `foto.png`) responde 422 com o campo; era 500.
 - Rota que devolve algo fora do próprio schema responde 500, e o erro vai para o log e o `onError` com o campo e o motivo. Antes o visitante recebia um 422, como se os dados dele estivessem errados, com o valor que o schema não deixou sair, e ninguém era avisado.
 
+- Falha do servidor em `/api/auth/login`, `/register` e `/logout` (banco fora do ar) vai para o log com o motivo, para o `onError` e para as métricas. Só se via um 500.
+
 ### Atualizar e segurança
 
+- Trocar a senha encerra também os tokens (`AUTH_DEFAULT_GUARD=token`); só as sessões paravam de valer. Os tokens criados antes desta versão valem até vencer.
+- Sair apaga o cookie de sessão também com `SESSION_DOMAIN` ou `SESSION_PATH`. Ele ficava no navegador, sem dar acesso, e tirava a pessoa do cache das páginas.
+- A senha do `/swagger` pode ter `:`; com ele o login nunca entrava.
 - `bunx create-fluxstack@latest upgrade` atualiza um projeto já criado, a partir da 1.20: compara com a versão original, criada de novo pelo npm, e traz num branch só o que mudou. As suas mudanças, dependências e o `bun.lock` ficam; onde os dois lados mudaram as mesmas linhas, para e diz o que fazer. No fim roda tipos, testes e build. `--dry-run` mostra o plano sem escrever nada, e não é preciso ter o primeiro commit nem Git. Nos projetos novos, também `bun run cli upgrade`.
 - `bun run dev` e `bun run build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências, com o que atualizar. Saem da máquina só nome e versão dos pacotes que vieram do npm público. Não atrasa, não falha sem internet e não roda no `start` nem em CI; `SECURITY_CHECK=false` desliga.
 
