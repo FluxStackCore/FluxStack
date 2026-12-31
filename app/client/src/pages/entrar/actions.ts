@@ -14,7 +14,7 @@ import {
 } from '@server/auth/action'
 import { after } from '@server/background'
 import { redirect } from '../../framework/control-flow'
-import { askEmail, firstOf, tooMany } from './answers'
+import { askEmail, firstOf, loginRefused, tooMany } from './answers'
 
 export interface LoginState {
   error?: string
@@ -42,7 +42,7 @@ export async function signIn(_state: LoginState, form: FormData): Promise<LoginS
   if (result.ok) redirect('/blog')
   return {
     email: input.data.email,
-    error: result.retryAfter === undefined ? 'E-mail ou senha incorretos.' : tooMany(result.retryAfter),
+    error: result.retryAfter === undefined ? 'E-mail ou senha incorretos.' : loginRefused(result.retryAfter),
   }
 }
 

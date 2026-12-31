@@ -23,6 +23,13 @@ const EXPECTED = {
     deNovo: 'already',
   },
   custoDoHash: ['$2b$04$', '$2b$04$', '$2b$05$', true, 'antiga@x.com', true],
+  limites: {
+    // Sem o cookie de quem já entrou, nem a senha certa passa; com ele, ou depois do link do e-mail, sim.
+    trancada: [false, false, true],
+    peloLink: true,
+    mesmoEndereco: [true, false],
+    mesmaRede: 0,
+  },
   trocaDeEmail: {
     trocou: [{ ok: true, email: 'invasor1@x.com' }, { celular: null, quemConfirmou: 'invasor1@x.com' }, true],
     aviso: '/entrar/desfazer-email',

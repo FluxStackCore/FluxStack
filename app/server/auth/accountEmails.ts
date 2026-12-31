@@ -9,6 +9,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { authConfig } from '@config/system/auth.config'
 import { defineJob } from '@core/server/jobs'
 import { reportError } from '@core/server/monitoring'
+import { limitAddress } from '@core/utils/client-ip'
 import { serverLog } from '@core/utils/server-log'
 import {
   ACCOUNT_LIMITS,
@@ -17,8 +18,9 @@ import {
   assertNewPassword,
   canUpdateAccounts,
   normalizeEmail,
+  welcomeOwner,
 } from './accounts'
-import type { AccountChanges, Authenticatable, Guard } from './contracts'
+import type { AccountChanges, Authenticatable, Guard, RequestContext } from './contracts'
 import { canUndo, isEmailReserved, reserveEmail, undoChange, UNDO_SECONDS, type EmailChange } from './emailUndo'
 import { AuthServerError, AuthValidationError, MailUnavailableError } from './errors'
 import { getAccountLinks, getRateLimiter } from './index'
@@ -118,7 +120,7 @@ async function request(payload: AccountEmail, ip: string): Promise<EmailRequest>
   const { emailsPerHour } = authConfig.rateLimit
   // Primeiro o IP: quem passou do limite não gasta a cota de outra pessoa.
   for (const [key, max] of [
-    [`mail-requests|${ip}`, emailsPerHour * REQUESTS_PER_EMAIL],
+    [`mail-requests|${limitAddress(ip)}`, emailsPerHour * REQUESTS_PER_EMAIL],
     [`mail|${payload.kind}|${payload.email}`, emailsPerHour],
   ] as const) {
     if ((await getRateLimiter().hit(key, 3600)) > max) {
@@ -192,13 +194,19 @@ export async function linkWorks(kind: LinkKind, token: string): Promise<boolean>
   return link !== null && (await accountOf(link)) !== null
 }
 
-/** Troca a senha e encerra as sessões da pessoa em todos os aparelhos. `false`: o link venceu ou já foi usado. */
-export async function resetPassword(token: string, password: string): Promise<boolean> {
+/**
+ * Troca a senha e encerra as sessões da pessoa em todos os aparelhos. `false`: o link venceu ou já foi usado. Com `context`,
+ * quem trocou entra deste navegador mesmo que um estranho tenha gasto as tentativas da conta.
+ */
+export async function resetPassword(token: string, password: string, context?: RequestContext): Promise<boolean> {
   assertNewPassword(password)
   // Quem abriu o link recebe mensagens nesse endereço: o e-mail fica confirmado também.
   const user = await redeem('reset', token, () => ({ password, emailVerified: true }))
-  if (user) await notifyPasswordChanged(user)
-  return user !== null
+  if (!user) return false
+  const { email } = user.toJSON()
+  if (context && email) await welcomeOwner(context, email)
+  await notifyPasswordChanged(user)
+  return true
 }
 
 /**

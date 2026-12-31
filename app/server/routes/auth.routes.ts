@@ -274,9 +274,10 @@ export const authRoutes = new Elysia({
   )
   .post(
     '/password/reset',
-    async ({ body, set }) => {
+    async (ctx) => {
+      const { body, set } = ctx
       try {
-        if (await resetPassword(body.token, body.password)) return { success: true as const }
+        if (await resetPassword(body.token, body.password, buildRequestContext(ctx))) return { success: true as const }
         set.status = 400
         return InvalidLink
       } catch (error: unknown) {

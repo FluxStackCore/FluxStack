@@ -4,7 +4,14 @@ import { makeAdmin } from '@core/cli/commands/make-admin'
 import { jobs, type JobStore } from '@core/server/jobs'
 import { serverLog } from '@core/utils/server-log'
 import { getAuthManager, initAuth, type AuthOptions } from '@server/auth'
-import { requestEmailVerification, resetPassword, undoEmailChange, verifyEmail } from '@server/auth/accountEmails'
+import {
+  requestEmailVerification,
+  requestPasswordReset,
+  resetPassword,
+  undoEmailChange,
+  verifyEmail,
+} from '@server/auth/accountEmails'
+import { authConfig } from '@config/system/auth.config'
 import { attemptLogin, registerUser } from '@server/auth/accounts'
 import { HashManager, setHashManager } from '@server/auth/HashManager'
 import { changeOwnPassword } from '@server/auth/ownPassword'
@@ -160,7 +167,41 @@ async function newHashCost() {
   return report
 }
 
+/** Estranhos erram a senha da dona até o teto da conta, e depois erram muito a partir do endereço dela. */
+async function limits() {
+  const email = 'dona@x.com'
+  await create(email)
+  const [mine, newDevice] = [browser('198.51.100.1'), browser('198.51.100.2')]
+  await mine.login(email)
+  const { failuresPerAccount, failuresPerHour, maxAttempts } = authConfig.rateLimit
+  // Cada pedido de uma rede IPv6 diferente: o limite por endereço não pega nenhum.
+  for (let i = 0; i <= failuresPerAccount; i++) await browser(`2001:db8:${i.toString(16)}::1`).login(email, 'palpite-1')
+  const locked = [await browser('192.0.2.1').login(email), await newDevice.login(email), await mine.login(email)]
+
+  await requestPasswordReset(email, '198.51.100.2')
+  await resetPassword((await link(email)).token, 'da-dona-123', newDevice.context)
+  const released = await newDevice.login(email, 'da-dona-123')
+
+  for (let i = 0; i <= failuresPerHour; i++) await browser('198.51.100.9').login(`x${i}@x.com`, 'errada-123')
+  const sameAddress = [
+    await browser('198.51.100.9').login(email, 'da-dona-123'),
+    (await attemptLogin({ email, password: 'errada-123' }, browser('198.51.100.9').context, 'session')).ok,
+  ]
+  // O mesmo /64 é um endereço só.
+  let checked = 0
+  for (let i = 0; i < maxAttempts + 3; i++) {
+    const result = await attemptLogin(
+      { email, password: 'errada-1' },
+      browser(`2001:db9::${i + 1}`).context,
+      'session',
+    )
+    if (!result.ok && result.retryAfter === undefined) checked++
+  }
+  return { trancada: locked, peloLink: released, mesmoEndereco: sameAddress, mesmaRede: checked - maxAttempts }
+}
+
 const report = {
+  limites: await limits(),
   custoDoHash: await newHashCost(),
   admin: await admin(),
   trocaDeEmail: await emailChange(),

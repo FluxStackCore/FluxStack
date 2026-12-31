@@ -179,7 +179,8 @@ In MB. A component can ask for less with `static upload = { maxSize }`, never fo
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
-| `AUTH_FAILED_LOGINS_PER_HOUR`   | number | `100`       | Failed logins per hour from one IP, any account | auth.config.ts |
+| `AUTH_FAILED_LOGINS_PER_HOUR`   | number | `100`       | Failed logins per hour from one IP, any account. Above it, passwords from there are checked one at a time; the right one still works | auth.config.ts |
+| `AUTH_FAILED_LOGINS_PER_ACCOUNT` | number | `100`      | Failed logins per day on one account, from anywhere. Above it, only browsers the person already used can log in, or "forgot password" | auth.config.ts |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number | `60`        | Rate limit window (seconds)                  | auth.config.ts |
 | `AUTH_REGISTRATIONS_PER_HOUR`   | number | `20`        | Accounts one IP can create per hour (attempts: 10x). Set `TRUST_PROXY` behind a proxy | auth.config.ts |
 | `AUTH_TOKEN_TTL`                | number | `86400`     | Bearer token TTL (seconds, token guard only). `0` = never expires | auth.config.ts |

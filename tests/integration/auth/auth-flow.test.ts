@@ -24,6 +24,7 @@ vi.mock('@server/auth', async (importOriginal) => {
     getAuthManager: () => authManager,
     getRateLimiter: () => rateLimiter,
     getAccountLinks: () => cache,
+    getKnownDevices: () => cache,
     getSessionManager: () => sessions,
     initAuth: () => ({ authManager, rateLimiter, sessionManager: sessions }),
   }

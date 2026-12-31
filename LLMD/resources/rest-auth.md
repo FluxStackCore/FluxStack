@@ -211,6 +211,19 @@ então tentativas simultâneas também são limitadas; um login certo zera a con
 `error: "TooManyAttempts"` e header `Retry-After`. As Server Actions de login usam o mesmo limite. Atrás de um proxy,
 defina `TRUST_PROXY=true` para o IP ser o da pessoa, e não o do proxy (`TRUST_PROXY=2` com dois proxies seguidos).
 
+Além desse, por endereço e conta, há dois mais lentos:
+
+- **Por conta:** `AUTH_FAILED_LOGINS_PER_ACCOUNT` (100) erros por dia, somando todos os endereços. Ao passar, a conta só abre em navegador em que a pessoa já
+  entrou nos últimos 90 dias (cookie `fluxstack_device`, `httpOnly`; não dá acesso a nada). Assim um estranho que erra sem parar não tranca a dona. Num
+  navegador novo, ela usa "Esqueci a senha": trocar a senha pelo link libera a conta e esse navegador. Com o guard `token` não há cookie, e vale o link.
+- **Por endereço:** `AUTH_FAILED_LOGINS_PER_HOUR` (100) erros por hora, em qualquer conta. Ao passar, as senhas dali são conferidas uma de cada vez, e a errada recebe
+  `429`. A certa entra: atrás do mesmo IP (escritório, operadora) há mais gente. Quem testa a mesma senha em muitas contas fica mais lento, e não parado.
+
+Nos limites, um IPv6 vale pelo `/64`: é o que um assinante comum recebe inteiro.
+
+**Atrás de um proxy sem `TRUST_PROXY`**, todo visitante chega com o IP dele, e a cota de cadastro e de "esqueci a senha" que um gasta vale para todos. Em produção o
+servidor avisa no log, uma vez, quando chega um `X-Forwarded-For` e a variável está desligada.
+
 Cadastro: `AUTH_REGISTRATIONS_PER_HOUR` contas por hora de cada IP (padrão 20) e dez vezes isso em tentativas; depois,
 o mesmo `429`. E-mail em uso conta só como tentativa. Sem `TRUST_PROXY` atrás de um proxy, o site inteiro divide a cota.
 
@@ -313,6 +326,8 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não
 | `AUTH_BCRYPT_ROUNDS`            | number  | `10`                | Rounds do bcrypt                   |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number  | `5`                 | Max tentativas de login            |
 | `AUTH_RATE_LIMIT_DECAY_SECONDS` | number  | `60`                | Janela do rate limit               |
+| `AUTH_FAILED_LOGINS_PER_HOUR`   | number  | `100`               | Logins errados por hora de um IP até as senhas dali passarem a ser conferidas uma por vez |
+| `AUTH_FAILED_LOGINS_PER_ACCOUNT` | number | `100`               | Logins errados por dia numa conta até ela só abrir em navegador já usado |
 | `AUTH_TOKEN_TTL`                | number  | `86400`             | TTL do token (segundos)            |
 | `AUTH_MAX_SESSIONS_PER_USER`    | number  | `20`                | Sessões ou tokens abertos por usuário; ao passar, o mais antigo sai. `0` = sem teto |
 | `AUTH_LIVE_CHECK_SECONDS`       | number  | `60`                | De quantos em quantos segundos o login das conexões Live abertas é conferido |
