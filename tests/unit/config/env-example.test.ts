@@ -5,6 +5,17 @@ import { describe, expect, it } from 'vitest'
 const root = process.cwd()
 /** Lidas pelo plugin csrf-protection, do npm. */
 const PLUGIN_VARIABLE = /^CSRF_/
+/** Sem a pasta vizinha `fluxstack-live` (no CI, ou num clone só deste repositório), vale o pacote instalado. */
+function installedLive(): string[] {
+  const dist = join(root, 'node_modules/@fluxstack/live/dist')
+  try {
+    return readdirSync(dist)
+      .filter((file) => /\.js$/.test(file))
+      .map((file) => readFileSync(join(dist, file), 'utf-8'))
+  } catch {
+    return []
+  }
+}
 const sources = ['config', 'core', 'app', '../fluxstack-live/packages']
   .flatMap((dir) => {
     try {
@@ -19,6 +30,7 @@ const sources = ['config', 'core', 'app', '../fluxstack-live/packages']
     }
   })
   .concat(readFileSync(join(root, 'vite.config.ts'), 'utf-8'))
+  .concat(installedLive())
   .join('\n')
 
 const isRead = (name: string) => PLUGIN_VARIABLE.test(name) || new RegExp(`\\b${name}\\b`).test(sources)
