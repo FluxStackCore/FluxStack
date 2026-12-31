@@ -21,6 +21,8 @@ const SERVER_FILES = {
   'app/server/acao.ts': `'use server'\nexport const salvar = async () => 'x'\n`,
   'app/server/live/LiveX.ts': `import { listar } from '../artigos'\nimport { LiveComponent } from '@fluxstack/live'\nexport class LiveX extends LiveComponent {\n  static componentName = 'LiveX'\n  static defaultState = { n: 0 }\n  ler() { return listar() }\n}\n`,
   'config/banco.ts': `export const url = 'SENHA'\n`,
+  'core/config/system/session.config.ts': `export const sessionConfig = { secret: process.env.SEGREDO }\n`,
+  'core/utils/cookie.ts': `import { sessionConfig } from '../config/system/session.config'\nexport const cookie = () => sessionConfig.secret\n`,
 }
 
 function project(files: Record<string, string>, extra: Plugin[] = []): InlineConfig {
@@ -55,6 +57,11 @@ describe('o que chega ao navegador', () => {
     ['import dinâmico', `import('@server/artigos').then(console.log)`],
     ['reexportação', `export * from '@server/artigos'`],
     ['configuração', `import { url } from '../../../config/banco'\nconsole.log(url)`],
+    [
+      'configuração do framework',
+      `import { sessionConfig } from '../../../core/config/system/session.config'\nconsole.log(sessionConfig)`,
+    ],
+    ['arquivo do framework que lê a configuração', `import { cookie } from '../../../core/utils/cookie'\ncookie()`],
     ['ação sem o RSC (modo SPA)', `import { salvar } from '@server/acao'\nsalvar()`],
     ['módulo do Bun', `import { Database } from 'bun:sqlite'\nconsole.log(Database)`],
     ['módulo do Node', `import { readFileSync } from 'fs'\nconsole.log(readFileSync)`],

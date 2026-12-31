@@ -1,9 +1,9 @@
 /**
  * Fronteira entre servidor e navegador: o que o empacotador deixaria passar calado.
  *
- * - Navegador: importar um valor de `app/server/`, `config/` ou de um módulo do Bun/Node levaria o
- *   código junto, com SQL e segredos. Live Components chegam aqui já trocados por um stub, e um
- *   arquivo `'use server'` vira só a chamada da ação.
+ * - Navegador: importar um valor de `app/server/`, `config/` (a do projeto e a do framework, em `core/config/`) ou de
+ *   um módulo do Bun/Node levaria o código junto, com SQL e segredos. Live Components chegam aqui já trocados por um
+ *   stub, e um arquivo `'use server'` vira só a chamada da ação.
  * - Server component: usar um hook sem `'use client'`.
  */
 import { readFileSync } from 'fs'
@@ -79,7 +79,7 @@ export function boundaryPlugin(root: string): Plugin {
   }
 
   function isServerFile(path: string, id: string): boolean {
-    if (!/^(?:app\/server|config)\//.test(path)) return false
+    if (!/^(?:app\/server|config|core\/config)\//.test(path)) return false
     return !(hasActions && SCRIPT.test(path) && hasDirective(readFileSync(id.split('?')[0] ?? id, 'utf8'), 'server'))
   }
 
