@@ -84,7 +84,8 @@ Responde no lugar: `return new Response('Voltamos já', { status: 503 })`. Sem `
 ### `next({ headers })`
 
 Vão na resposta, seja ela página, API, arquivo ou erro. Substituem os que já existem; `Vary` e `Set-Cookie` são acrescentados. Um
-`Cache-Control` seu não vale numa resposta que o servidor marcou como `private` ou `no-store`.
+`Cache-Control` seu não vale numa resposta que o servidor marcou como `private` ou `no-store`. Dela saem também os headers que falam só
+com o CDN (`CDN-Cache-Control`, `Surrogate-Control`, `X-Accel-Expires`), porque ele os põe acima do `Cache-Control`.
 
 ## Por onde passa
 

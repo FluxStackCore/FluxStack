@@ -164,6 +164,7 @@ describe('com o cache de página', () => {
         expect(await inside.text()).toContain('conteúdo do painel')
         // Deixou passar porque é ela: um CDN não pode entregar a cópia a outra pessoa.
         expect(inside.headers.get('cache-control')).toMatch(/^private/)
+        expect(inside.headers.get('cdn-cache-control')).toBeNull()
 
         const outside = await get(path)
         expect([path, outside.status]).toEqual([path, path.endsWith('.rsc') ? 204 : 307])
@@ -183,6 +184,7 @@ describe('com o cache de página', () => {
   it('página que a regra deixa passar para todos continua pública', async () => {
     const { headers } = await get('/entrar')
     expect(headers.get('cache-control')).toMatch(/^public/)
+    expect(headers.get('cdn-cache-control')).toBe('public, max-age=600')
     expect(headers.get('x-frame-options')).toBe('DENY')
   })
 })

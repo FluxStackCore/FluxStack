@@ -193,6 +193,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Regras de pedido
 
+- Página privada, ou com `Set-Cookie`, não leva mais `CDN-Cache-Control`, `Surrogate-Control` nem `X-Accel-Expires`: um CDN os põe acima do `Cache-Control` e guardaria a página de uma pessoa. Com um `proxy` no projeto, vale para toda resposta privada.
 - `/api/uploads/*` e `/api/static/*` só abrem o arquivo com o nome exato que está no disco. No Windows e no macOS, `PRIVADO/a.txt` e `privado/a.txt::$DATA` abriam `privado/a.txt`, e escapavam de uma regra para essa pasta.
 - `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
 

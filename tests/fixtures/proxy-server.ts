@@ -31,6 +31,7 @@ const proxy = defineProxy(async ({ path, lang, method, searchParams, redirect, n
   return next({
     headers: {
       'X-Frame-Options': 'DENY',
+      'CDN-Cache-Control': 'public, max-age=600',
       'X-Regra': encodeURIComponent(`${method} ${path} ${lang ?? '-'}`),
       ...(path === '/aberta' && { 'Cache-Control': 'public, s-maxage=5' }),
       ...(path === '/api/reservada' && { 'Cache-Control': 'public, s-maxage=5', 'Set-Cookie': 'visto=1; Path=/' }),
