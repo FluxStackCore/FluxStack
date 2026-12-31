@@ -18,7 +18,7 @@ curl http://localhost:3000/api/health
 bunx tsc --noEmit
 
 # Check tests
-bun run test
+bun test
 
 # Check build
 bun run build
@@ -82,7 +82,7 @@ bun install
 
 ### Problem: Port Already in Use
 
-**Symptom:** `Error: EADDRINUSE: address already in use :::3000`
+**Symptom:** `EADDRINUSE: port 3000 is already in use`, or `Port 5173 is already in use`
 
 **Solution:**
 
@@ -97,7 +97,16 @@ taskkill /F /PID <PID>
 
 # Or use different port
 PORT=3001 bun run dev
+
+# Two projects at the same time: Vite needs its own port too
+PORT=3001 VITE_PORT=5174 bun run dev
 ```
+
+### Problem: `dev:frontend` Answers 404
+
+**Cause:** It starts only Vite, and with RSC (the default) the pages are rendered by the server.
+
+**Solution:** Use `bun run dev`. `dev:frontend` is for SPA projects (`RSC_ENABLED=false`).
 
 ### Problem: Hot Reload Not Working
 
@@ -122,6 +131,12 @@ bun run dev
 **Cause:** In production these routes only accept `Authorization: Bearer <LIVE_API_TOKEN>`.
 
 **Solution:** Set `LIVE_API_TOKEN` and send it. In development they are open.
+
+### Problem: Login Works Locally but Not on the Server
+
+**Cause:** In production the session cookie is `Secure`, and browsers drop it on plain `http://` (except on `localhost`).
+
+**Solution:** Serve the site over HTTPS. Behind a proxy that does the TLS, set `TRUST_PROXY=true`. Only for a test without HTTPS: `SESSION_SECURE=false`.
 
 ### Problem: CORS Errors
 
@@ -181,6 +196,12 @@ await api.users.post({
 ```
 
 ## Build Issues
+
+### Problem: A Variable of `.env` Is `undefined` in the Browser
+
+**Cause:** Only variables that start with `VITE_` reach browser code, and `bun run build` fixes their value.
+
+**Solution:** Rename it (`VITE_MAPS_KEY`), read it with `import.meta.env.VITE_MAPS_KEY` and restart or build again. Never do this with a secret.
 
 ### Problem: Build Fails with Import Errors
 
@@ -363,11 +384,7 @@ docker logs <container-id>
 
 ### Problem: Docker Build Fails
 
-**Check .dockerignore doesn't exclude:**
-
-- `package.json`
-- `bun.lock`
-- `tsconfig.json`
+Build from `dist/`, after `bun run build`: the `Dockerfile`, the `package.json` and the server are there, not in the project root.
 
 ## Testing Issues
 

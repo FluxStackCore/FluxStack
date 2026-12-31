@@ -120,6 +120,10 @@ LLMD/
 │   ├── routes-eden.md
 │   ├── controllers.md
 │   ├── rest-auth.md
+│   ├── database.md
+│   ├── background-jobs.md
+│   ├── monitoring.md
+│   ├── i18n.md
 │   ├── page-cache.md
 │   ├── server-actions.md
 │   ├── live-components.md

@@ -47,7 +47,7 @@ FluxStack/
 │   └── *.config.ts #   Re-exports e as suas configs
 ├── plugins/        # PLUGINS DO PROJETO (registro manual via .use())
 ├── tests/          # TESTES (bun test)
-└── LLMD/           # DOCUMENTAÇÃO otimizada para LLM
+└── LLMD/           # DOCUMENTAÇÃO para LLM (só no repositório do framework)
 ```
 
 ### Regra Fundamental
@@ -74,8 +74,8 @@ bun --version || curl -fsSL https://bun.sh/install | bash
 # 2. Instalar dependências
 bun install
 
-# 3. Copiar .env de exemplo (se existir)
-cp .env.example .env  # ajustar variáveis
+# 3. Copiar .env de exemplo (se não houver um)
+[ -f .env ] || cp .env.example .env  # projeto criado pelo gerador já tem
 
 # 4. Iniciar em modo desenvolvimento
 bun run dev
@@ -117,7 +117,7 @@ const CreateItemSchema = t.Object(
   { description: 'Create item request' },
 )
 
-// 2. Definir rotas com `response` por status e `detail` (OBRIGATÓRIO: um teste confere)
+// 2. Definir rotas com `response` por status e `detail` (OBRIGATÓRIO)
 export const itemsRoutes = new Elysia({ prefix: '/items', tags: ['Items'] })
   .get(
     '/',
@@ -740,7 +740,7 @@ import { ... } from '@config/...'    // config/*
 # Desenvolvimento
 bun run dev                  # Full-stack (tudo pela porta 3000; Vite proxied)
 bun run dev --backend-only   # Somente backend
-bun run dev --frontend-only  # Somente frontend
+bun run dev --frontend-only  # Somente o Vite (modo SPA)
 
 # Build
 bun run build                # Build de produção
@@ -750,13 +750,13 @@ bun run start                # Executar build
 bun test                     # Testes
 bun run lint                 # Biome
 bun run format               # Biome, grava a formatação
-bun run typecheck:api        # tsc --noEmit (tsconfig.api-strict.json)
+bunx tsc --noEmit            # Tipos
 
 # Geradores
-bun run cli g controller NomeController
+bun run cli g controller nome
 bun run cli g route nome-rota
 bun run cli g component NomeComponente
-bun run cli g service NomeService
+bun run cli g service nome
 bun run cli make:live NomeComponente   # Live Component (server + client)
 bun run cli make:plugin nome-plugin
 
@@ -774,7 +774,7 @@ bun run cli plugin:remove nome-plugin # Remover plugin
 
 1. **Modificar `core/`** - Framework é read-only. Use plugins, app ou config
 2. **Envolver Eden Treaty em wrappers** - Quebra type inference
-3. **Omitir `response` ou `detail`** - A resposta não é validada nem documentada, e o teste da documentação falha
+3. **Omitir `response` ou `detail`** - A resposta não é validada nem documentada
 4. **Usar `process.env` diretamente** - Use o sistema de config declarativo
 5. **Colocar lógica de negócio em rotas** - Use controllers/services
 6. **Usar plugins sem registro explicito via .use()** - Não há auto-discovery

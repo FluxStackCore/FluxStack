@@ -26,7 +26,7 @@ Este arquivo e a pasta `LLMD/` não vão para os projetos criados: o gerador
 ```bash
 bun run dev              # tudo em http://localhost:3000 (páginas, API e /swagger)
 bun run dev:backend      # só o servidor
-bun run dev:frontend     # só o Vite
+bun run dev:frontend     # só o Vite (modo SPA; com RSC as páginas precisam do servidor)
 bun run build            # build de produção; gera também as páginas estáticas
 bun run start            # roda o build
 
