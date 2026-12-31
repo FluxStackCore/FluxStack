@@ -291,7 +291,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       if (before === undefined) delete process.env.GIT_CONFIG_GLOBAL
       else process.env.GIT_CONFIG_GLOBAL = before
     }
- }, 600_000) // 18 projetos atualizados, cada um com dezenas de comandos do Git
+  }, 600_000) // 18 projetos atualizados, cada um com dezenas de comandos do Git
 
   it('projeto com CRLF muda só as linhas da versão nova', async () => {
     const crlf = Object.fromEntries(Object.entries(OLD).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]))
