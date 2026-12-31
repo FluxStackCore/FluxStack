@@ -268,6 +268,12 @@ The framework lives in your project, so an update is a merge. The command create
 - **You decide:** lines that both sides changed, and `core/` or `config/` files that one side deleted. It stops, lists them, and `--continue` goes on after you solve them.
 - **Read the list it prints:** the changes between the two versions that may ask something of you, from the [changelog](./CHANGELOG.md).
 
+## Security notices
+
+Once a day, `bun run dev` and `bun run build` ask npm if a dependency has a known vulnerability and print what to update. Nothing waits for the answer, being offline is fine, and `bun run start` never asks.
+
+What leaves your machine is the name and version of the packages in `bun.lock` that came from the public npm registry, sent to that registry. Names of workspaces, folders, Git dependencies and packages from another registry are not sent. A private package hosted on npmjs.com itself is on the list, because npm is where it came from. `SECURITY_CHECK=false` in `.env` turns it off; it is also off when `CI` is set, where `bun audit` fits better (but `bun audit` may send npm the names of packages from a private registry the machine has no configuration for).
+
 ## Production
 
 Two secrets are required. Without them, or with the default `JWT_SECRET`, the server refuses to start:

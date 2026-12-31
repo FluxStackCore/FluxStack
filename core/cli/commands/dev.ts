@@ -4,8 +4,10 @@
  */
 
 import type { CLICommand } from '../command-registry'
-import { serverConfig, clientConfig } from '@config'
+import { buildConfig, serverConfig, clientConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
+import { isProduction } from '@core/utils/helpers'
+import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
 /** Variáveis do processo de dev: as portas digitadas valem mais que as do `.env`. */
 export function devEnv(options: Record<string, unknown>): Record<string, string> {
@@ -79,6 +81,11 @@ export const devCommand: CLICommand = {
       stdio: 'inherit',
       cwd: process.cwd(),
       env: { ...process.env, ...devEnv(options) },
+    })
+
+    const enabled = !isProduction() && securityCheckEnabled(buildConfig.build.securityCheck)
+    void startSecurityCheck({ enabled }).ready.then((notice) => {
+      if (notice) buildLogger.warn(notice)
     })
 
     process.on('SIGINT', () => {

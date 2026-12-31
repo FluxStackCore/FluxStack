@@ -572,6 +572,7 @@ bun run cli upgrade              # atualiza num branch novo e roda tipos, testes
 \`\`\`
 - Conflito: resolva, \`git add\` e rode o \`--continue\` que ele mostra (pelo \`bunx\`: com \`core/\` em conflito, a CLI do projeto não abre).
 - O \`.env\` não muda: leia as variáveis novas e as mudanças que pedem atenção, que ele lista.
+- \`dev\` e \`build\` avisam, uma vez por dia, de falha de segurança conhecida nas dependências. Só nome e versão do que veio do npm público saem da máquina; \`SECURITY_CHECK=false\` desliga.
 
 ## Documentação
 - Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}
