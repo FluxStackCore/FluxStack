@@ -43,7 +43,9 @@
   `core/framework/server.ts`).
 - `SECURITY_CSP`: a política entra na resposta pronta, só em `text/html`, depois da regra do projeto (`core/server/http/csp.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os
-  textos dos grupos ficam em `config/system/swagger.config.ts`.
+  textos dos grupos ficam em `config/system/swagger.config.ts`, do projeto, e chegam ao plugin por opção:
+  `.use(swaggerPlugin.with({ intro, tags, securitySchemes }))` em `app/server/index.ts`. Sem a opção, a documentação
+  sai só com o que as rotas declaram.
 
 ### 1.2 Auth (Laravel-inspired) — `app/server/auth/`
 

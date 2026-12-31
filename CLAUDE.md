@@ -49,8 +49,9 @@ bun run format           # Biome, grava a formatação
 app/server/      rotas (routes/), regras (controllers/), auth/, cache/, Live Components (live/), tarefas (jobs/)
 app/client/src/  páginas (pages/), componentes de Live (live/), infraestrutura do RSC (framework/)
 app/shared/      tipos usados dos dois lados
-config/system/   configuração declarativa lida do .env, com validação no boot
+config/          configuração do projeto (config/*.config.ts) e textos de /swagger; reexporta a do framework
 core/            o framework: servidor, plugins embutidos, CLI, build, gerador de projetos
+core/config/system/  campos e padrões da configuração do framework, lidos do .env e conferidos no boot
 tests/           unit/, integration/, e2e/
 ```
 
@@ -74,6 +75,8 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
 ## Regras
 
 - Ambiente só por `config/`, com `config.string/number/boolean/array/enum`; não use `process.env` em `app/`.
+  Dentro de `core/` a configuração é importada por caminho relativo (`../config/system/...`), nunca por `@config`:
+  `tests/unit/core/relative-imports.test.ts` falha se voltar. Campo novo do framework entra em `core/config/system/`.
 - Toda rota declara `body`/`params`, `response` por status e `detail` com `summary`, `description` e
   `tags`. `tests/integration/api/documentation.test.ts` falha se faltar. Os textos dos grupos ficam em
   `config/system/swagger.config.ts`.

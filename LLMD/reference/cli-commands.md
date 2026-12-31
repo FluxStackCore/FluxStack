@@ -273,6 +273,11 @@ deleted and a file you changed stays even if the new version dropped it. Everyth
 normal Git conflict: solve it, `git add`, and run the `bunx ... --continue` it prints (with `core/` in conflict, `bun run cli`
 does not start).
 
+Coming from 1.26 or older, a file of `config/system/` in which you changed a default or added a field is one of those
+conflicts: the fields moved to `core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in
+`config/<name>.config.ts`; the upgrade prints the command that lists what you had changed, and warns at the end if you kept
+the old file.
+
 Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
 
 ### make:plugin

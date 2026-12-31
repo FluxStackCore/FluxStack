@@ -8,7 +8,7 @@
 - An empty variable (`PORT=`) counts as not set
 - Type casting automatic (strings → numbers/booleans)
 - Validation on startup: an invalid number, boolean, JSON or enum value stops the boot
-- Defined in `config/system/*.config.ts`
+- Defined in `core/config/system/*.config.ts` (the framework's) and in your `config/*.config.ts`
 
 ## Application
 
@@ -109,7 +109,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
 | `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write `.br` and `.gz` next to each client file  | build.config.ts |
 | `BUILD_TYPE_CHECK`      | boolean | `true`                        | `bun run build` fails on type errors | build.config.ts |
-| `TYPED_LINKS`           | boolean | `true` in new projects, `false` in upgraded ones | Link to a page that does not exist is a type error ([guide](../reference/routing.md#links-conferidos-pelo-typescript)) | build.config.ts |
+| `TYPED_LINKS`           | boolean | `"fluxstack": { "typedLinks": true }` in `package.json` (written in new projects), else `false` | Link to a page that does not exist is a type error ([guide](../reference/routing.md#links-conferidos-pelo-typescript)) | build.config.ts |
 | `SECURITY_CHECK`        | boolean | `true`                        | Once a day, `dev` and `build` report known vulnerabilities in the dependencies. Off when `CI` is set | build.config.ts |
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |

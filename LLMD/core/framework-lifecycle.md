@@ -80,9 +80,11 @@ import { staticFilesPlugin } from '@core/server'
 import { cacheManager } from '@server/cache'
 import { appInstance } from '@server/app'
 import { appConfig } from '@config'
+import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
 
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  // The texts of /swagger belong to the project
+  .use(swaggerPlugin.with({ intro: swaggerIntro, tags: swaggerTags, securitySchemes: swaggerSecuritySchemes }))
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
   .use(staticFilesPlugin)

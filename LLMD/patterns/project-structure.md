@@ -90,23 +90,21 @@ app/
 
 ```
 config/
-├── system/              # The configs themselves: variables, defaults, validation
-│   ├── app.config.ts
-│   ├── server.config.ts
-│   ├── client.config.ts
-│   ├── build.config.ts
-│   ├── plugins.config.ts
-│   ├── auth.config.ts
-│   ├── session.config.ts
-│   ├── swagger.config.ts
+├── system/
+│   ├── swagger.config.ts  # Yours: texts of the API docs (introduction, groups)
+│   ├── app.config.ts      # One line each: they point to core/config/system/, so that
+│   ├── server.config.ts   # `@config/system/server.config` keeps working
 │   └── ...
 ├── *.config.ts          # Re-exports of system/ (@config/server.config); your own configs go here
-└── index.ts             # Config aggregator (reads from system/)
+└── index.ts             # Config aggregator: the framework's configs plus yours
+
+core/config/system/      # The framework's configs themselves: variables, defaults, validation
 ```
 
 **Best practices:**
 
-- Change a value in `.env`; to change a default, edit the file in `config/system/`
+- Change a value in `.env`. The defaults live in `core/config/system/`, which comes with the framework: do not edit it
+- A field of your own goes in `config/<name>.config.ts`, exported from `config/index.ts`
 - Use `defineConfig` for type safety and validation
 - Keep sensitive values in environment variables
 

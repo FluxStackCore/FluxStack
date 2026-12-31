@@ -2,6 +2,19 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Se você mudou um valor padrão ou acrescentou um campo num arquivo de `config/system/`, leve a mudança para o `.env` (o valor) ou para um `config/<nome>.config.ts` seu (o campo): os campos da configuração do framework passaram a morar em `core/config/system/`, e cada arquivo de `config/system/` ficou só com as linhas que apontam para lá (#116). O `upgrade` mostra o arquivo como conflito, diz para ficar com o novo e dá o comando que lista o que você tinha mudado; se você ficar com o antigo, ele avisa no fim, porque o framework não lê mais dele. `config/system/swagger.config.ts` continua seu. <!-- upgrade: precisa; mudou=config/system/app.config,config/system/auth.config,config/system/build.config,config/system/cache.config,config/system/client.config,config/system/csrf.config,config/system/database.config,config/system/fluxstack.config,config/system/jobs.config,config/system/logger.config,config/system/monitoring.config,config/system/plugins.config,config/system/security.config,config/system/server.config,config/system/session.config -->
+- Se o `upgrade` apontar conflito em `app/server/index.ts`, fique com a linha `.use(swaggerPlugin.with({ intro, tags, securitySchemes }))` e com o `import` de `@config/system/swagger.config` que vem com ela: os textos de `/swagger` passaram a chegar ao plugin por essa opção (#116). Com `.use(swaggerPlugin)` a documentação continua abrindo, mas sem a introdução, sem a explicação dos grupos e sem as formas de login. <!-- upgrade: precisa; mudou=app/server/index.ts -->
+
+### Configuração
+
+- Os campos da configuração do framework (porta, sessão, cache, plugins...) moram em `core/config/system/`, e nenhum arquivo de `core/` importa mais a pasta `config/` do projeto (#116). É mais um passo para o framework vir de `node_modules` e uma correção chegar com `bun update`. Para o seu código nada muda: `@config`, `@config/system/<parte>.config` e `config/index.ts` continuam valendo, os valores continuam vindo do `.env`, e um valor errado continua impedindo o servidor de ligar, com a variável e o campo na tela. As configurações do seu projeto seguem em `config/<nome>.config.ts`.
+- `swaggerPlugin.with({ intro, tags, securitySchemes })`: os textos da documentação são do projeto (`config/system/swagger.config.ts`) e entram no plugin por opção, em `app/server/index.ts` (#116).
+- O projeto novo guarda a escolha dos links conferidos em `"fluxstack": { "typedLinks": true }` no `package.json`; antes o gerador trocava um padrão em `config/system/build.config.ts` (#116). O `upgrade` de um projeto 1.26 escreve a linha, e `TYPED_LINKS` no `.env` continua tendo preferência.
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.

@@ -207,7 +207,7 @@ bun run build:backend
 
 ### Build Options
 
-From `config/system/build.config.ts`:
+From `core/config/system/build.config.ts`:
 
 ```typescript
 {
@@ -222,7 +222,7 @@ From `config/system/build.config.ts`:
 
 ### Client Build Options
 
-From `config/system/client.config.ts`:
+From `core/config/system/client.config.ts`:
 
 ```typescript
 {
@@ -239,7 +239,7 @@ From `config/system/client.config.ts`:
 
 ### Optimization Options
 
-From the `optimization` section of `config/system/build.config.ts` (`buildConfig.optimization`):
+From the `optimization` section of `core/config/system/build.config.ts` (`buildConfig.optimization`):
 
 ```typescript
 {

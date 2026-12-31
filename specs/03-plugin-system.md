@@ -1,6 +1,6 @@
 # 03 — Sistema de Plugins do FluxStack
 
-**Local:** `core/framework/server.ts`, `core/plugins/`, `core/server/live/`, `core/build/`, `core/cli/`, `config/system/plugins.config.ts`.
+**Local:** `core/framework/server.ts`, `core/plugins/`, `core/server/live/`, `core/build/`, `core/cli/`, `core/config/system/plugins.config.ts`.
 **Conferido em:** 2026-12-31 (v1.26.0)
 **Base:** `@fluxstack/plugin-kit` **0.5.0** (ver `../../fluxstack-live/specs/06-plugin-kit.md` para o runtime do toolkit).
 
@@ -45,7 +45,7 @@ falhava em silêncio. **Todo plugin é importado e passado a `.use()`.**
 | ----------------- | -------------------------------------------------------------- | --------------------------------------------------------- |
 | `rsc`             | páginas, cache, Server Actions                                 | priority 860 (antes do vite)                              |
 | `vite`            | dev (proxy) + prod (arquivos do modo SPA)                      | priority 800                                              |
-| `swagger`         | documentação em `/swagger` (`config/system/swagger.config.ts`) | priority 500                                              |
+| `swagger`         | documentação em `/swagger`; textos do projeto por `.with()`    | priority 500                                              |
 | `live-components` | comando `make:live` da CLI                                     | o plugin do servidor está em `core/server/live` (ver 1.5) |
 
 O `proxy` do projeto (`defineProxy`, `core/server/proxy.ts`) tem prioridade 10000: roda antes de todos em `onBeforeRoute`.
@@ -78,14 +78,21 @@ classes; em **prod** usa registro estático (`@app/server/live/rooms`). Cria o
 `LiveServer` com `ElysiaTransport` (WebSocket, SSE e HTTP) e registra os auth
 providers pendentes (`registerAuthProvider`).
 
-### 1.6 Config declarativa — `config/` + `config/system/`
+### 1.6 Config declarativa — `core/config/system/` + `config/`
 
 `defineConfig({ key: config.string/number/boolean/array/enum(...) })` (Laravel-style),
-de `@core/config/define`. Composição em `config/system/fluxstack.config.ts`
+de `@core/config/define`. Composição em `core/config/system/fluxstack.config.ts`
 (`type FluxStackConfig = typeof fluxStackConfig`). Validação em boot; tipos literais
 preservados.
 
-Em `config/system/plugins.config.ts`, `allowedPlugins` (`PLUGINS_ALLOWED`) e a conferência da whitelist valem.
+Os campos do framework moram em `core/config/system/` (#116): dentro de `core/` são importados por caminho relativo, e
+`tests/unit/core/relative-imports.test.ts` impede a volta do `@config`. No projeto, `config/index.ts` (`@config`)
+reexporta essas partes e soma as dele, e cada `config/system/<parte>.config.ts` só aponta para o arquivo de `core/`:
+`@config/system/<parte>.config` continua valendo. O `upgrade` trata como conflito, com o que fazer, o arquivo de
+`config/system/` em que o dono tinha mudado um padrão (`conflictAdvice`, `systemConfigPending`). O que o gerador escolhe
+por projeto fica em `"fluxstack"` no `package.json` e é lido por `core/config/project.ts`: hoje, `typedLinks`.
+
+Em `core/config/system/plugins.config.ts`, `allowedPlugins` (`PLUGINS_ALLOWED`) e a conferência da whitelist valem.
 
 ### 1.7 CLI — `core/cli/`
 
@@ -137,4 +144,4 @@ framework.use(meuPlugin)
 `core/plugins/built-in/{rsc,vite,swagger,live-components}/` · `core/server/plugins/static-files-plugin.ts` ·
 `core/server/live/websocket-plugin.ts` · `core/build/{bundler,vite-plugins,clean,optimizer}.ts` ·
 `core/cli/{index,command-registry,plugin-discovery}.ts` · `core/cli/commands/plugin-*.ts` ·
-`config/system/{plugins,fluxstack}.config.ts`.
+`core/config/system/{plugins,fluxstack}.config.ts`.

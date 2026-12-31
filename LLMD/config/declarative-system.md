@@ -8,7 +8,9 @@
 - Type-safe config with full TypeScript inference
 - Environment variable mapping with type casting
 - Runtime reload support via `ReactiveConfig`
-- Located in `config/system/*.config.ts`
+- The framework's fields live in `core/config/system/*.config.ts`; you change a value in `.env`, never in those files
+- Your project's own configs live in `config/*.config.ts`, exported from `config/index.ts`
+- The files in `config/system/` only point to `core/config/system/`, so `@config/system/auth.config` keeps working; `config/system/swagger.config.ts` is yours
 - Core implementation: `core/config/define.ts` (typed wrapper over the `@fluxstack/config` package)
 - A field with a default value is never `undefined` in the inferred type, and an invalid value in the environment variable (`PORT=abc`, `DEBUG=maybe`, broken JSON) stops the boot with the variable name
 - An empty variable (`PORT=`) counts as not set
@@ -239,7 +241,7 @@ Apply custom logic to the raw value, before casting and validation:
 
 ## Configuration Files
 
-All system configs in `config/system/`:
+The framework's configs, in `core/config/system/` (import them from `@config` or `@config/system/<name>.config`):
 
 - `app.config.ts` - Application metadata
 - `server.config.ts` - Server and CORS settings
@@ -250,11 +252,23 @@ All system configs in `config/system/`:
 - `monitoring.config.ts` - Monitoring token and slow request warning
 - `jobs.config.ts` - Background jobs
 - `logger.config.ts` - Logging
-- `swagger.config.ts` - Texts of the API docs: introduction, groups and security schemes
 - `fluxstack.config.ts` - Joins all of them into `fluxStackConfig`
 - `auth.config.ts` / `session.config.ts` - Auth and sessions
 - `cache.config.ts` - Size of the in-memory caches
 - `csrf.config.ts` - CSRF cookie and token
+- `security.config.ts` - Security headers: HSTS, CSP, frame options
+
+In your project, `config/system/swagger.config.ts` holds the texts of the API docs (introduction, groups and security
+schemes). `app/server/index.ts` hands them to the plugin: `.use(swaggerPlugin.with({ intro, tags, securitySchemes }))`.
+
+A value that must be the same for everyone who clones the project goes in `.env.example` (and in the platform's
+variables in production). A field of your own goes in a file of your own:
+
+```typescript
+// config/shop.config.ts
+import { config, defineConfig } from '@core/config/define'
+export const shopConfig = defineConfig({ shipping: config.number('SHOP_SHIPPING', 20) })
+```
 
 ## Type Inference
 

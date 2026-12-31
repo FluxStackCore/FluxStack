@@ -300,7 +300,7 @@ The `detail` object generates OpenAPI/Swagger documentation:
 })
 ```
 
-Access Swagger UI at `/swagger` when server is running. The text of each group (tag) is in `config/system/swagger.config.ts`: add an entry there for a new tag.
+Access Swagger UI at `/swagger` when server is running. The text of each group (tag) is in `config/system/swagger.config.ts`: add an entry there for a new tag. `app/server/index.ts` hands those texts to the plugin (`swaggerPlugin.with({ intro, tags, securitySchemes })`).
 
 ## Critical Rules
 
