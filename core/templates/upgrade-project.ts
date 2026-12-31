@@ -693,11 +693,24 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
   return finish(path, options, log)
 }
 
+/**
+ * As listas geradas pela versão antiga, que o Git ignora, ainda importam o Live Component que o dono apagou. O dev e o
+ * build refazem as de core/; a de app/ ninguém mais usa.
+ */
+function removeStaleLists(path: string): void {
+  for (const name of ['core', 'app'].flatMap((dir) =>
+    ['components', 'rooms'].map((list) => `${dir}/server/live/auto-generated-${list}.ts`),
+  )) {
+    if (!tryGit(path, ['ls-files', '--error-unmatch', '--', name]).ok) rmSync(join(path, name), { force: true })
+  }
+}
+
 /** Dependências, tipos, testes e build, e como aceitar ou desistir. */
 function finish(path: string, options: UpgradeOptions, log: (line: string) => void): UpgradeStatus {
   const { branch, origin } = pendingUpgrade(path) ?? { branch: '', origin: '' }
   // Sem o aviso de segurança: a saída daqui não aparece, e ele é uma vez por dia. CI: o Vitest não fica esperando.
   const missingLine = spaWithoutLine(path)
+  removeStaleLists(path)
   const env = { SECURITY_CHECK: 'false', CI: 'true', ...(missingLine ? { RSC_ENABLED: 'false' } : {}) }
   const failed: string[] = []
   const step = (title: string, args: string[]) => {

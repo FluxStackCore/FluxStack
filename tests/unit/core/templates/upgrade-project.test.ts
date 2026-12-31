@@ -364,6 +364,14 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(existsSync(join(dir, generated))).toBe(false)
   })
 
+  it('lista gerada pela versão antiga, que o Git ignora, não fica para trás importando o que o dono apagou', async () => {
+    const list = 'app/server/live/auto-generated-components.ts'
+    const ignore = `node_modules/\n.env\n${list}\n`
+    const dir = project({ '.gitignore': ignore, [list]: `import './Apagado'\n` })
+    expect(await upgrade(dir).run()).toBe('done')
+    expect(existsSync(join(dir, list))).toBe(false)
+  })
+
   it('arquivo novo que usa um exemplo apagado pelo dono não vem', async () => {
     const dir = project({}, ['app/demo.tsx'])
     const { run, output } = upgrade(dir, {
