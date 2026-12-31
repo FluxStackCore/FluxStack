@@ -36,13 +36,6 @@ const serverSchema = {
 
   host: config.string('HOST', 'localhost', true),
 
-  apiPrefix: {
-    type: 'string' as const,
-    env: 'API_PREFIX',
-    default: '/api',
-    validate: (value: string) => value.startsWith('/') || 'API prefix must start with /',
-  },
-
   // Features
   enableRequestLogging: config.boolean('ENABLE_REQUEST_LOGGING', true),
   showBanner: config.boolean('SHOW_SERVER_BANNER', true),

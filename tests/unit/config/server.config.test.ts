@@ -33,12 +33,6 @@ describe('Server Configuration', () => {
       expect(serverConfig.server.host?.length).toBeGreaterThan(0)
     })
 
-    it('should have valid API prefix', () => {
-      expect(serverConfig.server.apiPrefix).toBeDefined()
-      expect(typeof serverConfig.server.apiPrefix).toBe('string')
-      expect(serverConfig.server.apiPrefix).toMatch(/^\//)
-    })
-
     it('should have boolean feature flags', () => {
       expect(typeof serverConfig.server.enableRequestLogging).toBe('boolean')
       expect(typeof serverConfig.server.showBanner).toBe('boolean')

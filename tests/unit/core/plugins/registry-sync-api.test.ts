@@ -255,7 +255,6 @@ describe('PluginRegistry sync API (#77)', () => {
         server: {
           port: 0,
           host: 'localhost',
-          apiPrefix: '/api',
           cors: { origins: ['*'], methods: ['GET'], headers: ['Content-Type'], credentials: false, maxAge: 86400 },
         },
       } as unknown as Partial<FluxStackConfig>)

@@ -15,6 +15,14 @@ All notable changes to FluxStack will be documented in this file.
   - `core/config/schema.ts` e `core/server/framework.ts`: importe de `@config` e de `@core/server`;
   - `builtInPlugins` e as outras listas de `core/plugins/built-in`, `core/server/plugins/database.ts` e `buildExecutable`: nada os chamava.
 - A dependência `uuid` saiu: `crypto.randomUUID()` faz o mesmo. Se o seu código a importa, `bun add uuid` (#155).
+- Saíram as variáveis do `.env` que eram aceitas e não mudavam nada: `MAIL_*`, `STORAGE_*`, `REDIS_ENABLED`, `REDIS_URL`, `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`, `API_PREFIX`, `APP_DESCRIPTION`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `DATABASE_CONNECTION_TIMEOUT`, `BUILD_MINIFY`, `BUILD_SPLIT_CHUNKS`, `LOG_TRANSPORTS`, `LOG_STACK_TRACE`, `LOGGER_PLUGIN_ENABLED` e `FLUXSTACK_PLUGINS_*`. Se alguma continua definida, o servidor avisa ao ligar. O `servicesConfig` e o `systemConfig` saíram junto. Se o seu código lia um desses campos, o `bunx tsc` acusa; declare o seu em `config/` (#155):
+
+  ```ts
+  // config/mail.config.ts
+  import { config, defineConfig } from '@core/config/define'
+  export const mailConfig = defineConfig({ host: config.string('MAIL_HOST', '') })
+  ```
+- `/swagger` mostra a versão do seu app (`APP_VERSION`, padrão `1.0.0`), e não a do FluxStack. `SWAGGER_VERSION` continua valendo (#155).
 
 ### Testes
 

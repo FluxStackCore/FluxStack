@@ -13,11 +13,9 @@ describe('Config Integration', () => {
       expect(config.server).toBeDefined()
       expect(config.client).toBeDefined()
       expect(config.database).toBeDefined()
-      expect(config.services).toBeDefined()
       expect(config.logger).toBeDefined()
       expect(config.plugins).toBeDefined()
       expect(config.monitoring).toBeDefined()
-      expect(config.system).toBeDefined()
     })
 
     it('should match individual config imports', () => {
@@ -86,7 +84,7 @@ describe('Config Integration', () => {
       const appName: string = config.app.name
       const serverPort: number = config.server.server.port
       const vitePort: number = config.client.vite.port
-      const pluginList: string[] = config.plugins.enabled
+      const pluginList: string[] = config.plugins.allowedPlugins
 
       expect(appName).toBeDefined()
       expect(serverPort).toBeDefined()
@@ -97,15 +95,6 @@ describe('Config Integration', () => {
     it('should have literal types preserved', () => {
       const env: 'development' | 'production' | 'test' = config.app.env
       expect(env).toBeDefined()
-    })
-  })
-
-  describe('Services Config', () => {
-    it('should have nested services config', () => {
-      expect(config.services.email).toBeDefined()
-      expect(config.services.jwt).toBeDefined()
-      expect(config.services.storage).toBeDefined()
-      expect(config.services.redis).toBeDefined()
     })
   })
 })

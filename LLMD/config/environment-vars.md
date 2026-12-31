@@ -17,7 +17,7 @@
 | `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap | app.config.ts |
 | `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages; unused with [several languages](../resources/i18n.md)                                                              | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
-| `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                                                       | app.config.ts |
+| `APP_VERSION`        | string  | `'1.0.0'`                   | Application version, shown in `/swagger`                                                  | app.config.ts |
 | `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`                                          | app.config.ts |
 | `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only`                               | app.config.ts |
 | `TRUST_PROXY`        | boolean or number | `false`                     | How many proxies of yours are in front (`true` = 1). The client IP is counted from the right of `X-Forwarded-For`, since the client can write the left side (`APP_TRUST_PROXY` is the old name and still works) | env only      |
@@ -102,7 +102,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
 
-The server bundle is not minified. `BUILD_MINIFY` and `BUILD_SPLIT_CHUNKS` are accepted but change nothing.
+The server bundle is not minified.
 Unused code and CSS need no option: Vite and Tailwind already leave them out. For images, see `<Image>` in
 [Routing](../reference/routing.md).
 
@@ -199,7 +199,6 @@ A number outside its range stops the server from starting.
 | `LOG_TO_FILE`      | boolean | `false`                 | Enable file logging                         | logger.config.ts |
 | `LOG_MAX_SIZE`     | string  | `'20m'`                 | Max log file size                           | logger.config.ts |
 | `LOG_MAX_FILES`    | string  | `'14d'`                 | Max log file retention                      | logger.config.ts |
-| `LOG_TRANSPORTS`   | array   | `['console']`           | Log transports (comma-separated)            | logger.config.ts |
 | `LOG_COLORS`       | boolean | `true`                  | Enable colored output                       | logger.config.ts |
 
 ## Monitoring and Background Jobs
@@ -247,7 +246,7 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | -------------------------- | ------- | ----------------- | ----------------------------- | ----------------- |
 | `SWAGGER_ENABLED`          | boolean | `true` in dev, `false` in production | Enable Swagger UI | plugins.config.ts |
 | `SWAGGER_TITLE`            | string  | `'FluxStack API'` | API documentation title       | plugins.config.ts |
-| `SWAGGER_VERSION`          | string  | FluxStack version | API version                   | plugins.config.ts |
+| `SWAGGER_VERSION`          | string  | `APP_VERSION`     | API version                   | plugins.config.ts |
 | `SWAGGER_DESCRIPTION`      | string  | `''`              | API description               | plugins.config.ts |
 | `SWAGGER_PATH`             | string  | `'/swagger'`      | Swagger UI path               | plugins.config.ts |
 | `SWAGGER_EXCLUDE_PATHS`    | array   | `[]`              | Paths to exclude from docs    | plugins.config.ts |
@@ -279,37 +278,21 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
 | `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy. Your Elysia routes are never sent to Vite | plugins.config.ts |
 
-## Declared, Not Used by the Framework
+## Your Own Database
 
-These fields exist in the config objects, so your code can read them, but nothing in `core/` or `app/` acts on them.
-Setting them does not turn anything on.
+| Variable       | Type   | Default | Description                                                                                                    | Config File        |
+| -------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `DATABASE_URL` | string | `''`    | Address of your Postgres or MySQL, in `databaseConfig.url`. The framework does not open it: see [Database](../resources/database.md) | database.config.ts |
 
-| Group             | Variables                                                                                                                                    | Config object                                                |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
-| Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
-| Application       | `APP_DESCRIPTION`, `API_PREFIX` (the routes are always under `/api`), `LOG_STACK_TRACE`                                                       | `appConfig`, `serverConfig`, `loggerConfig`                  |
-| JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |
-| Storage and Redis | `STORAGE_*`, `REDIS_*`                                                                                                                       | `servicesConfig.storage`, `servicesConfig.redis`             |
-| Plugins           | `FLUXSTACK_PLUGINS_ENABLED`, `FLUXSTACK_PLUGINS_DISABLED`, `LOGGER_PLUGIN_ENABLED`                                                           | `pluginsConfig`                                              |
+## Removed Variables
 
-`JWT_SECRET` is only checked: production does not start with the default value.
+These were accepted and did nothing. If one of them is still set, the server says so when it starts, unless your code
+in `config/`, `app/` or `plugins/` mentions it. To keep using a name, declare it in a config file of yours:
+`config.string('MAIL_HOST')`.
 
-## System
-
-| Variable      | Type    | Default         | Description               | Config File      |
-| ------------- | ------- | --------------- | ------------------------- | ---------------- |
-| `USER`        | string  | `''`            | Current user (Unix)       | system.config.ts |
-| `USERNAME`    | string  | `''`            | Current user (Windows)    | system.config.ts |
-| `HOME`        | string  | `''`            | Home directory (Unix)     | system.config.ts |
-| `USERPROFILE` | string  | `''`            | Home directory (Windows)  | system.config.ts |
-| `PWD`         | string  | `''`            | Current working directory | system.config.ts |
-| `PATH`        | string  | `''`            | System PATH               | system.config.ts |
-| `SHELL`       | string  | `''`            | Shell executable          | system.config.ts |
-| `TERM`        | string  | `''`            | Terminal type             | system.config.ts |
-| `LANG`        | string  | `'en_US.UTF-8'` | System language           | system.config.ts |
-| `TMPDIR`      | string  | `''`            | Temporary directory       | system.config.ts |
-| `CI`          | boolean | `false`         | Running in CI environment | system.config.ts |
+| Removed in | Variables |
+| ---------- | --------- |
+| 1.26.0     | `API_PREFIX` (the routes are always under `/api`), `APP_DESCRIPTION`, `BUILD_MINIFY`, `BUILD_OPTIMIZE_IMAGES`, `BUILD_REMOVE_UNUSED_CSS`, `BUILD_SPLIT_CHUNKS`, `BUILD_TREESHAKE`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `FLUXSTACK_PLUGINS_DISABLED`, `FLUXSTACK_PLUGINS_ENABLED`, `JWT_AUDIENCE`, `JWT_EXPIRES_IN`, `JWT_ISSUER`, `LOGGER_PLUGIN_ENABLED`, `LOG_STACK_TRACE`, `LOG_TRANSPORTS`, `MAIL_*`, `REDIS_ENABLED`, `REDIS_URL`, `STORAGE_*` |
 
 ## Validation Rules
 

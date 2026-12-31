@@ -21,8 +21,6 @@ export type {
   LoggerConfig,
   PluginsConfig,
   MonitoringConfig,
-  SystemConfig,
-  SystemRuntimeInfo,
 } from '@config'
 
 // Legacy type aliases (for backward compatibility)

@@ -84,7 +84,7 @@ export const swaggerPlugin: Plugin = {
       documentation: {
         info: {
           title: (pluginsConfig.swaggerTitle as string) ?? (appConfig.name as string) ?? 'FluxStack API',
-          version: (pluginsConfig.swaggerVersion as string) ?? (appConfig.version as string) ?? '1.0.0',
+          version: pluginsConfig.swaggerVersion || appConfig.version,
           description: pluginsConfig.swaggerDescription || 'API do app',
         },
         servers,

@@ -48,7 +48,7 @@ describe('FluxStackFramework.listen() valida secrets em produção', () => {
 
   it('falha o boot antes de abrir a porta', async () => {
     const fw = new FluxStackFramework({
-      server: { port: 0, host: 'localhost', apiPrefix: '/api', enableRequestLogging: false, showBanner: false } as any,
+      server: { port: 0, host: 'localhost', enableRequestLogging: false, showBanner: false } as any,
     } as any)
     const prev = {
       NODE_ENV: process.env.NODE_ENV,

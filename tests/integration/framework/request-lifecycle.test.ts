@@ -8,7 +8,6 @@ function createFramework() {
     server: {
       port: 0,
       host: 'localhost',
-      apiPrefix: '/api',
       cors: { origins: ['*'], methods: ['GET', 'POST'], headers: ['Content-Type'], credentials: false, maxAge: 86400 },
       middleware: [],
       enableRequestLogging: false,

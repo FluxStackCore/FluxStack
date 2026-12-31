@@ -7,38 +7,10 @@ import { describe, it, expect } from 'vitest'
 import { pluginsConfig } from '@config'
 
 describe('Plugins Configuration', () => {
-  describe('Plugin Management', () => {
-    it('should have enabled plugins array', () => {
-      expect(Array.isArray(pluginsConfig.enabled)).toBe(true)
-      pluginsConfig.enabled?.forEach((plugin) => {
-        expect(typeof plugin).toBe('string')
-      })
-    })
-
-    it('should have disabled plugins array', () => {
-      expect(Array.isArray(pluginsConfig.disabled)).toBe(true)
-    })
-  })
-
-  describe('Core Plugins', () => {
-    it('should include essential plugins', () => {
-      const essentialPlugins = ['logger', 'swagger', 'vite', 'cors']
-      essentialPlugins.forEach((plugin) => {
-        expect(pluginsConfig.enabled).toContain(plugin)
-      })
-    })
-  })
-
   describe('Swagger Plugin Settings', () => {
     it('should have valid swagger title', () => {
       expect(pluginsConfig.swaggerTitle).toBeDefined()
       expect(typeof pluginsConfig.swaggerTitle).toBe('string')
-    })
-
-    it('should have valid swagger version', () => {
-      expect(pluginsConfig.swaggerVersion).toBeDefined()
-      expect(typeof pluginsConfig.swaggerVersion).toBe('string')
-      expect(pluginsConfig.swaggerVersion).toMatch(/^\d+\.\d+\.\d+/)
     })
 
     it('should have valid swagger description', () => {
@@ -77,10 +49,6 @@ describe('Plugins Configuration', () => {
   describe('Other Plugin Flags', () => {
     it('should have vite plugin flag', () => {
       expect(typeof pluginsConfig.viteEnabled).toBe('boolean')
-    })
-
-    it('should have logger plugin flag', () => {
-      expect(typeof pluginsConfig.loggerEnabled).toBe('boolean')
     })
   })
 })

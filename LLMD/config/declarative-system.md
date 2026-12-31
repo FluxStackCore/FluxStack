@@ -247,7 +247,6 @@ All system configs in `config/system/`:
 - `build.config.ts` - Build settings
 - `database.config.ts` - Database connection
 - `plugins.config.ts` - Plugin system settings
-- `services.config.ts` - External services
 - `monitoring.config.ts` - Monitoring token and slow request warning
 - `jobs.config.ts` - Background jobs
 - `logger.config.ts` - Logging
@@ -256,7 +255,6 @@ All system configs in `config/system/`:
 - `auth.config.ts` / `session.config.ts` - Auth and sessions
 - `cache.config.ts` - Size of the in-memory caches
 - `csrf.config.ts` - CSRF cookie and token
-- `system.config.ts` - System information
 
 ## Type Inference
 

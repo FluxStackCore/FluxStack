@@ -13,7 +13,6 @@ import chalk from 'chalk'
 export interface StartupInfo {
   port: number
   host?: string
-  apiPrefix?: string
   environment: string
   pluginCount?: number
   vitePort?: number | undefined

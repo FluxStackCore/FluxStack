@@ -28,16 +28,15 @@ Garantir que cada módulo de configuração:
 
 ### `app.config.test.ts` (12 testes)
 
-- ✅ Propriedades básicas (name, version, description)
+- ✅ Propriedades básicas (name, version)
 - ✅ Configurações de ambiente (env, debug)
 - ✅ Feature flags (swagger, metrics, monitoring)
-- ✅ Configurações de segurança (trustProxy, sessionSecret)
 - ✅ Type safety e literal types
 
 ### `server.config.test.ts` (17 testes)
 
 - ✅ Estrutura aninhada (server, cors)
-- ✅ Configurações do servidor (port, host, apiPrefix)
+- ✅ Configurações do servidor (port, host)
 - ✅ Configurações CORS (origins, methods, headers)
 - ✅ Validação de portas e métodos HTTP
 - ✅ Type safety para objetos aninhados
@@ -52,7 +51,6 @@ Garantir que cada módulo de configuração:
 
 ### `plugins.config.test.ts` (15 testes)
 
-- ✅ Gerenciamento de plugins (enabled, disabled)
 - ✅ Configurações Swagger (title, version, path)
 - ✅ Configurações Static Files (directories, cache)
 - ✅ Flags de plugins individuais

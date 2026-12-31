@@ -40,17 +40,13 @@ interface BuildConfigRuntime {
   optimize: boolean
   typeCheck: boolean
   optimization: {
-    minify: boolean
     compress: boolean
-    splitChunks: boolean
     bundleAnalyzer: boolean
   }
 }
 
 interface OptimizationConfigRuntime {
-  minify: boolean
   compress: boolean
-  splitChunks: boolean
   bundleAnalyzer: boolean
 }
 
@@ -82,7 +78,6 @@ export class FluxStackBuilder {
     this.pluginRegistry = pluginRegistry
 
     const optimization = this.config.optimization || {
-      minify: true,
       compress: true,
       bundleAnalyzer: false,
     }
@@ -94,7 +89,6 @@ export class FluxStackBuilder {
       target: (buildCfg.target ?? 'bun') as 'bun' | 'node' | 'docker',
       outDir: buildCfg.outDir ?? 'dist',
       sourceMaps: buildCfg.sourceMaps ?? false,
-      minify: (optimization.minify as boolean) ?? true,
       external: buildCfg.external || [],
     })
 

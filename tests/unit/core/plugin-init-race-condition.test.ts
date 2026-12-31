@@ -23,7 +23,6 @@ describe('Issue #75: Plugin initialization race condition', () => {
       server: {
         port: 0, // avoids binding conflicts
         host: 'localhost',
-        apiPrefix: '/api',
         cors: {
           origins: ['*'],
           methods: ['GET', 'POST'],

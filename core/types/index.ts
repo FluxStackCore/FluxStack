@@ -90,23 +90,6 @@ export type {
   ServiceUnavailableError,
 } from '../utils/errors'
 
-// Legacy configuration interface for backward compatibility
-export interface LegacyFluxStackConfig {
-  port?: number
-  vitePort?: number
-  clientPath?: string
-  apiPrefix?: string
-  cors?: {
-    origins?: string[]
-    methods?: string[]
-    headers?: string[]
-  }
-  build?: {
-    outDir?: string
-    target?: string
-  }
-}
-
 export interface FluxStackContext {
   config: unknown // Use unknown to avoid circular dependency
   isDevelopment: boolean
