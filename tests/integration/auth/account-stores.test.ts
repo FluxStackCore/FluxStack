@@ -22,6 +22,16 @@ const EXPECTED = {
     papel: ['admin'],
     deNovo: 'already',
   },
+  trocaDeEmail: {
+    trocou: [{ ok: true, email: 'invasor1@x.com' }, { celular: null, quemConfirmou: 'invasor1@x.com' }, true],
+    aviso: '/entrar/desfazer-email',
+    enderecoReservado: false,
+    desfez: [true, { ok: false, reason: 'invalid' }],
+    invasor: [null, false, false],
+    linkDoInvasor: { ok: false, reason: 'invalid' },
+    senhaNova: [true, true],
+    conta: [true, null],
+  },
 }
 
 it('memória', () => expect(run('memoria')).toEqual(EXPECTED), 60_000)

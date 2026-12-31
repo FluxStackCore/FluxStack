@@ -20,7 +20,10 @@ export function ChangeEmail() {
   return (
     <form action={action} className="mt-10 max-w-sm space-y-3" aria-label="Trocar o e-mail">
       <h2 className="text-lg font-semibold text-white">Trocar o e-mail</h2>
-      <p className="text-sm text-gray-400">O novo só passa a valer depois que você abrir o link que vai chegar nele.</p>
+      <p className="text-sm text-gray-400">
+        O novo só passa a valer depois que você abrir o link que vai chegar nele. O endereço de agora é avisado, e quem
+        estiver na sua conta em outros aparelhos sai.
+      </p>
       <EmailField label="E-mail novo" defaultValue={state.email} />
       <PasswordField label="Senha atual" autoComplete="current-password" />
       <Answer {...state} />

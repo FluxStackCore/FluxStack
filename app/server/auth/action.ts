@@ -13,7 +13,7 @@ import { getAuthManager } from './index'
 
 export { ACCOUNT_LIMITS }
 export { checkPassword } from './ownPassword'
-export { canSendEmails, linkWorks, resetPassword, verifyEmail } from './accountEmails'
+export { canSendEmails, linkWorks, resetPassword, undoEmailChange } from './accountEmails'
 
 /** A requisição da ação, ou da página por pessoa, no formato que o auth usa (guards e `accounts.ts`). */
 export function actionContext(): RequestContext {
@@ -67,6 +67,11 @@ export function requestPasswordReset(email: string): Promise<emails.EmailRequest
 /** Manda o link que confirma o e-mail da conta ou, com `newEmail`, o que o troca. */
 export function requestEmailVerification(user: Authenticatable, newEmail?: string): Promise<emails.EmailRequest> {
   return emails.requestEmailVerification(user, currentRequest().ip, newEmail)
+}
+
+/** Confirma o e-mail da conta, ou passa a valer o novo: aí as outras sessões da pessoa caem, e a deste navegador fica. */
+export function verifyEmail(token: string): Promise<emails.Verification> {
+  return emails.verifyEmail(token, actionGuard())
 }
 
 /** Troca a senha de quem está logado. As outras sessões da pessoa caem, e esta continua. */

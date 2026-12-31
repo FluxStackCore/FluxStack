@@ -14,15 +14,16 @@ import type { Mailer, MailMessage } from './contracts'
 export const mailer: Mailer | null = null
 
 export const pages = {
-  /** Recebem `?token=...` e chamam `resetPassword(token, senha)` e `verifyEmail(token)`. */
+  /** Recebem `?token=...` e chamam `resetPassword(token, senha)`, `verifyEmail(token)` e `undoEmailChange(token)`. */
   reset: '/entrar/nova-senha',
   verify: '/entrar/confirmar-email',
+  undo: '/entrar/desfazer-email',
   /** Onde se pede o link para trocar a senha. */
   forgot: '/entrar/esqueci',
 }
 
 /** Nada aqui vem de quem pediu: o nome da conta, por exemplo, levaria o texto de um estranho a qualquer endereço. */
-export const messages: Record<'reset' | 'verify' | 'changed', (link: string) => Omit<MailMessage, 'to'>> = {
+export const messages: Record<'reset' | 'verify' | 'undo' | 'changed', (link: string) => Omit<MailMessage, 'to'>> = {
   reset: (link) =>
     message(link, {
       subject: `Troque sua senha em ${appConfig.name}`,
@@ -36,6 +37,14 @@ export const messages: Record<'reset' | 'verify' | 'changed', (link: string) => 
       intro: `Falta confirmar que este é o e-mail da sua conta em ${appConfig.name}.`,
       button: 'Confirmar e-mail',
       note: 'O link vale por 24 horas e só funciona uma vez. Se não foi você, ignore esta mensagem.',
+    }),
+  /** Vai para o endereço antigo depois que o e-mail da conta mudou. */
+  undo: (link) =>
+    message(link, {
+      subject: `O e-mail da sua conta em ${appConfig.name} foi trocado`,
+      intro: `Sua conta em ${appConfig.name} usava este endereço e passou a usar outro.`,
+      button: 'Não fui eu, desfazer',
+      note: 'Se foi você, não precisa fazer nada. Se não foi, o botão volta o e-mail, tira da conta quem estiver nela e leva você a criar uma senha nova. Ele vale por 7 dias.',
     }),
   /** Depois que a senha mudou, por qualquer caminho. */
   changed: (link) =>

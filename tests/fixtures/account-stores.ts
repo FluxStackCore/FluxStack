@@ -4,7 +4,9 @@ import { makeAdmin } from '@core/cli/commands/make-admin'
 import { jobs, type JobStore } from '@core/server/jobs'
 import { serverLog } from '@core/utils/server-log'
 import { getAuthManager, initAuth, type AuthOptions } from '@server/auth'
+import { requestEmailVerification, resetPassword, undoEmailChange, verifyEmail } from '@server/auth/accountEmails'
 import { attemptLogin, registerUser } from '@server/auth/accounts'
+import { changeOwnPassword } from '@server/auth/ownPassword'
 
 async function storage(variant: string): Promise<AuthOptions & { queue?: JobStore }> {
   if (variant === 'sqlite') {
@@ -36,6 +38,7 @@ jobs.start()
 
 const provider = getAuthManager().getProvider('users')!
 const PASSWORD = 'segredo123'
+const create = (email: string) => provider.createUser({ name: 'Pessoa', email, password: PASSWORD })
 const account = async (email: string) => (await provider.retrieveByCredentials({ email }))!
 
 /** Um navegador: guarda os cookies e tem um endereço. */
@@ -77,6 +80,69 @@ async function admin() {
   }
 }
 
-const report = { admin: await admin() }
+/** O que o terminal mostra em desenvolvimento: para onde, a página e o código. */
+const sent: { to: string; page: string; token: string }[] = []
+serverLog.info = (line) => {
+  const [, to = '', url = ''] = /^E-mail para (\S+) [\s\S]*\n\s+(\S+)$/.exec(line) ?? []
+  if (to) sent.push({ to, page: new URL(url).pathname, token: new URL(url).searchParams.get('token') ?? '' })
+}
+async function idle() {
+  for (;;) {
+    const { waiting, running } = await jobs.counts()
+    if (waiting + running === 0) return
+    await Bun.sleep(5)
+  }
+}
+/** A última mensagem para o endereço. */
+async function link(to: string) {
+  await idle()
+  const found = sent.findLast((message) => message.to === to)
+  if (!found) throw new Error(`nenhum e-mail para ${to}`)
+  return found
+}
+
+/** Alguém descobriu a senha: troca o e-mail duas vezes e a senha. A dona desfaz com o link do primeiro aviso. */
+async function emailChange() {
+  const [email, first, second] = ['ana@x.com', 'invasor1@x.com', 'invasor2@x.com']
+  await create(email)
+  const [phone, thief] = [browser(), browser('203.0.113.9')]
+  await phone.login(email)
+  await thief.login(email)
+  const move = async (to: string) => {
+    const guard = getAuthManager().freshGuard('session', thief.context)
+    await requestEmailVerification((await guard.user())!, thief.context.ip, to)
+    return verifyEmail((await link(to)).token, guard)
+  }
+  const moved = await move(first)
+  const afterFirst = { celular: await phone.who(), quemConfirmou: await thief.who() }
+  const warning = await link(email)
+  await move(second)
+  const guard = getAuthManager().freshGuard('session', thief.context)
+  const locked = await changeOwnPassword(guard, PASSWORD, 'do-invasor')
+  const thiefUndo = await link(first)
+  const squatter = await registerUser({ name: 'X', email, password: 'qualquer-1' }, browser('203.0.113.9').context)
+
+  const undone = await undoEmailChange(warning.token)
+  return {
+    trocou: [moved, afterFirst, locked.ok],
+    aviso: warning.page,
+    enderecoReservado: squatter.ok,
+    desfez: [undone.ok, await undoEmailChange(warning.token)],
+    invasor: [
+      await thief.who(),
+      await browser().login(second, 'do-invasor'),
+      await browser().login(email, 'do-invasor'),
+    ],
+    // O link que foi para o endereço do invasor não toma a conta de volta.
+    linkDoInvasor: await undoEmailChange(thiefUndo.token),
+    senhaNova: [
+      undone.ok && (await resetPassword(undone.resetToken, 'da-dona-123')),
+      await phone.login(email, 'da-dona-123'),
+    ],
+    conta: [(await account(email)).isEmailVerified?.(), await provider.retrieveByCredentials({ email: second })],
+  }
+}
+
+const report = { admin: await admin(), trocaDeEmail: await emailChange() }
 console.log(`RESULTADO ${JSON.stringify(report)}`)
 process.exit(0)

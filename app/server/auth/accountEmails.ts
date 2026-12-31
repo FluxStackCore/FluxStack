@@ -18,7 +18,8 @@ import {
   canUpdateAccounts,
   normalizeEmail,
 } from './accounts'
-import type { AccountChanges, Authenticatable } from './contracts'
+import type { AccountChanges, Authenticatable, Guard } from './contracts'
+import { canUndo, isEmailReserved, reserveEmail, undoChange, UNDO_SECONDS, type EmailChange } from './emailUndo'
 import { AuthServerError, AuthValidationError, MailUnavailableError } from './errors'
 import { getAccountLinks, getRateLimiter } from './index'
 import { accountChanged } from './live'
@@ -26,15 +27,15 @@ import { mailer, messages, pages } from './mail'
 import { passwordMark } from './passwordMark'
 import { mailProblem, siteAddress } from './siteAddress'
 
-type LinkKind = 'reset' | 'verify'
+type LinkKind = 'reset' | 'verify' | 'undo'
 
 /** O prazo também está escrito nas mensagens, em ./mail.ts. */
-const LINK_SECONDS: Record<LinkKind, number> = { reset: 3600, verify: 86_400 }
+const LINK_SECONDS = { reset: 3600, verify: 86_400 }
 /** Pedidos aceitos de um IP para cada um que um endereço pode receber. */
 const REQUESTS_PER_EMAIL = 10
 
 interface AccountLink {
-  kind: LinkKind
+  kind: 'reset' | 'verify'
   userId: string | number
   /** O e-mail que o link prova. Numa troca, é o novo. */
   email: string
@@ -45,7 +46,8 @@ interface AccountLink {
 
 /** Só o endereço ou o id: o código do link nasce na hora do envio, e nunca vai para a fila. */
 type AskedLink = { kind: 'reset'; email: string } | (AccountLink & { kind: 'verify' })
-type AccountEmail = AskedLink | { kind: 'changed'; email: string }
+type UndoLink = EmailChange & { kind: 'undo' }
+type AccountEmail = AskedLink | UndoLink | { kind: 'changed'; email: string }
 
 export type EmailRequest = { ok: true } | { ok: false /** Segundos até poder pedir de novo. */; retryAfter: number }
 
@@ -89,11 +91,17 @@ export const canSendEmails = (): boolean => mailProblem() === null && canUpdateA
  */
 export async function notifyPasswordChanged(user: Authenticatable): Promise<void> {
   const { email } = user.toJSON()
-  if (!email || !mailer || !canSendEmails()) return
+  if (email && mailer) await notify({ kind: 'changed', email })
+}
+
+/** Um aviso do que já aconteceu: se não puder sair, o que aconteceu continua valendo. */
+async function notify(payload: UndoLink | { kind: 'changed'; email: string }): Promise<void> {
+  if (!canSendEmails()) return
   try {
-    // Sem teto, trocar a própria senha sem parar encheria a caixa de quem é dono do e-mail, que pode ser outra pessoa.
-    if ((await getRateLimiter().hit(`mail|changed|${email}`, 3600)) > authConfig.rateLimit.emailsPerHour) return
-    await accountEmail.enqueue({ kind: 'changed', email })
+    // Sem teto, mudar a própria conta sem parar encheria a caixa de quem é dono do e-mail, que pode ser outra pessoa.
+    const key = `mail|${payload.kind}|${payload.email}`
+    if ((await getRateLimiter().hit(key, 3600)) > authConfig.rateLimit.emailsPerHour) return
+    await accountEmail.enqueue(payload)
   } catch (error) {
     reportError(error, { source: 'job', name: 'account-email' })
   }
@@ -131,8 +139,13 @@ const accountEmail = defineJob({
       await mailer?.({ ...messages.changed(`${siteAddress()}${pages.forgot}`), to: payload.email })
       return
     }
+    if (payload.kind === 'undo') {
+      const left = Math.floor(UNDO_SECONDS - (Date.now() - payload.changedAt) / 1000)
+      if (left > 0 && (await canUndo(payload))) await send(payload, left)
+      return
+    }
     const link = await linkFor(payload)
-    if (link) await send(link)
+    if (link) await send(link, LINK_SECONDS[link.kind])
   },
 })
 
@@ -143,14 +156,12 @@ async function linkFor(payload: AskedLink): Promise<AccountLink | null> {
   return { ...payload, userId: user.getAuthId(), from: payload.email, mark: passwordMark(user) }
 }
 
-async function send(link: AccountLink): Promise<void> {
+async function send(link: AccountLink | UndoLink, seconds: number): Promise<void> {
   // De novo: a tarefa pode ter ficado na fila de quando a configuração era outra.
   assertReady()
   const { kind, email } = link
-  const token = randomBytes(32).toString('base64url')
-  const key = keyOf(kind, token)
+  const token = await issue(link, seconds)
   const url = `${siteAddress()}${pages[kind]}?token=${token}`
-  await getAccountLinks().set(key, link, LINK_SECONDS[kind])
   try {
     const message = { ...messages[kind](url), to: email }
     // Só chega aqui sem `mailer` fora de produção: ver mailProblem().
@@ -158,15 +169,25 @@ async function send(link: AccountLink): Promise<void> {
     else
       serverLog.info(`E-mail para ${email} (sem \`mailer\` em app/server/auth/mail.ts): ${message.subject}\n  ${url}`)
   } catch (error) {
-    await getAccountLinks().delete(key)
+    await take(kind, token)
     throw error
   }
+}
+
+async function issue(link: AccountLink | UndoLink, seconds: number): Promise<string> {
+  const token = randomBytes(32).toString('base64url')
+  await getAccountLinks().set(keyOf(link.kind, token), link, seconds)
+  return token
 }
 
 // ===== Usar o link =====
 
 /** O link ainda serve? Para a página dizer que venceu antes de a pessoa digitar a senha. Não o gasta. */
 export async function linkWorks(kind: LinkKind, token: string): Promise<boolean> {
+  if (kind === 'undo') {
+    const change = await find(kind, token)
+    return change !== null && (await canUndo(change))
+  }
   const link = await find(kind, token)
   return link !== null && (await accountOf(link)) !== null
 }
@@ -180,11 +201,48 @@ export async function resetPassword(token: string, password: string): Promise<bo
   return user !== null
 }
 
-/** Confirma o e-mail da conta e, se era uma troca, passa a valer o novo. */
-export async function verifyEmail(token: string): Promise<Verification> {
+/**
+ * Confirma o e-mail da conta e, se era uma troca, passa a valer o novo: o endereço antigo é avisado, e as sessões da
+ * pessoa caem. Fica a de `guard`, se quem abriu o link está logado nessa conta.
+ */
+export async function verifyEmail(token: string, guard?: Guard): Promise<Verification> {
+  const asked = await find('verify', token)
+  if (!asked) return { ok: false, reason: 'invalid' }
+  const { userId, email, from } = asked
+  const moves = email !== from
+  if (moves && (await isEmailReserved(email, userId))) return { ok: false, reason: 'taken' }
+  // Antes de mudar: depois, a sessão dela já não vale.
+  const isHere = moves && String(await guard?.id()) === String(userId)
+  if (moves) await reserveEmail({ email: from, userId })
   try {
-    const user = await redeem('verify', token, ({ email }) => ({ email, emailVerified: true }))
-    return user ? { ok: true, email: String(user.toJSON().email) } : { ok: false, reason: 'invalid' }
+    // A hora vem antes da mudança: quem desfizer uma troca anterior no meio do caminho alcança também esta.
+    const changedAt = Date.now()
+    const user = await redeem('verify', token, () => ({ email, emailVerified: true }))
+    if (!user) return { ok: false, reason: 'invalid' }
+    if (isHere) await guard?.login(user)
+    if (moves) await notify({ kind: 'undo', userId, email: from, changedAt })
+    return { ok: true, email }
+  } catch (error) {
+    if (error instanceof AuthValidationError) return { ok: false, reason: 'taken' }
+    throw error
+  }
+}
+
+export type Undoing =
+  /** `resetToken`: o código para criar a senha nova, como o do link de "esqueci a senha". */
+  { ok: true; resetToken: string } | { ok: false; reason: 'invalid' | 'taken' }
+
+/** O e-mail da conta volta a ser o de antes da troca, e quem estava nela sai. Ver ./emailUndo.ts. */
+export async function undoEmailChange(token: string): Promise<Undoing> {
+  const change = await find('undo', token)
+  if (!change) return { ok: false, reason: 'invalid' }
+  try {
+    const user = await undoChange(change, () => take('undo', token))
+    if (!user) return { ok: false, reason: 'invalid' }
+    await accountChanged(change.userId)
+    const { userId, email } = change
+    const link: AccountLink = { kind: 'reset', userId, email, from: email, mark: passwordMark(user) }
+    return { ok: true, resetToken: await issue(link, LINK_SECONDS.reset) }
   } catch (error) {
     if (error instanceof AuthValidationError) return { ok: false, reason: 'taken' }
     throw error
@@ -193,23 +251,27 @@ export async function verifyEmail(token: string): Promise<Verification> {
 
 /** Gasta o link, muda a conta e a devolve como ficou. Null se ele não vale mais. */
 async function redeem(
-  kind: LinkKind,
+  kind: AccountLink['kind'],
   token: string,
-  changes: (link: AccountLink) => AccountChanges,
+  changes: () => AccountChanges,
 ): Promise<Authenticatable | null> {
   const link = await find(kind, token)
-  // Apaga antes de usar: de dois pedidos juntos com o mesmo código, só um recebe `true`.
-  if (!link || !(await getAccountLinks().delete(keyOf(kind, token)))) return null
+  if (!link || !(await take(kind, token))) return null
   const user = await accountUpdater().retrieveById(link.userId)
-  if (!user || !unchanged(user, link) || !(await accountUpdater().updateAccount(user, changes(link)))) return null
+  if (!user || !unchanged(user, link) || !(await accountUpdater().updateAccount(user, changes()))) return null
   await accountChanged(link.userId)
   return accountUpdater().retrieveById(link.userId)
 }
 
 const keyOf = (kind: LinkKind, token: string) => `${kind}:${createHash('sha256').update(token).digest('hex')}`
 
-async function find(kind: LinkKind, token: string): Promise<AccountLink | null> {
-  const link = await getAccountLinks().get<AccountLink>(keyOf(kind, token))
+/** Apaga antes de usar: de dois pedidos juntos com o mesmo código, só um recebe `true`. */
+const take = (kind: LinkKind, token: string): Promise<boolean> => getAccountLinks().delete(keyOf(kind, token))
+
+async function find(kind: 'undo', token: string): Promise<UndoLink | null>
+async function find(kind: AccountLink['kind'], token: string): Promise<AccountLink | null>
+async function find(kind: LinkKind, token: string): Promise<AccountLink | UndoLink | null> {
+  const link = await getAccountLinks().get<AccountLink | UndoLink>(keyOf(kind, token))
   return link?.kind === kind ? link : null
 }
 

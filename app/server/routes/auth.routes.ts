@@ -10,6 +10,7 @@
  * - POST /api/auth/password/change — Troca a senha de quem está logado
  * - POST /api/auth/email/verification — Manda o link que confirma o e-mail
  * - POST /api/auth/email/verify    — Confirma o e-mail com o código do link
+ * - POST /api/auth/email/undo      — Volta o e-mail de antes da troca
  * - GET  /api/auth/me       — Retorna usuário autenticado
  * - GET  /api/auth/session  — Quem está logado neste navegador, ou null
  * - GET  /api/auth/live-ticket — Bilhete que leva o login à conexão Live
@@ -25,6 +26,7 @@ import {
   requestEmailVerification,
   requestPasswordReset,
   resetPassword,
+  undoEmailChange,
   verifyEmail,
   type EmailRequest,
 } from '@server/auth/accountEmails'
@@ -98,12 +100,15 @@ function failure(error: unknown) {
 }
 
 const DoneSchema = t.Object({ success: t.Literal(true) })
+const DoneWithTokenSchema = t.Object({ success: t.Literal(true), token: LoginResponseSchema.properties.token })
 
 const InvalidLink = {
   success: false as const,
   error: 'InvalidLink',
   message: 'This link expired or was already used. Ask for a new one.',
 }
+
+const EmailTaken = { success: false as const, error: 'EmailTaken', message: 'Email already in use' }
 
 /** A resposta de quem pediu um e-mail. Não diz se havia para quem mandar. */
 async function emailResponse(set: Context['set'], ask: () => Promise<EmailRequest>) {
@@ -299,14 +304,14 @@ export const authRoutes = new Elysia({
   // ───── Confirmar o e-mail ─────
   .post(
     '/email/verify',
-    async ({ body, set }) => {
+    async (ctx) => {
+      const { body, set } = ctx
       try {
-        const result = await verifyEmail(body.token)
-        if (result.ok) return { success: true as const }
+        const guard = getAuthManager().freshGuard(undefined, buildRequestContext(ctx))
+        const result = await verifyEmail(body.token, guard)
+        if (result.ok) return { success: true as const, ...issuedToken(guard) }
         set.status = result.reason === 'taken' ? 409 : 400
-        return result.reason === 'taken'
-          ? { success: false as const, error: 'EmailTaken', message: 'Email already in use' }
-          : InvalidLink
+        return result.reason === 'taken' ? EmailTaken : InvalidLink
       } catch (error: unknown) {
         const classified = failure(error)
         set.status = classified.status as 500
@@ -316,7 +321,7 @@ export const authRoutes = new Elysia({
     {
       body: t.Object({ token: LinkToken }),
       response: {
-        200: DoneSchema,
+        200: DoneWithTokenSchema,
         400: AuthErrorResponseSchema,
         409: AuthErrorResponseSchema,
         500: AuthErrorResponseSchema,
@@ -324,7 +329,40 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Confirmar o e-mail pelo link',
         description:
-          'Confirma o e-mail da conta com o código recebido; se era uma troca, passa a valer o novo. O código vale por 24 horas e uma vez só; depois, 400. Responde 409 se outra conta já usa o e-mail.',
+          'Confirma o e-mail da conta com o código recebido; se era uma troca, passa a valer o novo, o endereço antigo é avisado e as outras sessões e tokens da pessoa deixam de valer. Quem confirma logado nessa conta continua, com um cookie ou `token` novo. O código vale por 24 horas e uma vez só; depois, 400. Responde 409 se outra conta já usa o e-mail.',
+      },
+    },
+  )
+
+  .post(
+    '/email/undo',
+    async ({ body, set }) => {
+      try {
+        const result = await undoEmailChange(body.token)
+        if (result.ok) return { success: true as const, resetToken: result.resetToken }
+        set.status = result.reason === 'taken' ? 409 : 400
+        return result.reason === 'taken' ? EmailTaken : InvalidLink
+      } catch (error: unknown) {
+        const classified = failure(error)
+        set.status = classified.status as 500
+        return { success: false as const, error: classified.error, message: classified.message }
+      }
+    },
+    {
+      body: t.Object({ token: LinkToken }),
+      response: {
+        200: t.Object({
+          success: t.Literal(true),
+          resetToken: t.String({ description: 'Código para criar a senha nova, em `/password/reset`' }),
+        }),
+        400: AuthErrorResponseSchema,
+        409: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Desfazer a troca de e-mail',
+        description:
+          'Com o código que foi para o endereço antigo, volta o e-mail da conta, encerra todas as sessões e tokens e anula a senha: crie outra com `resetToken`. O código vale por 7 dias e uma vez só; depois, 400.',
       },
     },
   )
@@ -436,7 +474,7 @@ export const authRoutes = new Elysia({
         password: NewPassword,
       }),
       response: {
-        200: t.Object({ success: t.Literal(true), token: LoginResponseSchema.properties.token }),
+        200: DoneWithTokenSchema,
         401: AuthErrorResponseSchema,
         403: AuthErrorResponseSchema,
         422: AuthErrorResponseSchema,

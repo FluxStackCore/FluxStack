@@ -58,10 +58,11 @@ reinício nesse intervalo perde a mensagem; com `--db sqlite`, não.
 | `/entrar/esqueci`                 | pede o link para trocar a senha                                              |
 | `/entrar/nova-senha?token=`       | aberta pelo link: troca a senha e encerra as sessões em todos os aparelhos   |
 | `/entrar/confirmar-email?token=`  | aberta pelo link: um botão confirma o e-mail                                 |
+| `/entrar/desfazer-email?token=`   | aberta pelo aviso ao endereço antigo: desfaz a troca de e-mail e leva a criar senha nova |
 | `/conta`                          | e-mail confirmado ou não, pedir o link de novo, trocar o e-mail e a senha    |
 
 São suas: ficam em `app/client/src/pages/entrar/` e `pages/conta/`, e funcionam sem JavaScript. Os textos dos e-mails e o endereço das
-páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as telas: crie as três de `pages`, ou mude os endereços ali.
+páginas que eles abrem estão em `mail.ts`. Um projeto `--empty` não tem as telas: crie as quatro de `pages`, ou mude os endereços ali.
 
 Nas suas Server Actions, de `@server/auth/action`:
 
@@ -71,6 +72,7 @@ await resetPassword(token, senha)             // true, ou false se o link não v
 await requestEmailVerification(user)          // link que confirma o e-mail da conta
 await requestEmailVerification(user, novo)    // link que troca o e-mail: só vale depois de aberto
 await verifyEmail(token)                      // { ok: true, email } ou { ok: false, reason: 'invalid' | 'taken' }
+await undoEmailChange(token)                  // { ok: true, resetToken }: leve a pessoa a criar a senha com ele
 await linkWorks('reset', token)               // para a página avisar antes; não gasta o link
 await changeOwnPassword(atual, nova)          // { ok: true } ou { ok: false, retryAfter? }; sem retryAfter, a atual está errada
 await checkPassword(user, senha)              // a mesma resposta, sem trocar nada
@@ -87,13 +89,27 @@ quem trocou continua, com um cookie novo: uma cópia roubada do antigo também c
 Pela API, `POST /api/auth/password/change` `{ current, password }`: 403 (`WrongPassword`) se a atual está errada, 429 depois do limite. Com o guard `token`, a
 resposta traz um `token` novo, e o que foi usado no pedido não vale mais.
 
+### Quando o e-mail muda
+
+Depois que o endereço novo é confirmado:
+
+- as outras sessões e tokens da pessoa deixam de valer. Fica a do navegador em que o link foi aberto, se ele está logado nessa conta;
+- o endereço **antigo** recebe um aviso com o link "Não fui eu, desfazer", que vale 7 dias. Ele volta o e-mail, tira todos da conta, anula a senha e leva a
+  criar outra. Funciona mesmo que quem trocou o e-mail tenha trocado também a senha, ou o e-mail de novo;
+- durante os 7 dias ninguém mais se cadastra com o endereço antigo, nem troca para ele. Só a própria conta volta.
+
+O aviso sai também quando o endereço antigo nunca foi confirmado: a maioria das contas está assim, e é quem mais precisa dele. Quem errou o e-mail no
+cadastro e corrige depois deve saber que o dono do endereço errado recebe esse link.
+
+Pela API: `POST /api/auth/email/undo` `{ token }` devolve `resetToken`, para `/password/reset`.
+
 ### Aviso de senha trocada
 
 Com `mailer`, toda troca de senha (em `/conta`, pela API ou pelo link) manda "Sua senha foi trocada", com um botão para criar outra se não foi a pessoa. O texto
 é `messages.changed`, em `mail.ts`. Sem `mailer`, ou se o envio falhar, a senha é trocada do mesmo jeito.
 
-Pela API (SPA, celular): `POST /api/auth/password/forgot` `{ email }`, `/password/reset` `{ token, password }`, `/email/verification` (logado) e
-`/email/verify` `{ token }`. Numa SPA, aponte `pages`, em `mail.ts`, para as rotas do seu `App.tsx`.
+Pela API (SPA, celular): `POST /api/auth/password/forgot` `{ email }`, `/password/reset` `{ token, password }`, `/email/verification` (logado),
+`/email/verify` e `/email/undo` `{ token }`. Numa SPA, aponte `pages`, em `mail.ts`, para as rotas do seu `App.tsx`.
 
 **Exigir e-mail confirmado** é decisão de cada página ou ação: `if (!user.isEmailVerified?.()) return { error: 'Confirme seu e-mail.' }`. Num Live
 Component, `this.$auth.session?.emailVerified`.
@@ -103,7 +119,8 @@ Component, `this.$auth.session?.emailVerified`.
 - O link leva o endereço de `APP_URL`, nunca o `Host` do pedido: quem pede não escolhe para onde a vítima vai.
 - O código do link tem 32 bytes aleatórios, vale uma vez e tem prazo (1 hora para a senha, 24 horas para o e-mail). Só o hash dele é guardado,
   junto das sessões. Ele não passa pela fila nem pelo log de produção.
-- O link vale enquanto a conta for a do pedido: se a senha ou o e-mail mudar antes, por qualquer caminho, ele deixa de valer.
+- O link vale enquanto a conta for a do pedido: se a senha ou o e-mail mudar antes, por qualquer caminho, ele deixa de valer. O de desfazer é a exceção: só
+  o anula desfazer uma troca anterior à dele.
 - Um código de confirmar e-mail não troca senha, nem o contrário.
 - A resposta de "esqueci a senha" é a mesma com e sem conta, e a conta só é procurada depois dela.
 - `AUTH_EMAILS_PER_HOUR` (5) mensagens de cada tipo por hora para o mesmo endereço, inclusive o aviso de senha trocada, e dez vezes isso em pedidos de um IP. Atrás de um proxy,

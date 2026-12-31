@@ -4,6 +4,7 @@
  */
 import { authConfig } from '@config/system/auth.config'
 import type { Authenticatable, Guard, RequestContext, UserProvider } from './contracts'
+import { isEmailReserved } from './emailUndo'
 import { AuthServerError, AuthValidationError } from './errors'
 import { getAuthManager, getRateLimiter } from './index'
 
@@ -103,7 +104,7 @@ export async function registerUser(
 
   const provider = accountsProvider()
   const email = normalizeEmail(data.email)
-  if (await provider.retrieveByCredentials({ email })) return { ok: false }
+  if ((await provider.retrieveByCredentials({ email })) || (await isEmailReserved(email))) return { ok: false }
 
   // Reserva a vaga antes de criar, para cadastros simultâneos não passarem do limite, e devolve se não criou.
   const createdKey = `register|${context.ip}`

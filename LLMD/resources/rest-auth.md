@@ -20,7 +20,8 @@
 | `POST` | `/api/auth/password/forgot` | Pública | Manda o link para trocar a senha. Responde 200 exista a conta ou não                  |
 | `POST` | `/api/auth/password/reset` | Pública | `{ token, password }`: troca a senha e encerra as sessões. 400 se o link não vale mais  |
 | `POST` | `/api/auth/password/change` | Required | `{ current, password }`: troca a senha, mantém esta sessão e derruba as outras. 403 se a atual está errada |
-| `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo                              |
+| `POST` | `/api/auth/email/verify` | Pública  | `{ token }`: confirma o e-mail da conta, ou troca pelo novo: aí as outras sessões caem     |
+| `POST` | `/api/auth/email/undo` | Pública    | `{ token }` do aviso ao endereço antigo: desfaz a troca e devolve `resetToken`           |
 | `POST` | `/api/auth/email/verification` | Required | Manda o link que confirma o e-mail                                                 |
 | `GET`  | `/api/auth/session`  | Pública  | `{ user: { name } }` de quem entrou pelo cookie, ou `{ user: null }`. Nunca responde 401 |
 | `GET`  | `/api/auth/live-ticket` | Pública | Bilhete de uso único que leva o login à conexão Live; as páginas pedem sozinhas ([Live Auth](./live-auth.md)) |
