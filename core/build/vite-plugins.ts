@@ -19,7 +19,7 @@ const isDevelopment = env.get('NODE_ENV', 'development') === 'development'
 
 /**
  * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
- * de app/client/src/pages. Os testes sobem o app real com tests/fixtures/pages.
+ * de app/client/src/pages, e a messages ao lado dela, se houver. Os testes sobem o app real com tests/fixtures/pages.
  */
 function pagesDirPlugin(dir: string): Plugin {
   return {
@@ -29,7 +29,10 @@ function pagesDirPlugin(dir: string): Plugin {
       const file = id.split('?')[0] ?? id
       if (!file.endsWith('/framework/routes.ts')) return null
       const from = relative(dirname(file), resolve(dir)).replace(/\\/g, '/')
-      return { code: code.replace("'../pages/**", `'${from}/**`), map: null }
+      const replaced = code
+        .replace("'../pages/**", `'${from}/**`)
+        .replace("'../messages/", `'${from.replace(/pages$/, 'messages')}/`)
+      return { code: replaced, map: null }
     },
   }
 }

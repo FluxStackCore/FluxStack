@@ -15,7 +15,7 @@
 | Variable             | Type    | Default                     | Description                                                                               | Config File   |
 | -------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
 | `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap | app.config.ts |
-| `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages                                                                | app.config.ts |
+| `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages; unused with [several languages](../resources/i18n.md)                                                              | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
 | `APP_VERSION`        | string  | `'1.0.0'`                   | Application version                                                                       | app.config.ts |
 | `APP_DESCRIPTION`    | string  | `'A FluxStack application'` | Application description                                                                   | app.config.ts |

@@ -2,6 +2,14 @@
 // As convenções de nome estão em ./routes.ts.
 import type { ComponentType, ReactNode } from 'react'
 import type { PageMetadata } from './metadata'
+import {
+  addressParts,
+  assertOnePagePerAddress,
+  fileParts,
+  isGroup,
+  isPageFile,
+  pageParts,
+} from '@core/utils/page-files'
 import { canonicalPath, encodeSegment, undisguisedPath } from '@core/utils/page-route'
 
 /** `'blog/[slug]'` → `'slug'`; `'docs/[...resto]'` → `'...resto'`. */
@@ -37,6 +45,8 @@ export interface ErrorPageProps {
   error: Error & { digest?: string }
   /** Busca a página de novo no servidor e tenta mostrá-la. */
   reset: () => void
+  /** Idioma da página, num site com vários. */
+  lang?: string | undefined
 }
 
 /**
@@ -63,7 +73,8 @@ export interface PageModule {
   description?: PageText
   /** `<head>` completo: canonical, prévia em redes sociais, robots, idioma (ver ./metadata.tsx). */
   metadata?: PageMetadata
-  nav?: boolean | string
+  /** `false` esconde do menu; texto (ou função, num site com idiomas) é o nome nele. */
+  nav?: boolean | string | (() => string)
   /** Override de cache por página (ver PageCacheDirective). */
   cache?: PageCacheDirective
   /** Página dinâmica: endereços que o build já deixa prontos. Os demais são montados na visita. */
@@ -82,7 +93,7 @@ export interface RouteEntry {
   description?: PageText
   metadata?: PageMetadata
   inNav: boolean
-  navLabel: string
+  navLabel: string | (() => string)
   /** regex que casa o pathname; os grupos seguem a ordem de paramNames */
   matcher: RegExp
   paramNames: { name: string; catchAll: boolean }[]
@@ -98,6 +109,8 @@ export interface RouteEntry {
 
 /** Uma pasta de pages/ e suas telas especiais. */
 export interface Segment {
+  /** Caminho em pages/, com os grupos: '' (raiz), 'blog', '(loja)/produto'. */
+  folder: string
   /** Quantos segmentos de URL a pasta ocupa ('' = 0, 'blog' = 1). */
   depth: number
   Layout?: ComponentType<LayoutProps>
@@ -113,7 +126,10 @@ export interface MatchResult {
 
 /** O que mostrar num endereço; sem `route`, a página não existe. */
 export interface ResolvedPage {
+  /** Sem o idioma: `/en/sobre` → `/sobre`. */
   pathname: string
+  /** `undefined` num site de um idioma só. */
+  lang?: string | undefined
   route?: RouteEntry
   params: RouteParams
   segments: Segment[]
@@ -138,13 +154,13 @@ function isClientComponent(value: unknown): boolean {
   return typeof value === 'function' && '$$typeof' in value && value.$$typeof === CLIENT_REFERENCE
 }
 
-/** '../pages/blog/[slug].tsx' → ['blog', '[slug]'] */
-function fileParts(file: string): string[] {
-  return file
-    .replace(/^.*?\/pages\//, '')
-    .replace(/\.tsx$/, '')
-    .normalize() // o macOS pode gravar `ç` como `c` + cedilha
-    .split('/')
+/**
+ * A raiz do site ganha as telas padrão que não definiu. O nível 0 fica fora dela, para quando ela própria falhar.
+ * Só a raiz: num grupo, que também tem depth 0, valem as telas dela.
+ */
+export function withDefaultScreens(segments: Segment[], screens: Pick<Segment, 'ErrorPage' | 'NotFound'>): Segment[] {
+  const defaults: Segment = { folder: '', depth: 0, ...screens }
+  return [defaults, ...segments.map((s, i) => (i === 0 && s.depth === 0 ? { ...defaults, ...s } : s))]
 }
 
 /** Compila segmentos de arquivo em regex + params. `prefix`: aceita endereços abaixo deles. */
@@ -228,7 +244,8 @@ function misspelledExports(file: string, module: object): string[] {
 export function buildRouteTable(files: PageFiles) {
   const warnings: string[] = []
   const folders = new Map<string, Segment>()
-  const pages: { parts: string[]; module: PageModule }[] = []
+  const pages: { parts: string[]; folder: string[]; module: PageModule }[] = []
+  assertOnePagePerAddress(Object.keys(files))
 
   for (const [file, module] of Object.entries(files)) {
     const parts = fileParts(file)
@@ -240,25 +257,24 @@ export function buildRouteTable(files: PageFiles) {
         throw new Error(`${file}: a tela de erro precisa começar com 'use client'`)
       }
       const key = folder.join('/')
-      const segment = folders.get(key) ?? { depth: folder.length }
+      const segment = folders.get(key) ?? { folder: key, depth: addressParts(folder).length }
       folders.set(key, { ...segment, [SPECIAL[base as keyof typeof SPECIAL]]: module.default })
       continue
     }
-    // PascalCase (HomePage.tsx) é componente auxiliar; `_` reserva o nome.
-    if (/^[A-Z]/.test(base) || parts.some((part) => part.startsWith('_'))) continue
+    if (!isPageFile(parts)) continue
     warnings.push(...misspelledExports(file, module))
-    pages.push({ parts: base === 'index' ? folder : parts, module: module as PageModule })
+    pages.push({ parts: pageParts(parts), folder, module: module as PageModule })
   }
 
-  /** Pastas com telas especiais em `parts` e acima, da raiz para baixo. */
-  const segmentsOf = (parts: string[]): Segment[] =>
-    Array.from({ length: parts.length + 1 }, (_, i) => folders.get(parts.slice(0, i).join('/'))).filter(
+  /** Pastas com telas especiais em `folder` e acima, da raiz para baixo. */
+  const segmentsOf = (folder: string[]): Segment[] =>
+    Array.from({ length: folder.length + 1 }, (_, i) => folders.get(folder.slice(0, i).join('/'))).filter(
       (segment) => segment !== undefined,
     )
 
   const routes: RouteEntry[] = pages
     .sort((a, b) => compareParts(a.parts, b.parts))
-    .map(({ parts, module }) => {
+    .map(({ parts, folder, module }) => {
       const path = `/${parts.map((p) => (p.startsWith('[...') ? '*' : p.startsWith('[') ? `:${p.slice(1, -1)}` : encodeSegment(p))).join('/')}`
       const { matcher, paramNames } = compile(parts)
       const dynamic = paramNames.length > 0
@@ -274,19 +290,22 @@ export function buildRouteTable(files: PageFiles) {
         description: module.description,
         metadata: module.metadata,
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
-        navLabel: typeof module.nav === 'string' ? module.nav : label,
+        navLabel: typeof module.nav === 'boolean' ? label : (module.nav ?? label),
         cache: module.cache,
         staticParams: module.staticParams,
         prerender: module.prerender,
-        segments: segmentsOf(parts),
+        segments: segmentsOf(folder),
       }
     })
 
   /** Da pasta mais funda para a raiz: a primeira que casar é a mais próxima de um endereço sem página. */
   const nearestFolders = [...folders.keys()]
     .map((key) => (key ? key.split('/') : []))
-    .sort((a, b) => b.length - a.length || compareParts(a, b))
-    .map((parts) => ({ ...compile(parts, true), segments: segmentsOf(parts) }))
+    // Um endereço sem página não diz de que grupo seria.
+    .filter((folder) => !isGroup(folder.at(-1) ?? ''))
+    .map((folder) => ({ parts: addressParts(folder), segments: segmentsOf(folder) }))
+    .sort((a, b) => b.parts.length - a.parts.length || compareParts(a.parts, b.parts))
+    .map(({ parts, segments }) => ({ ...compile(parts, true), segments }))
 
   /** Procura a rota que casa com um pathname, extraindo os params. */
   function matchRoute(path: string): MatchResult | undefined {

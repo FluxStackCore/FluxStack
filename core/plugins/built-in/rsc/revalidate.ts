@@ -24,6 +24,7 @@
  * para todas, pela marca de tempo gravada por tag. Com o driver em memória, vale
  * só para o processo que chamou.
  */
+import { everyLanguage } from '@core/utils/page-language'
 import { outsideAction } from './action-context'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
 import {
@@ -317,10 +318,15 @@ export class PageCacheRegistry {
     await this.discard(store, keys)
   }
 
-  /** Descarta uma página (HTML e navegação `.rsc`) e agenda a remontagem. */
+  /** Descarta uma página, em todos os idiomas, e agenda a remontagem. */
   async invalidatePath(path: string): Promise<void> {
+    const { pathname } = new URL(path, 'http://localhost')
+    await Promise.all(everyLanguage(pathname).map((address) => this.invalidateAddress(address)))
+  }
+
+  /** O HTML e a navegação `.rsc` de um endereço. */
+  private async invalidateAddress(pathname: string): Promise<void> {
     const store = this.store
-    const pathname = new URL(path, 'http://localhost').pathname
     const html = normalizeCacheKey(pathname).key
     const both = [html, html.replace(`${PAGE_CACHE_PREFIX}html:`, `${PAGE_CACHE_PREFIX}rsc:`)]
     for (const key of both) {
@@ -408,7 +414,7 @@ export function revalidateTag(tag: string): Promise<void> {
   return pageCacheRegistry.invalidateTag(tag)
 }
 
-/** Descarta e remonta uma página pelo endereço (ex.: `/blog/meu-post`). Dados de `cached()` continuam guardados. */
+/** Descarta e remonta uma página pelo endereço (ex.: `/blog/meu-post`), em todos os idiomas. Dados de `cached()` continuam guardados. */
 export function revalidatePath(path: string): Promise<void> {
   return pageCacheRegistry.invalidatePath(path)
 }

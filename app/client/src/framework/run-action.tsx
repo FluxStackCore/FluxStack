@@ -11,13 +11,14 @@ import {
 } from '@vitejs/plugin-rsc/rsc'
 import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { refuse } from '@core/plugins/built-in/rsc/action-gate'
+import { onPage } from '@core/utils/page-language'
 import { isPageRoute } from '@core/utils/page-route'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { isControlFlow, parseRedirect } from './control-flow'
 import { RSC_CONTENT_TYPE } from './navigation'
 import type { ActionFailure } from './payload'
 import { logError, publicError, renderRoute, resolveLocation, type RenderOptions } from './render-route'
-import { resolvePage, type ResolvedPage } from './routes'
+import { addressOf, resolvePage, type ResolvedPage } from './routes'
 
 export interface ActionCaller {
   ip: string
@@ -172,16 +173,16 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
 
   // O render abaixo já é o mesmo para todos, menos o de página com `cache = false`.
   const action = openAction(request, ip)
+  const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
   const settled = await action.run(async (): Promise<Settled> => {
     try {
-      return { value: await prepared.run() }
+      return { value: await onPage(page, () => prepared.run()) }
     } catch (thrown) {
       return { thrown }
     }
   })
 
-  const page = resolvePage(url.pathname.replace(/\.rsc$/, '') || '/')
-  const base = new URL(page.pathname, url).href
+  const base = new URL(addressOf(page), url).href
   const { form, temporaryReferences } = prepared
   const { visitor } = action
   const response = form

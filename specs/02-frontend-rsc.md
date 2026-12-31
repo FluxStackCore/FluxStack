@@ -33,7 +33,9 @@ layout > erro > loading > 404 > conteúdo.
 ### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
 
 `routes.ts` só faz o `import.meta.glob`; a lógica pura está em `route-table.ts` (testada sem Vite).
-`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Telas especiais:
+`index.tsx → /`, `about.tsx → /about`, `[slug].tsx → /:slug`, `[...rest].tsx → /*`. Pasta `(nome)` é um grupo:
+tem telas próprias e não entra no endereço (`core/utils/page-files.ts`, que também recusa duas páginas no mesmo endereço; o build confere
+antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas). Telas especiais:
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
 
 `notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um
@@ -132,6 +134,19 @@ O envio do token CSRF pelo Eden e por `fetch` vem de um desses hooks, registrado
 - O payload leva a marca do login de quem pediu (`payload.login`, do cookie `fluxstack_login`). O roteador busca a página de novo se
   ela difere da atual: ao mudar o login, ao mostrar uma página que vinha a caminho e ao ligar, quando alguém saiu entre o HTML
   e o JavaScript. Uma vez por navegação, para não haver laço.
+
+### 1.8.2 Vários idiomas — `core/utils/page-language.ts`, `framework/{i18n,translate,LanguageLink}`
+
+Uso: `LLMD/resources/i18n.md`. `routes.ts` procura `messages/index.ts` com `import.meta.glob`: sem o arquivo, `i18n.tsx` e o
+JavaScript de `LanguageLink` não entram no pacote.
+
+- `resolvePage` separa o idioma do endereço antes da tabela de rotas, que não o conhece. `ResolvedPage.pathname` é sem idioma
+  (trocar de idioma mantém layouts e o que foi digitado); `addressOf(page)` é o completo. A chave do cache é o endereço completo.
+- A lista de idiomas fica em `processSingleton`: `revalidatePath` e o sitemap a leem fora do entry RSC.
+- `onPage(page, run)` põe a página num `AsyncLocalStorage`, no render, nas ações e em `staticParams`. `outsideAction` o limpa: o
+  que `cached()` calcula é dividido entre idiomas, e ali `getT()` lança em vez de guardar o texto do primeiro que pediu.
+- `preferredHome` só roda para `/`, antes do cache. `Sec-Fetch-Site: same-origin` não é desviado: sem JavaScript, o link para o
+  idioma padrão não grava o cookie.
 
 ### 1.9 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
 

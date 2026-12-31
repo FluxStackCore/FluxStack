@@ -18,6 +18,7 @@ import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
 import { startTypeCheck } from './type-check'
 import { runtimeDependencies } from './runtime-dependencies'
 import { cleanOutDir } from './clean'
+import { assertOnePagePerAddress } from '../utils/page-files'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
 import type { PluginRegistry } from '@fluxstack/plugin-kit'
@@ -398,6 +399,7 @@ LOG_LEVEL=info
 
       // Validate configuration
       await this.validateConfig()
+      this.checkPages()
 
       // Clean output directory if requested
       if (this.config.build.clean) {
@@ -536,6 +538,14 @@ LOG_LEVEL=info
       // Silently handle pre-build check failures
       // Don't fail the build for pre-build check failures
     }
+  }
+
+  /** Aqui, e não só na tabela de rotas: com RSC_PRERENDER=false o build não chega a abri-la. */
+  private checkPages(): void {
+    const pages = join('app', 'client', 'src', 'pages')
+    if (!pluginsConfig.rscEnabled || !existsSync(pages)) return
+    const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.tsx'))
+    assertOnePagePerAddress(files.map((file) => `/pages/${file.replace(/\\/g, '/')}`))
   }
 
   private async validateConfig(): Promise<void> {

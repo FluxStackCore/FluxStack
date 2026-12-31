@@ -7,8 +7,9 @@ import '../index.css' // Tailwind + temas
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '@config'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
-import { MetadataTags, readMetadata } from './metadata'
+import { MetadataTags, readMetadata, withLanguages } from './metadata'
 import { RscNav } from './RscNav'
+import { withDefaultScreens } from './route-table'
 import type { ResolvedPage, Segment } from './routes'
 
 /**
@@ -30,30 +31,27 @@ function DefaultNotFound() {
   )
 }
 
-const defaults: Segment = { depth: 0, ErrorPage: DefaultErrorPage, NotFound: DefaultNotFound }
-
-/**
- * Pastas da página, da raiz para baixo. As telas padrão aparecem dentro do layout
- * raiz e, se ele próprio falhar, fora dele (nível 0).
- */
-export function segmentChain(page: ResolvedPage): Segment[] {
-  return [defaults, ...page.segments.map((segment) => (segment.depth === 0 ? { ...defaults, ...segment } : segment))]
-}
+/** Pastas da página, da raiz para baixo. */
+export const segmentChain = (page: ResolvedPage): Segment[] =>
+  withDefaultScreens(page.segments, { ErrorPage: DefaultErrorPage, NotFound: DefaultNotFound })
 
 /** Aninha, por pasta: layout > erro > loading > 404 > conteúdo. */
 function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
   const { params, route } = page
   const chain = segmentChain(page)
   const last = outcome.status === 200 ? chain.length - 1 : outcome.level
-  // O endereço de cada nível é a key: /blog/a → /blog/b troca a página (e mostra
-  // o `_loading`), mas mantém montado o layout de /blog.
+  // Pasta e endereço de cada nível são a key: /blog/a → /blog/b troca a página (e mostra
+  // o `_loading`), mas mantém montado o layout de /blog. De um grupo a outro, o layout troca.
   const parts = page.pathname.replace(/\/$/, '').split('/')
-  const keyAt = (level: number) => parts.slice(0, (chain[level]?.depth ?? parts.length) + 1).join('/') || '/'
+  const keyAt = (level: number) => {
+    const { folder, depth = parts.length } = chain[level] ?? {}
+    return `${folder}:${parts.slice(0, depth + 1).join('/')}`
+  }
 
   let node: ReactNode = outcome.status === 200 && route ? <route.Component key={page.pathname} params={params} /> : null
 
   for (let level = last; level >= 0; level--) {
-    const { Layout, Loading, ErrorPage, NotFound } = chain[level] ?? defaults
+    const { Layout, Loading, ErrorPage, NotFound } = chain[level] ?? {}
     if (NotFound) {
       const screen = (
         <>
@@ -78,7 +76,7 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
     if (ErrorPage) {
       const serverError = outcome.status === 500 && level === last ? outcome.error : undefined
       node = (
-        <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError}>
+        <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError} lang={page.lang}>
           {node}
         </ErrorBoundary>
       )
@@ -93,7 +91,7 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
 export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcome }) {
   return (
     <RedirectBoundary>
-      <RscNav active={page.pathname} />
+      <RscNav active={page.pathname} lang={page.lang} />
       {renderSegments(page, outcome)}
     </RedirectBoundary>
   )
@@ -112,9 +110,9 @@ export async function RscDocument({
   outcome: Outcome
   pluginHooksHash?: string
 }) {
-  const metadata = outcome.status === 200 ? await readMetadata(page.route, page.params) : {}
+  const metadata = outcome.status === 200 ? withLanguages(page, await readMetadata(page.route, page.params)) : {}
   return (
-    <html lang={metadata.lang ?? appConfig.lang}>
+    <html lang={metadata.lang ?? page.lang ?? appConfig.lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />

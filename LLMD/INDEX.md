@@ -10,6 +10,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **First Time?** → [core/framework-lifecycle.md](core/framework-lifecycle.md)
 **Creating Pages?** → [reference/routing.md](reference/routing.md)
 **Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
+**Several Languages?** → [resources/i18n.md](resources/i18n.md)
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
@@ -48,6 +49,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [External Plugins](resources/plugins-external.md) - Plugin development
 - [Routing (file-based RSC)](reference/routing.md) - Pages, layouts, special screens, navigation, SPA mode
 - [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
+- [Several languages](resources/i18n.md) - Endereço por idioma, textos tipados, hreflang
 - [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
 ## Patterns & Rules

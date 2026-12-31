@@ -3,6 +3,7 @@
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
 import { outsideAction, pageRequest, type Visitor } from '@core/plugins/built-in/rsc/action-context'
+import { onPage } from '@core/utils/page-language'
 import { reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
 import { embedPayload, type RscPayload } from './payload'
@@ -126,10 +127,10 @@ export function resolveLocation(target: string, from: string): string {
 export function renderRoute(page: ResolvedPage, options: RenderOptions): Promise<RenderResult> {
   const { visitor, url, extra } = options
   // Única porta para a requisição: qualquer outra página pode ir para o cache, e roda sem ela.
-  if (page.route?.cache !== false || !visitor) return outsideAction(() => render(page, options))
+  if (page.route?.cache !== false || !visitor) return outsideAction(() => onPage(page, () => render(page, options)))
   return visitor(() => {
     const login = pageRequest().cookies.get(LOGIN_COOKIE) ?? ''
-    return render(page, { ...options, extra: { ...extra, login } })
+    return onPage(page, () => render(page, { ...options, extra: { ...extra, login } }))
   }, url)
 }
 
