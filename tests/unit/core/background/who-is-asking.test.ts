@@ -77,3 +77,22 @@ it('página remontada em segundo plano: sem o pedido de quem mudou o dado', asyn
   await registry.idle()
   expect(seen).toEqual([['ninguém', undefined]])
 })
+
+it('tarefa que vence enquanto o servidor olha a fila roda já, e não 5 s depois', async () => {
+  const runner = new JobRunner({ concurrency: 1, retrySeconds: 0.05 })
+  const store = new MemoryJobStore()
+  // Não estava vencida ao procurar o que rodar, e está ao calcular quanto dormir.
+  const nextAt = store.nextAt.bind(store)
+  store.nextAt = async (names) => {
+    const next = await nextAt(names)
+    // Só a que está para vencer: a que já roda aparece aqui com a hora em que a entrega dela acaba.
+    while (next !== null && next - Date.now() < 1000 && Date.now() < next);
+    return next
+  }
+  runner.use(store)
+  const job = runner.define({ name: 'aviso', run: () => void seen.push('rodou') })
+  runner.start()
+  await job.enqueue(undefined, { delay: 0.05 })
+  await vi.waitFor(() => expect(seen).toEqual(['rodou']), 1000)
+  await runner.stop(0)
+})

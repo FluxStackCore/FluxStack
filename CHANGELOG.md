@@ -94,7 +94,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
 - Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
-- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200, e com os detalhes internos (`context`) no corpo.
+- `FluxStackError` (`ForbiddenError`, `NotFoundError`...) lançado num `onRequest` do app sai com o status dele e no formato dos outros erros. Antes saía com 200 (#172).
 
 ### Páginas
 
@@ -153,6 +153,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Tarefas em segundo plano
 
 - `defineJob` recusa `timeout` acima de 24 dias (2147483 segundos), zero ou inválido, já ao ligar o servidor. Antes a tarefa era dada como presa assim que começava (#134).
+- Tarefa adiada, ou em nova tentativa, que vencia no instante em que o servidor olhava a fila rodava 5 segundos depois da hora.
 
 ### Desenvolvimento
 

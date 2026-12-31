@@ -198,26 +198,29 @@ export class JobRunner {
         this.again = false
         // Se o processo ficou travado, as entregas em andamento venceram: renova antes de olhar a fila.
         await this.renew()
+        let looked = Date.now()
         while (this.state === 'on' && this.running.size < this.options.concurrency) {
-          const job = await this.claim()
+          looked = Date.now()
+          const job = await this.claim(looked)
           if (!job) break
           this.launch(job)
         }
         const next = await this.store.nextAt([...this.definitions.keys()])
-        wait = next === null ? MAX_SLEEP_MS : next - Date.now()
+        // Já vencida ao olhar, e ninguém a pegou: não pode rodar agora. Vencida só depois disso, roda já.
+        if (next === null) wait = MAX_SLEEP_MS
+        else wait = next <= looked ? RETRY_SLEEP_MS : next - Date.now()
       } while (this.again)
     } catch (error) {
       reportError(error, { source: 'job' })
     }
     this.filling = false
     // Cheio: quem terminar acorda a fila.
-    if (this.running.size < this.options.concurrency) this.sleepFor(wait > 0 ? wait : RETRY_SLEEP_MS)
+    if (this.running.size < this.options.concurrency) this.sleepFor(wait)
   }
 
-  private claim(): Promise<ClaimedJob | null> {
+  private claim(now: number): Promise<ClaimedJob | null> {
     const names = [...this.definitions.keys()]
     const singles = names.filter((name) => this.definitions.get(name)?.single)
-    const now = Date.now()
     return this.store.claim({ names, singles, now, until: now + LEASE_MS })
   }
 

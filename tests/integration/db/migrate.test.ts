@@ -137,7 +137,7 @@ it('seis servidores ligando juntos: cada arquivo é aplicado uma vez', async () 
       child.stdout.on('data', (chunk) => {
         stdout += chunk
       })
-      await once(child, 'exit')
+      await once(child, 'close') // e não `exit`: a saída pode ainda estar chegando
       return JSON.parse(stdout.trim().split('\n').at(-1) || '{}') as Result
     }),
   )
