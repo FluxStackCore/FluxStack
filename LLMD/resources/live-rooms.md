@@ -699,6 +699,8 @@ import type { DirectoryEntry } from './rooms/DirectoryRoom'
 export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState> {
   static componentName = 'LiveRoomChat'
   static publicActions = ['createRoom', 'joinRoom', 'leaveRoom', 'switchRoom', 'sendMessage', 'setUsername'] as const
+  static updatableFields = [] as const
+  static mountFields = ['username'] as const // sent once, in `initialState`
   static defaultState = {
     username: '',
     activeRoom: null as string | null,

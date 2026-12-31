@@ -122,6 +122,32 @@ it('texto do navegador não escreve linhas próprias no terminal', () => {
   expect(lines[2]).not.toContain('\u001b[2J')
 })
 
+it('campo recusado: a dica traz a linha a escrever na classe', () => {
+  const { tools, lines } = setup()
+  tools.refused({
+    code: 'PROPERTY_REJECTED',
+    component: 'LivePerfil',
+    name: 'setValue',
+    message:
+      "PROPERTY_UPDATE rejected: the browser cannot write 'email' of 'LivePerfil'. " +
+      "To allow it, write in the class: static updatableFields = ['nome', 'email'] as const. Otherwise change the value in an action.",
+  })
+  expect(lines.join('\n')).toContain(
+    "Para ele gravar 'email', escreva em LivePerfil: `static updatableFields = ['nome', 'email'] as const`",
+  )
+})
+
+it('ao ligar, a lista dos componentes sem updatableFields sai em português, com o que escrever', () => {
+  const { tools, lines } = setup()
+  tools.log('warn', "[live] No 'static updatableFields' in: LiveA, LiveB. The browser cannot write any field.", [], '')
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain('Live Components sem `static updatableFields`')
+  expect(lines[0]).toMatch(/LiveA\n\s+LiveB\n/)
+  expect(lines[0]).toContain("static updatableFields = ['nome'] as const")
+  expect(lines[0]).toContain("static updatableFields = '*'")
+  expect(lines[0]).not.toContain('The browser')
+})
+
 it('avisos do Vite que não ajudam ficam de fora', () => {
   const { tools, lines } = setup()
   tools.viteLogger.warn("features that are unsupported by `configLoader: 'native'`")

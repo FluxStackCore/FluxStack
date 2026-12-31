@@ -284,6 +284,7 @@ function addUploadComponent(): void {
 export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   static componentName = 'LiveEnsaio'
   static publicActions = [] as const
+  static updatableFields = [] as const
   static upload = true
   static defaultState = { enviados: 0 }
 }

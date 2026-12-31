@@ -247,7 +247,7 @@ import type { {Nome}Demo as _Client } from '@client/src/live/{Nome}Demo'
 export class Live{Nome} extends LiveComponent<typeof Live{Nome}.defaultState> {
   static componentName = 'Live{Nome}'
   static publicActions = ['increment', 'addItem', 'reset'] as const  // OBRIGATÓRIO: só estas actions são chamáveis pelo client
-  static updatableFields = []  // campos que o client grava direto; sem isto, todos os de defaultState
+  static updatableFields = []  // campos que o client grava direto ($field, $set, initialState); sem isto, nenhum
   static logging = ['lifecycle', 'messages'] as const  // opcional
 
   static defaultState = {
@@ -349,6 +349,7 @@ import { LiveComponent, type FluxStackWebSocket } from '@core/types/types'
 export class LiveChat extends LiveComponent<typeof LiveChat.defaultState> {
   static componentName = 'LiveChat'
   static publicActions = ['sendMessage'] as const
+  static updatableFields = [] as const
   static defaultState = {
     messages: [] as { user: string; text: string; ts: number }[],
   }
@@ -516,6 +517,7 @@ export const protectedRoutes = new Elysia({ prefix: '/protected' })
 export class AdminPanel extends LiveComponent<typeof AdminPanel.defaultState> {
   static componentName = 'AdminPanel'
   static publicActions = ['deleteUser'] as const
+  static updatableFields = [] as const
   static defaultState = { users: [] as { id: string; name: string }[] }
 
   // Auth declarativo na classe

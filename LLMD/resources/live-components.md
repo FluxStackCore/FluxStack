@@ -10,7 +10,7 @@
 - **HMR persistence** - `static persistent` + `this.$persistent` survives hot reloads
 - **Singleton components** - `static singleton = true` for shared server-side instances
 - **Mandatory `publicActions`** - Only whitelisted methods are callable from client (secure by default)
-- **`updatableFields`** - Which state fields the client may write directly (default: every key of `defaultState`)
+- **`updatableFields`** - Which state fields the client may write directly (default: none)
 - **Helpful error messages** - Forgotten `publicActions` entries show exactly what to fix
 - **Custom ID generator** - `LiveServerOptions.generateId` replaces default ID generation
 - Automatic state persistence and re-hydration (state signed by the server)
@@ -33,6 +33,7 @@ import type { CounterDemo as _Client } from '@client/src/live/CounterDemo'
 export class LiveLocalCounter extends LiveComponent<typeof LiveLocalCounter.defaultState> {
   static componentName = 'LiveLocalCounter'
   static publicActions = ['increment', 'decrement', 'reset'] as const // REQUIRED
+  static updatableFields = [] as const
   static defaultState = {
     count: 0,
     clicks: 0,
@@ -83,6 +84,7 @@ import { CounterRoom } from './rooms/CounterRoom'
 export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> {
   static componentName = 'LiveCounter'
   static publicActions = ['increment', 'decrement', 'reset'] as const
+  static updatableFields = [] as const
   static defaultState = {
     count: 0,
     lastUpdatedBy: null as string | null,
@@ -200,6 +202,7 @@ The `@fluxstack/live` framework provides a full lifecycle hook system. All hooks
 export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> {
   static componentName = 'MyComponent'
   static publicActions = ['doWork'] as const
+  static updatableFields = [] as const
   static defaultState = { users: [] as string[], ready: false, currentRoom: '' }
 
   private _pollTimer?: NodeJS.Timeout
@@ -348,6 +351,7 @@ Data in `static persistent` survives Hot Module Replacement reloads via `globalT
 export class LiveMigration extends LiveComponent<typeof LiveMigration.defaultState> {
   static componentName = 'LiveMigration'
   static publicActions = ['runMigration'] as const
+  static updatableFields = [] as const
   static defaultState = { status: 'idle', lastResult: '' }
 
   // Define shape and defaults for persistent data
@@ -396,6 +400,7 @@ export class LiveDashboard extends LiveComponent<typeof LiveDashboard.defaultSta
   static componentName = 'LiveDashboard'
   static singleton = true // All clients share this instance
   static publicActions = ['refresh', 'addAlert'] as const
+  static updatableFields = [] as const
   static defaultState = {
     visitors: 0,
     alerts: [] as string[],
@@ -532,17 +537,23 @@ static publicActions = ['increment', 'setValue'] as const  // Must include 'setV
 await component.setValue({ key: 'count', value: 42 })
 ```
 
-> **Security note:** `setValue` is powerful - it allows the client to set any state key, even one left out of `updatableFields`. Only add it to `publicActions` if you trust the client to modify any state field. `$field()` and `$sync()` on the client depend on it.
+> **Security note:** `setValue` writes only the fields in `updatableFields`, like any other write from the client. `$field()` and `$sync()` on the client depend on it. If you override `setValue` in the class, the check is yours.
 
 ### updatableFields (Client Writes)
 
-Besides calling actions, a client can write state fields directly with a `PROPERTY_UPDATE` message. By default every key of `defaultState` is accepted. Restrict it when the state holds data that only actions should change:
+Besides calling actions, a client can write state fields directly (`$field`, `$set`, `initialState` in `Live.use`). Only the fields in `static updatableFields` are accepted. A component without the list accepts none:
 
 ```typescript
 static updatableFields = ['draft'] as const // only `draft`
 static updatableFields = []                 // nothing: state changes only through actions
 static mountFields = ['username']           // only in `initialState`, when the component mounts
+static updatableFields = '*'                // every key of `defaultState` (the default before 1.26.0)
 ```
+
+A refused write answers `PROPERTY_REJECTED`, and in development the terminal and the page show the
+component, the field and the line to write. When the server starts in development, it lists the
+components with state and no `updatableFields`, so you can review them all at once; declaring the
+list, even empty, takes the component out of that notice.
 
 Fields starting with `$` are always refused.
 
@@ -556,6 +567,7 @@ Use it for sensitive data like tokens, API keys, internal IDs, or any server-sid
 export class Chat extends LiveComponent<typeof Chat.defaultState> {
   static componentName = 'Chat'
   static publicActions = ['connect', 'sendMessage'] as const
+  static updatableFields = [] as const
   static defaultState = { messages: [] as string[] }
 
   async connect(payload: { token: string }) {
@@ -591,6 +603,7 @@ interface ChatPrivate {
 export class Chat extends LiveComponent<typeof Chat.defaultState, ChatPrivate> {
   static componentName = 'Chat'
   static publicActions = ['connect'] as const
+  static updatableFields = [] as const
   static defaultState = { messages: [] as string[] }
 
   async connect(payload: { token: string }) {
@@ -687,6 +700,8 @@ import { CounterRoom } from './rooms/CounterRoom'
 export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.defaultState> {
   static componentName = 'LiveSharedCounter'
   static publicActions = ['increment', 'decrement', 'reset'] as const
+  static updatableFields = [] as const
+  static mountFields = ['username'] as const // sent once, in `initialState`
   static defaultState = {
     username: '',
     count: 0,
@@ -753,6 +768,7 @@ Actions are methods callable from the client. **Only methods listed in `publicAc
 export class LiveForm extends LiveComponent<typeof LiveForm.defaultState> {
   static publicActions = ['submit', 'validate', 'reset', 'setValue'] as const
 
+  static updatableFields = ['name', 'email', 'message'] as const // what $field may write
   static defaultState = {
     name: '',
     email: '',
@@ -843,7 +859,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
 **Auth levels:**
 
-- `this.state` -- client reads AND writes (bidirectional; limit writes with `static updatableFields`)
+- `this.state` -- client reads, and writes the fields in `static updatableFields`
 - `this.$private` -- client NEVER sees (server-only)
 - `this.$auth` -- set by framework, immutable (read-only)
 
@@ -1148,6 +1164,7 @@ the same deploy that changes the field:
 export class Cart extends LiveComponent<typeof Cart.defaultState> {
   static componentName = 'Cart'
   static stateVersion = 2 // raise it when a field changes type or meaning
+  static updatableFields = [] as const
   static defaultState = { items: [] as string[] }
 }
 ```
@@ -1217,6 +1234,7 @@ import { LiveComponent } from '@fluxstack/live'
 export class LiveNotes extends LiveComponent<{ count: number }, {}, { message: { text: string } }> {
   static componentName = 'LiveNotes'
   static publicActions = ['send'] as const
+  static updatableFields = [] as const
   static defaultState = { count: 0 }
 
   send(payload: { text: string }) {

@@ -287,6 +287,7 @@ if (import.meta.env.DEV) {
 // ❌ WRONG - No publicActions = ALL remote actions blocked (secure by default)
 export class MyComponent extends LiveComponent<State> {
   static componentName = 'MyComponent'
+  static updatableFields = [] as const
   static defaultState = { count: 0 }
 
   async increment() {
@@ -298,6 +299,7 @@ export class MyComponent extends LiveComponent<State> {
 export class MyComponent extends LiveComponent<State> {
   static componentName = 'MyComponent'
   static publicActions = ['increment'] as const // Only increment is callable
+  static updatableFields = [] as const
   static defaultState = { count: 0 }
 
   async increment() {
@@ -324,7 +326,7 @@ static publicActions = ['sendMessage', 'setValue'] as const
 static publicActions = ['sendMessage', 'deleteMessage'] as const
 ```
 
-**Why**: `setValue` is a generic action that allows the client to modify any state property. Only include it if all state fields are safe for clients to modify. Even without it, a client can write any key of `defaultState` directly: limit that with `static updatableFields` (`[]` = none).
+**Why**: `setValue` is the generic action behind `$field` and `$set`. It writes only the fields listed in `static updatableFields`, the same list that limits direct writes; without the list the client writes nothing. Never use `static updatableFields = '*'` (every key of `defaultState`) in a component whose state has anything the client must not change.
 
 ### Never Trust MIME Types Alone for Uploads
 
@@ -346,6 +348,7 @@ if (file.type === 'image/jpeg') {
 ```typescript
 // ❌ WRONG - Token goes to the client via STATE_UPDATE/STATE_DELTA
 export class Chat extends LiveComponent<State> {
+  static updatableFields = [] as const
   static defaultState = { messages: [], token: '' } // token synced to client!
   static publicActions = ['connect'] as const
 
@@ -356,6 +359,7 @@ export class Chat extends LiveComponent<State> {
 
 // ✅ CORRECT - Use $private for server-only data
 export class Chat extends LiveComponent<State> {
+  static updatableFields = [] as const
   static defaultState = { messages: [] as string[] }
   static publicActions = ['connect'] as const
 

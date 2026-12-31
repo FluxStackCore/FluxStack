@@ -122,6 +122,7 @@ function encodePosition(delta: Partial<Position>): Uint8Array {
 export class LiveTracker extends LiveComponent<typeof LiveTracker.defaultState> {
   static componentName = 'LiveTracker'
   static publicActions = ['updatePosition'] as const
+  static updatableFields = [] as const
   static defaultState = {
     x: 0,
     y: 0,
@@ -478,6 +479,7 @@ import { encodeGameState, type TankDynamic } from '@app/shared/codec/gameCodec'
 export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaultState> {
   static componentName = 'LiveBattleTanks'
   static publicActions = ['join', 'move', 'shoot'] as const
+  static updatableFields = [] as const
   static defaultState = {
     tanks: [] as TankDynamic[],
     bullets: [] as unknown[],

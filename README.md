@@ -51,7 +51,7 @@ export class LivePoll extends LiveComponent<typeof LivePoll.defaultState> {
   static componentName = 'LivePoll'
   static singleton = true // one instance, shared by everyone
   static publicActions = ['voteCoffee', 'voteTea'] as const // all a browser may call
-  static updatableFields = [] as const // no field can be written from outside
+  static updatableFields = [] as const // fields the browser may write: none
   static defaultState = { coffee: 0, tea: 0 }
 
   voteCoffee() {
@@ -340,7 +340,7 @@ On by default:
 
 Up to you:
 
-- Fields in `defaultState` can be written by the browser unless you set `updatableFields`. The poll above closes them all.
+- The browser writes a field of the state only when the component lists it in `updatableFields`. Check that every field listed there is safe to come from outside.
 - Every function exported from a `'use server'` file is a public endpoint. Check login, permission and input inside it.
 
 ## Before you commit to it

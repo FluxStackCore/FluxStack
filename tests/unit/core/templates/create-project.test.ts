@@ -107,6 +107,9 @@ describe('createProject', () => {
     expect(claude).toContain('# app-teste')
     expect(claude).toContain('RSC_ENABLED=false')
     expect(claude).not.toContain('v1.19')
+    for (const name of ['updatableFields', 'mountFields', 'stateVersion', 'liveState', 'testLive', '`id` único']) {
+      expect(claude).toContain(name)
+    }
 
     const envExample = readFileSync(join(dir, '.env.example'), 'utf-8')
     // Nenhum segredo vem com um valor que pareça pronto para usar.

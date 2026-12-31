@@ -118,6 +118,7 @@ const result = await chat.login({ email, password })
 export class ProtectedChat extends LiveComponent<State> {
   static componentName = 'ProtectedChat'
   static publicActions = ['sendMessage'] as const
+  static updatableFields = [] as const
   static defaultState = { messages: [] as string[] }
 
   static auth = { required: true }
@@ -135,6 +136,7 @@ export class ProtectedChat extends LiveComponent<State> {
 export class AdminPanel extends LiveComponent<State> {
   static componentName = 'AdminPanel'
   static publicActions = ['deleteUser'] as const
+  static updatableFields = [] as const
   static defaultState = { users: [] }
 
   // OR logic: admin OR moderator
@@ -153,6 +155,7 @@ export class AdminPanel extends LiveComponent<State> {
 export class ContentEditor extends LiveComponent<State> {
   static componentName = 'ContentEditor'
   static publicActions = ['editContent'] as const
+  static updatableFields = [] as const
   static defaultState = { content: '' }
 
   // AND logic: ALL permissions required
@@ -307,7 +310,7 @@ this.$private    → client NEVER sees (server-only)
 this.$auth       → set by framework, immutable, read-only
 ```
 
-Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for display data. Never trust `state` for security — the client can send `PROPERTY_UPDATE` to modify it. Limit which fields it may write with `static updatableFields` (`[]` = none).
+Use `$private` for sensitive flags (loggedIn, internal IDs). Use `state` for display data. Never trust for security a `state` field listed in `static updatableFields`: the client writes those with `PROPERTY_UPDATE`. Without the list it writes none.
 
 ## Client-Side: Authentication
 
