@@ -47,7 +47,6 @@ falhava em silêncio. **Todo plugin é importado e passado a `.use()`.**
 | `vite`            | dev (proxy) + prod (arquivos do modo SPA)                      | priority 800                                              |
 | `swagger`         | documentação em `/swagger` (`config/system/swagger.config.ts`) | priority 500                                              |
 | `live-components` | comando `make:live` da CLI                                     | o plugin do servidor está em `core/server/live` (ver 1.5) |
-| `monitoring`      | métricas de sistema                                            | **não registrado** na app e não conta requisições         |
 
 `staticFilesPlugin` (`core/server/plugins/`) serve `public/` em `/api/static/*` e `uploads/` em `/api/uploads/*`.
 
@@ -133,7 +132,7 @@ framework.use(meuPlugin)
 ## 5. Arquivos-chave
 
 `core/framework/server.ts` · `core/plugins/{index,types}.ts` ·
-`core/plugins/built-in/{rsc,vite,swagger,monitoring,live-components}/` · `core/server/plugins/static-files-plugin.ts` ·
+`core/plugins/built-in/{rsc,vite,swagger,live-components}/` · `core/server/plugins/static-files-plugin.ts` ·
 `core/server/live/websocket-plugin.ts` · `core/build/{bundler,vite-plugins,clean,optimizer}.ts` ·
 `core/cli/{index,command-registry,plugin-discovery}.ts` · `core/cli/commands/plugin-*.ts` ·
 `config/system/{plugins,fluxstack}.config.ts`.

@@ -12,6 +12,7 @@
  *  - tudo é gravado em lote, uma vez por volta do event loop (arquivos de forma assíncrona,
  *    preservando a ordem). Custo medido: ~0,7 µs por linha.
  *
+ * Com `LOG_FORMAT=json` a linha já chega pronta e vai como está.
  * Com `dateFormat` personalizado o caminho antigo (winston) continua sendo usado.
  */
 
@@ -30,7 +31,7 @@ const MAX_BUFFER_CHARS = 64 * 1024
 
 /** O caminho rápido vale para esta configuração? */
 export function canUseFastRequestLog(): boolean {
-  return LOGGER_CONFIG.dateFormat === DEFAULT_DATE_FORMAT
+  return LOGGER_CONFIG.format === 'json' || LOGGER_CONFIG.dateFormat === DEFAULT_DATE_FORMAT
 }
 
 /** O nível está habilitado na config (`LOG_LEVEL`)? */
@@ -73,6 +74,7 @@ const consoleLabel: Record<RequestLogLevel, string> = {
 /** Linha de console no mesmo formato do winston. */
 export function formatRequestLine(level: RequestLogLevel, message: string, nowMs = Date.now()): string {
   refreshStamp(nowMs)
+  if (LOGGER_CONFIG.format === 'json') return message
   return `${consolePrefix[level]} ${cachedColorStamp} ${consoleLabel[level]} ${message}`
 }
 
@@ -82,6 +84,7 @@ const ANSI = /\u001b\[[0-9;]*m/g
 /** Linha de arquivo no mesmo formato do winston: `[ts] [LEVEL]: msg` sem cores. */
 export function formatRequestFileLine(level: RequestLogLevel, message: string, nowMs = Date.now()): string {
   refreshStamp(nowMs)
+  if (LOGGER_CONFIG.format === 'json') return message
   return `${cachedPlainStamp} [${level.toUpperCase()}]: ${message.replace(ANSI, '')}`
 }
 

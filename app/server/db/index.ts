@@ -4,7 +4,7 @@
  *   import { db } from '@server/db'
  *   db().query('SELECT * FROM users').all()
  *
- * Contas e sessões já ficam aqui (./accounts.ts e ./sessions.ts, ligados em app/server/index.ts).
+ * Contas, sessões e tarefas já ficam aqui (./accounts.ts, ./sessions.ts e ./jobs.ts, ligados em app/server/index.ts).
  * Tabelas suas: acrescente em SCHEMA.
  */
 import { mkdirSync } from 'node:fs'
@@ -25,6 +25,19 @@ const SCHEMA = `
   );
   CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, value TEXT NOT NULL, expires_at INTEGER);
   CREATE INDEX IF NOT EXISTS sessions_expires_at ON sessions (expires_at);
+  -- run_at: hora de rodar, ou até quando é de quem pegou (running = 1), ou NULL nas que falharam
+  CREATE TABLE IF NOT EXISTS jobs (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    payload TEXT NOT NULL,
+    run_at INTEGER,
+    running INTEGER NOT NULL DEFAULT 0,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    cron TEXT,
+    error TEXT,
+    failed_at INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS jobs_run_at ON jobs (run_at);
 `
 
 function open(): Database {

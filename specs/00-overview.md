@@ -59,7 +59,7 @@ FluxStack/
 │   │   ├── cache/           # CacheManager, drivers (memória, disco, híbrido), cached/cachedComponent
 │   │   ├── controllers/     # users.controller
 │   │   ├── live/            # 8 Live Components + rooms/ (5 typed rooms)
-│   │   └── routes/          # auth / users / room
+│   │   └── routes/          # auth / users / room / monitoring
 │   ├── client/src/          # Frontend → spec 02
 │   │   ├── framework/       # entry.{rsc,ssr,browser}, RscRoot, rotas por arquivo, navegação, actions
 │   │   ├── live/            # demos dos Live Components
@@ -69,9 +69,11 @@ FluxStack/
 │   └── shared/              # tipos e nomes de salas usados dos dois lados
 ├── core/                    # Framework interno → spec 03
 │   ├── framework/server.ts  # FluxStackFramework (plugins, hooks, middleware)
-│   ├── plugins/             # plugin-kit shim + built-in/{rsc,vite,swagger,monitoring,live-components}
+│   ├── plugins/             # plugin-kit shim + built-in/{rsc,vite,swagger,live-components}
 │   ├── server/live/         # liveComponentsPlugin (integra @fluxstack/live)
 │   ├── server/plugins/      # staticFilesPlugin
+│   ├── server/jobs/, after.ts # tarefas em segundo plano
+│   ├── server/monitoring/   # id do pedido, métricas, onError
 │   ├── build/               # bundler, prerender, vite-plugins
 │   └── cli/                 # comandos + generators + comandos de plugins/
 ├── config/                  # configs declarativas (+ config/system/)

@@ -1,6 +1,6 @@
 # Environment Variables Reference
 
-**Version:** 1.24.0 | **Updated:** 2026-04-14
+**Version:** 1.25.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -180,7 +180,7 @@ A number outside its range stops the server from starting.
 | Variable           | Type    | Default                 | Description                                 | Config File      |
 | ------------------ | ------- | ----------------------- | ------------------------------------------- | ---------------- |
 | `LOG_LEVEL`        | enum    | `'info'`                | Log level: `debug`, `info`, `warn`, `error` | logger.config.ts |
-| `LOG_FORMAT`       | enum    | `'pretty'`              | Log format: `pretty`, `json`                | logger.config.ts |
+| `LOG_FORMAT`       | enum    | `'pretty'`              | `pretty`, or `json`: one JSON line per record | logger.config.ts |
 | `LOG_DATE_FORMAT`  | string  | `'YYYY-MM-DD HH:mm:ss'` | Date format string                          | logger.config.ts |
 | `LOG_OBJECT_DEPTH` | number  | `4`                     | Object inspection depth                     | logger.config.ts |
 | `LOG_TO_FILE`      | boolean | `false`                 | Enable file logging                         | logger.config.ts |
@@ -189,6 +189,17 @@ A number outside its range stops the server from starting.
 | `LOG_TRANSPORTS`   | array   | `['console']`           | Log transports (comma-separated)            | logger.config.ts |
 | `LOG_COLORS`       | boolean | `true`                  | Enable colored output                       | logger.config.ts |
 | `LOG_STACK_TRACE`  | boolean | `true`                  | Show stack traces                           | logger.config.ts |
+
+## Monitoring and Background Jobs
+
+| Variable             | Type   | Default                   | Description                                                                                    | Config File          |
+| -------------------- | ------ | ------------------------- | ---------------------------------------------------------------------------------------------- | -------------------- |
+| `MONITORING_TOKEN`   | string | `''`                      | Bearer token for `/api/metrics` and `/api/jobs`. Empty = open in development, 403 in production | monitoring.config.ts |
+| `SLOW_REQUEST_MS`    | number | `1000` (prod) / `0` (dev) | Routes, pages and Live actions slower than this are logged, once a minute each. `0` = off      | monitoring.config.ts |
+| `JOBS_CONCURRENCY`   | number | `5`                       | Background jobs running at the same time                                                       | jobs.config.ts       |
+| `JOBS_RETRY_SECONDS` | number | `10`                      | Wait before the second attempt; each next one waits 4 times longer, up to 1 hour               | jobs.config.ts       |
+
+Guides: [background jobs](../resources/background-jobs.md), [monitoring](../resources/monitoring.md).
 
 ## Plugins
 
@@ -263,7 +274,6 @@ Setting them does not turn anything on.
 
 | Group             | Variables                                                                                                                                    | Config object                                                |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Monitoring        | `ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `HTTP_METRICS`, `SYSTEM_METRICS`, `PROFILING_*`, `ENABLE_ALERTS`, `ENABLE_HEALTH_CHECKS` | `monitoringConfig` (its plugin is not registered in the app) |
 | Database          | `DATABASE_URL`, `DATABASE_PROVIDER`, `SQLITE_FILE` (`data/app.sqlite`), `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_SSL`                                                           | `databaseConfig`                                             |
 | Email             | `MAIL_*`                                                                                                                                     | `servicesConfig.email`                                       |
 | JWT               | `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`                                                                                               | `servicesConfig.jwt`                                         |

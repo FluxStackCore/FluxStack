@@ -2,6 +2,7 @@ import { Elysia, t } from 'elysia'
 import { usersRoutes } from './users.routes'
 import { roomRoutes } from './room.routes'
 import { authRoutes } from './auth.routes'
+import { monitoringRoutes } from './monitoring.routes'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { appConfig } from '@config'
@@ -65,3 +66,4 @@ export const apiRoutes = new Elysia({ prefix: '/api' })
   .use(authRoutes)
   .use(usersRoutes)
   .use(roomRoutes)
+  .use(monitoringRoutes)

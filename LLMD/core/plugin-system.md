@@ -1,6 +1,6 @@
 # Plugin System
 
-**Version:** 1.24.0 | **Updated:** 2026-04-14
+**Version:** 1.25.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -145,7 +145,6 @@ graph TD
 - `liveComponentsPlugin`: from `@core/server/live`
 - `staticFilesPlugin`: from `@core/server`
 - Registered via `.use()`
-- `core/plugins/built-in/monitoring` exists but is not registered in the app and does not count requests
 
 **Project Plugins** (`plugins/`):
 

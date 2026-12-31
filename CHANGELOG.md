@@ -2,7 +2,7 @@
 
 All notable changes to FluxStack will be documented in this file.
 
-## [Unreleased]
+## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar
 
@@ -12,6 +12,11 @@ All notable changes to FluxStack will be documented in this file.
 - `<FollowLogin>` saiu: `<LiveConnection>` já acompanha o login. Tire-o de `App.tsx` (modo SPA) e do seu `entry.browser.tsx`.
 - `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
 - Quem conta visitas por pedidos `.rsc` deve ignorar os que trazem o header `x-rsc-nearby`: são links que só apareceram na tela.
+- Saíram o plugin `monitoring` (`core/plugins/built-in/monitoring`), `MetricsCollector` e as variáveis dele (`ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `PROFILING_*`, `ENABLE_ALERTS`...): não era registrado e não contava pedidos. `monitoringConfig` agora só tem `token` e `slowRequestMs`. No lugar, `/api/metrics`.
+- `/api/metrics` e `/api/jobs` são rotas novas do modelo (`app/server/routes/monitoring.routes.ts`). Se o seu projeto já usa um desses endereços, mude um deles. Em produção respondem 403 até você definir `MONITORING_TOKEN`.
+- `LOG_FORMAT=json` agora vale; antes era aceito e ignorado. Se o seu `.env` já o traz, o log muda de formato.
+- Um `Error` comum lançado numa action de Live Component agora vai para o log do servidor e o `onError()`. Para o que é esperado (estoque esgotado, campo vazio), lance `LiveError`.
+- Precisa do `@fluxstack/live` 0.12.2. Com um mais antigo, o `bunx tsc` acusa e as actions ficam sem métricas.
 
 ### Páginas
 
@@ -30,6 +35,19 @@ All notable changes to FluxStack will be documented in this file.
 
 - `bunx create-fluxstack@latest upgrade` atualiza um projeto já criado, a partir da 1.20: compara com a versão original, criada de novo pelo npm, e traz num branch só o que mudou. As suas mudanças, dependências e o `bun.lock` ficam; onde os dois lados mudaram as mesmas linhas, para e diz o que fazer. No fim roda tipos, testes e build. `--dry-run` mostra o plano sem escrever nada, e não é preciso ter o primeiro commit nem Git. Nos projetos novos, também `bun run cli upgrade`.
 - `bun run dev` e `bun run build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências, com o que atualizar. Saem da máquina só nome e versão dos pacotes que vieram do npm público. Não atrasa, não falha sem internet e não roda no `start` nem em CI; `SECURITY_CHECK=false` desliga.
+
+### Tarefas em segundo plano
+
+- `after(fn)`, de `@server/background`, roda depois de a resposta sair, em rota, Server Action, página e action de Live Component. Um erro vai para o log e o desligamento espera.
+- `defineJob()`, também de `@server/background`: tarefa com novas tentativas, hora marcada (`delay`, `at`), repetição por cron (`every`) e uma de cada vez (`single`). Fica no SQLite nos projetos com `--db sqlite`, e volta depois de uma queda ou de um deploy; sem banco fica na memória, e o servidor avisa que ela se perde ao reiniciar.
+- `GET /api/jobs` mostra as que falharam e `POST /api/jobs/:id/retry` manda uma de novo. Guia: `LLMD/resources/background-jobs.md`.
+
+### Acompanhar em produção
+
+- Todo pedido tem um id, no header `X-Request-Id`, no log e nos erros. Com `TRUST_PROXY`, vale o que o proxy mandar.
+- `GET /api/metrics` no formato do Prometheus: pedidos e tempos por rota, página e action de Live Component, sempre pelo padrão da rota.
+- Rota, página ou action acima de `SLOW_REQUEST_MS` (1 s em produção) vai para o log.
+- `onError()`, de `@core/server/monitoring`, recebe todo erro inesperado do servidor, para mandar ao Sentry ou outro serviço. Guia: `LLMD/resources/monitoring.md`, com um exemplo de OpenTelemetry.
 
 ## [1.24.0]
 

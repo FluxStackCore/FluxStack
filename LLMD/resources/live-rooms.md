@@ -1,6 +1,6 @@
 # Live Room System
 
-**Version:** @fluxstack/live 0.12.1 | **Updated:** 2026-04-15
+**Version:** @fluxstack/live 0.12.2 | **Updated:** 2026-04-15
 
 ## Quick Facts
 

@@ -47,7 +47,8 @@ describe('documentação das rotas', () => {
       for (const param of op.parameters ?? []) expect(param.description, `${route} ${param.name}`).toBeTruthy()
       for (const [status, response] of Object.entries(op.responses)) {
         expect(response.description, `${route} ${status}`).toBeTruthy()
-        expect(Object.keys(response.content ?? {}), `${route} ${status}`).toEqual(['application/json'])
+        const type = `${route} ${status}` === 'get /api/metrics 200' ? 'text/plain' : 'application/json'
+        expect(Object.keys(response.content ?? {}), `${route} ${status}`).toEqual([type])
       }
       if (op.requestBody) expect(op.responses, route).toHaveProperty('422')
     }

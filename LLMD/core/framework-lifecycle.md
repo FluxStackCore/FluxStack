@@ -1,6 +1,6 @@
 # Framework Lifecycle
 
-**Version:** 1.24.0 | **Updated:** 2026-04-14
+**Version:** 1.25.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -211,8 +211,9 @@ Global HEAD handler prevents Elysia bug:
 
 ### Request Timing
 
-- Start time stored in `onRequest`, in a `WeakMap` keyed by the request
-- Duration calculated in `onAfterHandle`
+- The framework wraps every request (`observeRequest` in `core/server/monitoring`): it creates the request scope with the id and the
+  start time (`core/utils/request-scope.ts`), counts the request by route pattern and runs the `after()` tasks when the response is out
+- This also covers pages, refusals and errors, which skip the response hooks
 
 ## Shutdown Sequence
 
@@ -236,12 +237,14 @@ sequenceDiagram
 
 **Shutdown Hooks:**
 
-1. The port closes: no new connections.
+1. The port closes: no new connections. No new [background job](../resources/background-jobs.md) starts.
 2. **onBeforeServerStop**: end what never ends by itself (the Live Components close SSE and long polling here).
-3. Requests in progress finish.
+3. Requests in progress finish, then `after()` tasks and the jobs that were running (these until 1.5 s before the limit; then they go back to the queue).
 4. **onServerStop**: Cleanup resources (close connections, save state)
 
 After `SHUTDOWN_TIMEOUT_MS` (8 s) the process leaves anyway.
+
+Background jobs start after the port opens. Unexpected errors go to the log and to [`onError()`](../resources/monitoring.md).
 
 An unhandled promise rejection is logged with its stack and the server keeps running. An uncaught exception goes through the same shutdown and exits with code 1, for Docker or your supervisor to start another.
 

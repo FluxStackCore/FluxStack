@@ -16,6 +16,8 @@ Este arquivo e a pasta `LLMD/` não vão para os projetos criados: o gerador
 | Rotas e Eden Treaty | [`LLMD/resources/routes-eden.md`](./LLMD/resources/routes-eden.md) |
 | Cache de página e de dados | [`LLMD/resources/page-cache.md`](./LLMD/resources/page-cache.md) |
 | Server Actions | [`LLMD/resources/server-actions.md`](./LLMD/resources/server-actions.md) |
+| Tarefas em segundo plano e `after()` | [`LLMD/resources/background-jobs.md`](./LLMD/resources/background-jobs.md) |
+| Métricas, id do pedido e erros | [`LLMD/resources/monitoring.md`](./LLMD/resources/monitoring.md) |
 | Live Components e salas | [`live-components.md`](./LLMD/resources/live-components.md), [`live-rooms.md`](./LLMD/resources/live-rooms.md) |
 | Pacotes `@fluxstack/live*` | [`../fluxstack-live/specs/`](../fluxstack-live/specs/README.md) |
 
@@ -40,7 +42,7 @@ bun run format           # Biome, grava a formatação
 ## Pastas
 
 ```
-app/server/      rotas (routes/), regras (controllers/), auth/, cache/, Live Components (live/)
+app/server/      rotas (routes/), regras (controllers/), auth/, cache/, Live Components (live/), tarefas (jobs/)
 app/client/src/  páginas (pages/), componentes de Live (live/), infraestrutura do RSC (framework/)
 app/shared/      tipos usados dos dois lados
 config/system/   configuração declarativa lida do .env, com validação no boot

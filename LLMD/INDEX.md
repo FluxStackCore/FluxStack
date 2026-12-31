@@ -1,6 +1,6 @@
 # FluxStack LLM Documentation
 
-**Version:** 1.24.0 | **Framework:** Bun + Elysia + React (RSC) + Eden Treaty | **Live:** @fluxstack/live 0.12.1
+**Version:** 1.25.0 | **Framework:** Bun + Elysia + React (RSC) + Eden Treaty | **Live:** @fluxstack/live 0.12.2
 
 Internals, checked in the code: [`../specs/`](../specs/README.md) (app and framework) and [`../../fluxstack-live/specs/`](../../fluxstack-live/specs/README.md) (Live Components).
 
@@ -15,6 +15,8 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
 **Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
+**E-mail, Cron, Work After the Response?** → [resources/background-jobs.md](resources/background-jobs.md)
+**Metrics, Errors, Request Id?** → [resources/monitoring.md](resources/monitoring.md)
 **Live Components Auth?** → [resources/live-auth.md](resources/live-auth.md)
 **Real-time Rooms?** → [resources/live-rooms.md](resources/live-rooms.md) (Typed LiveRoom + untyped, password rooms, directory)
 **Debugging Logs?** → [resources/live-logging.md](resources/live-logging.md)
@@ -40,6 +42,8 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
 - [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
+- [Background Jobs](resources/background-jobs.md) - `after()`, `defineJob()`: queue, retries, cron
+- [Monitoring](resources/monitoring.md) - `/api/metrics`, request id, JSON logs, slow routes, `onError()`
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms

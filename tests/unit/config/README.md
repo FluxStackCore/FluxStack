@@ -10,7 +10,7 @@ tests/unit/config/
 ├── server.config.test.ts      # Testes para config/server.config.ts (nested)
 ├── client.config.test.ts      # Testes para config/client.config.ts (nested)
 ├── plugins.config.test.ts     # Testes para config/plugins.config.ts
-├── monitoring.config.test.ts  # Testes para config/monitoring.config.ts (nested)
+├── monitoring.config.test.ts  # Testes para config/monitoring.config.ts e jobs.config.ts
 └── README.md                  # Esta documentação
 ```
 
@@ -58,13 +58,9 @@ Garantir que cada módulo de configuração:
 - ✅ Flags de plugins individuais
 - ✅ Validação de arrays e paths
 
-### `monitoring.config.test.ts` (12 testes)
+### `monitoring.config.test.ts`
 
-- ✅ Estrutura aninhada (monitoring, metrics, profiling)
-- ✅ Configurações de monitoring (enabled, exporters, health checks)
-- ✅ Configurações de métricas (intervals, tipos, exporters)
-- ✅ Configurações de profiling (sampleRate, tipos, output)
-- ✅ Validação de ranges (0-1 para sampleRate)
+- ✅ Token e aviso de lentidão (monitoring), limites da fila (jobs)
 
 ## 🚀 Como Executar
 

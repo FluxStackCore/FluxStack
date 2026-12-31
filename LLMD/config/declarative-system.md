@@ -1,6 +1,6 @@
 # Declarative Configuration System
 
-**Version:** 1.24.0 | **Updated:** 2026-04-14
+**Version:** 1.25.0 | **Updated:** 2026-04-14
 
 ## Quick Facts
 
@@ -247,7 +247,8 @@ All system configs in `config/system/`:
 - `database.config.ts` - Database connection
 - `plugins.config.ts` - Plugin system settings
 - `services.config.ts` - External services
-- `monitoring.config.ts` - Metrics and monitoring
+- `monitoring.config.ts` - Monitoring token and slow request warning
+- `jobs.config.ts` - Background jobs
 - `logger.config.ts` - Logging
 - `swagger.config.ts` - Texts of the API docs: introduction, groups and security schemes
 - `fluxstack.config.ts` - Joins all of them into `fluxStackConfig`

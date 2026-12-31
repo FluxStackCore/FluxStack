@@ -13,6 +13,7 @@ import path from 'path'
 import { writeLiveRoomsFile } from '@core/build/live-rooms-file'
 import { findRoomClasses } from './room-classes'
 import { setLiveServer } from './live-server'
+import { observeAction } from '@core/server/monitoring'
 
 /** Só neste módulo, no processo do servidor. No app, use `getLiveServer()`, que vale também em Server Actions. */
 export let liveServer: LiveServer | null = null
@@ -79,6 +80,7 @@ export const liveComponentsPlugin: Plugin = {
       fileUpload: { publicPath: '/api/uploads' },
       rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
+      wrapAction: observeAction,
     })
 
     setLiveServer(liveServer)

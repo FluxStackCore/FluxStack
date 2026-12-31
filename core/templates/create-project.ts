@@ -368,17 +368,21 @@ function customizeTsconfig(path: string): void {
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
 }
 
-/** Liga as contas e sessões de app/server/db ao login. */
+/** Liga o banco de app/server/db ao login e à fila de tarefas. */
 function connectSqlite(entry: string): void {
   const source = readFileSync(entry, 'utf-8').replace(/\r\n/g, '\n')
   const wired = source
     .replace(
       /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
-      `// Contas e sessões no SQLite: ver app/server/db\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\n`,
+      `// Contas, sessões e tarefas no SQLite: ver app/server/db\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())\n`,
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
-      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\n`,
+      `$&import { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+    )
+    .replace(
+      '// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts',
+      '// Tarefas em segundo plano: ver app/server/background.ts',
     )
   if (!wired.includes('new SqliteUserProvider()') || !wired.includes("'@server/db/accounts'")) {
     throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
@@ -501,10 +505,12 @@ bun run make:component # scaffold de Live Component
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
+| Trabalho em segundo plano | \`after()\` (depois da resposta; uma queda perde) e \`defineJob()\` (fila, novas tentativas, \`every: '0 3 * * *'\`) de \`@server/background\`. Cada tarefa num arquivo de \`app/server/jobs/\`, exportado no \`index.ts\` |
+| Acompanhar em produção | \`/api/metrics\` (Prometheus) e \`/api/jobs\` com \`MONITORING_TOKEN\`; \`LOG_FORMAT=json\`; \`onError()\` de \`@core/server/monitoring\` manda os erros a um serviço |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 ${
   input.db === 'sqlite'
-    ? '| Banco SQLite: tabelas, contas e sessões | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db` |'
+    ? '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db` |'
     : '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |'
 }
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |

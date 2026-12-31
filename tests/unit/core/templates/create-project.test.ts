@@ -168,7 +168,7 @@ describe('createProject', () => {
     expect(existsSync(join(plain, 'app/server/db'))).toBe(false)
     expect(entry(plain)).toMatch(/^initAuth\(\)$/m)
     expect(entry(stored)).toContain(
-      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })',
+      'initAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
     )
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
     expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')

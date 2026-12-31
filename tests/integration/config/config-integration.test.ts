@@ -43,10 +43,6 @@ describe('Config Integration', () => {
       const env = appConfig.env
       expect(['development', 'production', 'test']).toContain(env)
     })
-
-    it('should have the monitoring flag', () => {
-      expect(monitoringConfig.monitoring.enabled).toBeDefined()
-    })
   })
 
   describe('Nested Config Structure', () => {
@@ -66,17 +62,6 @@ describe('Config Integration', () => {
       // Nested objects should have proper structure
       expect(clientConfig.vite.port).toBeDefined()
       expect(clientConfig.build.outDir).toBeDefined()
-    })
-
-    it('should properly nest monitoring configuration', () => {
-      expect(monitoringConfig.monitoring).toBeDefined()
-      expect(monitoringConfig.metrics).toBeDefined()
-      expect(monitoringConfig.profiling).toBeDefined()
-
-      // Nested objects should have proper structure
-      expect(monitoringConfig.monitoring.enabled).toBeDefined()
-      expect(monitoringConfig.metrics.enabled).toBeDefined()
-      expect(monitoringConfig.profiling.enabled).toBeDefined()
     })
   })
 
