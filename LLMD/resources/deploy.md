@@ -53,36 +53,26 @@ disso em disco.
 | Build | Só precisa alcançar o banco se alguma página de endereço fixo o lê: ver [Variáveis que são do build](#variáveis-que-são-do-build) |
 | Cópia de segurança | [Do banco](./database.md#cópia-de-segurança-no-postgres), e não mais de um arquivo |
 
-Com o Postgres na mesma máquina, junte-o ao `docker-compose.yml` que o build gera em `dist/`:
+**Na mesma máquina**, o `docker-compose.yml` que o build gera em `dist/` já traz o Postgres, com volume, e o site espera por ele. Só falta
+a senha, no `.env` do projeto (o build o copia para `dist/.env`) ou direto no `dist/.env` do servidor:
 
-```yaml
-# dist/docker-compose.override.yml — o compose o lê sozinho. POSTGRES_PASSWORD vem do ambiente ou de um arquivo .env ao lado
-services:
-  fluxstack:
-    environment:
-      DATABASE_URL: postgres://app:${POSTGRES_PASSWORD}@postgres:5432/app
-    depends_on:
-      postgres:
-        condition: service_healthy
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: app
-    volumes:
-      - postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
-      interval: 5s
-      retries: 30
-    restart: unless-stopped
-volumes:
-  postgres:
+```bash
+POSTGRES_PASSWORD=...   # só letras e números: openssl rand -hex 24
 ```
 
-O banco não publica porta: só o site o alcança, pela rede do compose. `bun run build` apaga `dist/`: guarde esse arquivo no
-projeto e copie-o depois do build.
+Sem ela, o `docker compose up` para e pede. Ela é gravada quando o banco é criado, na primeira subida: trocá-la depois só no `.env` não
+muda a do banco. O banco não publica porta: só o site o alcança, pela rede do compose. Para uma consulta à mão:
+`docker compose exec postgres psql -U app app`.
+
+**Com um banco gerenciado** (Neon, Supabase, RDS), o do compose não sobe. No mesmo `.env`, no lugar da senha:
+
+```bash
+MANAGED_DATABASE_URL=postgres://usuario:senha@host:5432/banco
+POSTGRES_REPLICAS=0
+```
+
+No compose, o `DATABASE_URL` do `.env` não vale: ele é o do desenvolvimento, e `localhost` ali seria o próprio contêiner. Fora do compose
+(`docker run`, plataformas), o endereço de produção continua em `DATABASE_URL`.
 
 **Mais de um servidor** no mesmo banco funciona para login, sessões, limite de tentativas e tarefas (cada uma roda uma vez; ver
 [Vários servidores](./database.md#vários-servidores-no-mesmo-banco)). Continuam por processo, como na

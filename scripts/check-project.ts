@@ -12,7 +12,7 @@
 //   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
 import { spawn } from 'child_process'
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { createServer } from 'net'
 import { tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
@@ -335,42 +335,23 @@ async function stopDatabase(): Promise<void> {
 }
 
 /**
- * O que o guia de publicação manda juntar ao compose do build (LLMD/resources/deploy.md): o Postgres como mais um
- * serviço, com volume. Com `--database-url`, o contêiner usa esse banco, que fica na máquina de quem roda o ensaio.
+ * O que quem publica escreve no `.env` ao lado do compose: a senha do Postgres que sobe junto ou, com `--database-url`,
+ * o endereço de um banco gerenciado, que faz o do compose não subir.
  */
-function databaseForImage(): string {
-  if (!postgres) return ''
+function databaseForImage(dist: string): void {
+  if (!postgres) return
   const given = options['database-url']
-  if (given) {
-    const url = new URL(given)
-    if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
-    return `    environment:
-      DATABASE_URL: ${url.href}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-`
-  }
-  return `    environment:
-      DATABASE_URL: postgres://app:senha-do-ensaio@postgres:5432/app
-    depends_on:
-      postgres:
-        condition: service_healthy
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: app
-      POSTGRES_PASSWORD: senha-do-ensaio
-      POSTGRES_DB: app
-    volumes:
-      - postgres:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U app -d app"]
-      interval: 2s
-      retries: 30
-    restart: unless-stopped
-volumes:
-  postgres:
-`
+  const lines = given
+    ? [`MANAGED_DATABASE_URL=${urlFromContainer(given)}`, 'POSTGRES_REPLICAS=0']
+    : ['POSTGRES_PASSWORD=senhadoensaio']
+  appendFileSync(join(dist, '.env'), `\n${lines.join('\n')}\n`)
+}
+
+/** Um banco nesta máquina, visto de dentro do contêiner. */
+function urlFromContainer(address: string): string {
+  const url = new URL(address)
+  if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
+  return url.href
 }
 
 /** A imagem da raiz roda com `docker run`: alcança o Postgres de desenvolvimento pela rede dele, ou o de `--database-url`. */
@@ -381,9 +362,7 @@ function databaseForRootImage(): string[] {
     const url = 'postgres://fluxstack:fluxstack@postgres:5432/app'
     return ['--network', `${composeName}-banco_default`, '-e', `DATABASE_URL=${url}`]
   }
-  const url = new URL(given)
-  if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
-  return ['--add-host', 'host.docker.internal:host-gateway', '-e', `DATABASE_URL=${url.href}`]
+  return ['--add-host', 'host.docker.internal:host-gateway', '-e', `DATABASE_URL=${urlFromContainer(given)}`]
 }
 
 /** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
@@ -414,8 +393,15 @@ async function docker(): Promise<void> {
   // Só a porta muda; o resto é o compose que o build gerou.
   writeFileSync(
     join(work, 'porta.yml'),
-    `services:\n  fluxstack:\n    ports: !override\n      - "${port}:3000"\n${databaseForImage()}`,
+    `services:
+  fluxstack:
+    ports: !override
+      - "${port}:3000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+`,
   )
+  databaseForImage(dist)
   const compose = (...args: string[]) =>
     run(dist, [
       'docker',
@@ -440,6 +426,10 @@ async function docker(): Promise<void> {
     )
     await step('Docker: página, API, login, Live por SSE e envio de arquivo', async () => {
       url = await visit().catch(logs)
+      if (!postgres) return
+      const running = (await compose('ps', '--services', '--status', 'running')).split(/\s+/)
+      const own = !options['database-url']
+      expect(running.includes('postgres') === own, `o Postgres do compose ${own ? 'não subiu' : 'subiu à toa'}`)
     })
     await step('Docker: conta e arquivo continuam lá depois de recriar o contêiner', async () => {
       await compose('up', '-d', '--force-recreate', '--wait').catch(logs)
