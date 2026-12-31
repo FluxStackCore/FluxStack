@@ -173,6 +173,54 @@ Depois do envio o React limpa os campos. Para manter o texto recusado, devolva-o
 
 Uma rota `POST` do Elysia no mesmo endereço da página tem preferência sobre o formulário sem JavaScript.
 
+## Testar
+
+`runAction` roda a ação num `bun test` com a requisição que ela teria. Exemplo pronto: `tests/blog.test.ts` do projeto criado.
+
+```ts
+import { runAction } from '@server/testing'
+
+const { value } = await runAction(addTask, {
+  user: { name: 'Ana', email: 'ana@exemplo.com' }, // a conta é criada na primeira vez; sem `user`, ninguém está logado
+  args: [{}, form], // os argumentos da ação, com os tipos dela
+})
+expect(value).toEqual({})
+expect(await runAction(addTask, { args: [{}, form] })).toEqual({ redirect: '/entrar' })
+```
+
+- O resultado é `{ value }`, `{ redirect: '/destino' }` ou `{ notFound: true }`. Um erro comum sobe: `await expect(...).rejects`.
+- `url`, `headers`, `cookies` e `ip` mudam o que `actionRequest()` mostra. Num site com idiomas, `url: '/en/blog'`.
+- Contas e sessões ficam na memória. Para outras, chame `initAuth({ provider, sessionStore })` antes. Um e-mail que já existe
+  entra na conta dele: crie-a antes se ela precisa de um papel. O que a ação grava no banco continua indo para o banco do `.env`.
+- Chamada direto no teste, a ação que usa login ou cookies lança: ela não teria de quem ser.
+
+No navegador, dois usuários ao mesmo tempo são dois contextos do Playwright, cada um com os seus cookies:
+
+```ts
+test('a Bia vê o comentário da Ana', async ({ browser }) => {
+  const enter = async (name: string) => {
+    const page = await (await browser.newContext()).newPage()
+    await page.goto('/entrar')
+    const form = page.getByRole('form', { name: 'Criar conta' })
+    await form.getByLabel('Nome').fill(name)
+    await form.getByLabel('E-mail').fill(`${name}-${Date.now()}@exemplo.com`)
+    await form.getByLabel('Senha').fill('uma-senha-longa')
+    await form.getByRole('button', { name: 'Criar conta' }).click()
+    await page.waitForURL('/blog')
+    return page
+  }
+  const [ana, bia] = [await enter('ana'), await enter('bia')]
+  await ana.goto('/blog/hello-world')
+  await ana.getByRole('textbox', { name: 'Comentário' }).fill('Oi, Bia')
+  await ana.getByRole('button', { name: 'Comentar' }).click()
+  await expect(ana.getByRole('listitem').filter({ hasText: 'Oi, Bia' })).toBeVisible()
+  await bia.goto('/blog/hello-world')
+  await expect(bia.getByRole('listitem').filter({ hasText: 'Oi, Bia' })).toBeVisible()
+})
+```
+
+O endereço do site vai em `baseURL`, no `playwright.config.ts`. Os cadastros por hora têm limite por IP (`AUTH_REGISTRATIONS_PER_HOUR`).
+
 ## Configuração
 
 | Variável                      | Padrão            | Uso                                                                             |

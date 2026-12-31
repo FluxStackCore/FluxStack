@@ -12,6 +12,7 @@ const requests = new Map<
   { answer: (result: Loaded) => void; fail: (error?: Error) => void; signal: AbortSignal | undefined }
 >()
 let screen: string
+let shownSearch: string
 let ahead: string[]
 /** Páginas que o servidor tem guardadas. */
 const copies = new Set<string>()
@@ -71,7 +72,8 @@ beforeEach(() => {
         settleAhead = { answer, reject }
       })
     },
-    show: (payload, onCommit) => {
+    show: (payload, search, onCommit) => {
+      shownSearch = search
       screen = String(payload.root)
       onCommit()
     },
@@ -93,7 +95,53 @@ describe('endereço do payload', () => {
   })
 })
 
+describe('para onde a pessoa vai', () => {
+  it('avisa quando a navegação começa e quando a página chega', async () => {
+    const seen: (string | undefined)[] = []
+    const stop = window.__rscRouter?.subscribe(() => seen.push(window.__rscRouter?.opening()?.href))
+    navigate('/a')
+    await flush()
+    expect(seen.at(-1)).toBe('/a')
+    await reply('/a.rsc')
+    expect(seen.at(-1)).toBeUndefined()
+    stop?.()
+    const count = seen.length
+    navigate('/b')
+    expect(seen).toHaveLength(count)
+  })
+
+  it('atualizar a mesma página não conta como navegação', () => {
+    refresh()
+    expect(window.__rscRouter?.opening()).toBeNull()
+  })
+
+  it('o link clicado continua marcado num redirect, e deixa de estar quando a pessoa desiste', async () => {
+    const link = document.createElement('a')
+    const opening = () => window.__rscRouter?.opening()
+    navigate('/velha', { link })
+    await reply('/velha.rsc', { redirect: '/nova' })
+    expect(opening()).toEqual({ href: '/velha', link })
+    navigate('/outra')
+    expect(opening()).toEqual({ href: '/outra' })
+    await reply('/outra.rsc')
+    navigate('/lenta', { link })
+    window.dispatchEvent(new PopStateEvent('popstate')) // voltou só um #
+    expect(opening()).toBeNull()
+  })
+})
+
 describe('navegação', () => {
+  it('`scroll: false` mantém a altura, também depois de um redirect', async () => {
+    navigate('/a?ordem=preco', { scroll: false })
+    await reply('/a.rsc?ordem=preco', { redirect: '/b?ordem=preco' })
+    await reply('/b.rsc?ordem=preco')
+    expect([here(), shownSearch]).toEqual(['/b?ordem=preco', '?ordem=preco'])
+    expect(window.scrollTo).not.toHaveBeenCalled()
+    navigate('/c')
+    await reply('/c.rsc')
+    expect(window.scrollTo).toHaveBeenCalledTimes(1)
+  })
+
   it('troca a URL só quando a página aparece', async () => {
     navigate('/a?x=1#fim')
     expect(here()).toBe('/inicio')

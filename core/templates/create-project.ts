@@ -286,6 +286,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     mkdirSync(join(projectPath, 'tests'), { recursive: true })
     writeFileSync(join(projectPath, 'tests', 'api.test.ts'), EXAMPLE_TEST)
+    if (mode === 'ssr') writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
     customizePackageJson(join(projectPath, 'package.json'), packageName)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
@@ -571,13 +572,16 @@ bun run make:component # scaffold de Live Component
 | O quê | Onde |
 |---|---|
 | Páginas (roteamento por arquivo, RSC) | \`app/client/src/pages/\` — \`index.tsx\` → \`/\`, \`sobre.tsx\` → \`/sobre\`, \`[slug].tsx\` → \`/:slug\`, \`(grupo)/x.tsx\` → \`/x\` |
+| Cabeçalho, rodapé, atributos do \`<html>\` | \`app/client/src/pages/_layout.tsx\` (\`export const document\`) e \`components/SiteHeader.tsx\`; não edite \`framework/\` para isso |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
-| Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
+| Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. O que é do site todo (\`title: { template: '%s | Site', default }\`, \`openGraph\`, \`icons\`, \`manifest\`, \`themeColor\`) vai na \`metadata\` de \`pages/_layout.tsx\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
 | Site em vários idiomas | \`app/client/src/messages/index.ts\` com \`createI18n\` de \`framework/i18n\`: \`/sobre\` e \`/en/sobre\`, \`getT('grupo')('chave')\`, links com \`href('/sobre')\`; tela client recebe \`t.texts\` por prop e usa \`createT\`. Exemplo no topo de \`framework/i18n.tsx\` |
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
 | Cache de página | \`export const cache = { tags: ['posts'] }\` (ou \`{ revalidate: 60 }\`): a cópia serve a todos, inclusive a quem está logado; ao gravar o dado, \`await revalidateTag('posts')\` de \`@server/cache\`. Um Live Component ouve a mesma tag com \`onRevalidate\`. Exemplo em \`pages/blog/\` |
 | Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
+| Scripts de terceiros (analytics, chat) | \`<Script src>\` ou \`<Script id>{codigo}</Script>\` de \`framework/Script\`; um \`<script>\` com código só roda na primeira visita |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
+| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
@@ -603,6 +607,7 @@ ${
 - Client component não importa valor de \`app/server/\`, \`config/\` nem de \`bun:*\`/\`node:*\`: o build recusa. Use \`import type\`, props, a API ou uma Server Action. Exceção: Live Components.
 
 ## Server Actions
+Num teste: \`runAction(acao, { user: { email }, args: [...] })\`, de \`@server/testing\` (exemplo em \`tests/blog.test.ts\`).
 \`\`\`ts
 'use server'
 import { parseInput, t } from '@server/action'      // também: actionRequest() (cookies, IP)
@@ -831,6 +836,32 @@ it('a API responde', async () => {
   const response = await appInstance.handle(new Request('http://localhost/api/health'))
   expect(response.status).toBe(200)
   expect(await response.json()).toMatchObject({ status: 'ok' })
+})
+`
+
+/** Num arquivo só dele: some junto com o blog de exemplo. */
+const ACTION_TEST = `// Server Action do blog de exemplo (app/client/src/pages/blog). Apagou o blog? Apague também este arquivo.
+import { expect, it } from 'bun:test'
+import { addComment } from '@client/src/pages/blog/actions'
+import { getComments } from '@client/src/pages/blog/comments'
+import { runAction } from '@server/testing'
+
+const comment = (text: string) => {
+  const form = new FormData()
+  form.set('slug', 'hello-world')
+  form.set('text', text)
+  return form
+}
+
+it('comentar pede login', async () => {
+  const { value } = await runAction(addComment, { args: [{}, comment('Oi')] })
+  expect(value).toMatchObject({ needsLogin: true, text: 'Oi' })
+})
+
+it('o comentário sai com o nome de quem entrou', async () => {
+  const user = { name: 'Ana', email: 'ana@exemplo.com' }
+  expect(await runAction(addComment, { user, args: [{}, comment('Belo post')] })).toEqual({ value: {} })
+  expect((await getComments('hello-world')).at(-1)).toMatchObject({ author: 'Ana', text: 'Belo post' })
 })
 `
 

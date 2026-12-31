@@ -16,6 +16,11 @@ All notable changes to FluxStack will be documented in this file.
 - `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
 - `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
 - Em produção com HTTPS, o site passa a mandar HSTS: por 180 dias o navegador recusa esse endereço sem HTTPS. Se algo nele ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar.
+- O cabeçalho saiu do framework: `framework/RscNav.tsx` e `UserMenu.tsx` agora são `components/SiteHeader.tsx` e `components/UserMenu.tsx`, e quem os põe na tela é `pages/_layout.tsx` (#128). `framework/RscHomePage.tsx`, a página inicial de exemplo, é `components/Welcome.tsx`. O `upgrade` leva junto o que você mudou neles; mudança nas mesmas linhas vira conflito, uma vez.
+- Quem já tem `pages/_layout.tsx` na raiz precisa pôr nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas", abaixo.
+- `<html>` e `<body>` com atributos seus: tire-os de `framework/RscRoot.tsx` e ponha em `export const document`, no `pages/_layout.tsx` da raiz (#128).
+- `title`, `description` ou `metadata` que já existia num `_layout.tsx`, e era ignorada, passa a valer para as páginas da pasta (#142).
+- Página sem título mostra `APP_NAME` na aba, e não mais "FluxStack" (#128).
 
 ### Cache
 
@@ -56,6 +61,44 @@ All notable changes to FluxStack will be documented in this file.
 
 - Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
 - Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
+
+### Páginas
+
+- Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). O modelo traz `pages/_layout.tsx`:
+
+  ```tsx
+  export const document: PageDocument = { html: { className: 'dark' } } // opcional
+
+  export default function RootLayout({ children }: LayoutProps) {
+    return (
+      <>
+        <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:bg-white focus:px-4 focus:py-2 focus:text-black">
+          Pular para o conteúdo
+        </a>
+        <SiteHeader /> {/* import { SiteHeader } from '../components/SiteHeader' */}
+        <main id="conteudo" tabIndex={-1} className="outline-none">{children}</main>
+      </>
+    )
+  }
+  ```
+- `metadata`, `title` e `description` num `_layout.tsx` valem para as páginas de dentro: nome do site, imagem de prévia e modelo de título (`{ template: '%s | Minha loja', default: 'Minha loja' }`) são escritos uma vez só (#142). A 1.25 avisava que não valiam.
+- `metadata` aceita `icons`, `manifest` e `themeColor`. O ícone deixa de ser fixo em `/favicon.svg`, que continua sendo o padrão (#142).
+- `<Script>`, de `framework/Script`: script de terceiros que roda também ao chegar por um link, uma vez só, com `onLoad`, `onReady`, `onError` e `strategy="lazy"`. Um `<script>` com código dentro só roda na primeira visita (#166).
+- Guia para páginas em Markdown com componentes (`.mdx`), com título no começo do arquivo e código colorido no build: `LLMD/resources/mdx.md` (#143).
+- As páginas do modelo têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159).
+- Telas client sabem onde a pessoa está e para onde vai, com quatro funções de `framework/address`: `usePathname()`, `useSearchParams()`, `useNavigating()` (barra de progresso) e `useLinkStatus()` (o link clicado mostra que está abrindo). `useParams()` vale em qualquer tela client, não só dentro de `<LivePage>` (#137).
+- O `RscLink` da página que está na tela sai com `aria-current="page"`, também num menu que fica num `_layout.tsx` (#137).
+- `RscLink` aceita os atributos de `<a>` (`onClick`, `title`, `target`, `style`...), `replace` e `scroll={false}`; `navigate()` também recebe `scroll: false`. Antes, só `className` e `aria-*` chegavam à tag (#137).
+
+### Testes
+
+- `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright.
+- A mensagem de quem chama a ação direto no teste diz o que usar. Antes mandava pôr `cache = false` numa página (#129).
+
+### `upgrade`
+
+- Página de exemplo que você trocou (`pages/index.tsx`) não vira mais conflito quando o modelo também a muda: fica a sua, e o plano diz isso (#128).
+- Arquivo de `app/client/src/framework/` que você mudou e a versão nova apagou vira conflito. Antes ficava no projeto sem uso, e a sua mudança sumia do site sem aviso (#128).
 
 ## [1.25.0]
 

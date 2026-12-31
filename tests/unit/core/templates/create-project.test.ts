@@ -114,6 +114,7 @@ describe('createProject', () => {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
     expect(existsSync(join(dir, 'LLMD'))).toBe(false)
+    expect(existsSync(join(dir, 'tests/blog.test.ts'))).toBe(false) // Server Action só existe com páginas no servidor
     expect(existsSync(join(dir, 'node_modules'))).toBe(false)
 
     const claude = readFileSync(join(dir, 'CLAUDE.md'), 'utf-8')

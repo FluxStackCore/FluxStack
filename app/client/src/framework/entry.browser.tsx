@@ -9,6 +9,7 @@ import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
 import { NEARBY_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { API_WRITE_EVENT } from '@core/utils/api-write-event'
+import { SearchContext } from './address'
 import { callAction, dataChanged, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
@@ -19,6 +20,8 @@ import { onLoginChange } from '../lib/login-cookie'
 
 interface View {
   payload: RscPayload
+  /** Ausente na página que veio no HTML, que é igual para todos. */
+  search?: string
   onCommit?: () => void
 }
 
@@ -57,7 +60,7 @@ function Screen({ initial }: { initial: RscPayload }) {
     view.onCommit?.()
     announcePage()
   }, [view])
-  return view.payload.root
+  return <SearchContext.Provider value={view.search}>{view.payload.root}</SearchContext.Provider>
 }
 
 /** Busca uma página no servidor. Rejeita se a resposta não for uma. */
@@ -110,7 +113,7 @@ async function main() {
       const again = await showNotice('Sem conexão: a página não foi atualizada.', 'Tentar de novo')
       if (again) window.__rscRouter?.refresh()
     },
-    show: (payload, onCommit, now) => showView({ payload, onCommit }, now),
+    show: (payload, search, onCommit, now) => showView({ payload, search, onCommit }, now),
   })
 
   setServerCallback(callAction)

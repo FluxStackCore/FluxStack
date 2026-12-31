@@ -27,7 +27,7 @@ React, nunca no meio de uma tag.
 `render-route.tsx` descobre o resultado antes de enviar. Renderiza a parte fora de `<Suspense>`;
 se falhar, renderiza de novo com a tela da barreira mais próxima (`Outcome`: 200, 404 ou 500 e o
 nível em `segmentChain`), subindo até uma que funcione. Nas navegações `.rsc` o HTML é montado e
-descartado, só para saber o status. `RscRoot.tsx` monta a navbar e aninha, por pasta,
+descartado, só para saber o status. `RscRoot.tsx` monta o documento e aninha, por pasta,
 layout > erro > loading > 404 > conteúdo.
 
 ### 1.2 Roteamento file-based — `framework/route-table.ts`, `routes.ts`
@@ -37,6 +37,10 @@ layout > erro > loading > 404 > conteúdo.
 tem telas próprias e não entra no endereço (`core/utils/page-files.ts`, que também recusa duas páginas no mesmo endereço; o build confere
 antes de tudo, porque com `RSC_PRERENDER=false` ele não abre a tabela de rotas). Telas especiais:
 `_layout`, `_loading`, `_error`, `_not-found`. Uso para o dev do app: `LLMD/reference/routing.md`.
+O cabeçalho é do projeto (`pages/_layout.tsx`); atributos de `<html>` e `<body>` vêm do `export const document` dele.
+
+`metadata.tsx` junta a `metadata` dos `_layout.tsx` (guardada em `Segment.head`) com a da página. Num 404 ou erro lê só ícones, manifest
+e cor, e nem isso se a leitura falhar, porque pode ser ela a causa.
 
 `notFound()`/`redirect()` (`control-flow.ts`) são erros com `digest` conhecido, a única parte de um
 erro que o React leva ao navegador em produção. Os que ocorrem depois do início do envio são
@@ -50,6 +54,9 @@ tratados no navegador por `boundaries.tsx`.
 - `navigation.ts`: `navigate()`, `refresh()`, regras de URL. O roteador fica em `window.__rscRouter`.
 - `router.ts`: só a navegação mais recente mexe na tela e no histórico; a URL muda quando a página
   aparece; falha no fetch vira carregamento normal; laço de redirect para em 20.
+- `address.tsx`: `usePathname()` e `useParams()` vêm de um contexto do `RscRoot`, junto com a página; a busca vem do `Screen`
+  (`entry.browser`), porque a página nova é desenhada antes de a barra de endereços mudar. `useNavigating()` e `useLinkStatus()` leem
+  `router.opening()`, que guarda o pedido (link e endereço) até o fim, também num `redirect()`.
 - `scroll.ts`: posição por entrada do histórico (`history.state.rscKey`), guardada em `sessionStorage`.
 - `prefetch.ts`: páginas buscadas por `RscLink` antes do clique (30 s, 20 entradas, uso único). `refresh()` esvazia;
   resposta 5xx não é guardada.
@@ -241,6 +248,6 @@ Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle
 
 ## 5. Arquivos-chave
 
-`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscNav,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
+`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
 `framework/{routes,route-table,control-flow,navigation,router,version,notice,prefetch,scroll,payload,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/{eden-api,plugin-hooks}.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).

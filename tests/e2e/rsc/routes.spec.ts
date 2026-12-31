@@ -29,7 +29,9 @@ test.describe('status HTTP no primeiro acesso', () => {
     test(`${path} → ${status}`, async ({ request }) => {
       const res = await request.get(path)
       expect(res.status()).toBe(status)
-      expect(await res.text()).toContain(text)
+      const html = await res.text()
+      expect(html).toContain(text)
+      expect(html.match(/<main/g)).toHaveLength(1) // a tela sai dentro da moldura da raiz
     })
   }
 
@@ -45,9 +47,20 @@ test.describe('status HTTP no primeiro acesso', () => {
     const html = await (await request.get('/artigos/a')).text()
     expect(html).toContain('<title>Artigo a</title>')
     expect(html).toContain('<meta name="description" content="Sobre a"/>')
-    expect(html).toContain('<html lang="en">')
+    expect(html).toContain('<html class="tema" data-tema="escuro" lang="en"><head>')
+    expect(html).toContain('<body class="corpo">')
     expect(html).toContain('<link rel="canonical" href="/artigos/a"/>')
     expect(html).toContain('<meta property="og:title" content="Artigo a"/>')
+  })
+
+  test('a página herda a metadata da moldura; o 404, só o que é do site', async ({ request }) => {
+    const page = await (await request.get('/artigos/a')).text()
+    for (const tag of ['property="og:site_name" content="Testes"', 'property="og:image" content="/capa.jpg"'])
+      expect(page).toContain(`<meta ${tag}/>`)
+    const missing = await (await request.get('/nao-existe')).text()
+    for (const html of [page, missing]) expect(html).toContain('<meta name="theme-color" content="#123456"/>')
+    expect(missing).toContain('<title>Página não encontrada</title>')
+    expect(missing).not.toContain('og:site_name')
   })
 
   test('sitemap.xml e robots.txt', async ({ request, baseURL }) => {
@@ -96,10 +109,80 @@ test('acento no endereço, e nome com cara de arquivo', async ({ page, request }
 
 test('leitor de tela: a página nova é anunciada e o menu diz qual é a atual', async ({ page }) => {
   await open(page)
-  await page.getByRole('navigation').getByRole('link', { name: 'longa' }).click()
+  await page.getByRole('link', { name: 'menu /longa' }).click()
   await expect(page).toHaveURL('/longa')
   await expect(page.locator('.sr-only[aria-live=polite]')).toHaveText(await page.title())
-  await expect(page.getByRole('navigation').locator('[aria-current=page]')).toHaveAttribute('href', '/longa')
+  await expect(page.getByRole('navigation', { name: 'menu' }).locator('[aria-current=page]')).toHaveAttribute(
+    'href',
+    '/longa',
+  )
+})
+
+test.describe('onde a pessoa está e para onde vai', () => {
+  const where = (page: Page) => page.getByTestId('onde')
+  const active = (page: Page) => page.getByRole('navigation', { name: 'menu' }).locator('[aria-current=page]')
+
+  test('o HTML do servidor já traz o item ativo, os params e a busca vazia', async ({ request }) => {
+    const html = await (await request.get('/longa?q=1')).text()
+    expect(html).toMatch(/<a[^>]*aria-current="page"[^>]*>menu <!-- -->\/longa</)
+    expect(html).toContain('busca=<!-- --> params')
+    expect(await (await request.get('/artigos/a')).text()).toContain('{&quot;slug&quot;:&quot;a&quot;}')
+  })
+
+  test('o item ativo e a busca mudam ao navegar, voltar e avançar', async ({ page }) => {
+    await open(page, '/longa?q=1')
+    await expect(where(page)).toContainText('/longa busca=q=1 params={}')
+    await page.getByRole('link', { name: 'menu /artigos/b' }).click()
+    await expect(active(page)).toHaveText('menu /artigos/b')
+    await expect(where(page)).toContainText('/artigos/b busca= params={"slug":"b"} indo=nada')
+    await page.goBack()
+    await expect(active(page)).toHaveText('menu /longa')
+    await expect(where(page)).toContainText('busca=q=1')
+    await page.goForward()
+    await expect(active(page)).toHaveText('menu /artigos/b')
+    await stayed(page)
+  })
+
+  test('o sinal aparece só no link clicado, some quando a página chega e quando a pessoa desiste', async ({ page }) => {
+    await open(page)
+    const slow = page.getByRole('link', { name: /^menu \/demorada(abrindo)?$/ })
+    const signal = page.getByTestId('abrindo')
+    await slow.click()
+    await expect(signal).toHaveCount(1)
+    await expect(slow.getByTestId('abrindo')).toBeVisible()
+    await expect(where(page)).toContainText('indo=/demorada')
+    await expect(page.getByRole('heading', { name: 'Demorada' })).toBeVisible()
+    await expect(signal).toHaveCount(0)
+
+    // Desistiu indo para outra página.
+    await page.getByRole('link', { name: 'menu /demorada?de=novo' }).click()
+    await expect(signal).toHaveCount(1)
+    await page.getByRole('link', { name: 'menu /longa' }).click()
+    await expect(page).toHaveURL('/longa')
+    await expect(signal).toHaveCount(0)
+
+    // Desistiu voltando.
+    await page.getByRole('link', { name: 'menu /demorada?de=novo' }).click()
+    await expect(signal).toHaveCount(1)
+    await page.goBack()
+    await expect(page).toHaveURL('/demorada')
+    await expect(signal).toHaveCount(0)
+    await stayed(page)
+  })
+
+  test('`replace` não deixa a página no histórico, e `scroll={false}` mantém a altura', async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 300 })
+    await open(page)
+    await page.getByRole('link', { name: 'menu /longa' }).click()
+    await expect(page).toHaveURL('/longa')
+    await page.evaluate(() => window.scrollTo(0, 60))
+    await page.getByRole('link', { name: 'trocar por' }).evaluate((a: HTMLElement) => a.click())
+    await expect(page).toHaveURL('/artigos/b')
+    expect(await page.evaluate(() => window.scrollY)).toBe(60)
+    await page.goBack()
+    await expect(page).toHaveURL('/')
+    await stayed(page)
+  })
 })
 
 test('404, erro e redirect na navegação, sem recarregar', async ({ page }) => {

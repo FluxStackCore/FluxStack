@@ -134,7 +134,7 @@ test.describe('com JavaScript', () => {
     await open(page)
     const item = unique('lento')
     await fill(page, 'simples', item, 3000)
-    await page.getByRole('link', { name: 'Destino', exact: true }).click()
+    await page.getByRole('link', { name: 'ir /acoes/destino', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Destino' })).toBeVisible({ timeout: 2000 })
     await expect(fromServer(page)).not.toContainText(item)
     await expect(fromServer(page)).toContainText(item)
@@ -144,7 +144,7 @@ test.describe('com JavaScript', () => {
 
   test('página pré-carregada antes da ação não aparece velha', async ({ page }) => {
     await open(page)
-    const link = page.getByRole('link', { name: 'Destino', exact: true })
+    const link = page.getByRole('link', { name: 'ir /acoes/destino', exact: true })
     const early = page.waitForResponse('**/acoes/destino.rsc')
     await link.focus()
     await early

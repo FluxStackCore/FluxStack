@@ -16,6 +16,36 @@ test('celular: o cabeçalho é baixo, sobe com a página e nada passa da largura
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 })
 
+test('pular o menu: o primeiro Tab mostra o link, e Enter leva ao conteúdo, também depois de navegar', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const skip = page.getByRole('link', { name: 'Pular para o conteúdo' })
+  const main = page.getByRole('main')
+  await expect(page.locator('body > [aria-live]')).toBeAttached() // já hidratada
+  expect((await skip.boundingBox())?.width).toBeLessThan(2)
+  await page.keyboard.press('Tab')
+  await expect(skip).toBeFocused()
+  expect((await skip.boundingBox())?.width).toBeGreaterThan(100)
+  await page.keyboard.press('Enter')
+  await expect(main).toBeFocused()
+
+  await page.getByRole('navigation').getByRole('link', { name: 'Sobre' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Sobre' })).toBeVisible()
+  await skip.focus()
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL('/sobre#conteudo')
+  await expect(main).toBeFocused()
+})
+
+test('há exatamente um <main> em cada página, com o conteúdo dentro, também no 404', async ({ request }) => {
+  for (const path of ['/', '/sobre', '/blog', '/blog/nao-existe', '/entrar', '/counter', '/nao-existe']) {
+    const html = (await (await request.get(path)).text()).replace(/<script>.*?<\/script>/gs, '')
+    expect(html.match(/<main/g), path).toHaveLength(1)
+    expect(html.indexOf('<h1'), path).toBeGreaterThan(html.indexOf('<main'))
+  }
+})
+
 test('zoom de 400%: o cabeçalho não cobre a tela', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 256 })
   await page.goto('/sobre')

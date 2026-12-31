@@ -20,8 +20,9 @@ FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 - A rota mais específica vence (fixa, depois `[param]`, depois `[...resto]`); o server component recebe `{ params }`.
 - `(loja)/carrinho.tsx` → `/carrinho`: pasta entre parênteses é um [grupo](#grupos-de-páginas).
 - Duas páginas no mesmo endereço são erro, no dev e no build, com o nome dos dois arquivos.
+- Só `.tsx` vira página. Textos em Markdown: [`../resources/mdx.md`](../resources/mdx.md).
 - Arquivos em PascalCase e qualquer arquivo ou pasta com `_` na frente não viram rota.
-- Navbar (`RscNav.tsx`) é gerada automaticamente das rotas descobertas.
+- O menu do cabeçalho (`components/SiteHeader.tsx`, que é do projeto) sai das rotas descobertas.
 - Navegação sem recarregar via `RscLink` (ver "Navegação").
 
 ## Adicionar uma rota
@@ -74,12 +75,38 @@ export const metadata: Metadata = {
 }
 ```
 
+- O que é de todas as páginas vai uma vez só, no [`_layout.tsx`](#para-o-site-inteiro-ou-uma-parte-dele).
 - Página dinâmica: uma função, `export const metadata = async ({ slug }: Params): Promise<Metadata> => ({ ... })`.
 - `title` e `description` soltos continuam valendo; o que estiver em `metadata` vence.
 - Defina `APP_URL=https://site.com`: ele completa `canonical` e `og:image`, que só valem com o endereço inteiro. Defina-o
   no build e no servidor: as páginas geradas saem com o do build e são remontadas com o do servidor logo depois de ligar.
 - Anote o tipo `Metadata`: sem ele, um campo com nome errado passa. Um export com nome quase certo (`titel`,
   `metdata`) gera um aviso no terminal do dev e no `bun run build`.
+
+### Para o site inteiro, ou uma parte dele
+
+`metadata`, `title` e `description` num `_layout.tsx` valem para as páginas da pasta e das de dentro:
+
+```tsx
+// pages/_layout.tsx
+export const metadata: Metadata = {
+  title: { template: '%s | Minha loja', default: 'Minha loja' },
+  openGraph: { siteName: 'Minha loja', image: '/capa.jpg' },
+  icons: { icon: '/loja.png', apple: '/loja-180.png' }, // em app/client/public; sem `icon`, vale /favicon.svg
+  manifest: '/manifest.webmanifest',
+  themeColor: '#111111',
+}
+
+// pages/busca.tsx
+export const title = 'Busca' // na aba: "Busca | Minha loja", com a capa e o nome do site na prévia
+```
+
+- Da raiz para a página, vale o mais próximo. `openGraph` e `twitter` juntam campo a campo; o resto é trocado inteiro.
+- O `template` vale para os títulos de dentro, não para o `default` ao lado dele. Página que já escreve `Busca | Minha loja`
+  ficaria com o nome duas vezes: tire-o dela ao pôr o modelo.
+- `canonical` e `openGraph.url` são de uma página só e não passam adiante.
+- As telas de 404 e de erro têm título próprio e ficam só com ícones, manifest e cor.
+- Pode ser função, como na página: recebe os `params` dela.
 
 ### sitemap.xml e robots.txt
 
@@ -135,6 +162,53 @@ body {
 
 O navegador baixa só o conjunto de letras que a página usa. O pacote já traz a licença.
 
+## Scripts de terceiros
+
+| Escrito na página                   | Primeira visita | Chegando por um link |
+| ----------------------------------- | --------------- | -------------------- |
+| `<script async src="...">`          | roda            | roda, uma vez só     |
+| `<script src>` ou com código dentro | roda            | **não roda**         |
+| `<Script>`, de `framework/Script`   | roda            | roda, uma vez só     |
+
+Para carregar e pronto, `<script async src="...">` basta. Para código colado, ou para saber quando carregou:
+
+```tsx
+import { Script } from '../framework/Script'
+
+<Script id="medidor">{`window.dataLayer = window.dataLayer || []`}</Script>
+<Script src="https://exemplo.com/chat.js" strategy="lazy" data-conta="42" />
+<Script src="https://exemplo.com/mapa.js" onReady={() => window.Mapa.init()} /> {/* num arquivo 'use client' */}
+```
+
+- Carrega uma vez por `src` (ou `id`), na página onde aparecer primeiro. Na raiz (`_layout.tsx`), vale para o site.
+- `strategy="lazy"`: só quando o navegador estiver parado. O padrão é logo que a página fica interativa.
+- `onReady`: cada vez que a tela aparece, com o script já carregado. `onLoad`: só quando ele carrega. `onError`: não carregou; a
+  próxima tela que o usar tenta de novo.
+- Os outros atributos vão para a tag (`crossOrigin`, `integrity`, `data-*`).
+- O código roda como está: nunca monte esse texto com algo que veio de quem visita.
+
+Contar página vista a cada navegação, no `_layout.tsx` da raiz:
+
+```tsx
+'use client'
+export function PageViews() {
+  const pathname = usePathname()
+  useEffect(() => window.medidor.pageView(pathname), [pathname])
+  return <Script id="medidor">{`window.medidor = window.medidor || criarMedidor()`}</Script>
+}
+```
+
+O `Script` de dentro roda antes do efeito de quem o usa. Com `src`, conte a primeira no `onReady`.
+
+O que precisa rodar antes de a tela aparecer (tema escuro) é um `<script>` comum no `_layout.tsx` da raiz, que só precisa rodar na
+primeira visita:
+
+```tsx
+export const document: PageDocument = { html: { suppressHydrationWarning: true } }
+
+<script>{`if (localStorage.tema === 'escuro') document.documentElement.classList.add('dark')`}</script>
+```
+
 ## Telas especiais
 
 Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.
@@ -160,6 +234,35 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
 }
 ```
 
+### A moldura da raiz
+
+`pages/_layout.tsx` é onde ficam o cabeçalho, o rodapé, os provedores e os atributos do documento. Nada disso pede mexer em `framework/`:
+
+```tsx
+import type { LayoutProps, PageDocument } from '../framework/routes'
+
+// Opcional. O `lang` não entra aqui: vem da página.
+export const document: PageDocument = { html: { className: 'dark' }, body: { className: 'bg-black' } }
+
+export default function RootLayout({ children }: LayoutProps) {
+  return (
+    <>
+      <SiteHeader />
+      <main id="conteudo" tabIndex={-1}>
+        {children}
+      </main>
+    </>
+  )
+}
+```
+
+- Um `<main>` por página, aqui; as páginas não têm o seu. 404 e erro também saem dentro da moldura.
+- O link "Pular para o conteúdo" do modelo é para quem navega com o teclado: mantenha-o como o primeiro da página.
+- `document` só vale neste arquivo, sem `'use client'`. Tema escolhido por quem visita muda o `<html>` no navegador: ponha
+  `suppressHydrationWarning: true` em `html`.
+
+### Regras
+
 - Erro no próprio `_layout.tsx` é tratado pelo `_error.tsx` da pasta de cima.
 - Em produção `error.message` é genérica. O erro completo vai para o log do servidor com o mesmo `digest`.
 - **Status HTTP:** 404, 500 e 307 saem corretos quando acontecem antes do envio. Com `_loading.tsx` (ou dentro
@@ -183,7 +286,7 @@ pages/
 - Links, `revalidatePath`, `staticParams` e o sitemap usam o endereço, sem o grupo.
 - Um endereço que não existe mostra o `_not-found.tsx` da raiz: não há como saber de que grupo ele seria. O do grupo vale
   para o `notFound()` chamado nas páginas dele.
-- A navbar padrão aparece em todos os grupos (`framework/RscRoot.tsx`).
+- O cabeçalho está em `pages/_layout.tsx` e aparece em todos os grupos. Para um por grupo, tire-o de lá e ponha no `_layout.tsx` de cada um.
 
 ## Envio aos poucos
 
@@ -218,7 +321,65 @@ minutos. Uma Server Action ou uma gravação pelo cliente `api` descarta as cóp
 chame `refresh()`. O JavaScript da outra página só vem com o mouse no link ou o clique. Para uma página estar sempre pronta, dê a
 ela `cache = { tags: [...] }`: sem isso a cópia vence em 60 s e só volta com uma visita.
 
-Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
+Em código client: `navigate('/x')`, `navigate('/x', { replace: true, scroll: false })` e `refresh()`, de `framework/navigation`.
+
+`RscLink` aceita os atributos de `<a>`, e mais:
+
+- `replace`: "voltar" não passa pela página de agora. Bom para abas e filtros.
+- `scroll={false}`: a página nova aparece na altura em que a pessoa está, em vez de no topo.
+- `onClick`: roda antes de navegar; `event.preventDefault()` impede. Como todo evento, só num arquivo `'use client'`.
+
+### Onde a pessoa está e para onde vai
+
+```tsx
+'use client'
+import { useLinkStatus, useNavigating, useParams, usePathname, useSearchParams } from '../framework/address'
+```
+
+| Função              | Devolve                                                                                              |
+| ------------------- | ---------------------------------------------------------------------------------------------------- |
+| `usePathname()`     | O caminho, como na barra de endereços (`/en/sobre`). Já sai certo no HTML                            |
+| `useParams()`       | Os `params` da página                                                                                |
+| `useSearchParams()` | A busca (`.get('q')`). Vazia no HTML, que é igual para todos; a do endereço logo depois              |
+| `useNavigating()`   | O endereço que está abrindo, ou `null`                                                               |
+| `useLinkStatus()`   | `{ pending }`, dentro de um `RscLink`: a página dele está abrindo? Só o link clicado responde `true` |
+
+Para marcar o item atual de um menu, nem é preciso: o `RscLink` da página que está na tela já sai com `aria-current="page"`,
+também num `_layout.tsx`, que continua montado ao navegar. Com o Tailwind: `className="aria-[current=page]:font-bold"`. Para outra
+regra (a seção inteira, por exemplo), use `usePathname()` e passe o seu `aria-current`.
+
+```tsx
+// pages/_navigation.tsx
+'use client'
+
+/** `<RscLink href="/relatorio">Relatório <Spinner /></RscLink>` */
+export function Spinner() {
+  return useLinkStatus().pending ? <span className="animate-pulse">…</span> : null
+}
+
+/** Barra de progresso, no `_layout.tsx` da raiz. */
+export function Progress() {
+  return useNavigating() ? <div role="progressbar" aria-label="Abrindo a página" className="barra" /> : null
+}
+```
+
+Busca que vai para o endereço, sem recarregar:
+
+```tsx
+const search = useSearchParams()
+<form
+  onSubmit={(event) => {
+    event.preventDefault()
+    const q = String(new FormData(event.currentTarget).get('q'))
+    navigate(`/busca?${new URLSearchParams({ q })}`)
+  }}
+>
+  <input key={search.get('q')} name="q" defaultValue={search.get('q') ?? ''} />
+</form>
+```
+
+- `history.pushState` chamado à mão não muda o que estas funções devolvem: use `navigate()`.
+- Não valem no modo SPA (`RSC_ENABLED=false`): lá, use as de mesmo papel do React Router.
 
 ## Formulários
 
@@ -226,7 +387,7 @@ Use Server Actions: [`../resources/server-actions.md`](../resources/server-actio
 
 ## Páginas com Live Components
 
-Envolva com `LivePage` (conexão Live + `ParamsProvider` + isolamento de erro). O HTML já
+Envolva com `LivePage` (conexão Live + isolamento de erro). O HTML já
 sai com o estado inicial; no navegador o componente conecta e assume o estado do servidor.
 
 ```tsx

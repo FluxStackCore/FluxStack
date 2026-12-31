@@ -1,7 +1,7 @@
 // Transforma os arquivos de pages/ em rotas (lógica pura, testável sem o Vite).
 // As convenções de nome estão em ./routes.ts.
-import type { ComponentType, ReactNode } from 'react'
-import type { PageMetadata } from './metadata'
+import type { ComponentProps, ComponentType, ReactNode } from 'react'
+import type { HeadExports, PageMetadata } from './metadata'
 import {
   addressParts,
   assertOnePagePerAddress,
@@ -40,6 +40,15 @@ export interface LayoutProps {
   children: ReactNode
 }
 
+type TagProps<Tag extends 'html' | 'body'> = Omit<ComponentProps<Tag>, 'children' | 'lang' | 'ref'> &
+  Record<`data-${string}`, string>
+
+/** `export const document` no `_layout.tsx` da raiz: atributos do `<html>` e do `<body>`. O idioma vem da página. */
+export interface PageDocument {
+  html?: TagProps<'html'>
+  body?: TagProps<'body'>
+}
+
 /** Props de `_error.tsx`. Em produção, `error.message` é genérica e `digest` é o código do log. */
 export interface ErrorPageProps {
   error: Error & { digest?: string }
@@ -65,7 +74,7 @@ export type PageCacheDirective = false | { revalidate?: number; tags?: string[] 
 /** Texto fixo ou calculado a partir dos params: `({ slug }) => \`Post ${slug}\``. */
 export type PageText = string | ((params: RouteParams) => string | Promise<string>)
 
-export interface PageModule {
+export interface PageModule extends HeadExports {
   default: ComponentType<PageProps>
   /** `<title>` da página; se for texto fixo, também é o nome no menu. */
   title?: PageText
@@ -117,6 +126,8 @@ export interface Segment {
   Loading?: ComponentType
   ErrorPage?: ComponentType<ErrorPageProps>
   NotFound?: ComponentType<{ params: RouteParams }>
+  /** Título, prévia e ícones do `_layout.tsx`, que as páginas de dentro herdam. */
+  head?: HeadExports
 }
 
 export interface MatchResult {
@@ -135,8 +146,9 @@ export interface ResolvedPage {
   segments: Segment[]
 }
 
-interface SpecialModule {
+interface SpecialModule extends HeadExports {
   default: unknown
+  document?: PageDocument
 }
 
 export type PageFiles = Record<string, PageModule | SpecialModule>
@@ -208,6 +220,7 @@ function deriveLabel(parts: string[]): string {
   return last.charAt(0).toUpperCase() + last.slice(1)
 }
 
+const LAYOUT_EXPORTS = ['title', 'description', 'metadata', 'document']
 const PAGE_EXPORTS = ['title', 'description', 'metadata', 'nav', 'cache', 'staticParams', 'prerender']
 
 /** Quantas letras trocar, pôr ou tirar para `a` virar `b`. */
@@ -229,26 +242,41 @@ function looksLike(name: string, known: string): boolean {
   return [...a].sort().join('') === [...b].sort().join('') || editDistance(a, b) <= b.length / 3
 }
 
+/** `../pages/blog/index.tsx` → `pages/blog/index.tsx`. */
+const shortName = (file: string) => file.replace(/^(?:\.\.\/)+/, '')
+
 /** `export const titel` não dá erro em lugar nenhum: a página só fica sem título. */
-function misspelledExports(file: string, module: object): string[] {
+function misspelledExports(file: string, module: object, valid = PAGE_EXPORTS): string[] {
   return Object.keys(module)
-    .filter((name) => name !== 'default' && !PAGE_EXPORTS.includes(name))
+    .filter((name) => name !== 'default' && !valid.includes(name))
     .flatMap((name) => {
-      const meant = PAGE_EXPORTS.find((known) => looksLike(name, known))
-      return meant
-        ? [`${file.replace(/^(?:\.\.\/)+/, '')}: exporta \`${name}\`, que não faz nada. Seria \`${meant}\`?`]
-        : []
+      const meant = valid.find((known) => looksLike(name, known))
+      return meant ? [`${shortName(file)}: exporta \`${name}\`, que não faz nada. Seria \`${meant}\`?`] : []
     })
+}
+
+/** Num arquivo 'use client', cada export chega aqui como uma função que lança se for chamada. */
+function readableExports<T extends object>(file: string, module: T, valid: string[], warnings: string[]): T {
+  const unreadable = Object.entries(module).filter(([name, value]) => name !== 'default' && isClientComponent(value))
+  const ignored = unreadable.map(([name]) => name).filter((name) => valid.includes(name))
+  if (ignored.length > 0) {
+    warnings.push(
+      `${shortName(file)}: \`${ignored.join('`, `')}\` não vale num arquivo 'use client'; ` +
+        'deixe a tela em outro arquivo e este no servidor',
+    )
+  }
+  return { ...module, ...Object.fromEntries(unreadable.map(([name]) => [name, undefined])) }
 }
 
 /** Arquivo recém-criado, ainda vazio: só ele quebra, e o erro diz o que falta. */
 const withoutComponent = (file: string) => () => {
-  throw new Error(`${file.replace(/^(?:\.\.\/)+/, '')} não exporta a tela: falta \`export default function ...\``)
+  throw new Error(`${shortName(file)} não exporta a tela: falta \`export default function ...\``)
 }
 
 export function buildRouteTable(files: PageFiles) {
   const warnings: string[] = []
   const folders = new Map<string, Segment>()
+  let document: PageDocument = {}
   const pages: { parts: string[]; folder: string[]; module: PageModule }[] = []
   assertOnePagePerAddress(Object.keys(files))
 
@@ -261,29 +289,39 @@ export function buildRouteTable(files: PageFiles) {
       if (base === '_error' && !isClientComponent(module.default)) {
         throw new Error(`${file}: a tela de erro precisa começar com 'use client'`)
       }
-      const lost = ['title', 'description', 'metadata'].filter((name) => name in module)
+      const isLayout = base === '_layout'
+      const valid = isLayout ? LAYOUT_EXPORTS : []
+      if (isLayout) warnings.push(...misspelledExports(file, module, valid))
+      const lost = LAYOUT_EXPORTS.filter((name) => name in module && !valid.includes(name))
       if (lost.length > 0) {
         warnings.push(
-          `${file.replace(/^(?:\.\.\/)+/, '')}: exporta \`${lost.join('`, `')}\`, que aqui não faz nada; por enquanto, ponha em cada página`,
+          `${shortName(file)}: exporta \`${lost.join('`, `')}\`, que só vale numa página ou num _layout.tsx`,
         )
+      }
+      const {
+        default: screen,
+        document: attributes,
+        ...head
+      } = readableExports(file, module as SpecialModule, valid, warnings)
+      if (isLayout && attributes) {
+        if (folder.length === 0) document = attributes
+        else warnings.push(`${shortName(file)}: \`document\` só vale no _layout.tsx da raiz de pages/`)
+      }
+      if (isLayout && typeof head.metadata === 'object' && head.metadata.canonical) {
+        warnings.push(`${shortName(file)}: \`canonical\` é o endereço de uma página só, e não passa para as de dentro`)
       }
       const key = folder.join('/')
       const segment = folders.get(key) ?? { folder: key, depth: addressParts(folder).length }
-      folders.set(key, { ...segment, [SPECIAL[base as keyof typeof SPECIAL]]: module.default })
+      folders.set(key, {
+        ...segment,
+        ...(isLayout && { head }),
+        [SPECIAL[base as keyof typeof SPECIAL]]: screen,
+      })
       continue
     }
     if (!isPageFile(parts)) continue
     warnings.push(...misspelledExports(file, module))
-    // Num arquivo 'use client', cada export chega aqui como uma função que lança se for chamada.
-    const unreadable = Object.entries(module).filter(([name, value]) => name !== 'default' && isClientComponent(value))
-    const ignored = unreadable.map(([name]) => name).filter((name) => PAGE_EXPORTS.includes(name))
-    if (ignored.length > 0) {
-      warnings.push(
-        `${file.replace(/^(?:\.\.\/)+/, '')}: \`${ignored.join('`, `')}\` não vale num arquivo 'use client'; ` +
-          'deixe a tela em outro arquivo e a página no servidor',
-      )
-    }
-    const readable = { ...module, ...Object.fromEntries(unreadable.map(([name]) => [name, undefined])) } as PageModule
+    const readable = readableExports(file, module as PageModule, PAGE_EXPORTS, warnings)
     pages.push({
       parts: pageParts(parts),
       folder,
@@ -356,5 +394,5 @@ export function buildRouteTable(files: PageFiles) {
     return { pathname, params: {}, segments: [] }
   }
 
-  return { routes, matchRoute, resolvePage, warnings }
+  return { routes, matchRoute, resolvePage, document, warnings }
 }

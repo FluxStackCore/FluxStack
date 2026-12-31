@@ -1,12 +1,14 @@
-// O <head> de cada página, a partir de `export const metadata` (ou de title e description soltos).
+// O <head> de cada página, a partir de `export const metadata` (ou de title e description soltos), dela e dos
+// `_layout.tsx` das pastas em que está.
 import { appConfig } from '@config'
 import { everyLanguage, localPath, splitLanguage } from '@core/utils/page-language'
-import type { PageText, ResolvedPage, RouteEntry, RouteParams } from './route-table'
+import type { PageText, ResolvedPage, RouteEntry, RouteParams, Segment } from './route-table'
 
 export interface Metadata {
-  title?: string
+  /** Num `_layout.tsx`, `{ template: '%s | Loja', default: 'Loja' }`: o modelo dos títulos de dentro, e o de quem não tem. */
+  title?: string | { template?: string; default?: string }
   description?: string
-  /** Endereço oficial da página: `/blog/ola` ou completo. */
+  /** Endereço oficial da página: `/blog/ola` ou completo. Não passa do `_layout.tsx` para as páginas. */
   canonical?: string
   /** Idioma desta página, se for diferente do endereço (ou de APP_LANG, num site de um idioma só). */
   lang?: string
@@ -27,19 +29,81 @@ export interface Metadata {
   }
   /** O X usa o openGraph; só o que for diferente vem aqui. */
   twitter?: { card?: 'summary' | 'summary_large_image'; site?: string; creator?: string }
+  /** Arquivos de app/client/public. Sem `icon`, `/favicon.svg`. */
+  icons?: { icon?: string; apple?: string }
+  /** Para instalar o site no celular: `/manifest.webmanifest`. */
+  manifest?: string
+  /** Cor da barra do navegador no celular. */
+  themeColor?: string
 }
+
+/** Já juntada: o título é o que vai na aba. */
+export type PageHead = Omit<Metadata, 'title'> & { title?: string }
 
 /** Fixo, ou calculado a partir dos params. */
 export type PageMetadata = Metadata | ((params: RouteParams) => Metadata | Promise<Metadata>)
 
-export async function readMetadata(route: RouteEntry | undefined, params: RouteParams): Promise<Metadata> {
+/** O que uma página ou um `_layout.tsx` declara. */
+export interface HeadExports {
+  title?: PageText
+  description?: PageText
+  metadata?: PageMetadata
+}
+
+async function readOne(from: HeadExports, params: RouteParams): Promise<Metadata> {
   const read = (text?: PageText) => (typeof text === 'function' ? text(params) : text)
   const [title, description, metadata] = await Promise.all([
-    read(route?.title),
-    read(route?.description),
-    typeof route?.metadata === 'function' ? route.metadata(params) : route?.metadata,
+    read(from.title),
+    read(from.description),
+    typeof from.metadata === 'function' ? from.metadata(params) : from.metadata,
   ])
   return { ...(title && { title }), ...(description && { description }), ...metadata }
+}
+
+const headsOf = (segments: Segment[]) => segments.flatMap(({ head }) => (head ? [head] : []))
+
+/** Da raiz para a página: a mais próxima vence. `openGraph` e `twitter` juntam campo a campo. */
+function join(all: Metadata[]): PageHead {
+  let template = '%s'
+  let head: PageHead = {}
+  for (const { title, ...own } of all) {
+    const { openGraph, twitter } = head
+    head = {
+      ...head,
+      ...own,
+      ...(own.openGraph && { openGraph: { ...openGraph, ...own.openGraph } }),
+      ...(own.twitter && { twitter: { ...twitter, ...own.twitter } }),
+    }
+    const text = typeof title === 'object' ? title.default : title
+    // O modelo é o das pastas de cima: não vale para o `default` ao lado dele.
+    if (text) head.title = template.replace('%s', () => text)
+    if (typeof title === 'object') template = title.template ?? template
+  }
+  return head
+}
+
+/** O endereço oficial é de uma página só: herdado, faria do site inteiro cópias dela para os buscadores. */
+function inherited({ canonical: _, openGraph, ...rest }: Metadata): Metadata {
+  const { url: __, ...shared } = openGraph ?? {}
+  return { ...rest, ...(openGraph && { openGraph: shared }) }
+}
+
+export async function readMetadata(route: RouteEntry | undefined, params: RouteParams): Promise<PageHead> {
+  if (!route) return {}
+  const layouts = headsOf(route.segments).map(async (head) => inherited(await readOne(head, params)))
+  return join(await Promise.all([...layouts, readOne(route, params)]))
+}
+
+/** 404 e erro têm título próprio e nada de prévia, mas o site continua com o mesmo ícone. */
+export async function readSiteMetadata({ segments, params }: ResolvedPage): Promise<PageHead> {
+  try {
+    const { icons, manifest, themeColor } = join(
+      await Promise.all(headsOf(segments).map((head) => readOne(head, params))),
+    )
+    return { ...(icons && { icons }), ...(manifest && { manifest }), ...(themeColor && { themeColor }) }
+  } catch {
+    return {} // pode ser justamente o que falhou
+  }
 }
 
 /** Endereços da mesma página em cada idioma. */
@@ -48,7 +112,7 @@ interface Alternates {
 }
 
 /** Num site com idiomas, cada página é a oficial no seu, e diz onde estão as outras. */
-export function withLanguages({ pathname, lang }: ResolvedPage, metadata: Metadata): Metadata & Alternates {
+export function withLanguages({ pathname, lang }: ResolvedPage, metadata: PageHead): PageHead & Alternates {
   if (lang === undefined) return metadata
   const { canonical = pathname, openGraph } = metadata
   return {
@@ -60,7 +124,7 @@ export function withLanguages({ pathname, lang }: ResolvedPage, metadata: Metada
 }
 
 /** A página foi traduzida para este idioma? */
-export const existsIn = ({ languages }: Metadata, lang: string | undefined): boolean =>
+export const existsIn = ({ languages }: PageHead, lang: string | undefined): boolean =>
   !languages || lang === undefined || languages.includes(lang)
 
 /** Completa `/caminho` com APP_URL: redes sociais e buscadores só aceitam o endereço inteiro. */
@@ -76,7 +140,10 @@ export function MetadataTags({
   openGraph,
   twitter,
   alternates,
-}: Metadata & Alternates) {
+  icons,
+  manifest,
+  themeColor,
+}: PageHead & Alternates) {
   const image = absolute(openGraph?.image)
   const properties = openGraph && {
     'og:title': openGraph.title ?? title,
@@ -90,6 +157,7 @@ export function MetadataTags({
   const names = {
     description,
     robots,
+    'theme-color': themeColor,
     'twitter:card': twitter?.card ?? (image ? 'summary_large_image' : undefined),
     'twitter:site': twitter?.site,
     'twitter:creator': twitter?.creator,
@@ -97,6 +165,13 @@ export function MetadataTags({
   return (
     <>
       <title>{title}</title>
+      {icons?.icon ? (
+        <link rel="icon" href={icons.icon} />
+      ) : (
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+      )}
+      {icons?.apple && <link rel="apple-touch-icon" href={icons.apple} />}
+      {manifest && <link rel="manifest" href={manifest} />}
       {canonical && <link rel="canonical" href={absolute(canonical)} />}
       {alternates?.map((path) => (
         <link key={path} rel="alternate" hrefLang={splitLanguage(path).lang} href={absolute(path)} />

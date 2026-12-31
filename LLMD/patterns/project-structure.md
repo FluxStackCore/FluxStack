@@ -250,12 +250,12 @@ import type { User } from '@shared/types'
 
 The demos can go. Delete:
 
-- in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`
+- in `app/client/src/pages/`: `auth.tsx`, `counter.tsx`, `form.tsx`, `ping-pong.tsx`, `room-chat.tsx`, `shared-counter.tsx`, `sobre.tsx` and `blog/`, with its test, `tests/blog.test.ts`
 - the files in `app/client/src/live/` and `app/server/live/`, and `app/shared/chat-rooms.ts`
 - only if you will not use the SPA mode: `App.tsx`, `main.tsx`, `pages/HomePage.tsx`, `pages/ApiTestPage.tsx`, `components/AppLayout.tsx` and `components/DemoPage.tsx`
 
 Start `bun run dev` once before `bun run build`: it rewrites the list of Live Components, and the type check of the build reads that
-list. Then write your home page in `pages/index.tsx`. The top bar is `framework/RscNav.tsx`, and `pages/entrar/` is the login.
+list. Then write your home page in `pages/index.tsx`. The frame of every page is `pages/_layout.tsx`, with the top bar in `components/SiteHeader.tsx`, and `pages/entrar/` is the login.
 
 ### Creating a New Feature
 

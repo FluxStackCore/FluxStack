@@ -1,5 +1,6 @@
 import { RscLink } from '@client/src/framework/RscLink'
-import type { LayoutProps } from '@client/src/framework/routes'
+import type { LayoutProps, Metadata, PageDocument } from '@client/src/framework/routes'
+import { Menu } from './_menu'
 import { Counter } from './_widgets'
 
 const LINKS = [
@@ -22,8 +23,17 @@ const LINKS = [
   '/ao-vivo/sumiu',
   '/ao-vivo/erro',
   '/nao-existe',
+  '/acoes/destino',
+  '/scripts',
   '/longa?p=2',
 ]
+
+export const document: PageDocument = {
+  html: { className: 'tema', 'data-tema': 'escuro' },
+  body: { className: 'corpo' },
+}
+
+export const metadata: Metadata = { openGraph: { siteName: 'Testes' }, themeColor: '#123456' }
 
 export default function RootLayout({ children }: LayoutProps) {
   return (
@@ -36,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps) {
           </li>
         ))}
       </ul>
+      <Menu />
       <main>{children}</main>
     </div>
   )

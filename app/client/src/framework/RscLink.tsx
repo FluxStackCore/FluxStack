@@ -1,8 +1,10 @@
 'use client'
 // Link client-side para navegação RSC sem reload. Intercepta o clique e usa o
 // roteador. Cai pra <a> normal em ctrl/cmd-click, `external`, outros sites e
-// endereços que não são páginas (/api, /swagger, arquivos).
-import { useEffect, useRef, type AriaAttributes, type ReactNode, type MouseEvent } from 'react'
+// endereços que não são páginas (/api, /swagger, arquivos). O link da página atual sai com `aria-current="page"`.
+import { useEffect, useRef, type ComponentProps, type MouseEvent, type ReactNode } from 'react'
+import { canonicalPath } from '@core/utils/page-route'
+import { LinkContext, usePathname } from './address'
 import { navigate, pageUrl, prefetch as fetchAhead } from './navigation'
 import { watchLink } from './visible-links'
 
@@ -17,14 +19,19 @@ function isSamePageHash(url: URL): boolean {
 
 export function RscLink({
   href,
-  className,
   children,
   external,
   prefetch = true,
-  ...aria
-}: AriaAttributes & {
+  replace = false,
+  scroll = true,
+  onClick,
+  onMouseEnter,
+  onMouseLeave,
+  onFocus,
+  onTouchStart,
+  ...rest
+}: Omit<ComponentProps<'a'>, 'ref'> & {
   href: string
-  className?: string
   children: ReactNode
   external?: boolean
   /**
@@ -32,9 +39,14 @@ export function RscLink({
    * mouse, focar ou tocar. Desligue se só abri-la já tem efeito ou é cara.
    */
   prefetch?: boolean
+  /** Troca a entrada do histórico: "voltar" não passa por esta página. */
+  replace?: boolean
+  /** `false`: a página nova aparece na altura em que a pessoa está. */
+  scroll?: boolean
 }) {
   const hover = useRef<ReturnType<typeof setTimeout>>(undefined)
   const link = useRef<HTMLAnchorElement>(null)
+  const pathname = usePathname()
   useEffect(() => () => clearTimeout(hover.current), [])
   useEffect(() => {
     // Em dev o servidor não guarda páginas.
@@ -46,31 +58,45 @@ export function RscLink({
     if (prefetch && !external) fetchAhead(href)
   }
 
-  function onClick(e: MouseEvent<HTMLAnchorElement>) {
-    if (external) return // deixa o browser tratar (ex: /swagger, target _blank)
+  /** `/swagger` em outra aba, arquivo para baixar: o navegador trata. */
+  const ours = !external && rest.download === undefined && (rest.target ?? '_self') === '_self'
+
+  function open(e: MouseEvent<HTMLAnchorElement>) {
+    onClick?.(e)
+    if (!ours || e.defaultPrevented) return
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return
     const url = pageUrl(href)
     if (!url || isSamePageHash(url)) return
     e.preventDefault()
-    navigate(href)
+    navigate(href, { replace, scroll, link: e.currentTarget })
   }
 
   return (
     <a
-      {...aria}
+      aria-current={canonicalPath(href) === pathname ? 'page' : undefined}
+      {...rest}
       ref={link}
       href={href}
-      className={className}
-      onClick={onClick}
-      onMouseEnter={() => {
+      onClick={open}
+      onMouseEnter={(e) => {
+        onMouseEnter?.(e)
         hover.current = setTimeout(early, HOVER_MS)
       }}
-      onMouseLeave={() => clearTimeout(hover.current)}
-      onFocus={early}
-      onTouchStart={early}
+      onMouseLeave={(e) => {
+        onMouseLeave?.(e)
+        clearTimeout(hover.current)
+      }}
+      onFocus={(e) => {
+        onFocus?.(e)
+        early()
+      }}
+      onTouchStart={(e) => {
+        onTouchStart?.(e)
+        early()
+      }}
       {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
     >
-      {children}
+      <LinkContext.Provider value={link}>{children}</LinkContext.Provider>
     </a>
   )
 }

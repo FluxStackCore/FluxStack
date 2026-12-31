@@ -23,6 +23,8 @@ export interface ScrollMemory {
   restore(hash: string): void
   /** Vai para o elemento do hash, ou para o topo. */
   toHash(hash: string): void
+  /** Fica onde está. */
+  stay(): void
 }
 
 export function createScrollMemory(): ScrollMemory {
@@ -95,6 +97,10 @@ export function createScrollMemory(): ScrollMemory {
       key = next
     },
     toHash,
+    stay() {
+      stopWaiting()
+      positions.set(key, window.scrollY)
+    },
     resume() {
       const top = positions.get(key)
       const { scrollY, innerHeight } = window
