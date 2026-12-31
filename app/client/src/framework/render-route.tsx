@@ -9,7 +9,7 @@ import { devTools } from '@core/utils/dev-tools'
 import { newScope, reportRenderError, runInScope, type PagePart } from '@core/plugins/built-in/rsc/scope'
 import { reportError } from '@core/server/monitoring/errors'
 import { errorDigest, isControlFlow, isNotFound, notFoundError, parseRedirect } from './control-flow'
-import { embedPayload, rowScript, type RscPayload } from './payload'
+import { embedPayload, rowScript, type PageParts, type RscPayload } from './payload'
 import { partElement } from './personal'
 import { RscDocument, segmentChain, type Outcome } from './RscRoot'
 import { resolvePage, type ResolvedPage } from './routes'
@@ -138,6 +138,7 @@ export function renderRoute(page: ResolvedPage, options: RenderOptions): Promise
  * Só as partes pessoais da página de `request` (./personal.tsx), enxergando quem pediu. Quem diz quais são é a
  * cópia guardada da página (core/plugins/built-in/rsc/serve.ts). `embed`: em scripts, para o fim do HTML.
  *
+ * Vai junto a marca do login de quem pediu: o navegador não mostra a parte se quem está nele já é outra pessoa.
  * Cada parte é uma entrada do payload: a que falha, ou faz redirect() ou notFound(), não leva as outras junto.
  * Num escopo próprio: nada do que elas leem ou lançam conta para a página, que pode estar indo para o cache.
  */
@@ -147,9 +148,13 @@ export function renderParts(request: Request, parts: PagePart[], embed: boolean)
   const onError = (error: unknown): string => errorDigest(error) ?? logError(error, name)
   const flight = runInScope(newScope(), () =>
     pageVisitor(request)(() =>
-      onPage(page, () =>
-        renderToReadableStream(Object.fromEntries(parts.map((part) => [part.id, partElement(part)])), { onError }),
-      ),
+      onPage(page, () => {
+        const payload: PageParts = {
+          login: pageRequest().cookies.get(LOGIN_COOKIE) ?? '',
+          parts: Object.fromEntries(parts.map((part) => [part.id, partElement(part)])),
+        }
+        return renderToReadableStream(payload, { onError })
+      }),
     ),
   )
   if (!embed) return flight

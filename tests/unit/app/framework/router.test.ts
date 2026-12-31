@@ -16,6 +16,8 @@ let shownSearch: string
 let ahead: string[]
 /** Pedidos das partes pessoais: endereço e se eram as do HTML. */
 let partRequests: [string, boolean][]
+/** A marca do login para quem o servidor monta as partes. */
+let partsFor: string
 /** Páginas que o servidor tem guardadas. */
 const copies = new Set<string>()
 let settleAhead: { answer: (result: Loaded) => void; reject: (error: Error) => void }
@@ -41,6 +43,7 @@ beforeEach(() => {
   onNoAnswer.mockClear()
   ahead = []
   partRequests = []
+  partsFor = ''
   copies.clear()
   window.history.pushState(null, '', '/inicio')
   screen = 'inicial'
@@ -70,7 +73,7 @@ beforeEach(() => {
       }),
     loadParts: async (url, embedded) => {
       partRequests.push([url, embedded])
-      return { cart: `carrinho ${partRequests.length}` }
+      return { login: partsFor, parts: { cart: `carrinho ${partRequests.length}` } }
     },
     loadCopy: async (url) => (copies.has(url) ? async () => ({ payload: { root: `cópia de ${url}` } }) : null),
     loadAhead: (url) => {
@@ -367,6 +370,29 @@ describe('partes pessoais', () => {
     await router().parts()
     expect(partRequests.map(([, embedded]) => embedded)).toEqual([true, false, false])
     expect(requests.size).toBe(0)
+  })
+
+  it('partes montadas para outro login (trocado em outra aba): pede de novo uma vez, e não entra em laço', async () => {
+    partsFor = 'ana' // o HTML saiu para a Ana; neste navegador não há mais ninguém
+    const first = await router().parts()
+    expect(first.login).toBe('ana')
+    await flush()
+    expect(router().view()).toBe(1)
+    partsFor = ''
+    expect((await router().parts()).login).toBe('')
+    await flush()
+    expect(partRequests.map(([, embedded]) => embedded)).toEqual([true, false])
+
+    // O servidor insiste em outro login: uma tentativa, e para.
+    partsFor = 'bia'
+    router().renewParts()
+    await router().parts()
+    await flush()
+    await router().parts()
+    await flush()
+    await router().parts()
+    await flush()
+    expect(partRequests).toHaveLength(4)
   })
 
   it('parte que o servidor não mandou: busca a página de novo uma vez, e não entra em laço', async () => {

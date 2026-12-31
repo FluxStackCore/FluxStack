@@ -14,6 +14,14 @@ export interface RscPayload {
   login?: string
 }
 
+/** O que o servidor monta para quem pediu, dentro de uma página igual para todos (./personal.tsx). */
+export interface PageParts {
+  /** A marca do login de quem pediu (app/shared/login-cookie.ts); vazia se ninguém entrou. */
+  login: string
+  /** Pelo id que o lugar de cada parte leva. */
+  parts: Record<string, ReactNode>
+}
+
 /** Uma Server Action que falhou: não traz página. */
 export interface ActionFailure {
   error: { message: string; digest: string }

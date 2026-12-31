@@ -182,7 +182,9 @@ devolve `<PersonalPart id fallback>` (client). `id` = nome + hash das props; `pr
 
 - A lista vai com a página: `CachedPage.parts`, `PageBroadcast.parts` e o `manifest.json` do build.
 - Quem monta é `renderParts(request, parts, embed)` (`render-route.tsx`, exportado pelo entry), dentro de
-  `pageVisitor(request)` e de um `CacheScope` próprio: um payload RSC `{ [id]: elemento }`.
+  `pageVisitor(request)` e de um `CacheScope` próprio: um payload RSC `{ login, parts: { [id]: elemento } }`. `login` é a
+  marca do login de quem pediu: o roteador pede as partes de novo, uma vez, se ela não for a deste navegador, e
+  `PersonalPart` não mostra parte de outro login (login trocado em outra aba entre o HTML e o JavaScript).
 - `servePage` (`core/plugins/built-in/rsc/serve.ts`, regra 8) só o usa em dois lugares, os dois `private, no-store`:
   `servePersonal`, que põe o payload em `<script>(self.__rscParts||=[]).push(...)</script>` antes de `</body></html>`,
   e `serveParts`, que responde ao pedido `/<página>.parts.rsc` com o header `x-rsc-parts` (`onlyParts`). A lista das
