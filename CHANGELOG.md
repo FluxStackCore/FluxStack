@@ -4,6 +4,10 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.26.0]
 
+### Páginas
+
+- Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60.
+
 ### Mudanças que pedem atenção ao atualizar
 
 - Precisa do `@fluxstack/live` 0.13.0.
@@ -11,6 +15,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Live Components
 
+- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
 - Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
 - Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
 - `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.

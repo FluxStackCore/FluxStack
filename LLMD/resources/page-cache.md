@@ -90,6 +90,15 @@ const getOrders = cached((userId: string) => ordersOf(userId), {
 Criar um `cached` durante o render gera um aviso no console por esse motivo. Página que mostra
 dado de uma pessoa deve ter `export const cache = false`.
 
+### Estado de um Live Component
+
+`liveState(Componente)`, de `@server/page`, põe no primeiro HTML o estado atual de um Live Component
+`singleton`. A página que o chama fica guardada por no máximo 1 segundo (`s-maxage=1`), sem
+`revalidateTag`: um contador que muda 20 vezes por segundo remontaria a página 20 vezes. Detalhes e
+limites em [Live Components](./live-components.md), "The First HTML With the Current Value".
+
+Em toda página com dado que tem prazo, o `stale-while-revalidate` enviado ao CDN não passa desse prazo.
+
 ## Trecho: `cachedComponent`
 
 Guarda o resultado de um server component. Importe do caminho próprio, só em server components:

@@ -878,6 +878,57 @@ each tab on SSE holds one. The client handles it: the first 4 tabs keep SSE and 
 WebSocket, so `bun run dev` and a server with no proxy work with any number of tabs. In production
 put HTTP/2 in the proxy: there is no such limit and every tab stays on SSE.
 
+### The First HTML With the Current Value
+
+The HTML is rendered with the state the component starts with, and the current value arrives when the
+browser connects: the visitor sees `Coffee: 0` and then `Coffee: 3`, and a crawler only sees the `0`.
+Two ways to put the current value in the first HTML.
+
+**1. The value is in your database: read it in the page.** This is the usual case, and it works for
+any component. The page reads the data, cached by tag, and hands it over as `initialState`:
+
+```tsx
+// pages/poll.tsx
+const getVotes = cached(() => db.votes.count(), { key: 'votes', tags: ['votes'] })
+
+export default async function PollPage() {
+  return <LivePage title="Coffee or tea?"><Poll initial={await getVotes()} /></LivePage>
+}
+
+// live/Poll.tsx
+'use client'
+export function Poll({ initial }: { initial: typeof LivePoll.defaultState }) {
+  const poll = Live.use(LivePoll, { initialState: initial })
+  ...
+}
+```
+
+Call `revalidateTag('votes')` where the vote is saved; the component's `onMount` reads the same data.
+
+**2. The value only exists in memory, in a `singleton`: `liveState`.**
+
+```tsx
+// pages/poll.tsx
+import { liveState } from '@server/page'
+
+export default async function PollPage() {
+  return <LivePage title="Coffee or tea?"><Poll initial={await liveState(LivePoll)} /></LivePage>
+}
+```
+
+`liveState` reads the state of the singleton on the server. A page that calls it stays in the page
+cache for at most 1 second (`s-maxage=1` at the CDN), so many visits at once still cost one render, and
+a visitor who gets a copy up to 1 second old is corrected on connecting, with no hydration error.
+
+- Only for a `singleton` that any visitor can mount. It throws for a common component (its state
+  belongs to one connection) and for one that asks for login (the HTML is the same for everyone).
+  `$private` never goes.
+- **It only has something to read while someone is connected.** The singleton is destroyed when the
+  last connection leaves, and `liveState` then returns `defaultState`. A crawler usually arrives with
+  nobody connected: if the value matters to it, use the first way.
+- In the build there is no Live server: a page generated then carries `defaultState`.
+- Not covered: room state, and components with login on a `cache = false` page.
+
 ### Using Components
 
 ```tsx
