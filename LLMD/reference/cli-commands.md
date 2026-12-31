@@ -217,6 +217,40 @@ bunx create-fluxstack my-app --db sqlite  # Accounts and sessions kept in SQLite
 bunx create-fluxstack my-app --mode spa   # React SPA; the default is ssr (RSC pages)
 ```
 
+### upgrade
+
+Update an existing project to a newer FluxStack.
+
+```bash
+bun run cli upgrade --dry-run             # What would change; writes nothing
+bun run cli upgrade                       # Latest version, in the branch fluxstack-upgrade-<version>
+bun run cli upgrade 1.25.0                # A given version
+bunx create-fluxstack@latest upgrade      # Same, for projects older than 1.24 (from 1.20 on)
+```
+
+| Option        | Short | Description                                                             |
+| ------------- | ----- | ----------------------------------------------------------------------- |
+| `--dry-run`   |       | Only show the plan                                                      |
+| `--continue`  |       | Go on after solving conflicts, a failed check or an interruption        |
+| `--from`      |       | Version the project came from, if the detected one is wrong             |
+| `--no-checks` |       | Skip install, types, tests and build at the end                         |
+| `--yes`       | `-y`  | Do not ask before applying (without a terminal it never asks)           |
+
+How it works (`core/templates/upgrade-project.ts`):
+
+1. Requires a clean Git tree. A project without Git gets one, with a commit of how it was
+2. Creates the old version again from npm (the merge base) and the new one, with the same name, render mode and database
+3. Rehearses the merge in a temporary repository and prints the plan. `--dry-run` stops here
+4. Applies it as one commit in a new branch, then runs `bun install`, `tsc`, the `test` script and the build
+
+`package.json` is merged key by key: your additions stay, and when both sides changed a dependency the newer range wins and is
+reported. `bun.lock` is always yours, completed by `bun install`. Outside `core/` and `config/`, a file you deleted stays
+deleted and a file you changed stays even if the new version dropped it. Everything else that both sides changed is a
+normal Git conflict: solve it, `git add`, and run the `bunx ... --continue` it prints (with `core/` in conflict, `bun run cli`
+does not start).
+
+Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
+
 ### make:plugin
 
 Create a new plugin scaffold.

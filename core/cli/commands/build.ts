@@ -5,7 +5,9 @@
 
 import type { CLICommand } from '../command-registry'
 import { FluxStackBuilder } from '@core/build'
-import { fluxStackConfig } from '@config'
+import { buildConfig, fluxStackConfig } from '@config'
+import { buildLogger } from '@core/utils/build-logger'
+import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
 export const buildCommand: CLICommand = {
   name: 'build',
@@ -39,6 +41,7 @@ export const buildCommand: CLICommand = {
     // Hooks de build de plugins não rodam aqui: os plugins só são registrados em app/server/index.ts,
     // e importá-lo inicia o servidor. Ver "Build Hooks" em
     // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/core/build-system.md
+    const security = startSecurityCheck({ enabled: securityCheckEnabled(buildConfig.build.securityCheck) })
     const builder = new FluxStackBuilder(fluxStackConfig)
 
     const result = options['frontend-only']
@@ -48,5 +51,7 @@ export const buildCommand: CLICommand = {
         : await builder.build(options['skip-type-check'] ? { typeCheck: false } : {})
     // Sem isto, um build quebrado sai com código 0 e o Docker/CI segue em frente.
     if (!result.success) process.exitCode = 1
+    const notice = security.finish()
+    if (notice) buildLogger.warn(notice)
   },
 }

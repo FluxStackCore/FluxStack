@@ -34,6 +34,8 @@ const buildSchema = {
   optimize: config.boolean('BUILD_OPTIMIZE', true),
   /** `bun run build` falha com erro de tipo. */
   typeCheck: config.boolean('BUILD_TYPE_CHECK', true),
+  /** `dev` e `build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências. */
+  securityCheck: config.boolean('SECURITY_CHECK', true),
 } as const
 
 /**

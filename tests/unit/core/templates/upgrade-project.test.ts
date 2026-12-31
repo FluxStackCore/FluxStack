@@ -1,0 +1,301 @@
+import { execFileSync } from 'child_process'
+import { createHash } from 'crypto'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import { dirname, join } from 'path'
+import { afterAll, describe, expect, it } from 'vitest'
+import { continueUpgrade, upgradeProject, type UpgradeOptions } from '@core/templates/upgrade-project'
+import { attentionNotes, compareVersions } from '@core/templates/upgrade-notes'
+
+const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-upgrade-test-'))
+afterAll(() => rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 }))
+
+type Files = Record<string, string>
+const lines = (...changed: string[]) => ['um', 'dois', 'três', 'quatro', 'cinco', 'seis', ...changed].join('\n') + '\n'
+
+const OLD: Files = {
+  '.gitignore': 'node_modules/\n.env\n',
+  '.env.example': 'PORT=3000\nRSC_ENABLED=true\n',
+  'package.json': JSON.stringify({ name: 'loja', dependencies: { react: '^19.2.0' } }),
+  'core/utils/version.ts': `export const FLUXSTACK_VERSION = '1.23.2'\n`,
+  'core/server.ts': lines(),
+  'core/saiu.ts': lines('sai'),
+  'config/app.ts': lines(),
+  'app/demo.tsx': lines('demo'),
+  'app/tela.tsx': lines(),
+}
+const NEXT: Files = {
+  ...OLD,
+  '.env.example': 'PORT=3000\nRSC_ENABLED=true\nNOVA=1\n',
+  'package.json': JSON.stringify({ name: 'loja', dependencies: { react: '^19.3.1' } }),
+  'core/utils/version.ts': `export const FLUXSTACK_VERSION = '1.24.0'\n`,
+  'core/server.ts': lines('novo'),
+  'core/novo.ts': 'novo\n',
+  'config/app.ts': `novo topo\n${lines()}`,
+  'app/demo.tsx': lines('demo nova'),
+  'app/client/src/pages/preco.tsx': 'página\n',
+}
+delete NEXT['core/saiu.ts']
+
+function write(dir: string, files: Files): void {
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), content)
+  }
+}
+const read = (dir: string, path: string) => readFileSync(join(dir, path), 'utf-8').replaceAll('\r\n', '\n')
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', args, { cwd, encoding: 'utf-8', stdio: 'pipe' }).trim()
+
+function commitAll(dir: string): void {
+  git(dir, 'add', '-A')
+  git(dir, '-c', 'user.name=x', '-c', 'user.email=x@x', 'commit', '-qm', 'x')
+}
+
+let count = 0
+/** Projeto da 1.23.2 com as mudanças do dono. */
+function project(changes: Files = {}, removed: string[] = [], at = ''): string {
+  const root = join(tmpRoot, `loja-${++count}`)
+  const dir = join(root, at)
+  write(dir, { ...OLD, '.env': 'SEGREDO=1\n', ...changes })
+  for (const path of removed) rmSync(join(dir, path))
+  git(root, 'init', '-q', '-b', 'main')
+  git(root, 'config', 'user.name', 'Dona')
+  git(root, 'config', 'user.email', 'dona@exemplo.com')
+  commitAll(root)
+  return dir
+}
+
+function upgrade(projectPath: string, extra: Partial<UpgradeOptions> = {}) {
+  const output: string[] = []
+  const options: UpgradeOptions = {
+    projectPath,
+    checks: false,
+    targetVersion: '1.24.0',
+    changelog: '',
+    createOld: ({ path }) => write(path, OLD),
+    createNew: ({ path }) => write(path, NEXT),
+    log: (line) => output.push(line),
+    ...extra,
+  }
+  return { options, output, run: () => upgradeProject(options) }
+}
+
+/** Tudo o que há na pasta, .git incluído. */
+function fingerprint(dir: string): string {
+  const hash = createHash('sha256')
+  for (const file of readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort()) {
+    hash.update(file).update(readFileSync(file))
+  }
+  return hash.digest('hex')
+}
+
+// Cada caso são dezenas de comandos do Git, lentos no Windows.
+describe('upgradeProject', { timeout: 120_000 }, () => {
+  it('traz a versão nova num branch, com as mudanças do dono, e o branch original fica como estava', async () => {
+    const dir = project(
+      {
+        'app/tela.tsx': 'minha tela\n',
+        'app/minha.tsx': 'só minha\n',
+        'core/server.ts': `ajuste meu\n${lines()}`,
+        'package.json': JSON.stringify({ name: 'loja', dependencies: { react: '^19.2.0', stripe: '^18.0.0' } }),
+      },
+      ['app/demo.tsx'],
+    )
+    const { run, output } = upgrade(dir)
+    expect(await run()).toBe('done')
+
+    expect(git(dir, 'branch', '--show-current')).toBe('fluxstack-upgrade-1.24.0')
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+    expect(git(dir, 'log', '-1', '--format=%an')).toBe('Dona')
+    expect(read(dir, 'core/server.ts')).toBe(`ajuste meu\n${lines('novo')}`)
+    expect(read(dir, 'app/tela.tsx')).toBe('minha tela\n')
+    expect(read(dir, 'app/minha.tsx')).toBe('só minha\n')
+    expect(read(dir, 'core/novo.ts')).toBe('novo\n')
+    expect(JSON.parse(read(dir, 'package.json')).dependencies).toEqual({ react: '^19.3.1', stripe: '^18.0.0' })
+    expect(read(dir, '.env')).toBe('SEGREDO=1\n')
+    // Saiu do modelo e o dono não mexeu; e a demo que ele apagou não volta
+    expect(existsSync(join(dir, 'core/saiu.ts'))).toBe(false)
+    expect(existsSync(join(dir, 'app/demo.tsx'))).toBe(false)
+
+    const text = output.join('\n')
+    expect(text).toMatch(/juntou os dois:\n {2}core\/server\.ts/)
+    expect(text).toContain('novas: NOVA')
+    expect(text).toMatch(/Páginas novas.*\n {2}app\/client\/src\/pages\/preco\.tsx/)
+    expect(text).toContain('git switch main && git merge fluxstack-upgrade-1.24.0')
+    expect(git(dir, 'show', 'main:core/utils/version.ts')).toContain('1.23.2')
+
+    expect(await run()).toBe('current')
+  })
+
+  it('--dry-run mostra o plano e não escreve nada, nem no .git', async () => {
+    const dir = project({ 'core/server.ts': `ajuste meu\n${lines()}` })
+    const before = fingerprint(dir)
+    const { run, output } = upgrade(dir, { dryRun: true })
+    expect(await run()).toBe('planned')
+    expect(fingerprint(dir)).toBe(before)
+    expect(output.join('\n')).toContain('A core/novo.ts')
+  })
+
+  it('para no conflito, explica, e --continue termina', async () => {
+    const dir = project({ 'core/server.ts': lines('meu') })
+    const { run, output, options } = upgrade(dir)
+    expect(await run()).toBe('conflicts')
+    expect(output.join('\n')).toContain('core/server.ts')
+    expect(read(dir, 'core/server.ts')).toContain('<<<<<<<')
+    expect(read(dir, 'core/novo.ts')).toBe('novo\n')
+
+    await expect(run()).rejects.toThrow(/pela metade[\s\S]*--continue[\s\S]*git switch main/)
+    expect(() => continueUpgrade(options)).toThrow('core/server.ts')
+    git(dir, 'add', 'core/server.ts') // esqueceu os marcadores
+    expect(() => continueUpgrade(options)).toThrow('core/server.ts')
+
+    writeFileSync(join(dir, 'core/server.ts'), lines('meu e novo'))
+    git(dir, 'add', 'core/server.ts')
+    expect(continueUpgrade(options)).toBe('done')
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+  })
+
+  it('interrompida depois de aplicar e antes de conferir: pede o --continue, e não o merge', async () => {
+    const dir = project()
+    const { run, options } = upgrade(dir)
+    await run()
+    git(dir, 'config', '--unset', 'branch.fluxstack-upgrade-1.24.0.fluxstackChecked')
+    await expect(run()).rejects.toThrow('--continue')
+    expect(continueUpgrade(options)).toBe('done')
+    expect(await run()).toBe('current')
+  })
+
+  it('interrompida enquanto escrevia: não continua dali, e os comandos dados limpam tudo', async () => {
+    const dir = project()
+    // Como o Git fica se é morto no meio: branch criado, arquivos pela metade e a trava
+    git(dir, 'switch', '-qc', 'fluxstack-upgrade-1.24.0')
+    git(dir, 'config', 'branch.fluxstack-upgrade-1.24.0.fluxstackFrom', 'main')
+    write(dir, { 'core/novo.ts': 'novo\n', 'core/utils/version.ts': NEXT['core/utils/version.ts'] ?? '' })
+    writeFileSync(join(dir, '.git/index.lock'), '')
+
+    const { run, options } = upgrade(dir)
+    expect(() => continueUpgrade(options)).toThrow('Não dá para continuar')
+    const message = await run().then(String, String)
+    expect(message).toMatch(/rm ".*index\.lock"/)
+    rmSync(join(dir, '.git/index.lock'))
+    for (const [, command = ''] of message.matchAll(/^ {2}git ([^(\n]+)/gm)) git(dir, ...command.trim().split(' '))
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+    expect(await run()).toBe('done')
+  })
+
+  it('os comandos de desistir devolvem o projeto como estava', async () => {
+    const dir = project({ 'core/server.ts': lines('meu') })
+    const commit = git(dir, 'rev-parse', 'HEAD')
+    const { run, output } = upgrade(dir)
+    await run()
+    const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
+    for (const command of undo.filter((line) => line.startsWith('  git '))) {
+      git(dir, ...command.trim().split(' ').slice(1))
+    }
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(commit)
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+    expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
+  })
+
+  it('arquivo de core/ que o dono mudou e a versão nova apagou é conflito', async () => {
+    const dir = project({ 'core/saiu.ts': lines('meu') })
+    const { run, output } = upgrade(dir)
+    expect(await run()).toBe('conflicts')
+    expect(output.join('\n')).toContain('core/saiu.ts (você mudou, a versão nova apagou)')
+  })
+
+  it('recusa projeto com mudanças sem commit, e segue sem o histórico original', async () => {
+    const dir = project()
+    writeFileSync(join(dir, 'app/tela.tsx'), 'pela metade\n')
+    await expect(upgrade(dir).run()).rejects.toThrow('sem commit')
+    expect(git(dir, 'branch', '--show-current')).toBe('main')
+
+    rmSync(join(dir, '.git'), { recursive: true, force: true, maxRetries: 5 })
+    git(dir, 'init', '-q', '-b', 'main')
+    git(dir, 'config', 'user.name', 'Dona')
+    git(dir, 'config', 'user.email', 'dona@exemplo.com')
+    commitAll(dir)
+    expect(await upgrade(dir).run()).toBe('done')
+    expect(read(dir, 'app/tela.tsx')).toBe('pela metade\n')
+  })
+
+  it('projeto sem Git: o --dry-run não cria um, e a atualização guarda antes como ele estava', async () => {
+    const dir = join(tmpRoot, 'sem-git')
+    write(dir, { ...OLD, '.env': 'SEGREDO=1\n', 'app/tela.tsx': 'minha tela\n' })
+    const before = fingerprint(dir)
+    expect(await upgrade(dir, { dryRun: true }).run()).toBe('planned')
+    expect(fingerprint(dir)).toBe(before)
+
+    process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'Dona'
+    process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 'dona@exemplo.com'
+    try {
+      expect(await upgrade(dir).run()).toBe('done')
+    } finally {
+      for (const name of ['AUTHOR_NAME', 'COMMITTER_NAME', 'AUTHOR_EMAIL', 'COMMITTER_EMAIL'])
+        delete process.env[`GIT_${name}`]
+    }
+    expect(read(dir, 'app/tela.tsx')).toBe('minha tela\n')
+    expect(git(dir, 'ls-files', '.env')).toBe('')
+    expect(git(dir, 'show', 'HEAD~1:core/utils/version.ts')).toContain('1.23.2')
+  })
+
+  it('projeto com CRLF muda só as linhas da versão nova', async () => {
+    const crlf = Object.fromEntries(Object.entries(OLD).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]))
+    const dir = project()
+    git(dir, 'config', 'core.autocrlf', 'false')
+    write(dir, { ...crlf, 'core/server.ts': `ajuste meu\n${lines()}`.replaceAll('\n', '\r\n') })
+    commitAll(dir)
+    expect(await upgrade(dir).run()).toBe('done')
+    expect(readFileSync(join(dir, 'core/server.ts'), 'utf-8')).toBe(
+      `ajuste meu\n${lines('novo')}`.replaceAll('\n', '\r\n'),
+    )
+    expect(git(dir, 'diff', '--numstat', 'main', '--', 'core/server.ts')).toMatch(/^1\t0\t/)
+  })
+
+  it('projeto numa subpasta de um repositório maior', async () => {
+    const dir = project({ '../../LEIA.md': 'raiz\n', 'core/server.ts': `ajuste meu\n${lines()}` }, [], 'apps/loja')
+    expect(await upgrade(dir).run()).toBe('done')
+    expect(read(dir, 'core/server.ts')).toBe(`ajuste meu\n${lines('novo')}`)
+    expect(
+      git(dir, 'diff', '--name-only', 'main', '--', ':/')
+        .split('\n')
+        .every((path) => path.startsWith('apps/loja/')),
+    ).toBe(true)
+  })
+
+  it('pasta que não é projeto, versão antiga demais e versão mais nova', async () => {
+    const empty = join(tmpRoot, 'vazia')
+    mkdirSync(empty)
+    await expect(upgrade(empty).run()).rejects.toThrow('não há um projeto FluxStack')
+    const dir = project()
+    await expect(upgrade(dir, { from: '1.10.0' }).run()).rejects.toThrow('1.20.0')
+    expect(await upgrade(dir, { targetVersion: '1.23.0' }).run()).toBe('current')
+  })
+})
+
+describe('notas do CHANGELOG', () => {
+  const changelog = `## [Unreleased]
+### Mudanças que pedem atenção ao atualizar
+- ainda não
+## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- **Porta:** mudou na 1.24.0 e no .env. O resto não aparece.
+### Outras
+- outra
+## [1.23.2]
+### Mudanças que pedem atenção ao atualizar
+- já tinha`
+
+  it('só as que pedem atenção, entre as duas versões', () => {
+    expect(attentionNotes(changelog, '1.23.2', '1.24.0')).toEqual(['Porta: mudou na 1.24.0 e no .env.'])
+    expect(attentionNotes(changelog, '1.23.0', '1.24.0')).toHaveLength(2)
+  })
+
+  it('compara versões como números', () => {
+    expect(compareVersions('1.9.1', '1.24.0')).toBeLessThan(0)
+  })
+})

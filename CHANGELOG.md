@@ -26,11 +26,16 @@ All notable changes to FluxStack will be documented in this file.
 
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
 
+### Atualizar e segurança
+
+- `bunx create-fluxstack@latest upgrade` atualiza um projeto já criado, a partir da 1.20: compara com a versão original, criada de novo pelo npm, e traz num branch só o que mudou. As suas mudanças, dependências e o `bun.lock` ficam; onde os dois lados mudaram as mesmas linhas, para e diz o que fazer. No fim roda tipos, testes e build. `--dry-run` mostra o plano sem escrever nada, e não é preciso ter o primeiro commit nem Git. Nos projetos novos, também `bun run cli upgrade`.
+- `bun run dev` e `bun run build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências, com o que atualizar. Saem da máquina só nome e versão dos pacotes que vieram do npm público. Não atrasa, não falha sem internet e não roda no `start` nem em CI; `SECURITY_CHECK=false` desliga.
+
 ## [1.24.0]
 
 ### Mudanças que pedem atenção ao atualizar
 
-- **Como atualizar:** siga [Updating an existing project](./README.md#updating-an-existing-project), que junta tudo pelo Git. Trocar só a pasta `core/` não basta: esta versão também muda `config/`, `vite.config.ts`, `package.json` e, em `app/`, `client/src/framework/`, `client/src/live/` e `server/{auth,cache,live,routes}/`.
+- **Como atualizar:** `bunx create-fluxstack@latest upgrade` (veja [Updating an existing project](./README.md#updating-an-existing-project)). Trocar só a pasta `core/` não basta: esta versão também muda `config/`, `vite.config.ts`, `package.json` e, em `app/`, `client/src/framework/`, `client/src/live/` e `server/{auth,cache,live,routes}/`.
 - Projeto criado antes de outubro de 2026 e nunca atualizado: confira se `react-server-dom-webpack` está na 19.3.1 ou mais nova. As anteriores têm falhas graves conhecidas do React. `bun update react react-dom react-server-dom-webpack @vitejs/plugin-rsc` e refaça o build.
 - Saíram `core/utils/errors/middleware.ts` e `handlers.ts` (`errorMiddleware`, `fullErrorHandlingMiddleware`, `EnhancedErrorHandler`...): nada os usava, e o middleware não tratava os erros das rotas. Quem responde aos erros é o framework, com o status e a mensagem de cada `FluxStackError`.
 - Número fora da faixa no `.env` impede o servidor de iniciar, com o nome da variável e o que ela aceita: `SESSION_LIFETIME`, `AUTH_BCRYPT_ROUNDS` (4 a 31), `AUTH_TOKEN_TTL`, `AUTH_RATE_LIMIT_*`, `AUTH_REGISTRATIONS_PER_HOUR`, `MAX_REQUEST_BODY_BYTES` e `SHUTDOWN_TIMEOUT_MS`. Antes ele iniciava e o login parava de funcionar.

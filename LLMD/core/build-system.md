@@ -126,6 +126,8 @@ A failure in the client, in a generated page or in the server, or a type error, 
 
 To build despite type errors: `bun run build --skip-type-check`, or `BUILD_TYPE_CHECK=false` in the environment (small CI machines, where `tsc` needs about 1 GB). `--frontend-only` and `--backend-only` do not check types.
 
+**Security notice.** At most once a day, `dev` and `build` send npm the name and version of the packages in `bun.lock` that came from the public registry, and print the known vulnerabilities (`core/cli/security-notice.ts`). It runs in the background: the build never waits for it, and any failure is silent. Shown: React, RSC, Elysia, Vite and `@fluxstack/*` at any severity, everything else when high or critical. Never sent: the project name, workspaces, folders, Git and tarball dependencies, packages from another registry. `SECURITY_CHECK=false` or `CI` turns it off.
+
 **Output Structure**:
 
 ```
