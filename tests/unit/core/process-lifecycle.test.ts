@@ -13,7 +13,14 @@ async function start(env: Record<string, string> = {}) {
   output = ''
   const server = spawn('bun', ['tests/fixtures/lifecycle-server.ts'], {
     cwd: ROOT,
-    env: { ...process.env, NODE_ENV: 'development', PORT: String(port), SHOW_SERVER_BANNER: 'false', ...env },
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      SHOW_SERVER_BANNER: 'false',
+      ...env,
+    },
   })
   child = server
   const exited = new Promise<number | null>((resolve) => server.once('exit', (code) => resolve(code)))
@@ -28,7 +35,7 @@ async function start(env: Record<string, string> = {}) {
   })
   return { exited }
 }
-const get = (path: string) => fetch(`http://localhost:${port}/api${path}`)
+const get = (path: string) => fetch(`http://127.0.0.1:${port}/api${path}`)
 
 afterEach(() => void child?.kill())
 
@@ -94,7 +101,13 @@ it('porta ocupada: o segundo servidor sai com erro, em vez de dividir a porta co
   // --watch, como no `bun run dev`: um erro comum deixaria o processo vivo, esperando um arquivo mudar.
   const second = spawn('bun', ['--watch', 'tests/fixtures/lifecycle-server.ts'], {
     cwd: ROOT,
-    env: { ...process.env, NODE_ENV: 'development', PORT: String(port), SHOW_SERVER_BANNER: 'false' },
+    env: {
+      ...process.env,
+      NODE_ENV: 'development',
+      PORT: String(port),
+      HOST: '127.0.0.1',
+      SHOW_SERVER_BANNER: 'false',
+    },
   })
   let text = ''
   second.stdout.on('data', (chunk) => (text += chunk))
@@ -113,7 +126,7 @@ it('porta ocupada: o segundo servidor sai com erro, em vez de dividir a porta co
 it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
   await start({ MAX_REQUEST_BODY_BYTES: '2000' })
   const send = (size: number) =>
-    fetch(`http://localhost:${port}/api/corpo`, {
+    fetch(`http://127.0.0.1:${port}/api/corpo`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ texto: 'x'.repeat(size) }),
@@ -128,7 +141,7 @@ it('corpo maior que o limite é recusado antes de chegar à rota', async () => {
 it('HEAD diz o tamanho que o GET teria, e nenhum quando não se sabe', async () => {
   await start()
   const head = async (path: string) => {
-    const response = await fetch(`http://localhost:${port}${path}`, { method: 'HEAD' })
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'HEAD' })
     return [response.status, response.headers.get('content-length'), response.headers.get('x-content-type-options')]
   }
   expect(await head('/pagina')).toEqual([200, '11', 'nosniff'])

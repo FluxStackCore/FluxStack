@@ -1,18 +1,27 @@
+import { lookup } from 'dns/promises'
 import { connect } from 'net'
 
 /**
- * Lança se algo já atende neste endereço. No Windows, `localhost` são dois endereços e um segundo servidor
- * ficaria com o que sobrou: os dois no ar, e o navegador falando com o antigo.
+ * Lança se algo já atende neste endereço. `localhost` são dois (127.0.0.1 e ::1), e um segundo servidor ficaria com
+ * o que sobrou: os dois no ar, e o navegador falando com o antigo.
  */
-export function assertPortFree(port: number, host: string): Promise<void> {
-  return new Promise((resolve, reject) => {
+export async function assertPortFree(port: number, host: string): Promise<void> {
+  const addresses = await lookup(host, { all: true }).catch(() => [])
+  const busy = await Promise.all(addresses.map(({ address }) => answers(port, address)))
+  if (busy.includes(true)) {
+    throw new Error(`EADDRINUSE: port ${port} is already in use. Stop the other server or set another PORT`)
+  }
+}
+
+function answers(port: number, host: string): Promise<boolean> {
+  return new Promise((resolve) => {
     const probe = connect({ port, host })
     probe.setTimeout(1000, () => probe.destroy())
     probe.once('connect', () => {
+      resolve(true)
       probe.destroy()
-      reject(new Error(`EADDRINUSE: port ${port} is already in use. Stop the other server or set another PORT`))
     })
     probe.once('error', () => {})
-    probe.once('close', () => resolve())
+    probe.once('close', () => resolve(false))
   })
 }

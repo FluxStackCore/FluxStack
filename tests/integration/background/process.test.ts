@@ -20,6 +20,7 @@ async function start(env: Record<string, string> = {}) {
       ...process.env,
       NODE_ENV: 'development',
       PORT: String(port),
+      HOST: '127.0.0.1',
       SHOW_SERVER_BANNER: 'false',
       SQLITE_FILE: join(dir, 'app.sqlite'),
       NOTES_FILE: join(dir, 'notas'),
@@ -37,7 +38,7 @@ async function start(env: Record<string, string> = {}) {
     server.stderr.on('data', listen)
     void exited.then((code) => reject(new Error(`saiu com ${code}: ${output}`)))
   })
-  return { exited, get: (path: string) => fetch(`http://localhost:${port}/api${path}`).catch(() => null) }
+  return { exited, get: (path: string) => fetch(`http://127.0.0.1:${port}/api${path}`).catch(() => null) }
 }
 
 it('queda no meio: a tarefa volta quando o servidor liga de novo', async () => {

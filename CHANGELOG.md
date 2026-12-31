@@ -2,29 +2,6 @@
 
 All notable changes to FluxStack will be documented in this file.
 
-## [Unreleased]
-
-### Mudanças que pedem atenção ao atualizar
-
-- O `bun run dev` liga `core/dev/start.ts`, que por sua vez liga o `app/server/index.ts`. Quem chama `bun --watch app/server/index.ts` direto continua funcionando, sem a tela de erro nem o terminal novos.
-- Saiu a dependência `vite-plugin-checker`: os erros de tipo aparecem no terminal do dev, e não mais num quadro sobre a página. Tire-a do seu `package.json`.
-- Em desenvolvimento, a mensagem e a pilha de um erro só vão para quem abre o site nesta máquina (`localhost`). Pela rede, com `HOST=0.0.0.0`, ou por um túnel, chega só o aviso, como em produção.
-- Rota que devolve algo fora do `response` do schema: a resposta continua 422, e agora o erro também vai para o log e o `onError()`.
-- Precisa do `@fluxstack/live` que traz `LiveServer({ onRefused })`. Com um mais antigo, o `bunx tsc` acusa.
-
-### Desenvolvimento
-
-- Tela de erro nova: a mensagem, o trecho do arquivo original com a linha marcada, o que fazer nos erros mais comuns, a causa e só os arquivos do projeto na pilha. Um clique abre no editor, e ela some sozinha quando o arquivo é corrigido. Vale para erro de compilação, de página no servidor, de tela no navegador, de hidratação (com o que o servidor mandou e o que o navegador montou), de Server Action, de rota da API e de Live Component. Nada disso entra no build.
-- Servidor que não consegue ligar (import errado, erro de escrita) mostra o motivo no navegador e volta sozinho quando o arquivo é corrigido. Antes a página dava conexão recusada.
-- Página que não compila derruba só a si mesma; antes o site inteiro respondia 500.
-- Com a aba aberta, um erro salvo depois de uma edição certa aparece. Antes a aba ficava na versão anterior, sem aviso, e ainda pedia `/__checker/`, que era recusado.
-- Nome importado que o arquivo não exporta, e página sem `export default`, viram erro com o arquivo e a linha. Antes o React reclamava de um componente `undefined`, sem dizer onde.
-- Live Components dizem no servidor por que recusaram: action fora de `publicActions`, campo fora de `updatableFields`, sala que negou a entrada.
-- Terminal: endereço, tempo para ligar, uma linha por página ou chamada da API, com o motivo quando é recusada (token CSRF, campo inválido). O mesmo erro não se repete inteiro, os caminhos abrem com um clique e os avisos do Vite que não ajudam saíram. `ENABLE_REQUEST_LOGGING=false` tira as linhas dos pedidos; `VITE_LOG_LEVEL=info` traz de volta o log do Vite.
-- Live Component ou sala em arquivo novo aparece sem reiniciar o dev.
-- A primeira página chega antes: aberta poucos segundos depois de ligar, em 0,4 s em vez de 2,6; logo ao ligar, em 1,8 s em vez de 2,3. Depois de editar uma rota ou a configuração, a página volta em cerca de 3 s em vez de 3,8. A conferência de tipos saiu do servidor, só os ícones usados do `react-icons` são lidos, e a página começa a ser preparada assim que o servidor liga.
-- Guia: `LLMD/reference/dev-errors.md`.
-
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar
@@ -39,7 +16,25 @@ All notable changes to FluxStack will be documented in this file.
 - `/api/metrics` e `/api/jobs` são rotas novas do modelo (`app/server/routes/monitoring.routes.ts`). Se o seu projeto já usa um desses endereços, mude um deles. Em produção respondem 403 até você definir `MONITORING_TOKEN`.
 - `LOG_FORMAT=json` agora vale; antes era aceito e ignorado. Se o seu `.env` já o traz, o log muda de formato.
 - Um `Error` comum lançado numa action de Live Component agora vai para o log do servidor e o `onError()`. Para o que é esperado (estoque esgotado, campo vazio), lance `LiveError`.
+- O `bun run dev` liga `core/dev/start.ts`, que por sua vez liga o `app/server/index.ts`. Quem chama `bun --watch app/server/index.ts` direto continua funcionando, sem a tela de erro nem o terminal novos.
+- Saiu a dependência `vite-plugin-checker`: os erros de tipo aparecem no terminal do dev, e não mais num quadro sobre a página. Tire-a do seu `package.json`.
+- Em desenvolvimento, a mensagem e a pilha de um erro só vão para quem abre o site nesta máquina (`localhost`). Pela rede, com `HOST=0.0.0.0`, ou por um túnel, chega só o aviso, como em produção.
+- Rota que devolve algo fora do `response` do schema: a resposta continua 422, e agora o erro também vai para o log e o `onError()`.
+- `react`, `react-dom`, `react-server-dom-webpack` e `@vitejs/plugin-rsc` ficam numa versão exata: as peças das páginas no servidor podem quebrar entre versões menores do React. Não atualize uma delas sozinha.
 - Precisa do `@fluxstack/live` 0.12.2. Com um mais antigo, o `bunx tsc` acusa e as actions ficam sem métricas.
+
+### Desenvolvimento
+
+- Tela de erro nova: a mensagem, o trecho do arquivo original com a linha marcada, o que fazer nos erros mais comuns, a causa e só os arquivos do projeto na pilha. Um clique abre no editor, e ela some sozinha quando o arquivo é corrigido. Vale para erro de compilação, de página no servidor, de tela no navegador, de hidratação (com o que o servidor mandou e o que o navegador montou), de Server Action, de rota da API e de Live Component. Nada disso entra no build.
+- Servidor que não consegue ligar (import errado, erro de escrita) mostra o motivo no navegador e volta sozinho quando o arquivo é corrigido. Antes a página dava conexão recusada.
+- Página que não compila derruba só a si mesma; antes o site inteiro respondia 500.
+- Com a aba aberta, um erro salvo depois de uma edição certa aparece. Antes a aba ficava na versão anterior, sem aviso, e ainda pedia `/__checker/`, que era recusado.
+- Nome importado que o arquivo não exporta, e página sem `export default`, viram erro com o arquivo e a linha. Antes o React reclamava de um componente `undefined`, sem dizer onde.
+- Live Components dizem no servidor por que recusaram: action fora de `publicActions`, campo fora de `updatableFields`, sala que negou a entrada.
+- Terminal: endereço, tempo para ligar, uma linha por página ou chamada da API, com o motivo quando é recusada (token CSRF, campo inválido). O mesmo erro não se repete inteiro, os caminhos abrem com um clique e os avisos do Vite que não ajudam saíram. `ENABLE_REQUEST_LOGGING=false` tira as linhas dos pedidos; `VITE_LOG_LEVEL=info` traz de volta o log do Vite.
+- Live Component ou sala em arquivo novo aparece sem reiniciar o dev.
+- A primeira página chega antes: aberta poucos segundos depois de ligar, em 0,4 s em vez de 2,6; logo ao ligar, em 1,8 s em vez de 2,3. Depois de editar uma rota ou a configuração, a página volta em cerca de 3 s em vez de 3,8. A conferência de tipos saiu do servidor, só os ícones usados do `react-icons` são lidos, e a página começa a ser preparada assim que o servidor liga.
+- Guia: `LLMD/reference/dev-errors.md`.
 
 ### Páginas
 
@@ -78,7 +73,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Corrigido no dev e no build
 
 - Docker: o banco SQLite e os arquivos recebidos sumiam a cada troca do contêiner. O `docker-compose.yml` gerado agora os guarda em volumes, e a imagem cria as pastas com o dono certo. **Quem já publicou com o compose antigo** deve copiar o banco para fora antes de trocar: `docker compose cp fluxstack:/app/data ./copia`.
-- `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite.
+- `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite. No Linux ele também não via o outro servidor, quando `localhost` tem dois endereços.
 - Apagar a pasta `app/server/live` não impede mais o servidor de ligar.
 - O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
