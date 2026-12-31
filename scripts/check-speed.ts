@@ -10,9 +10,11 @@
 //   bun run check:speed --rounds 7         # mais rodadas: mais certeza, mais demora
 //
 // Feche o que estiver usando o processador. Diferença menor que a faixa entre as rodadas não quer dizer nada.
+// "Processador" soma o trabalho de todos os processos do build: com a máquina ocupada, varia bem menos que o relógio, e é
+// ele que o --max confere no build. No Windows não há essa conta, e vale o relógio.
 
 import { mkdtempSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
+import { cpus, tmpdir } from 'os'
 import { join } from 'path'
 import { parseArgs } from 'util'
 
@@ -28,6 +30,11 @@ const { values: options } = parseArgs({
 const rounds = Number(options.rounds)
 const limit = options.max === undefined ? Number.POSITIVE_INFINITY : Number(options.max)
 if (!(rounds >= 1) || !(limit > 0)) throw new Error('--rounds e --max precisam de um número maior que zero')
+
+const WINDOWS = process.platform === 'win32'
+/** O que o --max confere. O resto é para achar onde está a diferença. */
+const isLimited = (what: string) =>
+  what.startsWith('página') || (what.startsWith('build') && (WINDOWS || what.endsWith('processador')))
 
 const work = mkdtempSync(join(tmpdir(), 'fluxstack-medida-'))
 const startedAt = Date.now()
@@ -53,7 +60,7 @@ const now = side('agora', Number(options.port) + 1)
 const keep = ({ times }: Side, what: string, ms: number) => times.set(what, [...(times.get(what) ?? []), ms])
 const median = (values: number[]) => values.toSorted((a, b) => a - b)[Math.floor(values.length / 2)] ?? Number.NaN
 
-async function run(cwd: string, cmd: string[], env: Record<string, string> = {}): Promise<string> {
+async function run(cwd: string, cmd: string[], env: Record<string, string> = {}) {
   const child = Bun.spawn(cmd, {
     cwd,
     env: { ...process.env, ...env },
@@ -64,14 +71,15 @@ async function run(cwd: string, cmd: string[], env: Record<string, string> = {})
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])
   const output = Bun.stripANSI(stdout + stderr)
   if ((await child.exited) !== 0) throw new Error(`${cmd.join(' ')} falhou\n${output.slice(-4000)}`)
-  return output
+  return { output, cpuMs: Number(child.resourceUsage()?.cpuTime.total ?? 0) / 1000 }
 }
 
 async function build(target: Side, mode: 'páginas no servidor' | 'SPA', measured: boolean) {
   const from = performance.now()
-  const output = await run(target.dir, ['bun', 'run', 'build'], { RSC_ENABLED: String(mode !== 'SPA') })
+  const { output, cpuMs } = await run(target.dir, ['bun', 'run', 'build'], { RSC_ENABLED: String(mode !== 'SPA') })
   if (!measured) return
   keep(target, `build, ${mode}`, performance.now() - from)
+  if (!WINDOWS) keep(target, `build, ${mode}, processador`, cpuMs)
   // As fases, como o próprio build as escreve: "Pacote do navegador pronto em 2.75s".
   for (const [, phase = '', time, unit] of output.matchAll(/([\p{L}() ]+) em ([\d.]+)(ms|s)\b/gu))
     keep(target, `  ${phase.trim()} (${mode})`, Number(time) * (unit === 's' ? 1000 : 1))
@@ -150,7 +158,7 @@ function report(): boolean {
     if (ratios.length > 0) {
       const ratio = median(ratios)
       line += `   x${number(ratio, true)}  (${number(Math.min(...ratios), true)} a ${number(Math.max(...ratios), true)})`
-      if (!what.startsWith(' ') && ratio > limit) {
+      if (isLimited(what) && ratio > limit) {
         slower = true
         line += `  ← passou de ${options.max}`
       }
@@ -166,7 +174,9 @@ try {
   const { against } = options
   await create(local, now)
   await create(against === '.' ? local : ['bunx', `create-fluxstack@${against}`], before)
-  console.log(`Projetos criados em ${seconds(Date.now() - startedAt)}. Medindo...`)
+  console.log(
+    `Bun ${Bun.version}, ${cpus().length} núcleos. Projetos criados em ${seconds(Date.now() - startedAt)}. Medindo...`,
+  )
 
   // A rodada 0 aquece os caches (dos pacotes, dos tipos) e fica fora da conta.
   for (const mode of ['SPA', 'páginas no servidor'] as const)
