@@ -10,6 +10,9 @@ import { loginMark } from '../lib/login-cookie'
 /** O que o servidor respondeu a uma navegação. */
 export type Loaded = { payload: RscPayload } | { redirect: string }
 
+/** O pedido nem teve resposta: sem rede, ou servidor fora do ar. */
+export class NoAnswer extends Error {}
+
 /** O que o servidor respondeu a uma Server Action. */
 export type ActionReply = Loaded & {
   /** A ação fez redirect() e a página recebida é a de destino. */
@@ -39,6 +42,8 @@ export interface RouterDeps {
   onForget(): void
   /** A ação devolveu algo para a tela atual, mas a página nova só abre recarregando. */
   onOutdated(): void
+  /** `refresh()` ficou sem resposta; a tela continua como estava. */
+  onNoAnswer(): void
   /** Página que veio no HTML. */
   initial: RscPayload
 }
@@ -76,6 +81,7 @@ export function createRouter({
   show,
   onForget,
   onOutdated,
+  onNoAnswer,
   initial,
 }: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
@@ -171,9 +177,15 @@ export function createRouter({
       const ready = early && (await early.catch(() => undefined))
       if (current !== navigation) return
       result = ready ?? (await load(rscUrl, navigation.abort.signal))
-    } catch {
-      // Sem rede, servidor fora ou resposta estranha: o carregamento normal resolve ou mostra o erro.
-      if (current === navigation) hardLoad(url, mode)
+    } catch (error) {
+      if (current !== navigation) return
+      // Recarregar sem rede perderia o que a pessoa digitou. Se a tela é de quem já saiu, ela não pode ficar.
+      if (mode === 'refresh' && error instanceof NoAnswer && !isForSomeoneElse(shown.payload)) {
+        current = null
+        return onNoAnswer()
+      }
+      // O carregamento normal resolve ou mostra o erro.
+      hardLoad(url, mode)
       return
     }
     if (current !== navigation) return

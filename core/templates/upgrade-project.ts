@@ -130,6 +130,7 @@ function readVersion(path: string): string {
   if (!version || !existsSync(join(path, 'package.json'))) {
     throw new UpgradeError(
       `Aqui não há um projeto FluxStack (falta ${VERSION_FILE}). Rode dentro da pasta do projeto.\n` +
+        'Se esta é a pasta e só o arquivo falta, diga a versão em que o projeto foi criado: upgrade --from 1.23.2\n' +
         'Para criar um projeto chamado "upgrade": create-fluxstack ./upgrade',
     )
   }

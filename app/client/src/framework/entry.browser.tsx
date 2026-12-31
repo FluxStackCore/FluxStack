@@ -12,7 +12,8 @@ import { API_WRITE_EVENT } from '@core/utils/api-write-event'
 import { callAction, dataChanged, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
-import { createRouter, type Loaded } from './router'
+import { showNotice } from './notice'
+import { createRouter, NoAnswer, type Loaded } from './router'
 import { isOutdated, mayReload } from './version'
 import { onLoginChange } from '../lib/login-cookie'
 
@@ -61,7 +62,10 @@ function Screen({ initial }: { initial: RscPayload }) {
 
 /** Busca uma página no servidor. Rejeita se a resposta não for uma. */
 async function load(rscUrl: string, signal?: AbortSignal): Promise<Loaded> {
-  return readPage(rscUrl, await fetch(rscUrl, { signal, cache: pageCacheMode() }))
+  const response = await fetch(rscUrl, { signal, cache: pageCacheMode() }).catch((cause: unknown) => {
+    throw new NoAnswer('Sem resposta do servidor', { cause })
+  })
+  return readPage(rscUrl, response)
 }
 
 async function loadAhead(rscUrl: string): Promise<Loaded> {
@@ -101,6 +105,10 @@ async function main() {
     initial,
     onForget: dataChanged,
     onOutdated: () => void offerReload('O site foi atualizado. Recarregue para ver a página nova.'),
+    onNoAnswer: async () => {
+      const again = await showNotice('Sem conexão: a página não foi atualizada.', 'Tentar de novo')
+      if (again) window.__rscRouter?.refresh()
+    },
     show: (payload, onCommit, now) => showView({ payload, onCommit }, now),
   })
 

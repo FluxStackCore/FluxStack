@@ -1,14 +1,15 @@
 // @vitest-environment jsdom
 // Roteador do navegador: ordem das respostas, URL, histórico, rolagem e recarga.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRouter, type ActionReply, type Loaded } from '@client/src/framework/router'
+import { createRouter, NoAnswer, type ActionReply, type Loaded } from '@client/src/framework/router'
 import { browserLoad, navigate, prefetch, refresh, toRscUrl } from '@client/src/framework/navigation'
 
 const onOutdated = vi.fn()
 const onForget = vi.fn()
+const onNoAnswer = vi.fn()
 const requests = new Map<
   string,
-  { answer: (result: Loaded) => void; fail: () => void; signal: AbortSignal | undefined }
+  { answer: (result: Loaded) => void; fail: (error?: Error) => void; signal: AbortSignal | undefined }
 >()
 let screen: string
 let ahead: string[]
@@ -34,6 +35,7 @@ beforeEach(() => {
   requests.clear()
   onOutdated.mockClear()
   onForget.mockClear()
+  onNoAnswer.mockClear()
   ahead = []
   copies.clear()
   window.history.pushState(null, '', '/inicio')
@@ -57,9 +59,10 @@ beforeEach(() => {
     initial: { root: 'inicial' },
     onOutdated,
     onForget,
+    onNoAnswer,
     load: (url, signal) =>
       new Promise((answer, reject) => {
-        requests.set(url, { answer, fail: () => reject(new Error('rede')), signal })
+        requests.set(url, { answer, fail: (error = new Error('rede')) => reject(error), signal })
       }),
     loadCopy: async (url) => (copies.has(url) ? async () => ({ payload: { root: `cópia de ${url}` } }) : null),
     loadAhead: (url) => {
@@ -183,6 +186,29 @@ describe('refresh', () => {
     await reply('/inicio.rsc', page('novo'))
     expect([screen, here(), window.history.length]).toEqual(['novo', '/inicio', length])
     expect(window.scrollTo).not.toHaveBeenCalled()
+  })
+
+  it('sem rede, fica na tela e avisa: recarregar perderia o que a pessoa digitou', async () => {
+    refresh()
+    requests.get('/inicio.rsc')!.fail(new NoAnswer())
+    await flush()
+    expect(onNoAnswer).toHaveBeenCalledOnce()
+    expect(browserLoad.reload).not.toHaveBeenCalled()
+    refresh()
+    await reply('/inicio.rsc', page('de volta'))
+    expect(screen).toBe('de volta')
+  })
+
+  it('resposta que não é página, e navegação sem rede, recarregam como sempre', async () => {
+    refresh()
+    requests.get('/inicio.rsc')!.fail()
+    await flush()
+    expect(browserLoad.reload).toHaveBeenCalledOnce()
+    navigate('/a')
+    requests.get('/a.rsc')!.fail(new NoAnswer())
+    await flush()
+    expect(browserLoad.assign).toHaveBeenCalledOnce()
+    expect(onNoAnswer).not.toHaveBeenCalled()
   })
 
   it('durante uma navegação, recomeça a navegação', async () => {

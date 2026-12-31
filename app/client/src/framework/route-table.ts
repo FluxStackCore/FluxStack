@@ -261,6 +261,12 @@ export function buildRouteTable(files: PageFiles) {
       if (base === '_error' && !isClientComponent(module.default)) {
         throw new Error(`${file}: a tela de erro precisa começar com 'use client'`)
       }
+      const lost = ['title', 'description', 'metadata'].filter((name) => name in module)
+      if (lost.length > 0) {
+        warnings.push(
+          `${file.replace(/^(?:\.\.\/)+/, '')}: exporta \`${lost.join('`, `')}\`, que aqui não faz nada; por enquanto, ponha em cada página`,
+        )
+      }
       const key = folder.join('/')
       const segment = folders.get(key) ?? { folder: key, depth: addressParts(folder).length }
       folders.set(key, { ...segment, [SPECIAL[base as keyof typeof SPECIAL]]: module.default })

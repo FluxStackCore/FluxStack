@@ -632,7 +632,10 @@ this.$room('notifications').on('alert', (data) => {
   this.setState({ alerts: [...this.state.alerts, data] })
 })
 
-// Room state
+// Everyone else gets it, not the component that emitted. To include it:
+this.$room('notifications').emit('alert', { msg: 'hey' }, { includeSelf: true })
+
+// Room state: reaches everyone in the room, the caller included
 this.$room('notifications').setState({ lastAlert: Date.now() })
 const state = this.$room('notifications').state
 

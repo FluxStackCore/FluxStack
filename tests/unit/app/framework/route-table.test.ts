@@ -211,3 +211,18 @@ describe('duas páginas no mesmo endereço', () => {
     expect(table('blog/[slug]', 'blog/[...resto]', 'blog/novo').routes).toHaveLength(3)
   })
 })
+
+it('[[...x]], do Next, é recusado com o que usar no lugar', () => {
+  const Page = () => null
+  expect(() => buildRouteTable({ '../pages/docs/[[...slug]].tsx': { default: Page } })).toThrow(
+    /pages\/docs\/\[\[\.\.\.slug\]\]\.tsx.*index\.tsx.*\[\.\.\.slug\]\.tsx/s,
+  )
+  expect(() => buildRouteTable({ '../pages/docs/[...slug].tsx': { default: Page } })).not.toThrow()
+})
+
+it('título ou metadata num _layout não vale para as páginas: avisa', () => {
+  const Layout = () => null
+  const { warnings } = buildRouteTable({ '../pages/_layout.tsx': { default: Layout, metadata: { title: 'Loja' } } })
+  expect(warnings).toEqual([expect.stringMatching(/pages\/_layout\.tsx.*`metadata`.*cada página/)])
+  expect(buildRouteTable({ '../pages/_layout.tsx': { default: Layout } }).warnings).toEqual([])
+})

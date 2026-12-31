@@ -32,6 +32,13 @@ export function assertOnePagePerAddress(files: string[]): void {
   for (const file of files) {
     const parts = fileParts(file)
     if (!isPageFile(parts)) continue
+    const optional = parts.find((part) => part.startsWith('[['))
+    if (optional) {
+      throw new Error(
+        `pages/${parts.join('/')}.tsx: \`${optional}\` não existe aqui. Use dois arquivos na mesma pasta: ` +
+          `\`index.tsx\`, para o endereço sem nada depois, e \`${optional.replace(/^\[|\]$/g, '')}.tsx\`, para o resto.`,
+      )
+    }
     const address = `/${pageParts(parts)
       .map((part) => part.replace(/^\[\.\.\..+\]$/, '*').replace(/^\[.+\]$/, ':'))
       .join('/')}`

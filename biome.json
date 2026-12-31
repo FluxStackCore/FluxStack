@@ -13,7 +13,8 @@
       "!**/*.yml",
       "!types",
       "!app/server/live/auto-generated-components.ts",
-      "!core/utils/version.ts"
+      "!core/utils/version.ts",
+      "!app/client/src/components/ui"
     ],
     "ignoreUnknown": true
   },

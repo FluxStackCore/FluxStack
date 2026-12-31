@@ -37,6 +37,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas
 
+- `[[...x]].tsx`, do Next, é recusado com o que usar no lugar; era aceito e o parâmetro saía com o nome errado (#144). `title` ou `metadata` num `_layout.tsx` gera um aviso: ainda não vale para as páginas (#142).
+- `refresh()` sem rede mantém a tela e avisa, com um botão para tentar de novo. Antes recarregava, e a pessoa perdia o que tinha digitado (#158).
 - Grupos de rotas: a pasta `(nome)` organiza as páginas e dá a elas um `_layout` (e `_loading`, `_error`, `_not-found`) próprio, sem mudar o endereço.
 - Site em vários idiomas: com `app/client/src/messages/`, cada página abre em `/sobre` e `/en/sobre`, com textos de chaves tipadas, plural, `hreflang`, canonical e sitemap de cada um. Quem abre `/` pela primeira vez vai para o idioma do navegador. Projeto de um idioma só não muda. Guia: `LLMD/resources/i18n.md`.
 - `nav` aceita uma função, e `_error.tsx` recebe `lang`.
@@ -74,6 +76,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Atualizar e segurança
 
+- `upgrade` numa pasta sem `core/utils/version.ts` cita a opção `--from` (#131).
 - Trocar a senha encerra também os tokens (`AUTH_DEFAULT_GUARD=token`); só as sessões paravam de valer. Os tokens criados antes desta versão valem até vencer.
 - Sair apaga o cookie de sessão também com `SESSION_DOMAIN` ou `SESSION_PATH`. Ele ficava no navegador, sem dar acesso, e tirava a pessoa do cache das páginas.
 - A senha do `/swagger` pode ter `:`; com ele o login nunca entrava.
@@ -83,6 +86,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Linha de comando
 
+- shadcn/ui: o projeto novo traz o `components.json` pronto. `bunx shadcn@latest add index button` funciona sem ajuste; não rode o `init`, que troca esse arquivo (#160).
 - `create-fluxstack .`, ou com o nome terminado em `/`, recusa uma pasta que já tem arquivos do projeto. Antes trocava `.env`, `package.json` e `app/` sem perguntar. Num repositório recém-clonado, o `README.md` fica e o `.gitignore` é completado.
 - Dentro de outro repositório Git, o projeto novo não cria um segundo: no commit do de fora ele viraria uma pasta vazia.
 - Quando a instalação ou o primeiro commit falham, aparece o motivo. "Meu projeto ação" vira `meu-projeto-acao`.
