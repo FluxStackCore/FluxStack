@@ -96,6 +96,8 @@ await sql.begin(async (tx) => {
   [cliente do Bun](https://bun.sh/docs/api/sql): é nele que entram opções como `?sslmode=require`. Sem a variável, o servidor não liga.
 - **Conexões:** até `DATABASE_POOL_MAX` (10) por processo, abertas quando são usadas. Some as de todos os servidores: o Postgres
   aceita 100 por padrão.
+- **Docker:** o `docker-compose.yml` do build traz o Postgres de produção; só falta a senha no `.env`. Com um banco gerenciado, ele não
+  sobe: ver [Publicar](./deploy.md#com-postgres).
 - **`bun run build`** monta as páginas de endereço fixo lendo o banco de `DATABASE_URL` na máquina do build. Se ele não é
   alcançado dali, use `export const prerender = false` na página ou `RSC_PRERENDER=false`.
 - **`bun test`** nunca usa o banco do desenvolvimento: `tests/setup.ts` troca `DATABASE_URL` pelo mesmo endereço com `_test` no
@@ -110,7 +112,7 @@ await sql.begin(async (tx) => {
 
 | Quando | O que acontece |
 | --- | --- |
-| Ao ligar | O servidor não liga e diz onde tentou: `Não foi possível conectar ao Postgres em host:5432/banco: ...`. A senha não aparece. A plataforma (ou o `restart` do Docker) tenta de novo; no compose, `depends_on` com `condition: service_healthy` evita a primeira falha |
+| Ao ligar | O servidor não liga e diz onde tentou: `Não foi possível conectar ao Postgres em host:5432/banco: ...`. A senha não aparece. A plataforma (ou o `restart` do Docker) tenta de novo; o `docker-compose.yml` do build já espera o banco ficar pronto |
 | No meio | `/api/ready` passa a responder 503 com `"banco": "failed"`, e a plataforma para de mandar visitas. O processo continua vivo (`/api/health` 200). Rota que usa o banco, como o login, responde 500; o que não usa continua respondendo |
 | Quando volta | As conexões reabrem sozinhas, sem reiniciar: `/api/ready` volta a 200, quem estava logado continua, e a fila volta a andar em até 5 s |
 
@@ -151,14 +153,14 @@ ALTER TABLE tasks ADD COLUMN due TEXT;
 ```
 
 Ao ligar, o servidor abre o banco (o `db()` de `app/server/index.ts`), aplica em ordem de nome os arquivos que ainda não
-rodaram e anota cada um na tabela `migrations`. Não há comando para rodar. Com o `bun run dev` já ligado, reinicie-o depois
-de criar ou corrigir o arquivo: salvar um `.sql` não reinicia o servidor (salvar qualquer `.ts` dele, sim).
+rodaram e anota cada um na tabela `migrations`. Não há comando para rodar. Com o `bun run dev` ligado,
+salvar um arquivo novo ou corrigido religa o servidor, que o aplica na hora.
 
 - **Um arquivo, uma transação.** Com erro, nada do arquivo fica no banco, o servidor não liga e a mensagem traz o nome do arquivo
-  (no dev, ela aparece na tela de erro). Corrija e ligue de novo: segue de onde parou. Por isso o arquivo não pode ter `BEGIN`,
+  (no dev, ela aparece na tela de erro, que some quando você salva o conserto). Ao ligar de novo, segue de onde parou. Por isso o arquivo não pode ter `BEGIN`,
   `COMMIT` nem `ROLLBACK`.
 - **Arquivo aplicado não se edita.** Ele não roda de novo, e o banco de produção ficaria diferente do seu. O conserto é
-  outro arquivo. Não há "down". Em desenvolvimento, antes de mandar para o Git, pode: apague `data/app.sqlite` e ligue de novo.
+  outro arquivo, e o `dev` avisa no terminal quando você salva uma já aplicada. Não há "down". Em desenvolvimento, antes de mandar para o Git, pode: apague `data/app.sqlite` e ligue de novo.
 - **Ordem é o nome.** Use o número com zeros à esquerda. Dois ramos que criam o mesmo número não quebram (o registro é pelo nome
   inteiro), mas renumere o seu antes do merge se um depender do outro.
 - **Vários servidores ligando juntos** aplicam uma vez só: um reserva a escrita do banco, e os outros esperam por até 10 minutos.

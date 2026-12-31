@@ -15,6 +15,7 @@ import { pluginsConfig } from '@config'
 import { RESULT_MARK } from './prerender'
 import type { BuildResult, BundleResult } from '../types/build'
 import { BUILD_ONLY_PACKAGES, Bundler } from './bundler'
+import { productionCompose, usesPostgres } from './compose'
 import { startTypeCheck } from './type-check'
 import { writeRouteTypes } from './route-types'
 import { runtimeManifest } from './runtime-dependencies'
@@ -24,6 +25,7 @@ import { assertOnePagePerAddress } from '../utils/page-files'
 import { MIGRATIONS_DIR } from '../server/db/migrate'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
+import { copyScreen } from '../plugins/built-in/swagger/screen'
 import type { PluginRegistry } from '@fluxstack/plugin-kit'
 import type { BuildContext, BuildAssetContext, BuildErrorContext } from '../plugins/types'
 
@@ -226,48 +228,6 @@ EXPOSE 3000
 CMD ["bun", "run", "index.js"]
 `
 
-    // docker-compose.yml para deploy rápido
-    const dockerCompose = `version: '3.8'
-
-services:
-  fluxstack:
-    build: .
-    ports:
-      - "3000:3000"
-    env_file: .env
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-    # O que não pode sumir na troca do contêiner: o banco SQLite e os arquivos recebidos
-    volumes:
-      - data:/app/data
-      - uploads:/app/uploads
-    restart: unless-stopped
-    # Mais que SHUTDOWN_TIMEOUT_MS: tempo de terminar os pedidos em andamento
-    stop_grace_period: 15s
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-
-  # Opcional: adicionar nginx reverse proxy
-  # nginx:
-  #   image: nginx:alpine
-  #   ports:
-  #     - "80:80"
-  #   volumes:
-  #     - ./nginx.conf:/etc/nginx/nginx.conf
-  #   depends_on:
-  #     - fluxstack
-  #   restart: unless-stopped
-
-volumes:
-  data:
-  uploads:
-`
-
     // .dockerignore otimizado
     const dockerignore = `node_modules
 .git
@@ -294,7 +254,7 @@ coverage
       buildLogger.step('Writing Dockerfile...')
       writeFileSync(join(distDir, 'Dockerfile'), dockerfile)
       buildLogger.step('Writing docker-compose.yml...')
-      writeFileSync(join(distDir, 'docker-compose.yml'), dockerCompose)
+      writeFileSync(join(distDir, 'docker-compose.yml'), productionCompose(usesPostgres()))
       buildLogger.step('Writing .dockerignore...')
       writeFileSync(join(distDir, '.dockerignore'), dockerignore)
     } catch (error) {
@@ -325,6 +285,9 @@ coverage
       cpSync(CLIENT_DIST, target, { recursive: true })
       buildLogger.success('Client build and prerendered pages copied')
     }
+
+    // Fora dos pacotes que a imagem instala: ver core/plugins/built-in/swagger/screen.ts
+    await copyScreen(distDir)
 
     // As migrações são lidas do disco ao abrir o banco: vão para o mesmo caminho dentro do build.
     if (existsSync(MIGRATIONS_DIR)) {

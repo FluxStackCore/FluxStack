@@ -112,7 +112,7 @@ const HINTS: Hint[] = [
   [
     /^Migração \S+?\/(\S+) (?:falhou|não foi aplicada)/,
     ([, file]) =>
-      `corrija app/server/db/migrations/${file} e reinicie o \`bun run dev\`: salvar um .sql não religa o servidor.`,
+      `corrija app/server/db/migrations/${file} e salve: o servidor religa sozinho.`,
   ],
   [
     /^Não foi possível conectar ao Postgres/,

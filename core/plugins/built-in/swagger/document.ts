@@ -1,4 +1,4 @@
-/** Completa o documento que o `@elysiajs/swagger` gera a partir das rotas, e a página que o mostra. */
+/** Completa o documento que o `@elysiajs/swagger` gera a partir das rotas. A tela que o mostra: `screen.ts`. */
 
 import { installCsrfFetch } from '@core/client/csrf-fetch'
 
@@ -83,15 +83,12 @@ export function completeDocument<T extends OpenApiDocument>(document: T, intro?:
   return { ...document, info: { ...document.info, description }, paths }
 }
 
-/** Um código num `<script>`, sem que um texto dentro dele o feche antes da hora. */
-const inlineScript = (code: string) =>
-  `<script>${code.replace(/<\/(?=script)/gi, '<\\/').replaceAll('<!--', '<\\!--')}</script>`
-
 /**
  * O que o app põe no navegador, na página da documentação, que não passa pelo Vite: sem o token CSRF, o botão de
  * testar uma rota que grava responderia sempre 400. Os códigos dos plugins (`onEdenInit`) vêm depois.
  */
-export const clientScripts = (cookieName: string, pluginCodes: string[]): string =>
-  [`(${installCsrfFetch})(${JSON.stringify(cookieName)})`, ...pluginCodes.map((code) => `(function(){${code}\n})()`)]
-    .map(inlineScript)
-    .join('')
+export const clientCode = (cookieName: string, pluginCodes: string[]): string =>
+  [
+    `;(${installCsrfFetch})(${JSON.stringify(cookieName)})`,
+    ...pluginCodes.map((code) => `;(function(){${code}\n})()`),
+  ].join('\n')

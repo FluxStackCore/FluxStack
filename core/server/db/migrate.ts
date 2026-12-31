@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import type { SQL } from 'bun'
 import type { Database } from 'bun:sqlite'
+import { processSingleton } from '../../utils/process-singleton'
 import { serverLog } from '../../utils/server-log'
 
 /** Relativa à pasta de onde o servidor é ligado, como o arquivo do banco. O build a copia para `dist/`. */
@@ -27,6 +28,13 @@ export interface MigrateOptions {
 interface Migration {
   name: string
   file: string
+}
+
+/** Os arquivos que o banco deste processo já aplicou, agora ou antes: o dev avisa quando um deles é editado. */
+export const migrationsInDatabase = (): Set<string> => processSingleton('migrations-in-database', () => new Set())
+
+function remember(migrations: Migration[]): void {
+  for (const { file } of migrations) migrationsInDatabase().add(resolve(file))
 }
 
 /** `sources`: de quem é → pasta. A ordem das pastas vale; dentro de cada uma, a do nome do arquivo. */
@@ -94,6 +102,7 @@ export function migrateSqlite(db: Database, sources: Record<string, string>, opt
     ).map((row) => row.name),
   )
   const pending = all.filter((migration) => !done.has(migration.name))
+  remember(all.filter((migration) => done.has(migration.name)))
   if (pending.length === 0) return []
 
   const busyTimeout = pragma(db, 'busy_timeout')
@@ -134,6 +143,7 @@ export function migrateSqlite(db: Database, sources: Record<string, string>, opt
         if (db.inTransaction) db.exec('ROLLBACK')
         throw new Error(`Migração ${name} falhou e foi desfeita: ${reason(error)}`)
       }
+      remember([{ name, file }])
       if (ran) {
         applied.push(name)
         // Banco na memória é o dos testes: sem uma linha por arquivo a cada teste.
@@ -181,6 +191,7 @@ export async function migratePostgres(
     )
   }
 
+  remember(all.filter((migration) => done.has(migration.name)))
   let warned = false
   const applied: string[] = []
   for (const { name, file } of all.filter((migration) => !done.has(migration.name))) {
@@ -216,6 +227,7 @@ export async function migratePostgres(
     } catch (error) {
       throw new Error(`Migração ${name} falhou e foi desfeita: ${reason(error)}`)
     }
+    remember([{ name, file }])
     if (ran) {
       applied.push(name)
       serverLog.info(`Migração aplicada: ${name}`)

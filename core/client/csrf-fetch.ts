@@ -3,7 +3,7 @@
 import { CSRF_COOKIE } from '@core/utils/csrf'
 
 /**
- * Não pode usar nada de fora dela: a página do Swagger, que não passa pelo Vite, a recebe como texto num `<script>`.
+ * Não pode usar nada de fora dela: a página do Swagger, que não passa pelo Vite, a recebe como texto, em `/swagger/start.js`.
  * O header é sempre `X-CSRF-Token`; quem mudou `CSRF_HEADER_NAME` é atendido no servidor (core/framework/server.ts).
  */
 export function installCsrfFetch(cookieName: string): void {

@@ -331,7 +331,7 @@ export class FluxStackFramework {
                 const finish = (response: unknown) => {
                   if (!(response instanceof Response)) return response
                   const ruled = scope?.rule ? applyRule(response, scope.rule) : response
-                  const page = policy ? applyPolicy(ruled, this.parseRequestURL(received).pathname, policy) : ruled
+                  const page = policy ? applyPolicy(ruled, policy) : ruled
                   return keepCookiePrivate(scope ? cutOnFailure(page, scope) : page)
                 }
                 return answer instanceof Promise ? answer.then(finish) : finish(answer)

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -32,21 +32,26 @@ describe('Dockerfile da raiz, para montar a partir do Git', () => {
   })
 })
 
+function createDockerFiles() {
+  const builder = JSON.stringify(join(process.cwd(), 'core/build/index.ts'))
+  const script = `const { FluxStackBuilder } = await import(${builder})
+      await new FluxStackBuilder({ app: { name: 'x' }, build: { outDir: 'dist' } }).createDockerFiles()`
+  const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
+  expect(run.status, run.stderr).toBe(0)
+  return readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')
+}
+
 describe('arquivos Docker do build', () => {
   it('os segredos do .env ficam fora da imagem e entram ao rodar', () => {
     writeFileSync(join(project, '.env'), 'NODE_ENV=development\nJWT_SECRET=segredo\n')
     writeFileSync(join(project, 'package.json'), '{"name":"x"}')
     mkdirSync(join(project, 'app/server/db/migrations'), { recursive: true })
     writeFileSync(join(project, 'app/server/db/migrations/0002_tarefas.sql'), 'CREATE TABLE tasks (id INTEGER);')
-    const builder = JSON.stringify(join(process.cwd(), 'core/build/index.ts'))
-    const script = `const { FluxStackBuilder } = await import(${builder})
-      await new FluxStackBuilder({ app: { name: 'x' }, build: { outDir: 'dist' } }).createDockerFiles()`
-    const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
-    expect(run.status, run.stderr).toBe(0)
+    const compose = createDockerFiles()
 
     const ignored = readFileSync(join(project, 'dist/.dockerignore'), 'utf-8').split('\n')
     expect(ignored).toContain('.env')
-    expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).toContain('env_file: .env')
+    expect(compose).toContain('env_file: .env')
 
     // Pergunta se o servidor pode atender, na porta em que ele escuta. O compose usa a da imagem.
     for (const file of ['Dockerfile', 'dist/Dockerfile']) {
@@ -55,10 +60,10 @@ describe('arquivos Docker do build', () => {
       expect(command, file).toContain('/api/ready')
       expect(command, file).toContain('process.env.PORT || 3000')
     }
-    expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).not.toContain('healthcheck')
+    expect(compose).not.toMatch(/healthcheck|postgres/i)
+    expect(compose).not.toMatch(/^version:/m) // obsoleto: o Docker avisa a cada comando
 
     // Banco e arquivos recebidos sobrevivem à troca do contêiner, em pastas que o usuário dele pode gravar.
-    const compose = readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')
     const dockerfile = readFileSync(join(project, 'dist/Dockerfile'), 'utf-8')
     for (const [volume, folder] of [
       ['data', '/app/data'],
@@ -71,5 +76,18 @@ describe('arquivos Docker do build', () => {
 
     // O servidor pronto lê as migrações do disco, no mesmo caminho do projeto.
     expect(readFileSync(join(project, 'dist/app/server/db/migrations/0002_tarefas.sql'), 'utf-8')).toContain('tasks')
+  }, 60_000)
+  it('projeto com Postgres: o banco sobe junto, com a senha do .env e sem porta publicada', () => {
+    cpSync(join(process.cwd(), 'app/server/db/postgres/index.ts'), join(project, 'app/server/db/index.ts'))
+    const compose = createDockerFiles()
+    const [site = '', postgres = ''] = compose.split(/^ {2}postgres:$/m)
+    expect(site).toMatch(/^ {6}- DATABASE_URL=.*@postgres:5432\/app\}$/m)
+    expect(site).toContain('    depends_on:\n      postgres:\n        condition: service_healthy\n')
+    expect(postgres).toContain('POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}\n')
+    expect(postgres).toContain('- postgres:/var/lib/postgresql/data\n')
+    expect(postgres).toContain('pg_isready')
+    expect(postgres).toContain('replicas: ${POSTGRES_REPLICAS:-1}\n') // quem tem um banco gerenciado o desliga por aqui
+    expect(postgres).not.toMatch(/^ {4}ports:/m)
+    expect(compose).toMatch(/^volumes:\n {2}data:\n {2}uploads:\n {2}postgres:$/m)
   }, 60_000)
 })

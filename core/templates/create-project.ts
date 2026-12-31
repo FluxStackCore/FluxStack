@@ -596,7 +596,7 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
       example,
       'DATABASE_URL',
       DEV_DATABASE_URL,
-      '# Postgres de contas, sessões e tarefas. Este é o do docker-compose.dev.yml (bun run db:up); em produção, o da plataforma.',
+      '# Postgres de contas, sessões e tarefas. Este é o do docker-compose.dev.yml (bun run db:up); em produção, o da plataforma.\n# O dist/docker-compose.yml do build sobe o dele: defina POSTGRES_PASSWORD (openssl rand -hex 24)',
     )
   }
   writeFileSync(envExamplePath, example)

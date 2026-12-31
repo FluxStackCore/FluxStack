@@ -150,7 +150,7 @@ que é compartilhado. No navegador, quem o manda é o `fetch` (seção 1.8).
 `window.fetch`: `POST`, `PUT`, `PATCH` e `DELETE` para este site levam o cookie no header `X-CSRF-Token`. Sem o cookie (primeira
 gravação do SPA, cookie apagado, `CSRF_COOKIE_NAME` mudado), pede um a `/api/__csrf` antes e descobre o nome do cookie pelo valor.
 Com `CSRF_HEADER_NAME` mudado, `core/framework/server.ts` passa o valor de `X-CSRF-Token` para o nome que o plugin confere. A página
-do Swagger recebe a mesma função num `<script>`. O plugin csrf-protection ainda registra o código em texto dele, para versões
+do Swagger recebe a mesma função em `/swagger/start.js`. O plugin csrf-protection ainda registra o código em texto dele, para versões
 anteriores; `plugin-client-hooks.ts` o ignora.
 
 Os hooks em texto são obsoletos: continuam na 1.26 para plugins de terceiros, com aviso ao ligar.

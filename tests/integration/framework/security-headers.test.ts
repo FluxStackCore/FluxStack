@@ -58,18 +58,19 @@ it('CSP: desligada por padrão, e nunca em desenvolvimento', async () => {
 })
 
 it('CSP: `padrao` é a do modo do projeto, e só nas páginas', async () => {
-  const [page, ...others] = await policies(CSP, { SECURITY_CSP: 'padrao' })
+  const [page, api, missing, docs] = await policies(CSP, { SECURITY_CSP: 'padrao' })
   expect(page).toContain("script-src 'self' 'unsafe-inline';")
   expect(page).not.toContain('unsafe-eval')
-  expect(others).toEqual([null, null, null])
+  expect([api, missing]).toEqual([null, null])
+  expect(docs).toBe(page) // a tela do Swagger vem do próprio servidor
   const [spa] = await policies(CSP, { SECURITY_CSP: 'padrao', RSC_ENABLED: 'false' })
   expect(spa).toContain("script-src 'self';")
 })
 
 it('CSP: outro texto vai como está, e pode só avisar', async () => {
-  expect(await policies(CSP, { SECURITY_CSP: POLICY })).toEqual([POLICY, null, null, null])
+  expect(await policies(CSP, { SECURITY_CSP: POLICY })).toEqual([POLICY, null, null, POLICY])
   const test = { SECURITY_CSP: POLICY, SECURITY_CSP_REPORT_ONLY: 'true' }
-  expect(await policies(REPORT, test)).toEqual([POLICY, null, null, null])
+  expect(await policies(REPORT, test)).toEqual([POLICY, null, null, POLICY])
   expect(await policies(CSP, test)).toEqual([null, null, null, null])
 })
 
