@@ -23,6 +23,27 @@ const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/
 export type InstalledPackages = Record<string, string[]>
 
 /**
+ * O Swagger traz um zod antigo e não aceita outro. Ali ele só lê a configuração da página de documentação, nunca
+ * dados de visitantes: avisar assustaria quem acabou de criar o projeto, sem haver o que fazer.
+ */
+function onlySwaggerUsesZod(lock: Record<string, unknown>): boolean {
+  const { packages, workspaces } = lock
+  const owners = [
+    ...Object.values(isJsonObject(workspaces) ? workspaces : {}).map((info) => ['', info]),
+    ...Object.values(isJsonObject(packages) ? packages : {}).map((entry) =>
+      Array.isArray(entry) ? [entry[0], entry[2]] : [],
+    ),
+  ]
+  return owners.every(([id, info]) => {
+    if (String(id).startsWith('@scalar/') || !isJsonObject(info)) return true
+    return ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].every((kind) => {
+      const group = info[kind]
+      return !isJsonObject(group) || !('zod' in group)
+    })
+  })
+}
+
+/**
  * Só o que veio do npm público. No bun.lock, o segundo item da entrada é o endereço do pacote: vazio é o npm, e
  * outro registro aparece por extenso. Pasta, Git, .tgz e workspace não têm versão depois do `@`.
  */
@@ -30,11 +51,12 @@ export function publicPackages(lockfile: string): InstalledPackages {
   const lock: unknown = JSON.parse(lockfile.replace(/,(\s*[}\]])/g, '$1'))
   const found: InstalledPackages = {}
   if (!isJsonObject(lock) || !isJsonObject(lock.packages)) return found
+  const ignoreZod = onlySwaggerUsesZod(lock)
   for (const entry of Object.values(lock.packages)) {
     if (!Array.isArray(entry) || typeof entry[0] !== 'string' || entry[1] !== '') continue
     const at = entry[0].lastIndexOf('@')
     const [name, version] = [entry[0].slice(0, at), entry[0].slice(at + 1)]
-    if (at <= 0 || !EXACT_VERSION.test(version)) continue
+    if (at <= 0 || !EXACT_VERSION.test(version) || (ignoreZod && name === 'zod')) continue
     const versions = (found[name] ??= [])
     if (!versions.includes(version)) versions.push(version)
   }

@@ -13,6 +13,8 @@ const LOCK = `{
   "packages": {
     "react": ["react@19.0.0", "", {}, "sha512-a=="],
     "velho/react": ["react@18.2.0", "", {}, "sha512-b=="],
+    "@scalar/types": ["@scalar/types@0.1.7", "", { "dependencies": { "zod": "^3.23.8" } }, "sha512-h=="],
+    "zod": ["zod@3.25.76", "", {}, "sha512-g=="],
     "apelido": ["is-odd@3.0.1", "", {}, "sha512-c=="],
     "@babel/core": ["@babel/core@7.0.0-beta.1", "", {}, "sha512-d=="],
     "@empresa/interno": ["@empresa/interno@workspace:packages/interno"],
@@ -60,6 +62,15 @@ describe('aviso de segurança', () => {
       },
       ...extra,
     })
+
+  it('o zod do Swagger, que só lê a configuração dele, não assusta quem acabou de criar o projeto', () => {
+    expect(publicPackages(LOCK)).not.toHaveProperty('zod')
+    const zod = (from: string, to: string) => publicPackages(LOCK.replace(from, to)).zod
+    expect(zod('"react": "^19.0.0",', '"react": "^19.0.0", "zod": "^3.0.0",')).toEqual(['3.25.76'])
+    expect(zod('["is-odd@3.0.1", "", {}', '["is-odd@3.0.1", "", { "peerDependencies": { "zod": "3" } }')).toEqual([
+      '3.25.76',
+    ])
+  })
 
   it('só nome e versão do que veio do npm público saem da máquina', async () => {
     const expected = { react: ['19.0.0', '18.2.0'], 'is-odd': ['3.0.1'], '@babel/core': ['7.0.0-beta.1'] }
