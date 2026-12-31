@@ -36,10 +36,18 @@ class TagsV2Versioned extends TagsV2 {
 
 const secret = { stateSignature: { secret: 'o-mesmo-segredo-antes-e-depois-do-deploy', renewInterval: 20 } }
 let live: TestLive | null = null
-let page: ReturnType<typeof useLiveComponent<{ tags: unknown }, { add(p: { tag: string }): Promise<void> }>>
+/** A tela aberta agora. */
+const screenNow = {} as {
+  page: ReturnType<typeof useLiveComponent<{ tags: unknown }, { add(p: { tag: string }): Promise<void> }>>
+}
+
+const expose = (page: (typeof screenNow)['page']) => {
+  screenNow.page = page
+}
 
 function TagsView() {
-  page = useLiveComponent('Tags', { tags: null as unknown })
+  const page = useLiveComponent<{ tags: unknown }, { add(p: { tag: string }): Promise<void> }>('Tags', { tags: null })
+  expose(page)
   return createElement('p', null, `tags: ${JSON.stringify(page.$state.tags)}`)
 }
 
@@ -58,7 +66,7 @@ async function openPage(components: (typeof TagsV1 | typeof TagsV2)[]) {
       children: createElement(TagsView),
     }),
   )
-  await until(() => page.$componentId && server.server.registry.getStats().components === 1, 'montar')
+  await until(() => screenNow.page?.$componentId && server.server.registry.getStats().components === 1, 'montar')
 }
 const shows = (text: string) => until(() => screen.queryByText(`tags: ${text}`), `a tela mostrar ${text}`)
 
@@ -72,24 +80,24 @@ afterEach(async () => {
 
 it('sem stateVersion, como antes: a página recarregada retoma o texto e a action quebra', async () => {
   await openPage([TagsV1])
-  await page.add({ tag: 'a' })
+  await screenNow.page.add({ tag: 'a' })
   await shows('"a"')
   await sleep(80) // dá tempo de a assinatura nova ser guardada
 
   await openPage([TagsV2])
   await shows('"a"')
-  await expect(page.add({ tag: 'b' })).rejects.toThrow(/filter is not a function/)
+  await expect(screenNow.page.add({ tag: 'b' })).rejects.toThrow(/filter is not a function/)
 })
 
 it('com stateVersion maior no mesmo deploy: a página recarregada começa do estado inicial e a action funciona', async () => {
   await openPage([TagsV1Versioned])
-  await page.add({ tag: 'a' })
+  await screenNow.page.add({ tag: 'a' })
   await shows('"a"')
   await sleep(80)
 
   await openPage([TagsV2Versioned])
   await shows('null')
-  await page.add({ tag: 'b' })
+  await screenNow.page.add({ tag: 'b' })
   await shows('["b"]')
 
   // Recarregar de novo, na mesma versão, retoma normalmente.

@@ -32,9 +32,14 @@ class Poll extends LiveComponent<{ coffee: number }> {
 let live: TestLive
 /** O que apareceu na tela, em ordem, sem repetições seguidas. */
 let seen: number[] = []
-let vote: (action: 'voteCoffee' | 'voteClosed') => Promise<void>
 let failed: string | null = null
-let mounted = false
+/** A tela aberta agora: se já montou e como votar nela. */
+const view = { mounted: false, vote: (_action: 'voteCoffee' | 'voteClosed'): Promise<void> => Promise.resolve() }
+
+const expose = (mounted: boolean, vote: typeof view.vote) => {
+  view.mounted = mounted
+  view.vote = vote
+}
 
 function PollView() {
   const poll = useLiveComponent<{ coffee: number }, { voteCoffee(): Promise<void>; voteClosed(): Promise<void> }>(
@@ -43,27 +48,29 @@ function PollView() {
   )
   // O palpite diz o valor que a tela deve mostrar; não soma em cima do que chegar.
   const [coffee, show] = useOptimistic(poll.$state.coffee, (_: number, next: number) => next)
-  mounted = !!poll.$componentId
   if (seen.at(-1) !== coffee) seen.push(coffee)
-  vote = (action) =>
-    new Promise((done) => {
-      startTransition(async () => {
-        show(poll.$state.coffee + 1)
-        try {
-          await poll[action]()
-        } catch (error) {
-          failed = error instanceof Error ? error.message : String(error)
-        }
-        done()
-      })
-    })
+  expose(
+    !!poll.$componentId,
+    (action) =>
+      new Promise((done) => {
+        startTransition(async () => {
+          show(poll.$state.coffee + 1)
+          try {
+            await poll[action]()
+          } catch (error) {
+            failed = error instanceof Error ? error.message : String(error)
+          }
+          done()
+        })
+      }),
+  )
   return createElement('p', null, `Coffee: ${coffee}`)
 }
 
 async function open(): Promise<TestComponent<{ coffee: number }>> {
   seen = []
   failed = null
-  mounted = false
+  view.mounted = false
   live = await testLive({ components: [Poll] })
   // Outra pessoa, já na enquete: o singleton existe antes de a tela abrir.
   const other = await (await live.connect()).mount(Poll)
@@ -74,7 +81,7 @@ async function open(): Promise<TestComponent<{ coffee: number }>> {
       children: createElement(PollView),
     }),
   )
-  await until(() => mounted, 'a tela montar')
+  await until(() => view.mounted, 'a tela montar')
   await act(() => sleep(30))
   return other
 }
@@ -86,14 +93,14 @@ afterEach(async () => {
 
 it('aceita: a tela mostra 1 na hora e continua em 1', async () => {
   await open()
-  await act(() => vote('voteCoffee'))
+  await act(() => view.vote('voteCoffee'))
   await act(() => sleep(30))
   expect(seen).toEqual([0, 1])
 })
 
 it('recusada pelo servidor: a tela mostra 1 e volta para 0', async () => {
   await open()
-  await act(() => vote('voteClosed'))
+  await act(() => view.vote('voteClosed'))
   await act(() => sleep(30))
   expect(seen).toEqual([0, 1, 0])
   expect(failed).toBe('A votação fechou')
@@ -102,7 +109,7 @@ it('recusada pelo servidor: a tela mostra 1 e volta para 0', async () => {
 it('outra pessoa soma 10 no meio: a tela mostra 1 e depois 11, sem passar por 2 nem 12', async () => {
   const other = await open()
   await act(async () => {
-    const voting = vote('voteCoffee')
+    const voting = view.vote('voteCoffee')
     await sleep(20)
     await other.call('addTen')
     await voting
