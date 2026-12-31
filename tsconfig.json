@@ -45,6 +45,8 @@
     "noUnusedLocals": false,
     "noUnusedParameters": false
   },
+  // `**/*` não entra em pasta que começa com ponto. A .fluxstack é gerada (core/build/route-types.ts).
+  "include": ["**/*", ".fluxstack/*.d.ts"],
   "exclude": [
     "**/*.test.ts",
     "**/__tests__/**/*",

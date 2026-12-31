@@ -160,6 +160,24 @@ All notable changes to FluxStack will be documented in this file.
 - De SPA para páginas no servidor, passo a passo, com a troca de cada função do React Router: `LLMD/reference/routing.md` (#131). Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
 - O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias, e um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
 
+### Regras de pedido
+
+- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
+
+  ```ts
+  export const proxy = defineProxy(async ({ path, redirect, next }) => {
+    if (path === '/blog-antigo') return redirect('/blog', 308)
+    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
+    return next({ headers: { 'X-Frame-Options': 'DENY' } })
+  })
+  ```
+
+  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
+
+### Páginas
+
+- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

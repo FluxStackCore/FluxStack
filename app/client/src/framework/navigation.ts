@@ -4,6 +4,7 @@
 // carregado em ambientes/grafos diferentes (o RscLink vem do grafo do payload;
 // o entry.browser é o grafo client). window é o único estado compartilhado
 // garantido entre eles no browser. O roteador em si está em ./router.ts.
+import type { Href } from '@core/utils/href'
 import { isPageRoute } from '@core/utils/page-route'
 import { loginMark } from '../lib/login-cookie'
 import type { ActionResult, SendAction } from './router'
@@ -71,7 +72,7 @@ export function pageUrl(href: string): URL | null {
 }
 
 /** Vai para um endereço sem recarregar; o que não é página daqui abre normalmente. */
-export function navigate(href: string, options: NavigateOptions = {}): void {
+export function navigate(href: Href, options: NavigateOptions = {}): void {
   const url = pageUrl(href)
   if (url && window.__rscRouter) window.__rscRouter.navigate(url, options)
   else if (options.replace) browserLoad.replace(href)
@@ -97,7 +98,7 @@ function worthFetching(href: string): URL | null {
 }
 
 /** Busca a página antes do clique. */
-export function prefetch(href: string): void {
+export function prefetch(href: Href): void {
   const url = worthFetching(href)
   if (url) window.__rscRouter?.prefetch(url)
 }

@@ -221,6 +221,14 @@ async function isPage(path: string): Promise<boolean> {
   return mayBePage(path) && (await getEntry())?.hasPage?.(path) === true
 }
 
+/** O mesmo, para o `proxy`. Carrega as páginas antes de responder: até lá não se sabe quais são os idiomas do site. */
+export async function isPageAddress(path: string): Promise<boolean> {
+  if (!host || !(isPageRoute(path) || mayBePage(path))) return isPageRoute(path)
+  // Páginas que não carregam não atendem ninguém: quem mostra o erro é o plugin.
+  await getEntry().catch(() => null)
+  return isPage(path).catch(() => isPageRoute(path))
+}
+
 /** `/%61dmin` → `/admin`: um endereço por página. */
 function redirectTo(path: string, search: string): Response {
   const headers = { 'Cache-Control': 'private, no-store' }

@@ -348,6 +348,28 @@ ela `cache = { tags: [...] }`: sem isso a cópia vence em 60 s e só volta com u
 
 Em código client: `navigate('/x')`, `navigate('/x', { replace: true, scroll: false })` e `refresh()`, de `framework/navigation`.
 
+### Links conferidos pelo TypeScript
+
+Link para página que não existe é erro de tipo: no editor, no terminal do `dev` e no `build`. Vale em `RscLink`, `navigate()`,
+`prefetch()`, `redirect()` e no `href()` dos sites com idiomas.
+
+```tsx
+<RscLink href="/sobr" />               // erro: não há página nesse endereço
+<RscLink href={`/blog/${slug}`} />     // certo
+<RscLink href={`/blgo/${slug}`} />     // erro
+<RscLink href={vindoDoBanco as Href} /> // só se conhece ao rodar: import type { Href } from '@core/utils/href'
+```
+
+- Endereço de fora, `#ancora`, `?busca`, `mailto:`, `tel:`, `/api/...`, `/swagger` e arquivos (`/tabela.pdf`) são aceitos. Outra rota
+  sua fora de `/api` pede `as Href`.
+- Um `[param]` aceita qualquer texto: `/blog/` seguido de um slug que não existe passa. Com `[slug].tsx` na raiz de `pages/`, todo
+  endereço passa.
+- Num site com idiomas, escreva o endereço sem o idioma: `href('/sobre')`, ou `href('/sobre', 'en')`. `"/en/sobre"` à mão é erro.
+- Os endereços ficam em `.fluxstack/routes.d.ts`, que o `dev` refaz a cada página criada ou apagada, e o `build`, antes de conferir os
+  tipos. A pasta não vai para o Git. Num clone novo, um `bunx tsc` sozinho ainda não confere os links: no CI, use `bun run build`.
+- Ligado nos projetos novos, por `typedLinks` em `config/system/build.config.ts`. Num projeto atualizado, ponha `TYPED_LINKS=true` no
+  `.env`, ou troque o padrão nesse arquivo, para valer também no CI e na imagem. Só com páginas no servidor.
+
 `RscLink` aceita os atributos de `<a>`, e mais:
 
 - `replace`: "voltar" não passa pela página de agora. Bom para abas e filtros.

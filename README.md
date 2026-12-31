@@ -368,6 +368,7 @@ Coming from an older version? Read the [changelog](./CHANGELOG.md) first: some d
 | Handle forms without an API route  | [Server Actions](./LLMD/resources/server-actions.md)                                                         |
 | Write API routes                   | [Routes and Eden Treaty](./LLMD/resources/routes-eden.md)                                                    |
 | Send e-mail, run cron, retry       | [Background jobs](./LLMD/resources/background-jobs.md)                                                       |
+| Redirect, close an area, headers   | [Request rules](./LLMD/resources/request-rules.md)                                                           |
 | Watch it in production             | [Metrics, request id, errors](./LLMD/resources/monitoring.md)                                                |
 | Receive files                      | [Live upload](./LLMD/resources/live-upload.md)                                                               |
 | Configure and extend               | [Configuration](./LLMD/config/declarative-system.md), [plugins](./LLMD/resources/plugins-external.md)        |

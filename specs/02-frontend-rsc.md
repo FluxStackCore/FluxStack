@@ -239,6 +239,27 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 - **Cópias velhas:** a ação esvazia `prefetch.ts`, e os pedidos seguintes usam `cache: 'no-cache'`.
 - **Chave:** `action-key.ts`. O manifesto das páginas do build guarda um resumo dela; se mudar, elas não são usadas.
 - **Auth:** as instâncias ficam em `processSingleton('auth')`, porque o entry RSC tem cópia própria dos módulos.
+- **Com um `proxy` no projeto**, o `redirect()` de uma ação não traz a página de destino junto (`requestRules`): ela é pedida, para
+  passar pela regra.
+
+### 1.12 Links tipados — `core/build/route-types.ts`, `core/utils/href.ts`
+
+Uso: `LLMD/reference/routing.md`. O arquivo gerado preenche a interface global `FluxStackPages`; `Href` a lê e, vazia, é `string`. Por
+isso projeto sem o arquivo não muda. O `tsconfig.json` precisa citar `.fluxstack/*.d.ts`: `**/*` não entra em pasta com ponto. O `dev`
+vigia `pages/` no processo da CLI, que não religa. O gerador de projetos troca o padrão de `TYPED_LINKS` para `true`; o `upgrade` de
+uma versão anterior à 1.26, não. Neste repositório fica desligado: as páginas de `tests/fixtures` têm outros endereços.
+
+### 1.13 Regras de pedido — `core/server/proxy.ts`
+
+Uso: `LLMD/resources/request-rules.md`. Plugin que o projeto registra (`defineProxy`), com `onBeforeRoute` e prioridade 10000.
+
+- **`path`** sai de `rulePath()`, com `splitLanguage` e `pagePath`, as funções do roteador (`route-table.ts`). `isPageAddress()`
+  carrega as páginas antes, porque a lista de idiomas vem delas. Em `/api/uploads` e `/api/static`, é o caminho do arquivo.
+- **Resultado:** redirect ou resposta sai dali mesmo; `next()` fica em `scope.rule`, e `applyRule`
+  (`core/server/http/rule-headers.ts`) o põe na resposta pronta, por fora de tudo.
+- **`personal`:** a regra roda com o visitante atrás de um getter (`watchVisitor`). Se ela o leu, `public` vira `private, no-cache`.
+- Erro na regra é 500, e não "segue": os hooks de plugin engolem erros, então quem trata é o próprio plugin.
+- O GET interno que responde a um HEAD não roda a regra de novo.
 
 ---
 

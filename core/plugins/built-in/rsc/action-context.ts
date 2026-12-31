@@ -196,6 +196,24 @@ export function openAction(request: Request, ip: string): OpenAction {
   }
 }
 
+/** O projeto usa um `proxy` (core/server/proxy.ts)? Então a página de um redirect() é pedida, para passar por ele. */
+export const requestRules = processSingleton('request-rules', () => ({ active: false }))
+
+/** Roda enxergando o visitante, e chama `onRead` se `run` olhar quem é. */
+export function watchVisitor<T>(visitor: Visitor, run: () => T, onRead: () => void): T {
+  return visitor(() => {
+    const request = currentRequest()
+    const watched: Current = {
+      by: 'page',
+      get request() {
+        onRead()
+        return request
+      },
+    }
+    return storage.run(watched, run)
+  })
+}
+
 /** O visitante de um pedido de página. */
 export function pageVisitor(request: Request): Visitor {
   const headers = new Headers(request.headers)

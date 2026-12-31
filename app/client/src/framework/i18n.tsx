@@ -8,6 +8,7 @@
 //   export const { getT, getLang, href } = i18n
 //
 // Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/i18n.md
+import type { Href } from '@core/utils/href'
 import { currentPage, localPath, setLanguages } from '@core/utils/page-language'
 import { LanguageLink } from './LanguageLink'
 import { createT, type Message, type Texts } from './translate'
@@ -52,7 +53,7 @@ export function createI18n<Default extends string, Base extends Catalog, Other e
   }
 
   /** O endereço de uma página no idioma atual: `/sobre` → `/en/sobre`. */
-  const href = (path: string, lang: Lang = getLang()) => localPath(path, lang)
+  const href = (path: Href, lang: Lang = getLang()) => localPath(path, lang)
 
   /** Links para esta mesma página nos outros idiomas. A escolha fica guardada para a próxima visita. */
   function LanguageSwitch({ className }: { className?: string }) {

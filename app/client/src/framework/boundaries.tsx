@@ -5,6 +5,7 @@
 // tratam o que acontece DEPOIS: erro dentro de um <Suspense> que já foi enviado,
 // ou no próprio navegador.
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
+import type { Href } from '@core/utils/href'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
@@ -94,7 +95,7 @@ export function NotFoundBoundary({ fallback, children }: { fallback: ReactNode; 
 }
 
 function GoTo({ url, children }: { url: string; children?: ReactNode }) {
-  useEffect(() => navigate(url, { replace: true, redirect: true }), [url])
+  useEffect(() => navigate(url as Href, { replace: true, redirect: true }), [url])
   return children
 }
 

@@ -10,7 +10,7 @@ import {
   isPageFile,
   pageParts,
 } from '@core/utils/page-files'
-import { canonicalPath, encodeSegment, undisguisedPath } from '@core/utils/page-route'
+import { canonicalPath, encodeSegment, pagePath } from '@core/utils/page-route'
 
 /** `'blog/[slug]'` → `'slug'`; `'docs/[...resto]'` → `'...resto'`. */
 type ParamNames<Path extends string> = Path extends `${string}[${infer Name}]${infer Rest}`
@@ -372,8 +372,7 @@ export function buildRouteTable(files: PageFiles) {
 
   /** Procura a rota que casa com um pathname, extraindo os params. */
   function matchRoute(path: string): MatchResult | undefined {
-    // Codificação quebrada ou disfarçada (`/%61dmin`) não é página nenhuma.
-    const pathname = undisguisedPath(path) === null ? canonicalPath(path) : null
+    const pathname = pagePath(path)
     if (pathname === null) return undefined
     for (const route of routes) {
       const params = readParams(route, pathname)

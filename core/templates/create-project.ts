@@ -39,6 +39,8 @@ export interface CreateProjectOptions {
   db?: ProjectDatabase | undefined
   /** Sem os exemplos: ver empty-project.ts. */
   empty?: boolean
+  /** Link para página que não existe é erro de tipo (padrão true). O `upgrade` não liga num projeto que não o tinha. */
+  typedLinks?: boolean
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -294,6 +296,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
     customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
+    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'config/system/build.config.ts'))
     writeEnvFiles(projectPath, packageName, mode)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -422,6 +425,13 @@ export function stripMonorepoPaths(tsconfig: string): string {
 function customizeTsconfig(path: string): void {
   if (!existsSync(path)) return
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
+}
+
+/** No código, e não no `.env`: vale também no CI, na imagem e para quem clona o projeto. */
+function turnOnTypedLinks(path: string): void {
+  if (!existsSync(path)) return
+  const source = readFileSync(path, 'utf-8')
+  writeFileSync(path, source.replace("config.boolean('TYPED_LINKS', false)", "config.boolean('TYPED_LINKS', true)"))
 }
 
 /** Liga o banco de app/server/db ao login e à fila de tarefas. */
@@ -577,7 +587,8 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela
 | Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
 | Scripts de terceiros (analytics, chat) | \`<Script src>\` ou \`<Script id>{codigo}</Script>\` de \`framework/Script\`; um \`<script>\` com código só roda na primeira visita |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
-| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\` |
+| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\`. Link para página que não existe é erro de tipo; o que só se conhece ao rodar: \`endereco as Href\`, de \`@core/utils/href\` |
+| Redirecionar, levar ao login, cabeçalhos | \`app/server/proxy.ts\` com \`defineProxy\` de \`@core/server/proxy\`, e \`.use(proxy)\` em \`app/server/index.ts\`. Não é a permissão: ela se confere na página, na Server Action, na rota e no Live Component |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
