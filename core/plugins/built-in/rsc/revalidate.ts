@@ -334,7 +334,8 @@ export class PageCacheRegistry {
         if (!result.store || !scope.storable) return { entry, stored: false }
         try {
           const ttl = shorterTtl(result.ttl, scope.ttl) ?? 0
-          const grace = ttl > 0 ? (result.swr ?? 0) : 0
+          // Com dado de prazo próprio (`cached()`, `liveState`), a sobra não passa desse prazo.
+          const grace = ttl > 0 ? Math.min(result.swr ?? 0, scope.ttl ?? Infinity) : 0
           if (grace > 0) entry.staleAt = Date.now() + ttl * 1000
           await store.set<E>(key, entry, ttl + grace)
         } catch (err) {

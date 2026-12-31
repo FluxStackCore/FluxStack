@@ -413,4 +413,19 @@ describe('página vencida que usa cached()', () => {
     expect(queries).toBe(2)
     expect(await get()).toBe('v2')
   })
+
+  // `liveState` promete o valor de no máximo 1 s atrás: a sobra de RSC_CACHE_SWR não pode passar disso.
+  it('dado de prazo curto: a cópia vencida não sai por mais tempo do que o dado valeu', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const getVotes = cached(query, { key: 'votos', revalidate: 1 })
+    const handler = async () => new Response(await getVotes(), { headers: { 'Content-Type': 'text/html' } })
+    const request = () => new Request('http://localhost/votos', { headers: { cookie: 'XSRF-TOKEN=x' } })
+    registry.configure({ store: () => store, rebuild: () => producePage(request(), handler, opts()) })
+    const get = async () => (await servePage(request(), handler, opts())).text()
+
+    expect(await get()).toBe('v1')
+    db = 'v2'
+    vi.setSystemTime(Date.now() + 30_000)
+    expect(await get()).toBe('v2')
+  })
 })

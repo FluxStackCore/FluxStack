@@ -13,6 +13,7 @@ const liveSource = [
   live('live', 'core'),
   live('live/build', 'core', 'build/index.ts'),
   live('live-client', 'client'),
+  live('live-client/testing', 'client', 'testing/index.ts'),
   live('live-react', 'react'),
   live('live-elysia', 'elysia'),
   live('plugin-kit', 'plugin-kit'),

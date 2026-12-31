@@ -42,6 +42,9 @@ All notable changes to FluxStack will be documented in this file.
 - `bun run start` passa pelo `core/cli`. Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`, que continua igual (#154).
 - `make:component` passa a se chamar `make:live`. O nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
 - (SPA) Ligar as páginas no servidor (`RSC_ENABLED=true`) tira de uso as rotas de `App.tsx`, e a página inicial passa a ser `pages/index.tsx`. O `dev` e o `build` listam as rotas que ainda não têm página (#152).
+- Precisa do `@fluxstack/live` 0.13.0.
+- No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
+- Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
 
 ### Cache
 
@@ -77,6 +80,12 @@ All notable changes to FluxStack will be documented in this file.
 ### Live Components
 
 - Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
+- `liveState(Componente)` em `@server/page`: o primeiro HTML da página traz o estado atual de um Live Component `singleton`, em vez do `defaultState`. Quem abre vê só o valor de agora, e sem JavaScript também. A página que o usa fica no cache por no máximo 1 segundo. Só para singleton aberto a todos, e só há o que ler enquanto alguém está conectado; para estado que vem do banco, o guia mostra a receita com `initialState` (`LLMD/resources/live-components.md`, "The First HTML With the Current Value").
+- Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
+- Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
+- `static stateVersion = 2` num Live Component: aumente o número no deploy que muda o tipo ou o sentido de um campo do estado. Sem isso a aba aberta, e a página recarregada por até uma hora, retomam o estado antigo e as actions quebram. Com ele, o componente monta de novo com o `defaultState`.
+- Lista cujos itens têm `id` passa a trafegar por operações, sem mudar o código: `this.state.messages = [...this.state.messages, nova]` manda só a mensagem nova. Com 1.000 mensagens, acrescentar uma custa 207 bytes em vez de 93.958. Item sem `id`, lista dentro de objeto e estado de sala seguem indo inteiros.
+- Teste de Live Component sem navegador e sem porta: `testLive` de `@fluxstack/live-client/testing` liga um servidor de verdade em memória, com vários clientes, login e queda de conexão. Receita em `LLMD/resources/live-components.md`, seção "Testing".
 
 ### API
 

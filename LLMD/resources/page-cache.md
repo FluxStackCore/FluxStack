@@ -60,6 +60,8 @@ export const cache = { revalidate: 60 }
 - `revalidateTag` e `revalidatePath` não esperam nada disso: descartam na hora.
 - O dado de `cached()` não ganha prazo extra: a remontagem o calcula de novo.
 - A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`: um CDN na frente não soma o prazo dele.
+- Se a página usa dado com prazo (`cached()` com `revalidate`), a sobra não passa do menor desses prazos: preço que vale 5 segundos
+  aparece no máximo 10 segundos atrás, e não 65.
 
 ## Página por pessoa
 
@@ -182,8 +184,17 @@ export class LiveOrders extends LiveComponent<typeof LiveOrders.defaultState> {
   já estava em andamento não entrega dado de antes da invalidação. Dado igual para todos? Prefira um componente
   `singleton`.
 - Queda de conexão não precisa de cuidado: o `onMount` roda de novo na volta e busca o dado do momento.
-- "Buscar tudo de novo" manda a lista inteira ao navegador a cada mudança.
+- "Buscar tudo de novo" não manda tudo: numa lista cujos itens têm `id`, só o que mudou vai ao navegador.
 - Vale no processo que chamou `revalidateTag`. Com várias instâncias, só os componentes da mesma instância ouvem.
+
+### Estado de um Live Component
+
+`liveState(Componente)`, de `@server/page`, põe no primeiro HTML o estado atual de um Live Component
+`singleton`. A página que o chama fica guardada por no máximo 1 segundo (`s-maxage=1`), sem
+`revalidateTag`: um contador que muda 20 vezes por segundo remontaria a página 20 vezes. Detalhes e
+limites em [Live Components](./live-components.md), "The First HTML With the Current Value".
+
+Em toda página com dado que tem prazo, o `stale-while-revalidate` enviado ao CDN não passa desse prazo.
 
 ## Trecho: `cachedComponent`
 

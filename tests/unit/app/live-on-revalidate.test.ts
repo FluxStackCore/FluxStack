@@ -101,19 +101,19 @@ it('duas conexões, 100 invalidações seguidas e uma queda no meio: as duas ter
     orders++
     await revalidateTag('pedidos')
     if (i === 50) {
-      ctx.net.drop() // a conexão da bia cai
-      await until(() => destroys === 1, 'cair')
+      ctx.net.drop() // a rede cai para as duas
+      await until(() => destroys === 2, 'cair')
     }
   }
   await shows('ana', 101)
-  // A bia volta sozinha: o `onMount` roda de novo e busca o dado de agora. O que ela perdeu na queda não importa.
-  await until(() => mounts === 3, 'voltar')
+  // Voltam sozinhas: o `onMount` roda de novo e busca o dado de agora. O que perderam na queda não importa.
+  await until(() => mounts === 4, 'voltar')
   await shows('bia', 101)
 
   await pageCacheRegistry.idle()
   await until(() => loading === 0, 'buscas terminarem')
   expect(overlaps).toBe(0)
-  // 2 ao abrir, 1 na volta da bia, e poucas pelas 100 invalidações (juntas em janelas de 50 ms): nunca 200.
+  // 2 ao abrir, 2 na volta, e poucas pelas 100 invalidações (juntas em janelas de 50 ms): nunca 200.
   expect(loads).toBeLessThan(20)
   expect(queries).toBeLessThan(20)
 }, 30_000)

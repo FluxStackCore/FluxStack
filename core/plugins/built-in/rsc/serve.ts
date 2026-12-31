@@ -322,5 +322,7 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   return serveCachedPage(request, page, {
     ...opts,
     ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity),
+    // O dado tem prazo: o CDN não serve a cópia vencida por mais tempo do que ela valeu.
+    swr: Math.min(opts.swr, page.dataTtl ?? Infinity),
   })
 }

@@ -499,6 +499,27 @@ this.setState((prev) => ({
 
 > `setState` writes directly to `_state` (bypasses proxy) and emits a single `STATE_DELTA` with all changed keys. More efficient than N individual assignments.
 
+### Lists: give each item an `id`
+
+A list at the top level of the state whose items are objects with a unique `id` (string or number)
+travels as operations: only the item that was added, changed or removed goes to the browser.
+Nothing to call: keep reassigning the list.
+
+```typescript
+static defaultState = { messages: [] as { id: number; text: string }[] }
+
+this.state.messages = [...this.state.messages, message]            // sends the new message only
+this.state.messages = this.state.messages.slice(-100)              // sends the ids that left
+this.state.messages = this.state.messages.map((m) => (m.id === id ? { ...m, text } : m)) // sends that item
+```
+
+With 1,000 messages, adding one costs about 200 bytes instead of 94 KB. In the browser, items that
+did not change stay the same objects, so `React.memo` rows do not render again.
+
+The whole list goes, as before, when an item has no `id` (or ids repeat), when more than half of the
+list changed, for a list inside an object (`state.board.cards`), for room state, and for the first
+change of each list after the component mounts.
+
 ### setValue (Generic Action)
 
 Built-in action to set any state key from the client. **Must be explicitly included in `publicActions` to be callable:**
@@ -852,6 +873,62 @@ The HTML already carries the initial state; use `<LivePage ssr={false}>` for a c
 
 The transport comes from `VITE_LIVE_TRANSPORT`: `sse` (default, falls back to HTTP), `websocket` (lowest latency, falls back to SSE and HTTP), `http` or `auto` (same as `websocket`).
 
+**Many tabs.** Over HTTP/1.1 a browser opens at most 6 connections to a site, all tabs together, and
+each tab on SSE holds one. The client handles it: the first 4 tabs keep SSE and the others connect by
+WebSocket, so `bun run dev` and a server with no proxy work with any number of tabs. In production
+put HTTP/2 in the proxy: there is no such limit and every tab stays on SSE.
+
+### The First HTML With the Current Value
+
+The HTML is rendered with the state the component starts with, and the current value arrives when the
+browser connects: the visitor sees `Coffee: 0` and then `Coffee: 3`, and a crawler only sees the `0`.
+Two ways to put the current value in the first HTML.
+
+**1. The value is in your database: read it in the page.** This is the usual case, and it works for
+any component. The page reads the data, cached by tag, and hands it over as `initialState`:
+
+```tsx
+// pages/poll.tsx
+const getVotes = cached(() => db.votes.count(), { key: 'votes', tags: ['votes'] })
+
+export default async function PollPage() {
+  return <LivePage title="Coffee or tea?"><Poll initial={await getVotes()} /></LivePage>
+}
+
+// live/Poll.tsx
+'use client'
+export function Poll({ initial }: { initial: typeof LivePoll.defaultState }) {
+  const poll = Live.use(LivePoll, { initialState: initial })
+  ...
+}
+```
+
+Call `revalidateTag('votes')` where the vote is saved; the component's `onMount` reads the same data.
+
+**2. The value only exists in memory, in a `singleton`: `liveState`.**
+
+```tsx
+// pages/poll.tsx
+import { liveState } from '@server/page'
+
+export default async function PollPage() {
+  return <LivePage title="Coffee or tea?"><Poll initial={await liveState(LivePoll)} /></LivePage>
+}
+```
+
+`liveState` reads the state of the singleton on the server. A page that calls it stays in the page
+cache for at most 1 second (`s-maxage=1` at the CDN), so many visits at once still cost one render, and
+a visitor who gets a copy up to 1 second old is corrected on connecting, with no hydration error.
+
+- Only for a `singleton` that any visitor can mount. It throws for a common component (its state
+  belongs to one connection) and for one that asks for login (the HTML is the same for everyone).
+  `$private` never goes.
+- **It only has something to read while someone is connected.** The singleton is destroyed when the
+  last connection leaves, and `liveState` then returns `defaultState`. A crawler usually arrives with
+  nobody connected: if the value matters to it, use the first way.
+- In the build there is no Live server: a page generated then carries `defaultState`.
+- Not covered: room state, and components with login on a `cache = false` page.
+
 ### Using Components
 
 ```tsx
@@ -890,6 +967,64 @@ export function CounterDemo() {
       </button>
     </div>
   )
+}
+```
+
+### Optimistic Updates
+
+To show the result of a click before the server answers, use React's `useOptimistic` over
+`Live.use`. Nothing else is needed: React drops the guess when the action ends, so an action the
+server refuses rolls back by itself.
+
+```tsx
+import { startTransition, useOptimistic } from 'react'
+
+const poll = Live.use(LivePoll)
+// The guess is the value the screen should show, not "add one to whatever arrives".
+const [coffee, show] = useOptimistic(poll.$state.coffee, (_: number, next: number) => next)
+
+<button
+  onClick={() =>
+    startTransition(async () => {
+      show(poll.$state.coffee + 1)
+      await poll.voteCoffee().catch(() => {}) // refused: the screen goes back; report it with onError or $error
+    })
+  }
+>
+  Coffee: {coffee}
+</button>
+```
+
+What the screen shows, in order, with a slow action:
+
+| Case | Screen |
+| --- | --- |
+| accepted | 0, 1 |
+| refused by the server | 0, 1, 0 |
+| someone else adds 10 meanwhile | 0, 1, 11 |
+
+- **The action must change the state before it returns.** If it only writes to the database and the
+  state is refreshed later, the screen goes back to the old value in between.
+- While the action runs the screen shows the guess, not what other people did in that instant; it
+  catches up when the action ends.
+- A guess that adds (`(n: number) => n + 1`) also works, but shows one extra value (`0, 1, 2, 1`)
+  when the state change arrives just before the action's answer.
+- `tests/unit/app/live-optimistic.test.ts` keeps this recipe working.
+
+In Vue, keep the guess in a local `ref` and clear it when the action ends:
+
+```ts
+const poll = useLive('LivePoll', { coffee: 0 })
+const guess = ref<number | null>(null)
+const coffee = computed(() => guess.value ?? poll.state.coffee)
+
+async function vote() {
+  guess.value = poll.state.coffee + 1
+  try {
+    await poll.call('voteCoffee')
+  } finally {
+    guess.value = null
+  }
 }
 ```
 
@@ -1000,6 +1135,27 @@ On reconnect, components restore previous state:
 5. State expires after 30 minutes (`maxStateAge` in `stateSignature`); the server signs it again while it changes
 
 No manual code needed - automatic. Set `LIVE_STATE_SECRET`: without it the server uses a random key, and no state survives a restart.
+
+#### `stateVersion`: when a deploy changes what a field holds
+
+With `LIVE_STATE_SECRET` set, the state survives a deploy: the open tab resumes it, and so does a
+reloaded page for up to one hour, because the browser keeps the signed state. If the new code expects
+another type in a field (a string that became an array), every action fails
+(`this.state.items.filter is not a function`) and **reloading does not fix it**. Raise the number in
+the same deploy that changes the field:
+
+```typescript
+export class Cart extends LiveComponent<typeof Cart.defaultState> {
+  static componentName = 'Cart'
+  static stateVersion = 2 // raise it when a field changes type or meaning
+  static defaultState = { items: [] as string[] }
+}
+```
+
+A state signed with another version is refused and the component mounts again from `defaultState`;
+a singleton restarted with another version starts from `defaultState` too. Adding a field with a
+default value needs no new version. Declaring `stateVersion` for the first time drops the states that
+are open, once. State that has to survive a change of shape belongs in the database.
 
 ## Multi-User Synchronization
 
@@ -1203,6 +1359,40 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
   }
 }
 ```
+
+## Testing
+
+`@fluxstack/live-client/testing` runs a real `LiveServer` in memory with real clients: auth,
+`publicActions`, `updatableFields`, rooms and reconnection are checked as in production. No browser,
+no ports.
+
+```ts
+import { testLive } from '@fluxstack/live-client/testing'
+import { LivePoll } from '@server/live/LivePoll'
+
+it('counts a vote and refuses what is not public', async () => {
+  const live = await testLive({ components: [LivePoll], rooms: [] })
+  const ana = await live.connect({ user: { id: 'ana', roles: ['admin'] } })
+  const poll = await ana.mount(LivePoll)
+
+  await poll.call('voteCoffee')
+  expect(poll.state.coffee).toBe(1)                    // the state has arrived when `call` resolves
+  await expect(poll.call('reset')).rejects.toThrow()   // not in publicActions
+
+  const bob = await (await live.connect()).mount(LivePoll)  // second client, anonymous
+  await bob.waitFor((s) => s.coffee === 1)
+  await ana.drop()                                          // connection loss; resolves when it is back
+  await live.close()
+})
+```
+
+- `component.set('field', value)` writes a field as `$field` does; `component.events` lists the room
+  events received; `component.room(id)` is `$room(id)`.
+- `client.goOffline()` / `goOnline()` keep a client away while others act; `client.login(user)` changes
+  the user of an open connection.
+- To test a screen, pass `live.transport` to `<LiveComponentsProvider transport={live.transport}>`.
+- Call `await live.settle()` before `drop()` when the test looks at the state the component resumes
+  with: the signed state is renewed a moment after each change.
 
 ## Critical Rules
 
