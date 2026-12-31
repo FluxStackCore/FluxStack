@@ -218,11 +218,19 @@ Text-based types (text/plain, text/csv, text/markdown, application/json, image/s
 
 ## Upload Quotas (framework level)
 
-Each authenticated user has a daily upload quota (default: 500MB/day), managed by `FileUploadManager`:
+Set in `.env`, in MB. On a site open to visitors, lower the last one (`0`: only who logs in sends files):
+
+```bash
+LIVE_UPLOAD_MAX_FILE_MB=50        # one file, up to 1024
+LIVE_UPLOAD_USER_MB_PER_DAY=500   # each logged-in user
+LIVE_UPLOAD_IP_MB_PER_DAY=500     # each IP that is not logged in
+```
+
+They are managed by `FileUploadManager`:
 
 - Quota is checked before upload starts
 - Quota is reserved when upload begins (even if upload doesn't complete)
-- Quotas reset daily (configurable interval)
+- Quotas reset daily, and when the server restarts: they are in memory
 - Anonymous uploads are counted per IP (behind a proxy, set `TRUST_PROXY`)
 
 ```typescript

@@ -25,6 +25,10 @@ All notable changes to FluxStack will be documented in this file.
 - Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
 - `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
 
+### Live Components
+
+- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
+
 ### API
 
 - Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).

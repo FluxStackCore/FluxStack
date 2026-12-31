@@ -150,6 +150,16 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `LIVE_STATE_SECRET`   | string  | random  | Signs the state each browser keeps for reconnecting. Without it a new key is drawn at every start and that state is lost. Generate: `openssl rand -base64 32` | env only          |
 | `LIVE_API_TOKEN`      | string  | `''`    | Bearer token for `/api/rooms/*` and `/api/live/stats`. Empty = open in development, 403 in production | plugins.config.ts |
 
+### File Uploads
+
+In MB. A component can ask for less with `static upload = { maxSize }`, never for more.
+
+| Variable                      | Type   | Default | Description                                                             | Config File       |
+| ----------------------------- | ------ | ------- | ----------------------------------------------------------------------- | ----------------- |
+| `LIVE_UPLOAD_MAX_FILE_MB`     | number | `50`    | Size of one file, up to 1024                                             | plugins.config.ts |
+| `LIVE_UPLOAD_USER_MB_PER_DAY` | number | `500`   | Total per day of each logged-in user. `0` accepts nothing                | plugins.config.ts |
+| `LIVE_UPLOAD_IP_MB_PER_DAY`   | number | `500`   | Total per day of each IP that is not logged in. `0`: only who logs in sends | plugins.config.ts |
+
 ## Live Component Logging
 
 | Variable       | Type   | Default     | Description                                                                                             | Config File |
