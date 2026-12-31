@@ -30,7 +30,6 @@ import { serverLog } from '@core/utils/server-log'
 import { afterTasks } from '@core/server/after'
 import { jobs } from '@core/server/jobs'
 import { errorsSent, observeRequest, reportError } from '@core/server/monitoring'
-import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
 import type { Plugin } from '@core/plugins'
 
 /** Plugin que implementa um hook, pronto para chamar. */
@@ -1024,9 +1023,6 @@ export class FluxStackFramework {
   }
 
   async listen(callback?: () => void) {
-    // Produção: aborta o boot se JWT_SECRET/APP_SESSION_SECRET estiverem com
-    // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
-    assertProductionSecretsFromEnv()
     // O dev religa a cada mudança: só avisa da primeira vez.
     if (!existsSync(process.env.FLUXSTACK_DEV_MARK ?? '')) {
       for (const notice of removedVariableNotices()) logger.warn(notice)

@@ -31,5 +31,5 @@ Severidades: 🔴 critical · 🟠 high · 🟡 medium · ⚪ low.
   automática**, e plugin do npm precisa estar em `PLUGINS_ALLOWED`.
 - O HTML das páginas fica em cache compartilhado e é igual para todos: dado de usuário nunca entra nele.
 - 8 Live Components e 5 typed rooms de exemplo. O transporte padrão é SSE, com queda para HTTP.
-- Configuração **declarativa** em `config/system/`, validada no boot. Em produção, segredo ausente ou de
-  exemplo impede o servidor de subir.
+- Configuração **declarativa** em `config/system/`, validada no boot: valor inválido impede o servidor de
+  subir.

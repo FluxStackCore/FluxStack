@@ -279,14 +279,6 @@ What leaves your machine is the name and version of the packages in `bun.lock` t
 
 ## Production
 
-Two secrets are required. Without them, or with the default `JWT_SECRET`, the server refuses to start:
-
-```bash
-# .env (generate each one with: openssl rand -hex 32)
-JWT_SECRET=...
-APP_SESSION_SECRET=...
-```
-
 ```bash
 bun run build
 bun run start

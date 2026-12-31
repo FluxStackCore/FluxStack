@@ -48,9 +48,6 @@ jobs:
         rsc: ['true', 'false']
     env:
       RSC_ENABLED: ${{ matrix.rsc }}
-      # Só para a CI: em produção o boot falha com segredos ausentes ou padrão.
-      JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
-      APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -107,8 +104,6 @@ jobs:
       - name: Sobe a imagem e confere a saúde
         run: |
           docker run -d -p 3000:3000 --name fluxstack-ci \
-            -e JWT_SECRET=ci-only-jwt-secret-not-for-real-use-0123456789 \
-            -e APP_SESSION_SECRET=ci-only-session-secret-not-for-real-use-0123456789 \
             fluxstack:ci
           curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health ||
             { docker logs fluxstack-ci; exit 1; }

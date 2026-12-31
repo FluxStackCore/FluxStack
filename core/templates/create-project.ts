@@ -430,27 +430,6 @@ function connectSqlite(entry: string): void {
   writeFileSync(entry, wired)
 }
 
-const SECRETS_COMMENT = `# Security — OBRIGATÓRIO em produção (NODE_ENV=production): o boot FALHA com
-# JWT_SECRET vazio/"change-me" ou APP_SESSION_SECRET vazio. Em dev podem ficar vazios.
-# Gere com: openssl rand -hex 32`
-
-/**
- * `.env.example` de projeto novo: segredos SEMPRE vazios (nunca um placeholder
- * que pareça válido) com comentário explicando que produção exige valor.
- */
-export function sanitizeEnvExample(env: string): string {
-  let out = env.replace(/^JWT_SECRET=.*$/m, 'JWT_SECRET=').replace(/^APP_SESSION_SECRET=.*$/m, 'APP_SESSION_SECRET=')
-
-  if (!/^JWT_SECRET=/m.test(out)) out += '\nJWT_SECRET=\n'
-  if (!/^APP_SESSION_SECRET=/m.test(out)) out = out.replace(/^JWT_SECRET=$/m, 'JWT_SECRET=\nAPP_SESSION_SECRET=')
-
-  // Garante o comentário imediatamente acima de JWT_SECRET.
-  if (!out.includes('openssl rand -hex 32')) {
-    out = out.replace(/^JWT_SECRET=$/m, `${SECRETS_COMMENT}\nJWT_SECRET=`)
-  }
-  return out
-}
-
 function setEnvVar(env: string, key: string, value: string, comment?: string): string {
   const re = new RegExp(`^${key}=.*$`, 'm')
   if (re.test(env)) return env.replace(re, `${key}=${value}`)
@@ -464,7 +443,7 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
   const rscValue = mode === 'ssr' ? 'true' : 'false'
   const rscComment = '# Render mode (escolhido na criação): true = RSC/SSR, false = SPA'
 
-  let example = sanitizeEnvExample(readFileSync(envExamplePath, 'utf-8'))
+  let example = readFileSync(envExamplePath, 'utf-8')
   example = setEnvVar(example, 'APP_NAME', packageName)
   example = setEnvVar(example, 'VITE_APP_NAME', packageName)
   example = setEnvVar(example, 'RSC_ENABLED', rscValue, rscComment)
@@ -632,7 +611,7 @@ export class Counter extends LiveComponent<{ count: number }> {
   WebSocket sempre ativo em \`/api/live/ws\`.
 
 ## Segurança (já configurada)
-- Produção (\`NODE_ENV=production\`) exige \`JWT_SECRET\` e \`APP_SESSION_SECRET\` no \`.env\` — o boot falha sem eles.
+- Nenhum segredo é obrigatório para ligar em produção. Defina \`LIVE_STATE_SECRET\` (\`openssl rand -hex 32\`): sem ele, o estado guardado das telas Live abertas se perde a cada deploy.
 - \`DevAuthProvider\` (tokens de demo) nunca é registrado em produção; em dev, \`DEV_AUTH_ENABLED=false\` desliga.
 - CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`. Atrás de um proxy seu, com HTTPS, use \`TRUST_PROXY=true\`.
 
@@ -706,9 +685,9 @@ framework.use(csrfProtectionPlugin)
 
 ## 🔐 Production
 
-Set \`JWT_SECRET\` and \`APP_SESSION_SECRET\` in \`.env\` (\`openssl rand -hex 32\`).
-The server refuses to start in production without them. Serve the site over HTTPS: the login
-cookie is \`Secure\` in production, and browsers drop it on plain HTTP.
+Serve the site over HTTPS: the login cookie is \`Secure\` in production, and browsers drop it on plain
+HTTP. Set \`LIVE_STATE_SECRET\` in \`.env\` (\`openssl rand -hex 32\`) so that open Live Components keep
+their state across a deploy.
 
 ## 📖 Learn More
 

@@ -23,6 +23,7 @@ All notable changes to FluxStack will be documented in this file.
   export const mailConfig = defineConfig({ host: config.string('MAIL_HOST', '') })
   ```
 - `/swagger` mostra a versão do seu app (`APP_VERSION`, padrão `1.0.0`), e não a do FluxStack. `SWAGGER_VERSION` continua valendo (#155).
+- Produção não exige mais `JWT_SECRET` e `APP_SESSION_SECRET`: nada era assinado com eles, e a senha e a sessão nunca dependeram dos dois. Quem os define continua ligando, com um aviso para apagá-los. O segredo que faz diferença é o `LIVE_STATE_SECRET`, que mantém as telas Live abertas entre um deploy e outro (#155).
 
 ### Testes
 

@@ -291,15 +291,6 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
-/** Os segredos que o `.env` do projeto traz vazios e a produção exige. */
-function fillSecrets(): void {
-  const path = join(project, '.env')
-  const env = readFileSync(path, 'utf-8').replace(/^(JWT_SECRET|APP_SESSION_SECRET)=.*$/gm, (_line, name) => {
-    return `${name}=${crypto.randomUUID()}${crypto.randomUUID()}`
-  })
-  writeFileSync(path, env)
-}
-
 /** Dentro da imagem não há a pasta de `--packages`: os pacotes vão junto, e o Dockerfile passa a copiá-los. */
 function packagesIntoImage(dist: string): void {
   if (!options.packages) return
@@ -365,8 +356,6 @@ try {
       for (const path of ['/', '/shared-counter', '/src/index.css', '/@vite/client']) await get(path)
     }),
   )
-  // Antes do build, que copia o `.env` para a pasta da imagem.
-  fillSecrets()
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))
   let url = ''
   await step('bun run start: página, API, login, Live por SSE e envio de arquivo', () =>

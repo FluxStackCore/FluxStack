@@ -4,7 +4,7 @@
 
 ## Quick Facts
 
-- All env vars have defaults, but in production the boot fails if `JWT_SECRET` or `APP_SESSION_SECRET` is missing or still the default
+- All env vars have defaults: none is required, in production either
 - An empty variable (`PORT=`) counts as not set
 - Type casting automatic (strings → numbers/booleans)
 - Validation on startup: an invalid number, boolean, JSON or enum value stops the boot
@@ -21,7 +21,6 @@
 | `NODE_ENV`           | enum    | `'development'`             | Environment: `development`, `production`, `test`                                          | app.config.ts |
 | `FLUXSTACK_MODE`     | enum    | `'full-stack'`              | Runtime mode: `full-stack`, `backend-only`, `frontend-only`                               | app.config.ts |
 | `TRUST_PROXY`        | boolean or number | `false`                     | How many proxies of yours are in front (`true` = 1). The client IP is counted from the right of `X-Forwarded-For`, since the client can write the left side (`APP_TRUST_PROXY` is the old name and still works) | env only      |
-| `APP_SESSION_SECRET` | string  | `''`                        | Session secret key. Required in production                                                | app.config.ts |
 
 ## Server
 
@@ -148,13 +147,6 @@ See [Page & Data Cache](../resources/page-cache.md) and [Server Actions](../reso
 | `LIVE_LOGGING` | string | `undefined` | Global live component logs: `true`, `false`, or comma-separated categories (`lifecycle,rooms,messages`) | env only    |
 
 > Per-component logging is controlled via `static logging` on the class. See [Live Logging](../resources/live-logging.md).
-
-## Production Secrets
-
-| Variable             | Description                                              |
-| -------------------- | -------------------------------------------------------- |
-| `APP_SESSION_SECRET` | Required in production. Generate: `openssl rand -hex 32` |
-| `JWT_SECRET`         | Required in production. The default is `change-me`       |
 
 ## Authentication
 
@@ -286,13 +278,14 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 
 ## Removed Variables
 
-These were accepted and did nothing. If one of them is still set, the server says so when it starts, unless your code
+These were accepted and did nothing (`JWT_SECRET` and `APP_SESSION_SECRET` were even required in production, and nothing
+signed anything with them). If one of them is still set, the server says so when it starts, unless your code
 in `config/`, `app/` or `plugins/` mentions it. To keep using a name, declare it in a config file of yours:
 `config.string('MAIL_HOST')`.
 
 | Removed in | Variables |
 | ---------- | --------- |
-| 1.26.0     | `API_PREFIX` (the routes are always under `/api`), `APP_DESCRIPTION`, `BUILD_MINIFY`, `BUILD_OPTIMIZE_IMAGES`, `BUILD_REMOVE_UNUSED_CSS`, `BUILD_SPLIT_CHUNKS`, `BUILD_TREESHAKE`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `FLUXSTACK_PLUGINS_DISABLED`, `FLUXSTACK_PLUGINS_ENABLED`, `JWT_AUDIENCE`, `JWT_EXPIRES_IN`, `JWT_ISSUER`, `LOGGER_PLUGIN_ENABLED`, `LOG_STACK_TRACE`, `LOG_TRANSPORTS`, `MAIL_*`, `REDIS_ENABLED`, `REDIS_URL`, `STORAGE_*` |
+| 1.26.0     | `API_PREFIX` (the routes are always under `/api`), `APP_DESCRIPTION`, `APP_SESSION_SECRET`, `BUILD_MINIFY`, `BUILD_OPTIMIZE_IMAGES`, `BUILD_REMOVE_UNUSED_CSS`, `BUILD_SPLIT_CHUNKS`, `BUILD_TREESHAKE`, `DATABASE_CONNECTION_TIMEOUT`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `FLUXSTACK_PLUGINS_DISABLED`, `FLUXSTACK_PLUGINS_ENABLED`, `JWT_AUDIENCE`, `JWT_EXPIRES_IN`, `JWT_ISSUER`, `JWT_SECRET`, `LOGGER_PLUGIN_ENABLED`, `LOG_STACK_TRACE`, `LOG_TRANSPORTS`, `MAIL_*`, `REDIS_ENABLED`, `REDIS_URL`, `STORAGE_*` |
 
 ## Validation Rules
 

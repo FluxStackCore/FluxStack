@@ -7,6 +7,7 @@ const REMOVED: Record<string, string[]> = {
   '1.26.0': [
     'API_PREFIX',
     'APP_DESCRIPTION',
+    'APP_SESSION_SECRET',
     'BUILD_MINIFY',
     'BUILD_OPTIMIZE_IMAGES',
     'BUILD_REMOVE_UNUSED_CSS',
@@ -20,6 +21,7 @@ const REMOVED: Record<string, string[]> = {
     'JWT_AUDIENCE',
     'JWT_EXPIRES_IN',
     'JWT_ISSUER',
+    'JWT_SECRET',
     'LOGGER_PLUGIN_ENABLED',
     'LOG_STACK_TRACE',
     'LOG_TRANSPORTS',

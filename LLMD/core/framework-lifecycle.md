@@ -38,7 +38,7 @@ sequenceDiagram
     end
     
     App->>FW: listen()
-    FW->>FW: Check production secrets
+    FW->>FW: Warn about removed variables
     loop For each plugin
         FW->>Plugins: onConfigLoad(context)
     end
@@ -108,7 +108,7 @@ await framework.listen()
    - Calculate load order (topological sort)
 
 2. **Configuration Phase** (start of `listen()`):
-   - Refuse to start in production without `JWT_SECRET` and `APP_SESSION_SECRET`
+   - Warn about `.env` variables the framework no longer reads
    - Execute `onConfigLoad` hooks in load order
 
 3. **Setup Phase** (still in `listen()`, before the port opens):

@@ -25,9 +25,6 @@ jobs:
     env:
       # Numa release, a tag (v1.23.0) diz a versão.
       VERSION: ${{ inputs.version || github.event.release.tag_name }}
-      # Só para a CI: em produção o boot falha com segredos ausentes ou padrão.
-      JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
-      APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
     steps:
       - uses: oven-sh/setup-bun@v2
         with:
