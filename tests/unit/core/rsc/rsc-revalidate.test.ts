@@ -217,6 +217,9 @@ describe('cópia vencida (RSC_CACHE_SWR)', () => {
     expect(renders).toBe(1) // ninguém esperou
     // O CDN não pode somar o prazo dele ao nosso.
     expect(stale.headers.get('cache-control')).toBe('public, s-maxage=1, stale-while-revalidate=0')
+    // Nem o navegador, com RSC_CACHE_BROWSER_MAX_AGE.
+    const kept = await get(opts({ browserMaxAge: 30 }))
+    expect(kept.headers.get('cache-control')).toBe('public, s-maxage=1, stale-while-revalidate=0')
 
     await registry.idle()
     expect(renders).toBe(2)
@@ -224,6 +227,8 @@ describe('cópia vencida (RSC_CACHE_SWR)', () => {
     expect(await next.text()).toBe('<p>v2</p>')
     expect(next.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60')
     expect(renders).toBe(2)
+    const browser = await get(opts({ browserMaxAge: 30 }))
+    expect(browser.headers.get('cache-control')).toBe('public, s-maxage=60, stale-while-revalidate=60, max-age=30')
   })
 
   it('dez pedidos juntos na página vencida fazem um render', async () => {

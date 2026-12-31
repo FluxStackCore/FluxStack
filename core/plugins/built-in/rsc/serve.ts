@@ -170,12 +170,12 @@ export function serveCachedPage(
     return new Response(entry.html, { status: 200, headers })
   }
 
-  // A vencida já usou o prazo extra aqui: o CDN não soma o dele.
-  const [maxAge, swr] = isStale(entry) ? [1, 0] : [opts.ttl, opts.swr]
+  // A vencida já usou o prazo extra aqui: nem o CDN nem o navegador somam o deles.
+  const fresh = !isStale(entry)
   headers.set(
     'Cache-Control',
-    `public, s-maxage=${maxAge}, stale-while-revalidate=${swr}` +
-      (opts.browserMaxAge > 0 ? `, max-age=${opts.browserMaxAge}` : ''),
+    `public, s-maxage=${fresh ? opts.ttl : 1}, stale-while-revalidate=${fresh ? opts.swr : 0}` +
+      (fresh && opts.browserMaxAge > 0 ? `, max-age=${opts.browserMaxAge}` : ''),
   )
   if (request.headers.get('if-none-match') === entry.etag) {
     return new Response(null, { status: 304, headers })
