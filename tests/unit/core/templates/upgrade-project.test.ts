@@ -243,6 +243,45 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, 'show', 'HEAD~1:core/utils/version.ts')).toContain('1.23.2')
   })
 
+  // No Windows o Git vem com autocrlf=true, e o que ele guarda não é igual ao que está na pasta.
+  it('fim de linha: o plano é o que acontece, com qualquer core.autocrlf e com arquivos do dono em CRLF', async () => {
+    const config = join(tmpRoot, 'gitconfig')
+    const before = process.env.GIT_CONFIG_GLOBAL
+    process.env.GIT_CONFIG_GLOBAL = config
+    const crlf = (files: Files) =>
+      Object.fromEntries(Object.entries(files).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]))
+    try {
+      for (const autocrlf of ['true', 'false', 'input']) {
+        writeFileSync(config, `[core]\nautocrlf = ${autocrlf}\n[user]\nname = Dona\nemail = dona@exemplo.com\n`)
+        for (const [ending, convert] of [
+          ['lf', (files: Files) => files],
+          ['crlf', crlf],
+        ] as const) {
+          for (const history of ['sem Git', 'sem commit', 'com commit']) {
+            const name = `autocrlf=${autocrlf}, arquivos em ${ending}, ${history}`
+            const dir = join(tmpRoot, `fim-de-linha-${++count}`)
+            write(dir, convert({ ...OLD, 'core/server.ts': `ajuste meu\n${lines()}`, 'app/minha.tsx': 'só\nminha\n' }))
+            if (history !== 'sem Git') git(dir, 'init', '-q')
+            if (history === 'com commit') commitAll(dir)
+            const { run, output } = upgrade(dir)
+            expect(await run(), name).toBe('done')
+            expect(output.join('\n'), name).toContain('Arquivos: 6 mudam, 2 novos, 1 saem.')
+            expect(git(dir, 'status', '--porcelain'), name).toBe('')
+            expect(git(dir, 'diff', '--shortstat', 'HEAD~1', '--', 'core/server.ts'), name).toMatch(
+              / 1 insertion\(\+\)$/,
+            )
+            expect(read(dir, 'core/server.ts'), name).toBe(`ajuste meu\n${lines('novo')}`)
+            const mine = readFileSync(join(dir, 'app/minha.tsx'), 'utf-8')
+            expect(mine, name).toBe(ending === 'crlf' ? 'só\r\nminha\r\n' : 'só\nminha\n')
+          }
+        }
+      }
+    } finally {
+      if (before === undefined) delete process.env.GIT_CONFIG_GLOBAL
+      else process.env.GIT_CONFIG_GLOBAL = before
+    }
+  })
+
   it('projeto com CRLF muda só as linhas da versão nova', async () => {
     const crlf = Object.fromEntries(Object.entries(OLD).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]))
     const dir = project()

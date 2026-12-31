@@ -265,21 +265,21 @@ function rehearse(
   const repo = join(temp, 'repo')
   mkdirSync(join(temp, 'no-hooks'))
   git(temp, ['init', '-q', repo])
-  const identity = (key: string) => tryGit(projectPath, ['config', key]).stdout.trim()
+  const projectConfig = (key: string) => tryGit(projectPath, ['config', key]).stdout.trim()
   const settings = {
     'core.autocrlf': 'false',
     'core.longpaths': 'true',
     'core.hooksPath': join(temp, 'no-hooks'),
     'commit.gpgsign': 'false',
-    'user.name': identity('user.name') || 'FluxStack',
-    'user.email': identity('user.email') || 'fluxstack@localhost',
+    'user.name': projectConfig('user.name') || 'FluxStack',
+    'user.email': projectConfig('user.email') || 'fluxstack@localhost',
   }
   for (const [key, value] of Object.entries(settings)) git(repo, ['config', key, value])
 
-  const treeOf = (dir: string) => {
+  const treeOf = (dir: string, autocrlf = 'false') => {
     const env = { GIT_DIR: join(repo, '.git'), GIT_WORK_TREE: dir, GIT_INDEX_FILE: join(temp, 'tree-index') }
     rmSync(env.GIT_INDEX_FILE, { force: true })
-    git(dir, ['add', '-A', '.'], env)
+    git(dir, ['-c', `core.autocrlf=${autocrlf}`, '-c', 'core.safecrlf=false', 'add', '-A', '.'], env)
     return git(dir, ['write-tree'], env)
   }
   const commitOf = (tree: string, ...parents: string[]) =>
@@ -289,7 +289,10 @@ function rehearse(
   if (source) {
     writeFileSync(join(repo, '.git/objects/info/alternates'), `${source.objects.replaceAll('\\', '/')}\n`)
     ownTree = git(projectPath, ['rev-parse', 'HEAD:./'])
-  } else ownTree = treeOf(projectPath)
+  } else {
+    // Os mesmos bytes que o `startGit` vai guardar: no Windows, o Git troca CRLF por LF ao guardar.
+    ownTree = treeOf(projectPath, projectConfig('core.autocrlf') || 'false')
+  }
   const own = commitOf(ownTree)
   git(repo, ['checkout', '-q', '--detach', own])
 
@@ -462,7 +465,7 @@ function requireIdentity(path: string): void {
 function startGit(path: string, version: string): void {
   if (!existsSync(join(path, '.git'))) git(path, ['init', '-q'])
   requireIdentity(path)
-  git(path, ['add', '-A', '.'])
+  git(path, ['-c', 'core.safecrlf=false', 'add', '-A', '.'])
   git(path, ['commit', '-q', '-m', `chore: projeto antes de atualizar o FluxStack ${version}`])
 }
 
