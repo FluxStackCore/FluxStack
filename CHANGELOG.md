@@ -4,14 +4,11 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.26.0]
 
-### Páginas
-
-- Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60.
-
 ### Mudanças que pedem atenção ao atualizar
 
 - Precisa do `@fluxstack/live` 0.13.0.
 - No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista. O `state` não muda. `$list` deixa de poder ser nome de campo do estado.
+- Página que usa dado com prazo (`cached(..., { revalidate })`, `liveState`): o `stale-while-revalidate` enviado ao CDN não passa mais do prazo do dado. Antes um dado de 5 segundos podia ser servido pelo CDN por mais 60; agora o CDN volta ao servidor mais cedo nessas páginas.
 
 ### Live Components
 
