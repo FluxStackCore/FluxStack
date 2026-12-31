@@ -306,13 +306,13 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
 // ─── Passos de customização ──────────────────────────────────────────────────
 
-type JsonObject = Record<string, unknown>
+export type JsonObject = Record<string, unknown>
 
-function isJsonObject(value: unknown): value is JsonObject {
+export function isJsonObject(value: unknown): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function readJson(path: string): JsonObject {
+export function readJson(path: string): JsonObject {
   if (!existsSync(path)) return {}
   const parsed: unknown = JSON.parse(readFileSync(path, 'utf-8'))
   return isJsonObject(parsed) ? parsed : {}
@@ -565,23 +565,13 @@ export class Counter extends LiveComponent<{ count: number }> {
 - CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`. Atrás de um proxy seu, com HTTPS, use \`TRUST_PROXY=true\`.
 
 ## Atualizar o FluxStack
-O framework está copiado aqui, então atualizar é um merge: o primeiro commit diz ao Git o que mudou desde a criação.
-Com tudo commitado:
+O framework está copiado aqui, e atualizar é um merge. Com tudo commitado:
 \`\`\`bash
-git worktree add -b fluxstack ../update/${input.packageName} $(git rev-list --max-parents=0 HEAD)
-cd ../update/${input.packageName}    # o nome da pasta vira o nome do projeto
-git rm -rq .
-bunx create-fluxstack@latest . --mode ${input.mode} --no-install --no-git
-git add -A
-git commit -m "FluxStack novo"
-cd ../../${input.packageName}
-git merge fluxstack
-bun install && bun run build && bunx tsc --noEmit
-git worktree remove --force ../update/${input.packageName}
+bun run cli upgrade --dry-run    # mostra o que mudaria; não escreve nada
+bun run cli upgrade              # atualiza num branch novo e roda tipos, testes e build
 \`\`\`
-- O \`.env\` não muda: compare com o \`.env.example\`. Leia antes o CHANGELOG do FluxStack.
-- Conflito no \`bun.lock\`: \`git checkout --theirs bun.lock\` e \`bun install\`.
-- Da próxima vez a branch já existe: \`git worktree add ../update/${input.packageName} fluxstack\`.
+- Conflito: resolva, \`git add\` e rode o \`--continue\` que ele mostra (pelo \`bunx\`: com \`core/\` em conflito, a CLI do projeto não abre).
+- O \`.env\` não muda: leia as variáveis novas e as mudanças que pedem atenção, que ele lista.
 
 ## Documentação
 - Live Components (API completa, transportes, auth): ${LIVE_SPECS_URL}${fluxSpecs ? `\n- Framework FluxStack (backend, RSC, plugins): ${fluxSpecs}` : ''}

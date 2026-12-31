@@ -247,32 +247,26 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 | `bun run start`               | Runs that build                                           |
 | `bun run make:component Chat` | A new Live Component, server and client                   |
 | `bun run cli help`            | Everything else: routes, controllers, plugins             |
+| `bun run cli upgrade`         | Updates the project to a newer FluxStack, in a branch     |
 | `bun run lint`                | Biome (`bun run format` writes the formatting)            |
 | `bunx tsc --noEmit`           | Type check                                                |
 
 ## Updating an existing project
 
-The framework lives in your project, so an update is a Git merge: the first commit, made by the generator, tells Git what you changed since. With everything committed:
+With everything committed, inside the project:
 
 ```bash
-git worktree add -b fluxstack ../update/my-app $(git rev-list --max-parents=0 HEAD)
-cd ../update/my-app      # same folder name as your project: it becomes the project name
-git rm -rq .
-bunx create-fluxstack@latest . --mode ssr --no-install --no-git
-git add -A
-git commit -m "FluxStack update"
-
-cd ../../my-app
-git merge fluxstack      # your code stays; conflicts, if any, are where both sides changed
-bun install
-bun run build
-bunx tsc --noEmit
-git worktree remove --force ../update/my-app
+bunx create-fluxstack@latest upgrade --dry-run   # what would change; writes nothing
+bunx create-fluxstack@latest upgrade             # updates, in a new branch
 ```
 
-- Read the [changelog](./CHANGELOG.md) before merging, and compare your `.env`, which is not touched, with the new `.env.example`.
-- Conflict in `bun.lock`: `git checkout --theirs bun.lock`, then `bun install`.
-- Keep the `fluxstack` branch. Next time, the first line is `git worktree add ../update/my-app fluxstack`.
+It works from version 1.20 on, with or without the original Git history. From 1.24 on, `bun run cli upgrade` does the same.
+
+The framework lives in your project, so an update is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
+
+- **Yours stays:** your files, your changes, your dependencies, your `bun.lock`, and the demos you deleted. `.env` is never touched: the command lists the variables that are new in `.env.example`.
+- **You decide:** lines that both sides changed, and `core/` or `config/` files that one side deleted. It stops, lists them, and `--continue` goes on after you solve them.
+- **Read the list it prints:** the changes between the two versions that may ask something of you, from the [changelog](./CHANGELOG.md).
 
 ## Production
 
