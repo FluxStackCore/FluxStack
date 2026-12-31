@@ -290,6 +290,33 @@ describe('página que usa dados', () => {
     expect(await (await visit(get, { 'x-rsc-cache-tags': 'home' })).text()).toBe('v2')
   })
 
+  it('dado alterado enquanto a página é gravada: quem pediu já recebe a versão nova', async () => {
+    const get = cached(query, { key: 'gravando', tags: ['posts'] })
+    const save = store.set.bind(store)
+    vi.spyOn(store, 'set').mockImplementation(async (key, value, ttl) => {
+      await save(key, value, ttl)
+      if (db === 'v1' && key.startsWith('rsc:page:')) {
+        db = 'v2'
+        await revalidateTag('posts')
+      }
+    })
+    expect(await (await visit(get)).text()).toBe('v2')
+    expect(await (await visit(get)).text()).toBe('v2')
+  })
+
+  it('se o dado não pôde ser guardado, a página também não é', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const get = cached(query, { key: 'sem-lugar', tags: ['posts'] })
+    const save = store.set.bind(store)
+    vi.spyOn(store, 'set').mockImplementation(async (key, value, ttl) => {
+      if (key.startsWith('rsc:data:')) throw new Error('disco cheio')
+      await save(key, value, ttl)
+    })
+    expect(await (await visit(get)).text()).toBe('v1')
+    db = 'v2'
+    expect(await (await visit(get)).text()).toBe('v2')
+  })
+
   it('página que tratou a falha do dado, ou com erro no stream, não é guardada', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     let fail = true
