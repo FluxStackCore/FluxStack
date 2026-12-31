@@ -1,6 +1,7 @@
 // Servidores de verdade no mesmo Postgres: ligando juntos, dividindo a fila, e com o banco caindo ao ligar e no meio.
 // O que LLMD/resources/database.md promete para `--db postgres`.
 import { spawn, type ChildProcess } from 'child_process'
+import { readdirSync } from 'fs'
 import { createConnection, createServer, type Server, type Socket } from 'net'
 import { afterAll, afterEach, expect, vi } from 'vitest'
 import { dropDatabases, freshDatabase, itPostgres, postgresIsRequiredInCi, query } from '../../fixtures/postgres'
@@ -105,9 +106,14 @@ itPostgres(
     expect(servers.map((server) => [server.status, server.output().includes('PRONTO')])).toEqual(
       Array(6).fill([null, true]),
     )
-    // As migrações do app, com os seis ligando ao mesmo tempo, foram aplicadas por um só.
-    expect(query(url, 'SELECT name FROM migrations')).toEqual([{ name: 'app/0001_contas_sessoes_tarefas.sql' }])
-    expect(servers.filter((server) => server.output().includes('Migração aplicada'))).toHaveLength(1)
+    // As migrações do app, com os seis ligando ao mesmo tempo: cada arquivo foi aplicado uma vez só.
+    const files = readdirSync('app/server/db/postgres/migrations')
+      .filter((file) => file.endsWith('.sql'))
+      .sort()
+      .map((file) => `app/${file}`)
+    expect(query(url, 'SELECT name FROM migrations ORDER BY name')).toEqual(files.map((name) => ({ name })))
+    const logs = servers.map((server) => server.output()).join('\n')
+    expect(files.map((name) => logs.split(`Migração aplicada: ${name}`).length - 1)).toEqual(files.map(() => 1))
 
     const [first, second] = servers
     // Cada um põe a sua parte na fila, e com isso todos olham para ela: 300 comuns e 24 das que rodam uma de cada vez.
