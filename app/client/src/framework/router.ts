@@ -246,6 +246,7 @@ export function createRouter({
   })
 
   scroll.enter(claimEntry())
+  scroll.resume()
   // Saiu entre o HTML e o JavaScript.
   if (isForSomeoneElse(initial)) refresh()
 
