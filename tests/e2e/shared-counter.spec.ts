@@ -20,7 +20,7 @@ test.describe('Shared Counter', () => {
 
     // Click + button: o valor sobe (contador global; outro teste pode mexer ao
     // mesmo tempo, então basta mudar para cima).
-    await page.getByRole('button', { name: '+' }).click()
+    await page.getByRole('button', { name: 'Aumentar' }).click()
     await expect.poll(() => sharedValue(page)).toBeGreaterThan(before)
 
     // Verify the page is still functional (no crash, no error)

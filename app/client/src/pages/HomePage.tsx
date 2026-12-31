@@ -111,7 +111,7 @@ export function HomePage({ apiStatus }: { apiStatus: 'checking' | 'online' | 'of
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-300/80" />
                   <span className="h-2.5 w-2.5 rounded-full bg-emerald-300/80" />
                 </div>
-                <span className="font-mono text-xs text-gray-500">fluxstack.config.ts</span>
+                <span className="font-mono text-xs text-gray-400">fluxstack.config.ts</span>
               </div>
               <div className="space-y-5 p-5 sm:p-6">
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
@@ -130,12 +130,12 @@ bun dev`}</code>
                   <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                     <FaCodeBranch className="mb-4 text-theme-secondary" />
                     <p className="text-sm font-semibold text-white">Typed routes</p>
-                    <p className="mt-1 text-xs leading-5 text-gray-500">Client e server compartilham o contrato.</p>
+                    <p className="mt-1 text-xs leading-5 text-gray-400">Client e server compartilham o contrato.</p>
                   </div>
                   <div className="rounded-lg border border-white/10 bg-white/[0.03] p-4">
                     <FaLayerGroup className="mb-4 text-theme" />
                     <p className="text-sm font-semibold text-white">Live UI</p>
-                    <p className="mt-1 text-xs leading-5 text-gray-500">WebSocket, rooms e estado remoto.</p>
+                    <p className="mt-1 text-xs leading-5 text-gray-400">WebSocket, rooms e estado remoto.</p>
                   </div>
                 </div>
               </div>
@@ -153,7 +153,7 @@ bun dev`}</code>
                 <Icon className="h-4 w-4" />
               </div>
               <h2 className="text-sm font-semibold text-white">{title}</h2>
-              <p className="mt-2 text-sm leading-6 text-gray-500">{copy}</p>
+              <p className="mt-2 text-sm leading-6 text-gray-400">{copy}</p>
             </article>
           ))}
         </section>

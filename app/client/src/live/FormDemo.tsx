@@ -5,7 +5,7 @@ import { FaCheck, FaCode, FaEnvelope, FaRegMessage, FaUser } from 'react-icons/f
 
 function FieldHint({ children }: { children: string }) {
   return (
-    <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-gray-500">
+    <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-gray-400">
       {children}
     </span>
   )
@@ -27,7 +27,7 @@ export function FormDemo() {
           Thanks, <span className="text-emerald-200">{form.name || 'there'}</span>. The server state was updated and
           submitted.
         </p>
-        <p className="mt-3 text-xs text-gray-500">
+        <p className="mt-3 text-xs text-gray-400">
           Submitted at {form.submittedAt ? new Date(form.submittedAt).toLocaleString() : '-'}
         </p>
         <button
@@ -46,11 +46,12 @@ export function FormDemo() {
         <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-white">Contact workflow</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-500">
+            <p className="mt-2 text-sm leading-6 text-gray-400">
               Fields sync with the server using different strategies so the UI stays responsive.
             </p>
           </div>
           <span
+            role="status"
             className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
               form.$connected
                 ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'

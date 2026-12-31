@@ -24,7 +24,7 @@ function NotFoundPage() {
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
       <h1 className="text-6xl font-black text-white mb-4">404</h1>
       <p className="text-xl text-gray-400 mb-6">Pagina nao encontrada</p>
-      <p className="text-sm text-gray-500 mb-8">
+      <p className="text-sm text-gray-400 mb-8">
         O caminho <code className="text-theme">{pathname}</code> nao existe.
       </p>
       <a

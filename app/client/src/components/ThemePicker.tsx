@@ -81,7 +81,7 @@ function ConfigModal({ config, palette, onClose }: { config: string; palette: Co
         </pre>
 
         <div
-          className="flex items-center gap-2 text-xs text-gray-500 mb-4 p-3 rounded-xl"
+          className="flex items-center gap-2 text-xs text-gray-400 mb-4 p-3 rounded-xl"
           style={{ backgroundColor: palette.bgAccent }}
         >
           <span>💡</span>
@@ -240,7 +240,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
         </div>
         <button
           onClick={() => setOpen(false)}
-          className="text-gray-500 hover:text-white transition-colors text-lg leading-none w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10"
+          className="text-gray-400 hover:text-white transition-colors text-lg leading-none w-6 h-6 flex items-center justify-center rounded-full hover:bg-white/10"
         >
           ×
         </button>
@@ -259,7 +259,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
               key={mode}
               onClick={() => handleModeChange(mode)}
               className={`flex-1 py-1.5 rounded-lg text-xs transition-all ${
-                harmonyMode === mode ? 'font-medium' : 'text-gray-500 hover:text-white'
+                harmonyMode === mode ? 'font-medium' : 'text-gray-400 hover:text-white'
               }`}
               style={
                 harmonyMode === mode
@@ -275,7 +275,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
             </button>
           ))}
         </div>
-        <div className="text-center text-[10px] text-gray-500 mt-0.5">
+        <div className="text-center text-[10px] text-gray-400 mt-0.5">
           {harmonyModes.find((m) => m.mode === harmonyMode)?.label}
           {harmonyMode === 'custom' && ' — dot = move one · ring = rotate all'}
         </div>
@@ -291,7 +291,7 @@ export function ThemePicker({ palette, onOverride }: ThemePickerProps) {
                 style={{ backgroundColor: `oklch(65% 0.25 ${h})` }}
                 title={swatchLabels[i]}
               />
-              <span className="text-[8px] text-gray-600">{Math.round(h)}°</span>
+              <span className="text-[8px] text-gray-400">{Math.round(h)}°</span>
             </div>
           ))}
         </div>

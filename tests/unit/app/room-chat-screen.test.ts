@@ -9,7 +9,13 @@ import { sleep, until } from '../../utils/live-server'
 let ctx: Awaited<ReturnType<typeof startChatServer>>
 
 beforeEach(async () => {
-  Element.prototype.scrollIntoView = () => {}
+  // O jsdom não tem as janelas do <dialog>.
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false
+  }
   localStorage.clear()
   ctx = await startChatServer()
 })

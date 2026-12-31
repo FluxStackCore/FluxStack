@@ -24,7 +24,7 @@ export default async function BlogIndex() {
                 className="block rounded-lg border border-white/10 bg-white/5 px-4 py-3 text-white hover:bg-white/10"
               >
                 {post.title}
-                <span className="ml-2 text-sm text-gray-500">/blog/{post.slug}</span>
+                <span className="ml-2 text-sm text-gray-400">/blog/{post.slug}</span>
               </RscLink>
             </li>
           ))}

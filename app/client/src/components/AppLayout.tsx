@@ -139,7 +139,7 @@ export function AppLayout() {
                 {demosOpen && (
                   <div className="absolute left-1/2 top-11 z-50 w-72 -translate-x-1/2 rounded-lg border border-white/10 bg-[#07070b]/95 p-2 shadow-2xl shadow-black/40 backdrop-blur-2xl">
                     <div className="px-3 py-2">
-                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Live Components</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Live Components</p>
                       <p className="mt-1 text-xs leading-5 text-gray-400">Demos de estado no servidor, salas e auth.</p>
                     </div>
                     <div className="mt-1 grid gap-1">
@@ -208,7 +208,7 @@ export function AppLayout() {
                 )
               })}
               <div className="mt-2 border-t border-white/10 pt-3">
-                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">Live Demos</p>
+                <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Live Demos</p>
                 <div className="grid gap-1">
                   {demoItems.map((item) => {
                     const active = location.pathname === item.to
@@ -264,10 +264,10 @@ export function AppLayout() {
 
       <footer className="border-t border-white/10 bg-black/20 py-5">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 text-center sm:flex-row sm:px-6 lg:px-8">
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-gray-400">
             Built with <span style={{ color: theme.primary }}>FluxStack</span> - Bun + Elysia + React
           </p>
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-gray-400">
             <span style={{ color: theme.primary }}>{theme.period}</span> palette
           </p>
         </div>

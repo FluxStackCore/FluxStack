@@ -90,7 +90,7 @@ export async function assertRealtimeBetweenClients(a: Page, b: Page): Promise<vo
 
   // Ação em B. Os testes só INCREMENTAM o contador global (nenhum dá reset ou
   // decrementa), então o valor é monotônico mesmo com testes em paralelo.
-  await b.getByRole('button', { name: '+', exact: true }).click()
+  await b.getByRole('button', { name: 'Aumentar' }).click()
 
   await expect
     .poll(
@@ -105,7 +105,7 @@ export async function assertRealtimeBetweenClients(a: Page, b: Page): Promise<vo
 
   // E no sentido inverso.
   const beforeB = await sharedValue(b)
-  await a.getByRole('button', { name: '+', exact: true }).click()
+  await a.getByRole('button', { name: 'Aumentar' }).click()
   await expect
     .poll(async () => (await sharedValue(b)) === (await sharedValue(a)) && (await sharedValue(b)) !== beforeB, {
       timeout: 15_000,
