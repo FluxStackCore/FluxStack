@@ -2,12 +2,16 @@ import type { CliCommand, CliContext, PluginConfigSchema } from '../plugins/type
 import { fluxStackConfig } from '@config'
 import { logger } from '@core/utils/logger'
 import { buildLogger } from '@core/utils/build-logger'
+import { wordDistance } from '@core/utils/word-distance'
 import { createTimer, formatBytes, isProduction, isDevelopment } from '../utils/helpers'
 import { createHash } from 'crypto'
 import { createPluginUtils } from '@fluxstack/plugin-kit'
 
 /** `passOptions`: o próprio comando lê as opções da linha de comando; as que não conhecemos não são erro. */
 export type CLICommand = CliCommand & { passOptions?: boolean }
+
+/** Nomes antigos, que ainda funcionam e avisam. Saem na versão seguinte. */
+const OLD_NAMES = new Set(['make:component'])
 
 const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
 const FALSE_WORDS = new Set(['false', '0', 'no', 'off'])
@@ -17,22 +21,9 @@ function parseBoolean(text: string): boolean | undefined {
   return TRUE_WORDS.has(word) ? true : FALSE_WORDS.has(word) ? false : undefined
 }
 
-/** Quantas letras trocar, pôr ou tirar para ir de uma palavra à outra. */
-function distance(from: string, to: string): number {
-  let row = Array.from({ length: to.length + 1 }, (_, i) => i)
-  for (const [i, letter] of [...from].entries()) {
-    const next = [i + 1]
-    for (const [j, other] of [...to].entries()) {
-      next.push(Math.min((row[j] ?? 0) + (letter === other ? 0 : 1), (row[j + 1] ?? 0) + 1, (next[j] ?? 0) + 1))
-    }
-    row = next
-  }
-  return row.at(-1) ?? 0
-}
-
 function unknownOption(command: CLICommand, flag: string): string {
   const close = (command.options ?? [])
-    .map(({ name }) => ({ name, changes: distance(flag.replace(/^-+/, ''), name) }))
+    .map(({ name }) => ({ name, changes: wordDistance(flag.replace(/^-+/, ''), name) }))
     .sort((a, b) => a.changes - b.changes)[0]
   const hint = close && close.changes <= 2 ? `Did you mean --${close.name}?` : `See 'flux help ${command.name}'`
   return `Unknown option: ${flag}. ${hint}`
@@ -141,6 +132,10 @@ export class CliCommandRegistry {
       buildLogger.error(`❌ Unknown command: ${commandName}`)
       this.showHelp()
       return 1
+    }
+
+    if (OLD_NAMES.has(commandName)) {
+      buildLogger.warn(`${commandName} vai sair na próxima versão: use ${command.name}`)
     }
 
     // Um comando que lê as próprias opções e não declara nenhuma tem a sua ajuda.

@@ -24,21 +24,31 @@ All notable changes to FluxStack will be documented in this file.
   ```
 - `/swagger` mostra a versão do seu app (`APP_VERSION`, padrão `1.0.0`), e não a do FluxStack. `SWAGGER_VERSION` continua valendo (#155).
 - Produção não exige mais `JWT_SECRET` e `APP_SESSION_SECRET`: nada era assinado com eles, e a senha e a sessão nunca dependeram dos dois. Quem os define continua ligando, com um aviso para apagá-los. O segredo que faz diferença é o `LIVE_STATE_SECRET`, que mantém as telas Live abertas entre um deploy e outro (#155).
+- `bun run start` passa pelo `core/cli`. Se o seu servidor recebe só a pasta `dist/`, sem o `core/`, ligue com `bun dist/index.js`, que continua igual (#154).
+- `make:component` passa a se chamar `make:live`. O nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
 
 ### Testes
 
 - `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133).
 
+### Linha de comando
+
+- `bun run start` sem build diz para rodar o `bun run build`; antes era `Module not found "dist/index.js"` (#154).
+- `create-fluxstack upgrad` pergunta se você quis dizer `upgrade`, em vez de criar um projeto com esse nome. Para criar mesmo: `create-fluxstack ./upgrad` (#154).
+- `plugin:deps` acha os plugins de `plugins/`: não achava nenhum, e `install`, `list` e `check` não faziam nada. `list` diz quantos há (#154).
+- `upgrade` não mostra a um projeto SPA o que só vale para páginas no servidor, nem o contrário (#154).
+- `make:live` cria um Live Component, e `generate component`, um componente React comum. A ajuda de cada um cita o outro (#154).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar
 
-- Duas páginas no mesmo endereço (`blog.tsx` e `blog/index.tsx`, ou `[id].tsx` e `[slug].tsx` na mesma pasta) impedem o build e aparecem como erro no dev. Antes uma delas nunca abria, sem aviso.
-- Pasta de páginas com nome entre parênteses deixa de aparecer no endereço: `pages/(loja)/carrinho.tsx` é `/carrinho`.
-- `UserMenu` recebe `href`, e `RscNav`, `lang`. Quem mudou `framework/RscRoot.tsx` ou `RscNav.tsx` deve juntar as duas mudanças.
+- (páginas no servidor) Duas páginas no mesmo endereço (`blog.tsx` e `blog/index.tsx`, ou `[id].tsx` e `[slug].tsx` na mesma pasta) impedem o build e aparecem como erro no dev. Antes uma delas nunca abria, sem aviso.
+- (páginas no servidor) Pasta de páginas com nome entre parênteses deixa de aparecer no endereço: `pages/(loja)/carrinho.tsx` é `/carrinho`.
+- (páginas no servidor) `UserMenu` recebe `href`, e `RscNav`, `lang`. Quem mudou `framework/RscRoot.tsx` ou `RscNav.tsx` deve juntar as duas mudanças.
 - `<FollowLogin>` saiu: `<LiveConnection>` já acompanha o login. Tire-o de `App.tsx` (modo SPA) e do seu `entry.browser.tsx`.
-- `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
-- Quem conta visitas por pedidos `.rsc` deve ignorar os que trazem o header `x-rsc-nearby`: são links que só apareceram na tela.
+- (páginas no servidor) `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
+- (páginas no servidor) Quem conta visitas por pedidos `.rsc` deve ignorar os que trazem o header `x-rsc-nearby`: são links que só apareceram na tela.
 - Saíram o plugin `monitoring` (`core/plugins/built-in/monitoring`), `MetricsCollector` e as variáveis dele (`ENABLE_MONITORING`, `ENABLE_METRICS`, `METRICS_*`, `PROFILING_*`, `ENABLE_ALERTS`...): não era registrado e não contava pedidos. `monitoringConfig` agora só tem `token` e `slowRequestMs`. No lugar, `/api/metrics`.
 - `/api/metrics` e `/api/jobs` são rotas novas do modelo (`app/server/routes/monitoring.routes.ts`). Se o seu projeto já usa um desses endereços, mude um deles. Em produção respondem 403 até você definir `MONITORING_TOKEN`.
 - `LOG_FORMAT=json` agora vale; antes era aceito e ignorado. Se o seu `.env` já o traz, o log muda de formato.
@@ -164,11 +174,11 @@ All notable changes to FluxStack will be documented in this file.
 - Live Components (`@fluxstack/live` 0.12.1): upload só chega a um componente com `static upload`. Antes, qualquer visitante publicava arquivos em `/api/uploads`.
 - Live Components: o `initialState` do navegador só preenche os campos de `updatableFields`; antes preenchia qualquer um. Para aceitar outro campo só ao montar, declare `static mountFields = ['username']`.
 - Live Components: o endereço do arquivo enviado já vem como `/api/uploads/...`. Remova o `fileUrlResolver` que acrescentava `/api`.
-- Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Ao montar um endereço com o valor (`revalidatePath`, `redirect`, links), use `encodeURIComponent`. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
-- Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
-- Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
-- Modo SPA em produção: rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
-- `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
+- (páginas no servidor) Páginas: `params` já vem decodificado. `/tag/promo%C3%A7%C3%A3o` dá `promoção`; antes vinha codificado e a busca por um slug com acento falhava. Ao montar um endereço com o valor (`revalidatePath`, `redirect`, links), use `encodeURIComponent`. Remova o `decodeURIComponent` feito à mão: num texto com `%`, como `100%`, ele agora lança erro.
+- (páginas no servidor) Páginas: `/apicultura`, `/api-docs` e outros nomes que só começam com `/api`, `/swagger`, `/src` ou `/node_modules` agora podem ser páginas. Uma rota GET do Elysia que comece com `/api`, como `/api-v2`, continua valendo.
+- (páginas no servidor) Formulário de Server Action sem resposta do servidor: a promessa não rejeita mais; a tela fica como está, com um aviso e o botão "Enviar de novo". Chamada direta da ação, sem formulário, continua rejeitando.
+- (SPA) Em produção, rota de `/api` ou arquivo que não existe responde 404; antes vinha o `index.html` com 200.
+- (páginas no servidor) `vite.config.ts` ganhou `clientChunks` no plugin do RSC. Em projeto já criado, copie essa linha para cada página baixar só o próprio JavaScript.
 - A sessão vence depois de `SESSION_LIFETIME` (2 h) **sem uso**, e não mais 2 h depois do login; `SESSION_MAX_LIFETIME` (7 dias) é o limite mesmo em uso. Para o comportamento antigo, ponha os dois com o mesmo valor. Sessões guardadas fora da memória por versões anteriores deixam de valer: as pessoas entram de novo.
 - `getAuthManager().registerProvider('memory', provider)` agora impede o servidor de iniciar: passe o provider em `initAuth({ provider })`. O nome interno virou `'users'`, e um nome que ninguém usa deixaria as contas na memória sem aviso. `SESSION_DRIVER`, que só aceitava `memory`, saiu.
 - Saiu `core/testing` (`setupFluxStackTests`, `createMockLogger`, `createMockServiceContext`): nada o usava, e ele importava o Vitest em todo projeto.
@@ -292,7 +302,7 @@ Páginas renderizadas no servidor com cache e Server Actions, tipagem completa, 
 
 - `/api/rooms/*` e `/api/live/stats` respondem 403 em produção sem `LIVE_API_TOKEN`. Antes, qualquer um publicava em qualquer sala.
 - `DELETE /api/users/:id` devolve o erro em `error`, como as outras rotas; antes vinha em `message`.
-- Produção não inicia com `JWT_SECRET`/`APP_SESSION_SECRET` no valor padrão.
+- Produção não inicia com `JWT_SECRET`/`APP_SESSION_SECRET` no valor padrão, até a 1.25; a 1.26 não os exige.
 - `context.body` só é preenchido para plugins com `requestBody: true`; use `await context.readBody()`.
 - ESLint deu lugar ao Biome: `bun run lint` e `bun run format`.
 - Vite 8, Vitest 5 e TypeScript 6.

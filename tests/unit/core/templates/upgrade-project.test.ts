@@ -424,8 +424,22 @@ describe('notas do CHANGELOG', () => {
 - já tinha`
 
   it('só as que pedem atenção, entre as duas versões', () => {
-    expect(attentionNotes(changelog, '1.23.2', '1.24.0')).toEqual(['Porta: mudou na 1.24.0 e no .env.'])
-    expect(attentionNotes(changelog, '1.23.0', '1.24.0')).toHaveLength(2)
+    expect(attentionNotes(changelog, '1.23.2', '1.24.0', 'ssr')).toEqual(['Porta: mudou na 1.24.0 e no .env.'])
+    expect(attentionNotes(changelog, '1.23.0', '1.24.0', 'ssr')).toHaveLength(2)
+  })
+
+  it('a linha que só vale num modo não aparece no outro', () => {
+    const marked = `## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- (páginas no servidor) Duas páginas no mesmo endereço param o build. Antes, não.
+- (SPA) Rota que não existe responde 404.
+- (opcional) Vale para todos.`
+    const all = '(opcional) Vale para todos.'
+    expect(attentionNotes(marked, '1.23.0', '1.24.0', 'ssr')).toEqual([
+      'Duas páginas no mesmo endereço param o build.',
+      all,
+    ])
+    expect(attentionNotes(marked, '1.23.0', '1.24.0', 'spa')).toEqual(['Rota que não existe responde 404.', all])
   })
 
   it('compara versões como números', () => {

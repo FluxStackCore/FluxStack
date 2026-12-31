@@ -1,259 +1,94 @@
-/**
- * Comando CLI para gerenciar dependências de plugins
- */
-
+/** Dependências próprias dos plugins de `plugins/`: as do `package.json` de cada um. */
 import { Command } from 'commander'
+import { existsSync, readdirSync } from 'fs'
+import { join } from 'path'
 import { buildLogger } from '@core/utils/build-logger'
-import { PluginDependencyManager, PluginRegistry } from '@fluxstack/plugin-kit'
-import { existsSync } from 'fs'
+import { logger } from '@core/utils/logger'
+import { PluginDependencyManager } from '@fluxstack/plugin-kit'
+
+const DIR = 'plugins'
+
+type PackageManager = 'npm' | 'yarn' | 'pnpm' | 'bun'
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** As pastas de `plugins/` que são um plugin. */
+function localPlugins(): string[] {
+  if (!existsSync(DIR)) return []
+  return readdirSync(DIR, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .filter((name) => ['index.ts', 'index.js', 'package.json'].some((file) => existsSync(join(DIR, name, file))))
+}
+
+async function readDependencies(names = localPlugins(), packageManager: PackageManager = 'bun') {
+  const manager = new PluginDependencyManager({ packageManager, logger })
+  const resolutions = []
+  for (const name of names) resolutions.push(await manager.resolvePluginDependencies(join(DIR, name)))
+  return { manager, resolutions }
+}
+
+type Resolutions = Awaited<ReturnType<typeof readDependencies>>['resolutions']
+
+/** Quantos plugins há e o que cada um pede. */
+function printDependencies(resolutions: Resolutions): void {
+  const asking = resolutions.filter(({ dependencies }) => dependencies.length > 0)
+  const found = `${count(resolutions.length, 'plugin', 'plugins')} em ${DIR}/`
+  buildLogger.info(asking.length > 0 ? `${found}:` : `${found}, nenhum com dependências próprias (package.json)`)
+  for (const { plugin, dependencies } of asking) {
+    buildLogger.info(`\n📦 ${plugin}`)
+    for (const { name, version, type, optional } of dependencies) {
+      buildLogger.info(`  ${name}@${version} (${type})${optional ? ' (opcional)' : ''}`)
+    }
+  }
+}
+
+function printConflicts(resolutions: Resolutions): void {
+  const conflicts = resolutions.flatMap((resolution) => resolution.conflicts)
+  if (conflicts.length === 0) buildLogger.success('Nenhum conflito de dependências encontrado')
+  for (const conflict of conflicts) {
+    buildLogger.warn(`${conflict.package}:`)
+    for (const { plugin, version } of conflict.versions) buildLogger.info(`  ${plugin}: ${version}`)
+    if (conflict.resolution) buildLogger.info(`  Resolução: ${conflict.resolution}`)
+  }
+}
 
 export function createPluginDepsCommand(): Command {
-  const command = new Command('plugin:deps')
+  return new Command('plugin:deps')
     .description('Gerenciar dependências de plugins')
-    .addCommand(createInstallCommand())
-    .addCommand(createListCommand())
-    .addCommand(createCheckCommand())
-
-  return command
-}
-
-function createInstallCommand(): Command {
-  return new Command('install')
-    .description('Instalar dependências de todos os plugins')
-    .option('--dry-run', 'Mostrar o que seria instalado sem executar')
-    .option('--package-manager <pm>', 'Package manager a usar (npm, yarn, pnpm, bun)', 'bun')
-    .action(async (options) => {
-      buildLogger.info('🔧 Instalando dependências de plugins...')
-      buildLogger.info('')
-
-      try {
-        const dependencyManager = new PluginDependencyManager({
-          autoInstall: !options.dryRun,
-          packageManager: options.packageManager,
-          logger: createConsoleLogger(),
-        })
-
-        const registry = new PluginRegistry({
-          logger: createConsoleLogger(),
-        })
-
-        // Descobrir plugins
-        const results = await registry.discoverPlugins({
-          directories: ['plugins', 'core/plugins/built-in'],
-        })
-
-        const successfulPlugins = results.filter((r) => r.success)
-        buildLogger.success(`✅ Encontrados ${successfulPlugins.length} plugins`)
-        buildLogger.info('')
-
-        // Resolver dependências
-        const resolutions = []
-        for (const result of successfulPlugins) {
-          if (result.plugin) {
-            const pluginDir = findPluginDirectory(result.plugin.name)
-            if (pluginDir) {
-              const resolution = await dependencyManager.resolvePluginDependencies(pluginDir)
-              resolutions.push(resolution)
-            }
+    .addCommand(
+      new Command('install')
+        .description('Instalar dependências de todos os plugins')
+        .option('--dry-run', 'Mostrar o que seria instalado sem executar')
+        .option('--package-manager <pm>', 'Package manager a usar (npm, yarn, pnpm, bun)', 'bun')
+        .action(async (options: { dryRun?: boolean; packageManager: PackageManager }) => {
+          const { manager, resolutions } = await readDependencies(undefined, options.packageManager)
+          printDependencies(resolutions)
+          const total = resolutions.reduce((sum, { dependencies }) => sum + dependencies.length, 0)
+          if (total === 0) return
+          if (options.dryRun) {
+            buildLogger.info(`\n${count(total, 'dependência seria instalada', 'dependências seriam instaladas')}`)
+            return
           }
-        }
-
-        // Mostrar resumo
-        let totalDeps = 0
-        let totalConflicts = 0
-
-        for (const resolution of resolutions) {
-          totalDeps += resolution.dependencies.length
-          totalConflicts += resolution.conflicts.length
-
-          if (resolution.dependencies.length > 0) {
-            buildLogger.info(`📦 ${resolution.plugin}:`)
-            for (const dep of resolution.dependencies) {
-              buildLogger.info(`  ${dep.name}@${dep.version} (${dep.type})`)
-            }
-            buildLogger.info('')
+          await manager.installPluginDependencies(resolutions)
+          buildLogger.success(count(total, 'dependência conferida', 'dependências conferidas'))
+        }),
+    )
+    .addCommand(
+      new Command('list')
+        .description('Listar dependências de plugins')
+        .option('--plugin <name>', 'Mostrar apenas dependências de um plugin específico')
+        .action(async ({ plugin }: { plugin?: string }) => {
+          if (plugin && !localPlugins().includes(plugin)) {
+            buildLogger.warn(`Não há ${DIR}/${plugin}`)
+            return
           }
-        }
-
-        if (totalConflicts > 0) {
-          buildLogger.warn(`⚠️  ${totalConflicts} conflitos de dependências detectados`)
-          buildLogger.info('')
-        }
-
-        if (options.dryRun) {
-          buildLogger.info(`📋 Dry run: ${totalDeps} dependências seriam instaladas`)
-        } else {
-          await dependencyManager.installPluginDependencies(resolutions)
-          buildLogger.success(`✅ ${totalDeps} dependências instaladas com sucesso!`)
-        }
-      } catch (error) {
-        buildLogger.error('❌ Erro ao instalar dependências:', error)
-        process.exit(1)
-      }
-    })
-}
-
-function createListCommand(): Command {
-  return new Command('list')
-    .description('Listar dependências de plugins')
-    .option('--plugin <name>', 'Mostrar apenas dependências de um plugin específico')
-    .action(async (options) => {
-      buildLogger.info('📋 Dependências de plugins:')
-      buildLogger.info('')
-
-      try {
-        const registry = new PluginRegistry({
-          logger: createConsoleLogger(),
-        })
-
-        const results = await registry.discoverPlugins({
-          directories: ['plugins', 'core/plugins/built-in'],
-        })
-
-        const dependencyManager = new PluginDependencyManager({
-          autoInstall: false,
-          logger: createConsoleLogger(),
-        })
-
-        for (const result of results) {
-          if (result.success && result.plugin) {
-            if (options.plugin && result.plugin.name !== options.plugin) {
-              continue
-            }
-
-            const pluginDir = findPluginDirectory(result.plugin.name)
-            if (pluginDir) {
-              const resolution = await dependencyManager.resolvePluginDependencies(pluginDir)
-
-              buildLogger.info(`📦 ${resolution.plugin}`)
-
-              if (resolution.dependencies.length === 0) {
-                buildLogger.info('  Nenhuma dependência')
-              } else {
-                for (const dep of resolution.dependencies) {
-                  const optional = dep.optional ? ' (opcional)' : ''
-                  buildLogger.info(`  ${dep.name}@${dep.version} (${dep.type})${optional}`)
-                }
-              }
-
-              if (resolution.conflicts.length > 0) {
-                buildLogger.error(`  ⚠️  ${resolution.conflicts.length} conflitos`)
-              }
-
-              buildLogger.info('')
-            }
-          }
-        }
-      } catch (error) {
-        buildLogger.error('❌ Erro ao listar dependências:', error)
-        process.exit(1)
-      }
-    })
-}
-
-function createCheckCommand(): Command {
-  return new Command('check').description('Verificar conflitos de dependências').action(async () => {
-    buildLogger.info('🔍 Verificando conflitos de dependências...')
-    buildLogger.info('')
-
-    try {
-      const registry = new PluginRegistry({
-        logger: createConsoleLogger(),
-      })
-
-      const results = await registry.discoverPlugins({
-        directories: ['plugins', 'core/plugins/built-in'],
-      })
-
-      const dependencyManager = new PluginDependencyManager({
-        autoInstall: false,
-        logger: createConsoleLogger(),
-      })
-
-      const resolutions = []
-      for (const result of results) {
-        if (result.success && result.plugin) {
-          const pluginDir = findPluginDirectory(result.plugin.name)
-          if (pluginDir) {
-            const resolution = await dependencyManager.resolvePluginDependencies(pluginDir)
-            resolutions.push(resolution)
-          }
-        }
-      }
-
-      const allConflicts = resolutions.flatMap((r) => r.conflicts)
-
-      if (allConflicts.length === 0) {
-        buildLogger.success('✅ Nenhum conflito de dependências encontrado!')
-      } else {
-        buildLogger.error(`❌ ${allConflicts.length} conflitos encontrados:`)
-        buildLogger.info('')
-
-        for (const conflict of allConflicts) {
-          buildLogger.warn(`⚠️  ${conflict.package}:`)
-          for (const version of conflict.versions) {
-            buildLogger.info(`  ${version.plugin}: ${version.version}`)
-          }
-          if (conflict.resolution) {
-            buildLogger.success(`  Resolução: ${conflict.resolution}`)
-          }
-          buildLogger.info('')
-        }
-      }
-    } catch (error) {
-      buildLogger.error('❌ Erro ao verificar conflitos:', error)
-      process.exit(1)
-    }
-  })
-}
-
-function findPluginDirectory(pluginName: string): string | null {
-  const possiblePaths = [`plugins/${pluginName}`, `core/plugins/built-in/${pluginName}`]
-
-  for (const path of possiblePaths) {
-    if (existsSync(path)) {
-      return path
-    }
-  }
-
-  return null
-}
-
-interface ConsoleLogger {
-  debug: (message: unknown, ...args: unknown[]) => void
-  info: (message: unknown, ...args: unknown[]) => void
-  warn: (message: unknown, ...args: unknown[]) => void
-  error: (message: unknown, ...args: unknown[]) => void
-  child: () => ConsoleLogger
-  request: (method: string, path: string, status?: number, duration?: number, ip?: string) => void
-  plugin: (pluginName: string, message: string, meta?: unknown) => void
-  framework: (message: string, meta?: unknown) => void
-  time: (label: string) => void
-  timeEnd: (label: string) => void
-}
-
-function createConsoleLogger(): ConsoleLogger {
-  const logger: ConsoleLogger = {
-    debug: (message: unknown, ...args: unknown[]) => {
-      if (process.env.DEBUG) {
-        buildLogger.info(`[DEBUG] ${message}`, ...args)
-      }
-    },
-    info: (message: unknown, ...args: unknown[]) => {
-      buildLogger.info(`[INFO] ${message}`, ...args)
-    },
-    warn: (message: unknown, ...args: unknown[]) => {
-      buildLogger.warn(`[WARN] ${message}`, ...args)
-    },
-    error: (message: unknown, ...args: unknown[]) => {
-      buildLogger.error(`[ERROR] ${message}`, ...args)
-    },
-    child: () => createConsoleLogger(),
-    request: () => {},
-    plugin: () => {},
-    framework: () => {},
-    time: () => {},
-    timeEnd: () => {},
-  }
-  return logger
+          printDependencies((await readDependencies(plugin ? [plugin] : undefined)).resolutions)
+        }),
+    )
+    .addCommand(
+      new Command('check')
+        .description('Verificar conflitos de dependências')
+        .action(async () => printConflicts((await readDependencies()).resolutions)),
+    )
 }

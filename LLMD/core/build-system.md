@@ -431,7 +431,7 @@ docker compose up -d
 ### Direct Deployment
 
 ```bash
-bun run start   # NODE_ENV=production bun dist/index.js, from the project root
+bun run start   # from the project root; on a server without core/, bun dist/index.js does the same
 ```
 
 ## Performance Tips

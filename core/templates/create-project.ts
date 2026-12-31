@@ -531,7 +531,7 @@ bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
 bunx tsc --noEmit      # type check
-bun run make:component # scaffold de Live Component
+bun run make:live Nome # cria um Live Component: classe no servidor e tela
 \`\`\`
 
 ## Onde fica cada coisa

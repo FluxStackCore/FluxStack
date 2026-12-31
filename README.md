@@ -248,7 +248,7 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 | `bun run dev:frontend`        | Vite only, on port 5173. For SPA projects                 |
 | `bun run build`               | Production build in `dist/`, with the generated pages     |
 | `bun run start`               | Runs that build                                           |
-| `bun run make:component Chat` | A new Live Component, server and client                   |
+| `bun run make:live Chat`      | A new Live Component, server and client                   |
 | `bun run cli help`            | Everything else: routes, controllers, plugins             |
 | `bun run cli upgrade`         | Updates the project to a newer FluxStack, in a branch     |
 | `bun run lint`                | Biome (`bun run format` writes the formatting)            |

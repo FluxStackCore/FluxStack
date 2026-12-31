@@ -11,6 +11,7 @@ export { devCommand } from './dev'
 
 // Build commands
 export { buildCommand } from './build'
+export { startCommand } from './start'
 
 // Project commands
 export { createCommand } from './create'
@@ -23,8 +24,17 @@ export { makePluginCommand } from './make-plugin'
 import { helpCommand } from './help'
 import { devCommand } from './dev'
 import { buildCommand } from './build'
+import { startCommand } from './start'
 import { createCommand } from './create'
 import { upgradeCommand } from './upgrade'
 import { makePluginCommand } from './make-plugin'
 
-export const builtInCommands = [helpCommand, devCommand, buildCommand, createCommand, upgradeCommand, makePluginCommand]
+export const builtInCommands = [
+  helpCommand,
+  devCommand,
+  buildCommand,
+  startCommand,
+  createCommand,
+  upgradeCommand,
+  makePluginCommand,
+]
