@@ -205,9 +205,9 @@ describe('arquivos do build', () => {
     rmSync(`${dir}.hashed.json`)
   })
 
-  it('o build grava .br e .gz só do que é texto e encolhe', () => {
-    expect(compressFiles(dir)).toMatchObject({ files: 2 })
-    expect(compressFiles(dir)).toMatchObject({ files: 2 }) // de novo, sem compactar os compactados
+  it('o build grava .br e .gz só do que é texto e encolhe', async () => {
+    expect(await compressFiles(dir)).toMatchObject({ files: 2 })
+    expect(await compressFiles(dir)).toMatchObject({ files: 2 }) // de novo, sem compactar os compactados
   })
   it('nome com código: compactado e guardado por um ano', async () => {
     const serve = createAssetServer(dir)
