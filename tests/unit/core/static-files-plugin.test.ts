@@ -5,7 +5,7 @@ import { join } from 'path'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
 
 const dir = mkdtempSync(join(tmpdir(), 'fluxstack-static-'))
-vi.mock('@config', () => ({
+vi.mock('@core/config/system/index', () => ({
   pluginsConfig: {
     staticFilesEnabled: true,
     staticPublicDir: join(dir, 'public'),
