@@ -6,6 +6,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Mudanças que pedem atenção ao atualizar
 
+- No Windows e no macOS, `/api/static/Logo.png` não abre mais `logo.png`: responde 404, como já era no Linux. Confira os endereços escritos à mão.
 - Em cada Live Component que a tela grava (`$field`, `$set`, `initialState` do `Live.use`), escreva `static updatableFields = ['nome', 'email'] as const` com esses campos: sem a lista, o navegador não grava mais campo nenhum (#169). Para os que só vão no `initialState`, `static mountFields = ['username'] as const`; para ficar como antes, `static updatableFields = '*'`; onde só as actions mudam o estado, `static updatableFields = []`. Para achar todos de uma vez, rode `bun run dev`: ao ligar, ele lista os componentes com estado e sem nenhuma das duas listas, com o arquivo e a linha da classe. Uma gravação recusada aparece no terminal e na tela do dev com o campo e a linha a escrever; em produção, o navegador recebe `PROPERTY_REJECTED` e o campo não muda. Os componentes do modelo e os criados por `make:live` já declaravam a lista.
 - Apague do `.env` as variáveis que o servidor lista ao ligar: eram aceitas e não mudavam nada (#94, #155). São `MAIL_*`, `STORAGE_*`, `REDIS_ENABLED`, `REDIS_URL`, `JWT_EXPIRES_IN`, `JWT_AUDIENCE`, `JWT_ISSUER`, `API_PREFIX`, `APP_DESCRIPTION`, `DATABASE_PROVIDER`, `DATABASE_SSL`, `DATABASE_CONNECTION_TIMEOUT`, `BUILD_MINIFY`, `BUILD_SPLIT_CHUNKS`, `BUILD_TREESHAKE`, `BUILD_REMOVE_UNUSED_CSS`, `BUILD_OPTIMIZE_IMAGES`, `LOG_TRANSPORTS`, `LOG_STACK_TRACE`, `LOGGER_PLUGIN_ENABLED` e `FLUXSTACK_PLUGINS_*`. O `servicesConfig` e o `systemConfig` saíram junto: se o seu código lia um campo deles, o `bunx tsc` acusa; declare o seu em `config/`:
 
@@ -196,6 +197,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Regras de pedido
 
+- Página privada, ou com `Set-Cookie`, não leva mais `CDN-Cache-Control`, `Surrogate-Control` nem `X-Accel-Expires`: um CDN os põe acima do `Cache-Control` e guardaria a página de uma pessoa. Com um `proxy` no projeto, vale para toda resposta privada.
+- `/api/uploads/*` e `/api/static/*` só abrem o arquivo com o nome exato que está no disco. No Windows e no macOS, `PRIVADO/a.txt` e `privado/a.txt::$DATA` abriam `privado/a.txt`, e escapavam de uma regra para essa pasta.
 - `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
 
   ```ts

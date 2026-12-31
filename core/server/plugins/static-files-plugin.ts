@@ -1,9 +1,10 @@
 // FluxStack Static Files Plugin - Serve Public Files & Uploads
 
 import type { Context } from 'elysia'
-import { lstat, mkdir, realpath } from 'fs/promises'
+import { mkdir } from 'fs/promises'
 import { resolve, extname, basename, join, sep } from 'path'
 import type { Plugin, PluginContext } from '../../plugins/types'
+import { isExactPath } from '../http/exact-path'
 import { decodePath } from '../http/path'
 import { pluginsConfig } from '@config'
 
@@ -92,26 +93,9 @@ function shouldForceDownload(filePath: string, mimeType: string | undefined, isU
   return false
 }
 
-/**
- * No Windows, `ENV~1` abre o `.env`: vale o nome de verdade, que o `realpath` devolve. De um link ele
- * daria o destino, então link pedido pelo nome curto conta como oculto; pelo nome normal, funciona.
- */
-async function realName(parent: string, part: string): Promise<string> {
-  if (process.platform !== 'win32' || !/~\d/.test(part)) return part
-  const path = join(parent, part)
-  return (await lstat(path)).isSymbolicLink() ? '.' : basename(await realpath(path))
-}
-
 /** `.env`, `.git/`... nunca são públicos; `.well-known` é, por definição. */
-async function isHidden(baseDir: string, filePath: string): Promise<boolean> {
-  let parent = baseDir
-  for (const part of filePath.slice(baseDir.length + 1).split(sep)) {
-    const name = await realName(parent, part)
-    if (name.startsWith('.') && name !== '.well-known') return true
-    parent = join(parent, part)
-  }
-  return false
-}
+const isHidden = (path: string): boolean =>
+  path.split(sep).some((name) => name.startsWith('.') && name !== '.well-known')
 
 export const staticFilesPlugin: Plugin = {
   name: 'static-files',
@@ -159,7 +143,8 @@ export const staticFilesPlugin: Plugin = {
         // Returns size, isFile(), ctime etc. without reading file contents.
         let stat: Awaited<ReturnType<typeof file.stat>>
         try {
-          if (await isHidden(baseDir, filePath)) throw new Error('hidden')
+          if (isHidden(filePath.slice(baseDir.length + 1))) throw new Error('hidden')
+          if (!(await isExactPath(baseDir, filePath))) throw new Error('outra escrita do nome')
           stat = await file.stat()
           if (!stat.isFile()) {
             set.status = 404
