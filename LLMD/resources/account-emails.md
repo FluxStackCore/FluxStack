@@ -116,20 +116,28 @@ Component, `this.$auth.session?.emailVerified`.
 
 ## O primeiro administrador
 
-Com banco (`--db sqlite`):
+Com banco (`--db sqlite` ou `--db postgres`):
 
 ```bash
 bun run cli make:admin ana@meusite.com
 ```
 
-Dá o papel `admin` à conta. Se ela não existe, pergunta nome e senha e cria, mesmo com o cadastro fechado. O papel vale em
+- **Não há conta com esse e-mail:** pergunta nome e senha e cria, mesmo com o cadastro fechado.
+- **Há, com o e-mail confirmado:** mostra nome, e-mail e data de criação e pede confirmação. Num script, sem terminal, use `--yes`.
+- **Há, com o e-mail não confirmado:** pede uma senha nova. Com o cadastro aberto, um estranho pode ter criado a conta com o seu e-mail, e a senha dele
+  daria a ele o papel. Sem terminal o comando recusa, mesmo com `--yes`.
+
+O papel vale em
 `static auth = { roles: ['admin'] }` dos Live Components e em `user.getRoles?.()`; um servidor ligado o vê em até um minuto.
 
-O contêiner não tem a linha de comando. Crie a conta pelo site (feche o cadastro depois) e rode:
+O contêiner não tem a linha de comando. Com Postgres, rode o comando na sua máquina com o `DATABASE_URL` de produção. Com SQLite, crie a conta pelo site,
+**confirme o e-mail** (feche o cadastro depois) e rode:
 
 ```bash
-docker exec meu-app bun -e "new (require('bun:sqlite').Database)('data/app.sqlite').run('UPDATE users SET role = ? WHERE email = ?', ['admin', 'ana@meusite.com'])"
+docker exec meu-app bun -e "console.log(new (require('bun:sqlite').Database)('data/app.sqlite').run('UPDATE users SET role = ? WHERE email = ? AND email_verified_at IS NOT NULL', ['admin', 'ana@meusite.com']).changes)"
 ```
+
+`1`: feito. `0`: não há conta com esse e-mail, ou ele não foi confirmado. Não tire essa condição: sem ela, o papel pode ir para a conta que um estranho criou.
 
 ## Com outro banco
 
