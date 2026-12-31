@@ -121,7 +121,7 @@ const myPlugin: FluxStack.Plugin = {
 | `onBeforeResponse`    | `ResponseContext`   | Before sending     | Modify response, add headers                                |
 | `onResponseTransform` | `TransformContext`  | Transform response | Replace it: set `transformed` and `response`                |
 | `onResponse`          | `ResponseContext`   | Response ready     | Access logs, analytics                                      |
-| `onError`             | `ErrorContext`      | On any error       | Error logging, custom responses                             |
+| `onError`             | `ErrorContext`      | On any error       | Error logging. It cannot change the response                |
 
 ### Context Types
 
@@ -253,7 +253,7 @@ const optimizerPlugin: FluxStack.Plugin = {
 | -------------------- | -------------------------------- | --------------------------------------------------- | -------------- |
 | `onPluginRegister`   | `PluginEventContext`             | `PluginRegistry.register()`; not called by `.use()` | Log, notify    |
 | `onPluginUnregister` | `PluginEventContext`             | `PluginRegistry.unregister()`                       | Cleanup        |
-| `onPluginError`      | `PluginEventContext & { error }` | A request hook of another plugin failed             | Error handling |
+| `onPluginError`      | `PluginEventContext & { error }` | A request hook of another plugin failed (not `onBeforeRoute` nor `onError`) | Error handling |
 
 ### Context Types
 

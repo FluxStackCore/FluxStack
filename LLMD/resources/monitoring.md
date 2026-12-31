@@ -83,7 +83,7 @@ onError((error, { source, name, requestId }) => {
   `throw new LiveError('SEM_ESTOQUE', 'Produto esgotado')` para o que é esperado; um `Error` comum é tratado como falha.
 - Um `onError` que falha vai para o log e não atrapalha o pedido. O desligamento espera os envios.
 
-É diferente do `onError` de um plugin, que só vê os erros das rotas e pode trocar a resposta.
+É diferente do `onError` de um plugin, que só vê os erros das rotas da API, inclusive 404 e dados inválidos. Nenhum dos dois troca a resposta.
 
 ## OpenTelemetry
 

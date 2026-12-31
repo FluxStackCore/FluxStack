@@ -10,7 +10,7 @@
 - Modes: Full-stack, Frontend-only, Backend-only
 - Bundler: Bun native bundler
 - Frontend: Vite, in development and in the build
-- Docker: image files generated in `dist/`; the project root also has a multi-stage `Dockerfile`
+- Docker: `Dockerfile` and `docker-compose.yml` generated in `dist/`
 
 ## Development Mode
 
@@ -50,6 +50,8 @@ bun run dev --frontend-only
 # or
 bun run dev:frontend
 ```
+
+Only for SPA projects (`RSC_ENABLED=false`). With RSC, the default, pages are rendered by the server and every address answers 404 here.
 
 **What Happens**:
 
@@ -113,7 +115,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 **Build Process**:
 
-1. Sync the version, validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
+1. Validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
    Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
@@ -227,7 +229,7 @@ From the `optimization` section of `config/system/build.config.ts` (`buildConfig
 
 ```typescript
 {
-  compress: true,             // Write a .gz next to each js, css, html, json and svg in dist/
+  compress: true,             // Write a .br and a .gz next to each client file
   bundleAnalyzer: false       // Print the total JS size
 }
 ```
@@ -251,8 +253,8 @@ await bundler.bundleServer('app/server/index.ts')
 
 **Output**:
 
-- Single `dist/index.js` file
-- All dependencies bundled
+- `dist/server.js`, and `dist/index.js`, which sets production mode and loads it
+- Most dependencies bundled; `dist/package.json` lists the few that are not
 - `BUILD_EXTERNAL` leaves packages out of the bundle; build tools such as Vite and Tailwind are always left out
 
 ### Vite Bundler
@@ -298,118 +300,13 @@ When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes
 
 ## Docker Configuration
 
-### Dockerfile
+The full build writes three files to `dist/`:
 
-Generated in `dist/Dockerfile`:
-
-```dockerfile
-FROM oven/bun:<your Bun version>-alpine AS production
-
-WORKDIR /app
-
-# Copy package.json first for better caching
-COPY package.json ./
-
-# Install dependencies
-RUN bun install --frozen-lockfile
-
-# Copy built application
-COPY . .
-
-# Create non-root user
-RUN addgroup -g 1001 -S fluxstack && \
-    adduser -S fluxstack -u 1001
-
-# Set permissions
-RUN chown -R fluxstack:fluxstack /app
-USER fluxstack
-
-# Environment variables
-ENV NODE_ENV=production
-ENV PORT=3000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-  CMD bun run -e "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))" || exit 1
-
-# Expose port
-EXPOSE 3000
-
-# Start the application
-CMD ["bun", "run", "index.js"]
-```
-
-**Features**:
-
-- Same Bun version that ran the build
-- Alpine Linux (small image size)
-- Non-root user (security)
-- Health check (container orchestration)
-- Frozen lockfile (reproducible builds)
-
-### docker-compose.yml
-
-Generated in `dist/docker-compose.yml`:
-
-```yaml
-version: "3.8"
-
-services:
-  fluxstack:
-    build: .
-    ports:
-      - "3000:3000"
-    env_file: .env
-    environment:
-      - NODE_ENV=production
-      - PORT=3000
-    restart: unless-stopped
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "bun",
-          "run",
-          "-e",
-          "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))",
-        ]
-      interval: 30s
-      timeout: 3s
-      retries: 3
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 256M
-```
-
-**Features**:
-
-- Resource limits (memory)
-- Health checks
-- Restart policy
-- Port mapping
-
-### .dockerignore
-
-Generated in `dist/.dockerignore`:
-
-```
-node_modules
-.git
-.gitignore
-README.md
-# Secrets come in at run time (env_file), never in the image
-.env
-.env.*
-*.log
-coverage
-.vscode
-.idea
-```
-
-**Purpose**: Keep secrets out of the image and reduce the Docker context
+- **`Dockerfile`**: the Bun version that ran the build, on Alpine. Installs only the packages listed in `dist/package.json`, runs
+  as a non-root user and has a health check on `/api/health`.
+- **`docker-compose.yml`**: port 3000, variables from `dist/.env`, a 512 MB memory limit and 15 s to stop. Two volumes keep what cannot be
+  lost when the container is replaced: `data` (`/app/data`, the SQLite file) and `uploads` (`/app/uploads`).
+- **`.dockerignore`**: keeps `.env` out of the image. Secrets come in at run time.
 
 ## Build Hooks
 
@@ -499,8 +396,7 @@ onBuildError: async (context: BuildErrorContext) => {
 
 Automatic checks before build:
 
-1. **Version Sync**: Keep `package.json` and `core/utils/version.ts` equal
-2. **Configuration Validation**: Ensure valid build config
+1. **Configuration Validation**: Ensure valid build config
 
 ## Build Summary
 
@@ -513,7 +409,7 @@ After successful build, displays:
   Output Directory:  dist
   Client Assets:     10
   Total Size:        512 KB
-  Compression:       50.00%
+  Compression:       N/A
   Docker Ready:      ✓
 ```
 
@@ -524,7 +420,7 @@ After successful build, displays:
 ```bash
 cd dist
 docker build -t fluxstack-app .
-docker run -p 3000:3000 --env-file .env fluxstack-app
+docker run -p 3000:3000 --env-file .env -v data:/app/data -v uploads:/app/uploads fluxstack-app
 ```
 
 Or with Docker Compose:

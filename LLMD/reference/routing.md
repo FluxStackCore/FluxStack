@@ -73,8 +73,8 @@ export const metadata: Metadata = {
 
 - Página dinâmica: uma função, `export const metadata = async ({ slug }: Params): Promise<Metadata> => ({ ... })`.
 - `title` e `description` soltos continuam valendo; o que estiver em `metadata` vence.
-- Defina `APP_URL=https://site.com`: ele completa `canonical` e `og:image`, que só valem com o endereço inteiro. As
-  páginas geradas no build usam o valor que existir **no build**.
+- Defina `APP_URL=https://site.com`: ele completa `canonical` e `og:image`, que só valem com o endereço inteiro. Defina-o
+  no build e no servidor: as páginas geradas saem com o do build e são remontadas com o do servidor logo depois de ligar.
 - Anote o tipo `Metadata`: sem ele, um campo com nome errado passa. Um export com nome quase certo (`titel`,
   `metdata`) gera um aviso no terminal do dev e no `bun run build`.
 
