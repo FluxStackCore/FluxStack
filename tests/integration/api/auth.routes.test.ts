@@ -8,6 +8,7 @@ import { RateLimiter } from '@app/server/auth/RateLimiter'
 import { MemoryCacheDriver } from '@app/server/cache/MemoryDriver'
 import { HashManager, setHashManager } from '@app/server/auth/HashManager'
 import { setAuthManagerForMiddleware } from '@app/server/auth/middleware'
+import { onError } from '@core/server/monitoring'
 
 // Shared test instances
 let cache: MemoryCacheDriver
@@ -243,6 +244,16 @@ describe('Auth Routes - Integration', () => {
       expect(data.success).toBe(false)
       expect(data.error).toBe('Unauthenticated')
     })
+  })
+
+  it.each(['/auth/login', '/auth/register'])('%s: banco fora do ar é 500 e avisa o onError', async (path) => {
+    const seen: string[] = []
+    const off = onError((error) => void seen.push((error as Error).message))
+    vi.spyOn(provider, 'retrieveByCredentials').mockRejectedValue(new Error('banco fora do ar'))
+    const res = await req(app, 'POST', path, { name: 'Ana', email: 'ana@x.com', password: 'secret123' })
+    off()
+    expect(res.status).toBe(500)
+    expect(seen).toEqual(['banco fora do ar'])
   })
 
   // ───── Logout (unauthenticated) ─────
