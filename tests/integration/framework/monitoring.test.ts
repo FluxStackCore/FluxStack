@@ -2,8 +2,8 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { FluxStackFramework } from '@core/framework/server'
 import { after, afterTasks } from '@core/server/after'
-import { metrics, observeAction, onError, proxyRequestId } from '@core/server/monitoring'
-import { currentScope } from '@core/utils/request-scope'
+import { metrics, observeAction, observeRequest, onError, proxyRequestId } from '@core/server/monitoring'
+import { currentScope, untilSent } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
 import { monitoringConfig } from '@config'
 import { LiveError } from '@fluxstack/live'
@@ -68,6 +68,28 @@ it('after() roda depois da resposta, com o id do pedido', async () => {
   expect(seen).toEqual(['rota 9'])
   await afterTasks()
   expect(seen).toEqual(['rota 9', `depois de 9 ${id}`])
+})
+
+it('quem pediu foi embora antes do primeiro byte, ou enquanto a página era montada: after() roda assim mesmo', async () => {
+  for (const when of ['montando', 'pronta'] as const) {
+    const leave = new AbortController()
+    const canceled = vi.fn()
+    const ran = vi.fn()
+    const request = new Request('http://localhost/pagina', { signal: leave.signal })
+    await observeRequest(request, async () => {
+      after(ran)
+      if (when === 'montando') leave.abort()
+      return new Response(untilSent(new ReadableStream({ cancel: canceled })))
+    })
+    if (when === 'pronta') {
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(ran).not.toHaveBeenCalled()
+      leave.abort()
+    }
+    await afterTasks()
+    expect(ran, when).toHaveBeenCalledOnce()
+    expect(canceled, when).toHaveBeenCalledOnce() // o resto da página nem é montado
+  }
 })
 
 describe('métricas', () => {

@@ -16,6 +16,8 @@ export interface RequestScope {
   readonly waiting: Array<() => void>
   /** Página enviada aos poucos: termina junto com o envio. */
   body?: Promise<void> | undefined
+  /** Encerra o envio: quem pediu foi embora. */
+  giveUp?: (() => void) | undefined
 }
 
 const storage = processSingleton('request-scope', () => new AsyncLocalStorage<RequestScope>())
@@ -58,6 +60,10 @@ export function untilSent(body: ReadableStream<Uint8Array>): ReadableStream<Uint
   const { promise, resolve: ended } = Promise.withResolvers<void>()
   scope.body = promise
   const reader = body.getReader()
+  scope.giveUp = () => {
+    ended()
+    void reader.cancel().catch(() => {})
+  }
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
       try {
