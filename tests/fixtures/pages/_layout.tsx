@@ -24,6 +24,7 @@ const LINKS = [
   '/ao-vivo/erro',
   '/nao-existe',
   '/acoes/destino',
+  '/scripts',
   '/longa?p=2',
 ]
 

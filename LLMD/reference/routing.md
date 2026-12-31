@@ -161,6 +161,53 @@ body {
 
 O navegador baixa só o conjunto de letras que a página usa. O pacote já traz a licença.
 
+## Scripts de terceiros
+
+| Escrito na página                   | Primeira visita | Chegando por um link |
+| ----------------------------------- | --------------- | -------------------- |
+| `<script async src="...">`          | roda            | roda, uma vez só     |
+| `<script src>` ou com código dentro | roda            | **não roda**         |
+| `<Script>`, de `framework/Script`   | roda            | roda, uma vez só     |
+
+Para carregar e pronto, `<script async src="...">` basta. Para código colado, ou para saber quando carregou:
+
+```tsx
+import { Script } from '../framework/Script'
+
+<Script id="medidor">{`window.dataLayer = window.dataLayer || []`}</Script>
+<Script src="https://exemplo.com/chat.js" strategy="lazy" data-conta="42" />
+<Script src="https://exemplo.com/mapa.js" onReady={() => window.Mapa.init()} /> {/* num arquivo 'use client' */}
+```
+
+- Carrega uma vez por `src` (ou `id`), na página onde aparecer primeiro. Na raiz (`_layout.tsx`), vale para o site.
+- `strategy="lazy"`: só quando o navegador estiver parado. O padrão é logo que a página fica interativa.
+- `onReady`: cada vez que a tela aparece, com o script já carregado. `onLoad`: só quando ele carrega. `onError`: não carregou; a
+  próxima tela que o usar tenta de novo.
+- Os outros atributos vão para a tag (`crossOrigin`, `integrity`, `data-*`).
+- O código roda como está: nunca monte esse texto com algo que veio de quem visita.
+
+Contar página vista a cada navegação, no `_layout.tsx` da raiz:
+
+```tsx
+'use client'
+export function PageViews() {
+  const pathname = usePathname()
+  useEffect(() => window.medidor.pageView(pathname), [pathname])
+  return <Script id="medidor">{`window.medidor = window.medidor || criarMedidor()`}</Script>
+}
+```
+
+O `Script` de dentro roda antes do efeito de quem o usa. Com `src`, conte a primeira no `onReady`.
+
+O que precisa rodar antes de a tela aparecer (tema escuro) é um `<script>` comum no `_layout.tsx` da raiz, que só precisa rodar na
+primeira visita:
+
+```tsx
+export const document: PageDocument = { html: { suppressHydrationWarning: true } }
+
+<script>{`if (localStorage.tema === 'escuro') document.documentElement.classList.add('dark')`}</script>
+```
+
 ## Telas especiais
 
 Valem para a pasta onde estão e para as de dentro. Exemplo real em `pages/blog/_not-found.tsx`.
