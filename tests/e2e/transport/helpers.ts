@@ -1,5 +1,5 @@
 import type { BrowserContext, Page, Locator } from '@playwright/test'
-import { expect } from '../fixtures'
+import { expect } from '@playwright/test'
 
 /**
  * Registra o tráfego Live de uma página: requests HTTP em /api/live/* e

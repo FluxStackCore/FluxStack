@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect } from '@playwright/test'
 import { E2E_SERVERS } from '../../../playwright.config'
 
 // Pelo Elysia de verdade: nada no caminho pode juntar a resposta.

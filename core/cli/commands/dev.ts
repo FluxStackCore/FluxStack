@@ -11,6 +11,7 @@ import type { CLICommand } from '../command-registry'
 import { buildConfig, serverConfig, clientConfig } from '@config'
 import { buildLogger } from '@core/utils/build-logger'
 import { isProduction } from '@core/utils/helpers'
+import { watchTypes } from '@core/dev/watch-types'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
 /** Variáveis do processo de dev: as portas digitadas valem mais que as do `.env`. */
@@ -93,6 +94,7 @@ export const devCommand: CLICommand = {
     createInterface({ input: devProcess.stderr }).on('line', (line) => {
       if (!/is not in the project directory and will not be watched/.test(line)) console.error(line)
     })
+    const stopTypes = watchTypes()
 
     const enabled = !isProduction() && securityCheckEnabled(buildConfig.build.securityCheck)
     void startSecurityCheck({ enabled }).ready.then((notice) => {
@@ -109,6 +111,7 @@ export const devCommand: CLICommand = {
     process.on('SIGINT', stop).on('SIGTERM', stop)
 
     devProcess.on('close', (code) => {
+      stopTypes()
       rmSync(mark, { force: true })
       process.exit(code || 0)
     })

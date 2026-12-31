@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 test.describe('Room Chat', () => {
   test('should render room chat interface', async ({ page }) => {

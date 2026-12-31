@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test'
-import { test, expect } from '../fixtures'
+import { test, expect } from '@playwright/test'
 
 // Páginas em tests/fixtures/pages/acoes, no app real (servidor `rsc` do playwright.config).
 const unique = (name: string) => `${name}-${crypto.randomUUID().slice(0, 8)}`

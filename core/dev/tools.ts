@@ -203,6 +203,20 @@ export function createDevTools(root = process.cwd()): DevTools {
     return undefined
   }
 
+  /** A primeira página lê e compila uma centena de arquivos: começa já, antes de alguém abrir o navegador. */
+  async function prepareFirstPage(): Promise<void> {
+    const { isRunnableDevEnvironment } = await import('vite')
+    if (!vite) return
+    const { rsc, ssr } = vite.environments
+    if (!rsc || !isRunnableDevEnvironment(rsc) || !isRunnableDevEnvironment(ssr)) return
+    try {
+      await rsc.runner.import('/src/framework/entry.rsc.tsx')
+      await ssr.runner.import('/src/framework/entry.ssr.tsx')
+    } catch {
+      // quem abrir a página recebe o erro inteiro
+    }
+  }
+
   function liveProblem(component: string, message: string, place: Place | undefined, hint: string): void {
     const error = Object.assign(new Error(message), { stack: '' })
     const described = describe(error, { title: `Live Component ${component}`, place, hint })
@@ -302,6 +316,7 @@ export function createDevTools(root = process.cwd()): DevTools {
     },
 
     ready({ port, host, swagger }) {
+      void prepareFirstPage()
       const run = devRun()
       const time = `${Math.round(run.again ? performance.now() : Date.now() - run.startedAt)} ms`
       if (run.again) return write(`  ${chalk.green('✓')} Religado em ${time}`)

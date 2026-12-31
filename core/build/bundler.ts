@@ -15,7 +15,6 @@ export const BUILD_ONLY_PACKAGES = [
   'vite',
   '@vitejs/plugin-react',
   'rollup',
-  'vite-plugin-checker',
   'sharp',
 ]
 

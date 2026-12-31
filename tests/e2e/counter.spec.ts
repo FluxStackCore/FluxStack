@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 import { counterCard, counterValue } from './transport/helpers'
 
 test.describe('Counter Demo', () => {

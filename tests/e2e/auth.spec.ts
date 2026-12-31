@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 test.describe('Auth Demo', () => {
   test('should render auth demo page', async ({ page }) => {

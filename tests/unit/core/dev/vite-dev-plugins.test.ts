@@ -1,11 +1,13 @@
-// O que só existe no Vite do dev: imports conferidos.
+// O que só existe no Vite do dev: imports conferidos e ícones soltos.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { createServer, type ViteDevServer } from 'vite'
 import { checkExportsPlugin } from '@core/dev/check-exports'
+import { lightIconsPlugin } from '@core/dev/light-icons'
 import { loadPages } from '@core/dev/load-pages'
+import { typeReporter } from '@core/dev/watch-types'
 import { livePlace, routePlace } from '@core/dev/find-place'
 
 let server: ViteDevServer | undefined
@@ -32,7 +34,7 @@ async function transform(files: Record<string, string>, url: string) {
     configFile: false,
     logLevel: 'silent',
     server: { middlewareMode: true, ws: false },
-    plugins: [checkExportsPlugin(root)],
+    plugins: [checkExportsPlugin(root), lightIconsPlugin(root)],
   })
   return server.transformRequest(url)
 }
@@ -71,6 +73,22 @@ describe('nome importado que não existe', () => {
   })
 })
 
+it('react-icons: só os ícones pedidos são carregados', async () => {
+  const icon = (name: string) => `export function ${name} (props) {\n  return GenIcon({"tag":"${name}"})(props);\n};\n`
+  const files = {
+    'package.json': '{}',
+    'node_modules/react-icons/package.json': '{"name":"react-icons","exports":{"./*":"./*/index.mjs"}}',
+    'node_modules/react-icons/lib/index.mjs': 'export const GenIcon = (data) => () => data\n',
+    'node_modules/react-icons/fa/index.mjs': `import { GenIcon } from '../lib/index.mjs';\n${icon('FaA')}${icon('FaB')}${icon('FaAb')}`,
+    'app/client/src/a.tsx': `import { FaA, FaAb as Outro } from 'react-icons/fa'\nconsole.log(FaA, Outro)\n`,
+  }
+  await transform(files, '/src/a.tsx')
+  const loaded = await server?.transformRequest('\0fluxstack-icons/fa/FaA+FaAb')
+  expect(loaded?.code).toContain('"FaA"')
+  expect(loaded?.code).toContain('"FaAb"')
+  expect(loaded?.code).not.toContain('"FaB"')
+})
+
 it('uma página que não carrega guarda o erro para quando for aberta; as outras seguem', async () => {
   const pages = await loadPages({
     boa: async () => ({ default: 'boa' }),
@@ -79,6 +97,21 @@ it('uma página que não carrega guarda o erro para quando for aberta; as outras
   expect(pages.boa).toEqual({ default: 'boa' })
   const broken = pages.ruim?.default as (() => void) | undefined
   expect(broken).toThrow('não compila')
+})
+
+it('tipos: um resumo por rodada, e silêncio enquanto está certo', () => {
+  const lines: string[] = []
+  const report = typeReporter((text) => lines.push(text))
+  report('12:00:00 - Starting compilation in watch mode...\n\n12:00:01 - Found 0 errors. Watching for file changes.\n')
+  expect(lines).toEqual([])
+  report("app\\server\\x.ts(3,5): error TS2339: Property 'a' does not ex")
+  report('ist.\ncore/server/live/auto-generated-components.ts(1,1): error TS2307: x\nFound 2 errors. Watching for\n')
+  expect(lines).toHaveLength(1)
+  expect(lines[0]).toContain("Property 'a' does not exist.")
+  expect(lines[0]).toContain('app/server/x.ts:3:5')
+  expect(lines[0]).not.toContain('auto-generated')
+  report('Found 0 errors. Watching for file changes.\n')
+  expect(lines[1]).toContain('Tipos certos')
 })
 
 describe('onde mexer', () => {

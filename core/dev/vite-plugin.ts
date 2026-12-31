@@ -20,6 +20,8 @@ export function devErrorsPlugin(): Plugin {
         ...(devTools.current && { hmr: { overlay: false }, forwardConsole: false }),
       },
     }),
+    // O servidor pede um módulo de cada vez; assim os imports de cada um já vão sendo preparados.
+    configEnvironment: (name) => (name === 'client' ? {} : { dev: { preTransformRequests: true } }),
     configureServer(server) {
       // `/__open-in-editor` do Vite tem cara de página, e o FluxStack responderia 404.
       server.middlewares.use((request, _response, next) => {

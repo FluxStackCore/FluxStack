@@ -43,6 +43,7 @@ NODE_ENV=development
 - Bun's `--watch` flag monitors all files the server imports; a change restarts the process, so in-memory state is lost
 - Browser code is updated by Vite without restarting
 - A new Live Component or room file in `app/server/live/` restarts the server by itself: `core/dev/watch-live.ts` rewrites the generated lists
+- Types are checked by a separate `tsc --watch` started by the CLI (`core/dev/watch-types.ts`), so a restart does not start it over
 - Errors and terminal output: [dev-errors.md](../reference/dev-errors.md)
 
 ### Frontend-Only Mode

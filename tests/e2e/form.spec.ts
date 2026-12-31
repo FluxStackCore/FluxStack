@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 test.describe('Form Demo', () => {
   test('should render form with all fields', async ({ page }) => {
