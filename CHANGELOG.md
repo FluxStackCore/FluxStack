@@ -9,6 +9,7 @@ All notable changes to FluxStack will be documented in this file.
 - Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
 - `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
 - `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
+- Em produção com HTTPS, o site passa a mandar HSTS: por 180 dias o navegador recusa esse endereço sem HTTPS. Se algo nele ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar.
 
 ### Publicação
 
@@ -20,6 +21,9 @@ All notable changes to FluxStack will be documented in this file.
 - Aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova. Antes mostrava a tela de erro (#145).
 - Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave. Não impede de ligar (#145).
 - O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
+
+- Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
+- `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
 
 ### API
 

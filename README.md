@@ -343,6 +343,7 @@ On by default:
 - **CSRF tokens** on every request that writes. The typed client and the Swagger page send them for you; a request with `Authorization: Bearer` and no cookie does not need one.
 - **Nothing is callable by accident.** A Live Component method not listed in `publicActions` cannot be reached from a browser.
 - **No personal data in shared HTML.** Requests with a session or `Authorization` skip the page cache, and responses carry `Vary: Cookie, Authorization`. The page is the same for everyone and asks who you are afterwards; one that declares `export const cache = false` is rendered for each visitor and never stored. Without it, reading the user while rendering is an error, not a leak.
+- **Security headers** on every answer, with HSTS on HTTPS visits. To let another page embed the site, set `SECURITY_FRAME_OPTIONS`.
 - **Production closes what development leaves open.** `/api/rooms/*` and `/api/live/stats` answer 403 until you set `LIVE_API_TOKEN`, `/api/metrics` and `/api/jobs` until you set `MONITORING_TOKEN`, and the demo tokens are never registered.
 
 Up to you:

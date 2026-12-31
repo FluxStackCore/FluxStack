@@ -32,6 +32,16 @@
 | `ENABLE_REQUEST_LOGGING` | boolean | `true`        | Enable request logging                                           | server.config.ts |
 | `SHOW_SERVER_BANNER`     | boolean | `true`        | Show startup banner                                              | server.config.ts |
 
+## Security Headers
+
+Sent on every answer: pages, API and files. In development only `X-Frame-Options` applies.
+
+| Variable                 | Type   | Default                      | Description | Config File |
+| ------------------------ | ------ | ---------------------------- | ----------- | ----------- |
+| `SECURITY_HSTS_MAX_AGE`  | number | `15552000` (180 days)        | `Strict-Transport-Security`, in seconds. Production and HTTPS visits only (behind a proxy, set `TRUST_PROXY`). `0` does not send it. Browsers do not forget it before the time is over: start low if something at the same address is still served without HTTPS | security.config.ts |
+| `SECURITY_COOP`          | enum   | `same-origin-allow-popups`   | `Cross-Origin-Opener-Policy`, production only. `same-origin` breaks login by popup. `off` does not send it | security.config.ts |
+| `SECURITY_FRAME_OPTIONS` | enum   | `DENY`                       | `X-Frame-Options`: who may show the site in an `<iframe>`. `SAMEORIGIN` for itself, `off` for anyone | security.config.ts |
+
 ## CORS
 
 | Variable           | Type    | Default                                              | Description                        | Config File      |

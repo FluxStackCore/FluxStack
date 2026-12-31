@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '@core/types'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { csrfConfig, fluxStackConfig, pluginsConfig } from '@config'
+import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '@config'
 import { getEnvironmentInfo } from '@core/config'
 import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
 import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
@@ -18,6 +18,7 @@ import { csrfCookieOptions } from '@core/utils/csrf-cookie'
 import { deploySecretWarnings } from '@core/utils/deploy-secrets'
 import { describeError } from '@core/utils/describe-error'
 import { devTools } from '@core/utils/dev-tools'
+import { isHttps } from '@core/utils/is-https'
 import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
@@ -376,10 +377,16 @@ export class FluxStackFramework {
     // Headers de segurança básicos. Em onRequest (não onBeforeHandle) para valer
     // também nas respostas devolvidas cedo por plugins (onBeforeRoute: RSC, Vite
     // proxy, static) — o Elysia mescla `set.headers` nessas respostas.
-    // CSP fica a cargo do app (depende de scripts/estilos inline do Vite em dev).
-    this.app.onRequest(({ set }) => {
+    // CSP fica a cargo do app: o HTML é igual para todos, e um código por visita não caberia nele.
+    const { hstsMaxAge, coop, frameOptions } = securityConfig
+    const { isProduction } = this.context
+    this.app.onRequest(({ request, set }) => {
       set.headers['X-Content-Type-Options'] = 'nosniff'
-      set.headers['X-Frame-Options'] = 'DENY'
+      if (frameOptions !== 'off') set.headers['X-Frame-Options'] = frameOptions
+      if (isProduction && coop !== 'off') set.headers['Cross-Origin-Opener-Policy'] = coop
+      if (isProduction && hstsMaxAge > 0 && isHttps(request)) {
+        set.headers['Strict-Transport-Security'] = `max-age=${hstsMaxAge}`
+      }
       set.headers['X-XSS-Protection'] = '0' // Deprecated, CSP is better
       set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
       const id = currentScope()?.id
