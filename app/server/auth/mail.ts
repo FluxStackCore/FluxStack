@@ -23,7 +23,10 @@ export const pages = {
 }
 
 /** Nada aqui vem de quem pediu: o nome da conta, por exemplo, levaria o texto de um estranho a qualquer endereço. */
-export const messages: Record<'reset' | 'verify' | 'undo' | 'changed', (link: string) => Omit<MailMessage, 'to'>> = {
+export const messages: Record<
+  'reset' | 'verify' | 'undo' | 'moved' | 'changed',
+  (link: string) => Omit<MailMessage, 'to'>
+> = {
   reset: (link) =>
     message(link, {
       subject: `Troque sua senha em ${appConfig.name}`,
@@ -38,13 +41,23 @@ export const messages: Record<'reset' | 'verify' | 'undo' | 'changed', (link: st
       button: 'Confirmar e-mail',
       note: 'O link vale por 24 horas e só funciona uma vez. Se não foi você, ignore esta mensagem.',
     }),
-  /** Vai para o endereço antigo depois que o e-mail da conta mudou. */
+  /** Vai para o endereço antigo depois que o e-mail da conta mudou, se ele estava confirmado. */
   undo: (link) =>
     message(link, {
       subject: `O e-mail da sua conta em ${appConfig.name} foi trocado`,
       intro: `Sua conta em ${appConfig.name} usava este endereço e passou a usar outro.`,
       button: 'Não fui eu, desfazer',
       note: 'Se foi você, não precisa fazer nada. Se não foi, o botão volta o e-mail, tira da conta quem estiver nela e leva você a criar uma senha nova. Ele vale por 7 dias.',
+    }),
+  /**
+   * O mesmo aviso, para um endereço antigo que nunca foi confirmado. Sem link: pode ser de um desconhecido, de quando a
+   * pessoa errou o e-mail no cadastro, e ele não pode ganhar a conta. `newEmail` vem mascarado: `n***@e***.com`.
+   */
+  moved: (newEmail) =>
+    message(null, {
+      subject: `O e-mail de uma conta em ${appConfig.name} foi trocado`,
+      intro: `Uma conta em ${appConfig.name} usava este endereço, que nunca foi confirmado, e passou a usar outro: ${newEmail}.`,
+      note: 'Se a conta não é sua, ignore esta mensagem: ela não usa mais o seu e-mail. Se é sua e não foi você, fale com quem cuida do site.',
     }),
   /** Depois que a senha mudou, por qualquer caminho. */
   changed: (link) =>
@@ -59,24 +72,27 @@ export const messages: Record<'reset' | 'verify' | 'undo' | 'changed', (link: st
 interface Words {
   subject: string
   intro: string
-  button: string
+  button?: string
   note: string
 }
 
-function message(link: string, { subject, intro, button, note }: Words): Omit<MailMessage, 'to'> {
+function message(link: string | null, { subject, intro, button, note }: Words): Omit<MailMessage, 'to'> {
   const paragraph = (text: string, style: string) => `<p style="margin:0 0 24px;${style}">${escapeHtml(text)}</p>`
+  const [href, label] = [escapeHtml(link ?? ''), escapeHtml(button ?? '')]
+  const linkButton = `<p style="margin:0 0 24px"><a href="${href}" style="display:inline-block;padding:12px 20px;background:#18181b;border-radius:8px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${label}</a></p>`
+  const copyLink = `<p style="margin:0;font-size:12px;line-height:18px;color:#52525b">Se o botão não abrir, copie este endereço:<br><span style="word-break:break-all">${href}</span></p>`
   return {
     subject,
-    text: `${intro}\n\n${button}: ${link}\n\n${note}\n`,
+    text: `${[intro, ...(link ? [`${button}: ${link}`] : []), note].join('\n\n')}\n`,
     html: `<!doctype html>
 <html lang="pt-BR">
 <body style="margin:0;padding:32px 16px;background:#f4f4f5;font-family:Arial,sans-serif;color:#18181b">
 <div style="max-width:480px;margin:0 auto;padding:32px;background:#ffffff;border-radius:12px">
 <h1 style="margin:0 0 16px;font-size:20px">${escapeHtml(subject)}</h1>
 ${paragraph(intro, 'font-size:16px;line-height:24px')}
-<p style="margin:0 0 24px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;background:#18181b;border-radius:8px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">${escapeHtml(button)}</a></p>
+${link ? linkButton : ''}
 ${paragraph(note, 'font-size:14px;line-height:20px;color:#52525b')}
-<p style="margin:0;font-size:12px;line-height:18px;color:#52525b">Se o botão não abrir, copie este endereço:<br><span style="word-break:break-all">${escapeHtml(link)}</span></p>
+${link ? copyLink : ''}
 </div>
 </body>
 </html>

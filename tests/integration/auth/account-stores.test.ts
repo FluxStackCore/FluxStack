@@ -31,6 +31,7 @@ const EXPECTED = {
     mesmoEndereco: [false, true, false],
     mesmaRede: 0,
   },
+  emailErrado: { trocou: true, linksParaOErrado: 0, enderecoLivre: true },
   trocaDeEmail: {
     trocou: [{ ok: true, email: 'invasor1@x.com' }, { celular: null, quemConfirmou: 'invasor1@x.com' }, true],
     aviso: '/entrar/desfazer-email',

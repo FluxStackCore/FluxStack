@@ -112,7 +112,7 @@ async function link(to: string) {
 /** Alguém descobriu a senha: troca o e-mail duas vezes e a senha. A dona desfaz com o link do primeiro aviso. */
 async function emailChange() {
   const [email, first, second] = ['ana@x.com', 'invasor1@x.com', 'invasor2@x.com']
-  await create(email)
+  await provider.updateAccount?.(await create(email), { emailVerified: true })
   const [phone, thief] = [browser(), browser('203.0.113.9')]
   await phone.login(email)
   await thief.login(email)
@@ -149,6 +149,17 @@ async function emailChange() {
     ],
     conta: [(await account(email)).isEmailVerified?.(), await provider.retrieveByCredentials({ email: second })],
   }
+}
+
+/** A pessoa errou o e-mail no cadastro e corrigiu: o dono do endereço errado não recebe link nem reserva. */
+async function typo() {
+  const [wrong, right] = ['ama@y.com', 'ana@y.com']
+  await requestEmailVerification(await create(wrong), '10.0.0.1', right)
+  const moved = (await verifyEmail((await link(right)).token)).ok
+  await idle()
+  const links = sent.filter((message) => message.to === wrong).length
+  const signUp = await registerUser({ name: 'X', email: wrong, password: 'qualquer-1' }, browser().context)
+  return { trocou: moved, linksParaOErrado: links, enderecoLivre: signUp.ok }
 }
 
 /** AUTH_BCRYPT_ROUNDS subiu de 4 para 5 depois que a conta foi criada. */
@@ -215,6 +226,7 @@ async function quotas() {
 }
 
 const report = {
+  emailErrado: await typo(),
   cotas: await quotas(),
   limites: await limits(),
   custoDoHash: await newHashCost(),

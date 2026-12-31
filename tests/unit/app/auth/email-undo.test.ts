@@ -15,6 +15,7 @@ import {
   undoEmailChange,
   verifyEmail,
 } from '@server/auth/accountEmails'
+import { registerUser } from '@server/auth/accounts'
 import { currentUser, login } from '@server/auth/action'
 import type { Mailer, MailMessage } from '@server/auth/contracts'
 import { reserveEmail } from '@server/auth/emailUndo'
@@ -70,7 +71,7 @@ beforeEach(async () => {
   jobs.use(new MemoryJobStore())
   sent = []
   service.mailer = (message) => void sent.push(message)
-  await accounts().createUser(ana)
+  await accounts().updateAccount?.(await accounts().createUser(ana), { emailVerified: true })
 })
 afterEach(() => {
   vi.restoreAllMocks()
@@ -87,6 +88,20 @@ it('o aviso vai para o endereço antigo, sem citar o novo; confirmar o mesmo e-m
   expect(warning).toMatchObject({ to: ana.email, subject: expect.stringContaining('foi trocado') })
   expect(warning.text).toContain('/entrar/desfazer-email?token=')
   expect(warning.text).not.toContain('nova@exemplo.com')
+})
+
+it('endereço antigo nunca confirmado: só o aviso, sem link, sem reserva e sem o endereço novo inteiro', async () => {
+  await accounts().updateAccount?.(await account(), { emailVerified: false })
+  expect(await move(ana.email, 'novissima@provedor.com.br')).toBe('')
+  const warning = sent.at(-1)!
+  expect(warning).toMatchObject({ to: ana.email, subject: expect.stringContaining('foi trocado') })
+  for (const text of [warning.text, warning.html]) {
+    expect(text).toContain('n***@p***.br')
+    expect(text).not.toMatch(/https?:|href|token|novissima|provedor/)
+  }
+  // Quem é mesmo dono do endereço pode abrir a conta dele.
+  const context = { headers: {}, cookie: {}, setCookie: () => {}, removeCookie: () => {}, ip: '10.0.0.9' }
+  expect((await registerUser(ana, context, 'session')).ok).toBe(true)
 })
 
 it('as outras sessões caem; fica a de quem abriu o link logado na mesma conta, e só ela', async () => {

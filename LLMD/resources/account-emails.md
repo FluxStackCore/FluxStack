@@ -94,12 +94,11 @@ resposta traz um `token` novo, e o que foi usado no pedido não vale mais.
 Depois que o endereço novo é confirmado:
 
 - as outras sessões e tokens da pessoa deixam de valer. Fica a do navegador em que o link foi aberto, se ele está logado nessa conta;
-- o endereço **antigo** recebe um aviso com o link "Não fui eu, desfazer", que vale 7 dias. Ele volta o e-mail, tira todos da conta, anula a senha e leva a
-  criar outra. Funciona mesmo que quem trocou o e-mail tenha trocado também a senha, ou o e-mail de novo;
-- durante os 7 dias ninguém mais se cadastra com o endereço antigo, nem troca para ele. Só a própria conta volta.
-
-O aviso sai também quando o endereço antigo nunca foi confirmado: a maioria das contas está assim, e é quem mais precisa dele. Quem errou o e-mail no
-cadastro e corrige depois deve saber que o dono do endereço errado recebe esse link.
+- o endereço **antigo**, se estava confirmado, recebe um aviso com o link "Não fui eu, desfazer", que vale 7 dias. Ele volta o e-mail, tira todos da conta,
+  anula a senha e leva a criar outra. Funciona mesmo que quem trocou o e-mail tenha trocado também a senha, ou o e-mail de novo;
+- durante os 7 dias ninguém mais se cadastra com esse endereço, nem troca para ele. Só a própria conta volta;
+- se o endereço antigo **nunca foi confirmado**, ele recebe só o aviso, sem link, sem reserva e com o endereço novo mascarado (`n***@e***.com`). Ele pode ser de um
+  desconhecido: a pessoa errou o e-mail no cadastro e corrigiu. Em troca, quem nunca confirmou o e-mail não tem como desfazer sozinho: vale pedir a confirmação.
 
 Pela API: `POST /api/auth/email/undo` `{ token }` devolve `resetToken`, para `/password/reset`.
 

@@ -53,7 +53,9 @@ type AskedLink = ({ kind: 'reset'; email: string } | (AccountLink & { kind: 'ver
   askedAt: number
 }
 type UndoLink = EmailChange & { kind: 'undo' }
-type AccountEmail = AskedLink | UndoLink | { kind: 'changed'; email: string }
+/** Avisos sem código nenhum. `newEmail`: mascarado. */
+type Notice = { kind: 'changed'; email: string } | { kind: 'moved'; email: string; newEmail: string }
+type AccountEmail = AskedLink | UndoLink | Notice
 
 export type EmailRequest = { ok: true } | { ok: false /** Segundos até poder pedir de novo. */; retryAfter: number }
 
@@ -108,12 +110,12 @@ export const canSendEmails = (): boolean => mailProblem() === null && canUpdateA
  */
 export async function notifyPasswordChanged(user: Authenticatable): Promise<void> {
   const { email } = user.toJSON()
-  if (email && mailer) await notify({ kind: 'changed', email })
+  if (email) await notify({ kind: 'changed', email })
 }
 
 /** Um aviso do que já aconteceu: se não puder sair, o que aconteceu continua valendo. */
-async function notify(payload: UndoLink | { kind: 'changed'; email: string }): Promise<void> {
-  if (!canSendEmails()) return
+async function notify(payload: UndoLink | Notice): Promise<void> {
+  if (!canSendEmails() || (payload.kind !== 'undo' && !mailer)) return
   try {
     // Sem teto, mudar a própria conta sem parar encheria a caixa de quem é dono do e-mail, que pode ser outra pessoa.
     const key = `mail|${payload.kind}|${payload.email}`
@@ -153,9 +155,13 @@ async function emailQuota(ip: string, keys: string[]): Promise<Quota> {
 const accountEmail = defineJob({
   name: 'account-email',
   run: async (payload: AccountEmail) => {
-    if (payload.kind === 'changed') {
+    if (payload.kind === 'changed' || payload.kind === 'moved') {
       assertReady()
-      await mailer?.({ ...messages.changed(`${siteAddress()}${pages.forgot}`), to: payload.email })
+      const message =
+        payload.kind === 'moved'
+          ? messages.moved(payload.newEmail)
+          : messages.changed(`${siteAddress()}${pages.forgot}`)
+      await mailer?.({ ...message, to: payload.email })
       return
     }
     if (payload.kind === 'undo') {
@@ -238,19 +244,28 @@ export async function verifyEmail(token: string, visitor?: Visitor): Promise<Ver
   if (moves && (await isEmailReserved(email, userId))) return { ok: false, reason: 'taken' }
   // Antes de mudar: depois, a sessão dela já não vale.
   const isHere = moves && String(await visitor?.guard.id()) === String(userId)
-  if (moves) await reserveEmail({ email: from, userId })
+  // O endereço antigo só pode desfazer se era mesmo da pessoa. Um que ela errou no cadastro é de um desconhecido.
+  const canReturn = moves && (await accountOf(asked))?.isEmailVerified?.() === true
+  if (canReturn) await reserveEmail({ email: from, userId })
   try {
     // A hora vem antes da mudança: quem desfizer uma troca anterior no meio do caminho alcança também esta.
     const changedAt = Date.now()
     const user = await redeem('verify', token, () => ({ email, emailVerified: true }))
     if (!user) return { ok: false, reason: 'invalid' }
     if (isHere && visitor) await enter(visitor, user)
-    if (moves) await notify({ kind: 'undo', userId, email: from, changedAt })
+    if (canReturn) await notify({ kind: 'undo', userId, email: from, changedAt })
+    else if (moves) await notify({ kind: 'moved', email: from, newEmail: masked(email) })
     return { ok: true, email }
   } catch (error) {
     if (error instanceof AuthValidationError) return { ok: false, reason: 'taken' }
     throw error
   }
+}
+
+/** `nova@exemplo.com.br` → `n***@e***.br`: a dona reconhece o que digitou, e um desconhecido não fica sabendo. */
+function masked(email: string): string {
+  const [user = '', domain = ''] = email.split('@')
+  return `${user.slice(0, 1)}***@${domain.slice(0, 1)}***${domain.slice(domain.lastIndexOf('.'))}`
 }
 
 export type Undoing =
