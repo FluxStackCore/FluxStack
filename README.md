@@ -391,7 +391,7 @@ Some guides are in Portuguese. The [index](./LLMD/INDEX.md) has them all, and ne
 
 ## Contributing
 
-Issues and pull requests are welcome at [FluxStackCore/FluxStack](https://github.com/FluxStackCore/FluxStack/issues). For a larger change, open an issue first so we can agree on the direction. In the repository, `bunx vitest run` runs the tests and `bun run test:e2e` runs them in a browser.
+Issues and pull requests are welcome at [FluxStackCore/FluxStack](https://github.com/FluxStackCore/FluxStack/issues). For a larger change, open an issue first so we can agree on the direction. [Contributing](./CONTRIBUTING.md) has the details, [Versions](./VERSIONS.md) says what an update may ask of you, and a security problem goes through [a private report](./SECURITY.md), never an issue. In the repository, `bunx vitest run` runs the tests and `bun run test:e2e` runs them in a browser.
 
 ## License
 
