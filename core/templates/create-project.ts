@@ -312,9 +312,11 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
-    customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
+    customizePackageJson(join(projectPath, 'package.json'), packageName, options.db, {
+      ...(options.empty && { empty: true }),
+      ...(options.typedLinks !== false && { typedLinks: true }),
+    })
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
-    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'core/config/system/build.config.ts'))
     writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -400,7 +402,17 @@ function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
   return typeof version === 'string' ? version : undefined
 }
 
-function customizePackageJson(path: string, packageName: string, empty: boolean, db?: ProjectDatabase): void {
+/**
+ * @param choices o que foi escolhido ao criar, em `"fluxstack"`. `empty`: para o `upgrade` não trazer os exemplos de
+ *   volta. `typedLinks`: liga os links conferidos (core/config/system/build.config.ts); no package.json, e não no
+ *   `.env`, para valer também no CI, na imagem e para quem clona o projeto.
+ */
+function customizePackageJson(
+  path: string,
+  packageName: string,
+  db: ProjectDatabase | undefined,
+  choices: { empty?: boolean; typedLinks?: boolean },
+): void {
   if (!existsSync(path)) return
   const pkg = readJson(path)
   pkg.name = packageName
@@ -411,8 +423,7 @@ function customizePackageJson(path: string, packageName: string, empty: boolean,
   delete pkg.bin
   delete pkg.homepage
   delete pkg.repository
-  // Para o `upgrade` não trazer os exemplos de volta.
-  if (empty) pkg.fluxstack = { empty }
+  if (Object.keys(choices).length > 0) pkg.fluxstack = choices
   if (isJsonObject(pkg.scripts)) {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
@@ -444,13 +455,6 @@ export function stripMonorepoPaths(tsconfig: string): string {
 function customizeTsconfig(path: string): void {
   if (!existsSync(path)) return
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
-}
-
-/** No código, e não no `.env`: vale também no CI, na imagem e para quem clona o projeto. */
-function turnOnTypedLinks(path: string): void {
-  if (!existsSync(path)) return
-  const source = readFileSync(path, 'utf-8')
-  writeFileSync(path, source.replace("config.boolean('TYPED_LINKS', false)", "config.boolean('TYPED_LINKS', true)"))
 }
 
 interface DatabaseWiring {
