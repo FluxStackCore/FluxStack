@@ -152,7 +152,12 @@ describe('FluxStackFramework — caminho da requisição', () => {
     fw.getApp().get('/p', () => 'ok')
     const r = await fw.getApp().handle(new Request('http://localhost/p'))
     expect(r.status).toBe(400)
-    expect(await r.json()).toEqual({ success: false, errors: [{ field: 'x', message: 'inválido', code: 'BAD' }] })
+    expect(await r.json()).toEqual({
+      success: false,
+      error: 'BAD',
+      message: 'inválido',
+      errors: [{ field: 'x', message: 'inválido', code: 'BAD' }],
+    })
   })
 
   it('onBeforeRoute pode responder antes da rota', async () => {

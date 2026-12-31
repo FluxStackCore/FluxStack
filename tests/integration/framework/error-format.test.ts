@@ -86,6 +86,23 @@ it.each(cases)('%s: %i com o formato da API', async (_name, status, ask, expecte
   expect(body).toMatchObject({ success: false, error: expect.any(String), ...expected })
 })
 
+// A compactação, ligada em produção, é um gancho destes. O Elysia, sem rota que atenda, trocava a resposta por nada.
+it('com um gancho `mapResponse` que não devolve nada, o erro continua com corpo', async () => {
+  const own = new FluxStackFramework()
+  own.getApp().mapResponse(() => undefined)
+  own.getApp().onRequest(({ request }) => {
+    if (request.url.endsWith('/quebra')) throw new Error('antes da rota')
+  })
+  for (const [path, status, error] of [
+    ['/api/nada', 404, 'NOT_FOUND'],
+    ['/quebra', 500, 'INTERNAL_SERVER_ERROR'],
+  ] as const) {
+    const response = await own.getApp().handle(new Request(`http://localhost${path}`))
+    expect(response.status, path).toBe(status)
+    expect(JSON.parse((await response.text()) || '{}'), path).toMatchObject({ success: false, error })
+  }
+})
+
 it('modo SPA: endereço de página recebe o index.html; da API, o erro em JSON', async () => {
   vi.stubGlobal('Bun', {
     gc() {},

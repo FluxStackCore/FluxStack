@@ -679,6 +679,12 @@ export class FluxStackFramework {
 
   private setupErrorHandling() {
     this.app.onError(async ({ error, request, code, set, route }) => {
+      // Uma `Response` pronta: sem rota que atenda, o Elysia troca um objeto por nada se houver um gancho `mapResponse`,
+      // como o da compactação.
+      const answerError = (status: number, body: object) => {
+        set.status = status
+        return Response.json(body, { status })
+      }
       const scope = currentScope()
       if (scope && code !== 'NOT_FOUND') scope.route ??= route
       const url = this.parseRequestURL(request)
@@ -713,22 +719,19 @@ export class FluxStackFramework {
         const { on, property = '', summary = '' } = answer
         devTools.current?.note(`${on} ${property}: ${summary}`)
         this.logEarlyResponse(request, url.pathname, error.status)
-        set.status = error.status
-        return answer
+        return answerError(error.status, answer)
       }
 
       // O conteúdo do arquivo não é do tipo que o nome dele diz.
       if (fromElysia && code === 'INVALID_FILE_TYPE') {
         this.logEarlyResponse(request, url.pathname, error.status)
-        set.status = error.status
-        return fileTypeResponse(error)
+        return answerError(error.status, fileTypeResponse(error))
       }
 
       // Sem isto o Elysia responde em texto puro.
       if (fromElysia && (code === 'PARSE' || code === 'NOT_FOUND')) {
         this.logEarlyResponse(request, url.pathname, error.status)
-        set.status = error.status
-        return elysiaErrorResponse(code, error, request)
+        return answerError(error.status, elysiaErrorResponse(code, error, request))
       }
 
       // `throw status(403, ...)`: quem monta a resposta é o Elysia.
@@ -740,14 +743,13 @@ export class FluxStackFramework {
       // For FluxStackErrors, use their status code and message
       if (error instanceof FluxStackError) {
         if (error.statusCode >= 500) reportError(error, { source: 'route' })
-        set.status = error.statusCode
         this.logEarlyResponse(request, url.pathname, error.statusCode)
-        return {
+        return answerError(error.statusCode, {
           success: false,
           error: error.code,
           message: error.userMessage || error.message,
           ...(this.showsDetails(request) && { stack: error.stack }),
-        }
+        })
       }
 
       // Erro do app que sabe a própria resposta.
@@ -759,9 +761,8 @@ export class FluxStackFramework {
 
       reportError(failure, { source: 'route' })
 
-      set.status = 500
       this.logEarlyResponse(request, url.pathname, 500)
-      return {
+      return answerError(500, {
         success: false,
         error: 'INTERNAL_SERVER_ERROR',
         message: this.showsDetails(request)
@@ -770,7 +771,7 @@ export class FluxStackFramework {
             : String(failure)
           : 'An unexpected error occurred',
         requestId: scope?.id,
-      }
+      })
     })
   }
 
