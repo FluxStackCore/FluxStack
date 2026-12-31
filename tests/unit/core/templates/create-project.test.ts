@@ -161,6 +161,28 @@ describe('createProject', () => {
     expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
   }, 60_000)
 
+  // `bunx shadcn add button` grava onde o Tailwind lê e mantém o 'use client' (FluxStackCore/FluxStack#160).
+  it('traz o components.json do shadcn/ui apontando para pastas do projeto', async () => {
+    const { projectPath: dir } = await createProject({
+      projectName: 'app-shadcn',
+      cwd: tmpRoot,
+      install: false,
+      git: false,
+    })
+    const shadcn: { rsc: boolean; tailwind: { css: string }; aliases: Record<string, string> } = JSON.parse(
+      readFileSync(join(dir, 'components.json'), 'utf-8'),
+    )
+    expect(shadcn.rsc).toBe(true)
+    expect(existsSync(join(dir, shadcn.tailwind.css))).toBe(true)
+    expect(Object.values(shadcn.aliases).filter((alias) => !alias.startsWith('@client/src/'))).toEqual([])
+    // A raiz do Vite, que é o que o Tailwind lê, é a pasta do apelido.
+    expect(readFileSync(join(dir, 'vite.config.ts'), 'utf-8')).toContain("root: resolve(rootDir, 'app/client')")
+    expect(readFileSync(join(dir, 'tsconfig.json'), 'utf-8')).toContain('"@client/*": ["./app/client/*"]')
+    for (const folder of ['components', 'lib', 'hooks']) {
+      expect(existsSync(join(dir, 'app/client/src', folder)), folder).toBe(true)
+    }
+  })
+
   it('--db sqlite liga o banco; sem a opção, o projeto não leva os arquivos dele', async () => {
     const options = { cwd: tmpRoot, install: false, git: false }
     const { projectPath: plain } = await createProject({ ...options, projectName: 'sem-banco' })

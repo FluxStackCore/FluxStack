@@ -96,6 +96,8 @@ export const FILES_TO_COPY = [
   'vite.config.ts',
   'bunfig.toml',
   'biome.json',
+  // Para a CLI do shadcn/ui: sem ele, ela trata o projeto como SPA e grava os componentes fora de app/client.
+  'components.json',
   '.env.example',
 ] as const
 
