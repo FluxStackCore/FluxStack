@@ -676,7 +676,12 @@ export class FluxStackFramework {
       if (code === 'VALIDATION') {
         const answer = validationResponse(error)
         const { on, property = '', summary = '' } = answer
-        devTools.current?.note(`${on} ${property}: ${summary}`)
+        // A resposta fora do schema é erro da rota, não de quem pediu.
+        if (error.type === 'response') {
+          reportError(new Error(`A resposta não é a que o schema promete: ${property} ${summary}`), {
+            source: 'route',
+          })
+        } else devTools.current?.note(`${on} ${property}: ${summary}`)
         this.logEarlyResponse(request, url.pathname, error.status)
         set.status = error.status
         return answer
