@@ -1,4 +1,5 @@
 // Validação da entrada de uma Server Action com os schemas do Elysia.
+import type { TSchema } from '@sinclair/typebox'
 import { describe, expect, it } from 'vitest'
 import { parseInput, t } from '@server/action'
 
@@ -133,5 +134,208 @@ describe('parseInput', () => {
     const parsed = parseInput(Comment, json)
     expect(parsed.ok && 'admin' in parsed.data).toBe(false)
     expect('admin' in {}).toBe(false)
+  })
+
+  describe('o valor chega no tipo do schema, e o limite vale', () => {
+    const one = (field: TSchema, ...values: (string | File)[]) => {
+      const data = new FormData()
+      for (const value of values) data.append('v', value)
+      const input = parseInput(t.Object({ v: field }), data)
+      return input.ok ? input.data.v : 'erro'
+    }
+    const png = (size = 1) => new File([new Uint8Array(size)], 'a.png', { type: 'image/png' })
+
+    it.each<[string, TSchema, [string, unknown][]]>([
+      [
+        'Numeric',
+        t.Numeric({ minimum: 1, maximum: 10 }),
+        [
+          ['1', 1],
+          ['2.5', 2.5],
+          ['10', 10],
+          ['0', 'erro'],
+          ['-5', 'erro'],
+          ['10.1', 'erro'],
+          ['', 'erro'],
+          ['1x', 'erro'],
+        ],
+      ],
+      [
+        'Numeric sem limite',
+        t.Numeric(),
+        [
+          ['-5', -5],
+          ['0', 0],
+          ['1e400', 'erro'],
+          ['NaN', 'erro'],
+        ],
+      ],
+      [
+        'Integer',
+        t.Integer({ minimum: 1, maximum: 3 }),
+        [
+          ['1', 1],
+          ['3', 3],
+          ['0', 'erro'],
+          ['4', 'erro'],
+          ['1.5', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'Number',
+        t.Number({ minimum: 1 }),
+        [
+          ['1', 1],
+          ['1.5', 1.5],
+          ['0', 'erro'],
+          ['', 'erro'],
+          ['1e400', 'erro'],
+        ],
+      ],
+      [
+        'BooleanString',
+        t.BooleanString(),
+        [
+          ['true', true],
+          ['false', false],
+          ['on', true],
+          ['', 'erro'],
+          ['sim', 'erro'],
+        ],
+      ],
+      [
+        'Boolean',
+        t.Boolean(),
+        [
+          ['on', true],
+          ['true', true],
+          ['false', false],
+          ['sim', 'erro'],
+        ],
+      ],
+      [
+        'Date',
+        t.Date({ minimumTimestamp: Date.UTC(2026, 0, 1) }),
+        [
+          ['2026-01-01', new Date('2026-01-01')],
+          ['2026-01-02T10:00:00Z', new Date('2026-01-02T10:00:00Z')],
+          ['2025-12-31', 'erro'],
+          ['2026-13-40', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'ObjectString',
+        t.ObjectString({ n: t.Numeric({ minimum: 1 }) }),
+        [
+          ['{"n":"2","extra":1}', { n: 2 }],
+          ['{"n":0}', 'erro'],
+          ['{"n":"0"}', 'erro'],
+          ['{}', 'erro'],
+          ['{', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'ArrayString',
+        t.ArrayString(t.Number(), { minItems: 1 }),
+        [
+          ['[1,2]', [1, 2]],
+          ['[]', 'erro'],
+          ['["x"]', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'NumericEnum',
+        t.NumericEnum({ a: 1, b: 2 }),
+        [
+          ['2', 2],
+          ['3', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'UnionEnum',
+        t.UnionEnum(['a', 'b']),
+        [
+          ['a', 'a'],
+          ['c', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+      [
+        'UnionEnum com números',
+        t.UnionEnum([1, 2]),
+        [
+          ['2', 2],
+          ['3', 'erro'],
+        ],
+      ],
+      [
+        'Nullable',
+        t.Nullable(t.Integer({ minimum: 1 })),
+        [
+          ['2', 2],
+          ['1.5', 'erro'],
+          ['0', 'erro'],
+        ],
+      ],
+      [
+        'String com formato',
+        t.String({ format: 'email' }),
+        [
+          ['a@b.co', 'a@b.co'],
+          ['a@', 'erro'],
+          ['', 'erro'],
+        ],
+      ],
+    ])('%s', (_name, field, cases) => {
+      for (const [value, expected] of cases) expect([value, one(field, value)]).toEqual([value, expected])
+    })
+
+    it('File e Files: tamanho, quantidade e sempre uma lista em Files', () => {
+      const file = t.File({ type: 'image', maxSize: 3 })
+      expect(one(file, png(3))).toBeInstanceOf(File)
+      expect(one(file, png(4))).toBe('erro')
+      expect(one(file, 'texto')).toBe('erro')
+      expect(one(t.Nullable(t.File()), png())).toBeInstanceOf(File)
+      const files = t.Files({ maxItems: 2 })
+      expect(one(files, png())).toHaveLength(1)
+      expect(one(files, png(), png())).toHaveLength(2)
+      expect(one(files, png(), png(), png())).toBe('erro')
+    })
+
+    it('dentro de listas e objetos, com o caminho e a mensagem do campo', () => {
+      const Order = t.Object({
+        items: t.Array(t.Object({ id: t.Numeric({ minimum: 1, error: 'Produto inválido' }) }), { maxItems: 2 }),
+      })
+      expect(parseInput(Order, { items: [{ id: '7', price: 1 }] })).toEqual({ ok: true, data: { items: [{ id: 7 }] } })
+      expect(parseInput(Order, { items: [{ id: 1 }, { id: '-1' }] })).toEqual({
+        ok: false,
+        errors: { 'items.1.id': 'Produto inválido' },
+      })
+      expect(parseInput(Order, { items: [{ id: 1 }, { id: 1 }, { id: 1 }] })).toMatchObject({ ok: false })
+      expect(parseInput(Order, { items: 'x' })).toMatchObject({ ok: false })
+    })
+
+    it('a mensagem do schema aparece quando o limite não é respeitado', () => {
+      const Price = t.Object({ price: t.Numeric({ minimum: 0.01, error: 'Preço inválido.' }) })
+      expect(parseInput(Price, form([['price', '-5']]))).toEqual({ ok: false, errors: { price: 'Preço inválido.' } })
+      const input = parseInput(Price, form([['price', '12.5']]))
+      expect(input.ok && input.data.price.toFixed(2)).toBe('12.50')
+    })
+
+    it('a conversão de um Transform próprio vale no valor e no tipo', () => {
+      const Tags = t.Object({
+        tags: t
+          .Transform(t.String())
+          .Decode((text) => text.split(','))
+          .Encode((list) => list.join(',')),
+      })
+      const input = parseInput(Tags, form([['tags', 'a,b']]))
+      expect(input.ok && input.data.tags.map((tag) => tag.toUpperCase())).toEqual(['A', 'B'])
+    })
   })
 })

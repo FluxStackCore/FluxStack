@@ -19,6 +19,7 @@ All notable changes to FluxStack will be documented in this file.
 - (páginas no servidor) Se você já tem `pages/_layout.tsx` na raiz, ponha nele o cabeçalho, o `<main>` e o link de pular o menu, ou o site fica sem eles (#128). O `upgrade` mostra o arquivo novo como conflito; o trecho está em "Páginas e formulários", abaixo. Atributos seus em `<html>` e `<body>` saem de `framework/RscRoot.tsx` e vão para `export const document`, nesse mesmo arquivo.
 - Junte ao seu projeto a rota `/api/ready` (`app/server/routes/index.ts`) e o `app/server/ready.ts` novo: o `HEALTHCHECK` gerado pelo build passou a usá-la, e sem ela o contêiner fica `unhealthy` (#146).
 - Se algo no endereço do seu site ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar: em produção com HTTPS o site passa a mandar HSTS, e por 180 dias o navegador recusa esse endereço sem HTTPS (#113).
+- Se uma Server Action usa `t.Files()` com `parseInput`, trate o campo como lista também com um arquivo só, como o tipo sempre disse. E se ela converte à mão um `t.Date()`, um `t.BooleanString()` ou um `t.ObjectString()`, tire a conversão: o valor já chega convertido.
 - Troque `make:component` por `make:live` nos seus scripts: o nome antigo funciona nesta versão, com um aviso, e sai na próxima (#154).
 - Precisa do `@fluxstack/live` 0.13.0. No navegador, o `delta` que `onStateChange(state, delta)` recebe pode trazer `{ $list: ... }` no lugar de uma lista; o `state` não muda. `$list` deixa de poder ser nome de campo do estado.
 - (páginas no servidor) Quem grava pela API e mostra o dado numa página com `export const cache = { tags }` ou `{ revalidate }` precisa chamar `revalidateTag`: essas páginas agora servem a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`) (#138). O conteúdo é o mesmo de antes; muda a idade. Página sem `cache` declarado fica como estava. Quem mudou `framework/entry.rsc.tsx` deve manter a linha `isShared` que o `upgrade` traz: sem ela, nada disso vale.
@@ -64,6 +65,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Páginas e formulários
 
+- **Segurança:** `parseInput` confere o limite e converte todo tipo do `t`. `t.Numeric({ minimum: 1 })` aceitava `-5` e entregava o texto `"-5"` com o tipo dizendo número; `t.BooleanString()` entregava `"false"`, que vale como verdadeiro num `if`; `t.Integer()` cortava `1.5` para 1; `t.Date()` entregava texto. Vale também dentro de listas e objetos, e `t.UnionEnum([1, 2])` passa a aceitar o que o formulário manda.
 - Cabeçalho, atributos de `<html>` e `<body>`, telas de erro e página inicial são todos do projeto: mudar qualquer um não toca mais em `framework/` (#128). As páginas têm um `<main>`, também no 404 e na tela de erro, e um link para pular o menu com o teclado (#159). O modelo traz `pages/_layout.tsx`:
 
   ```tsx
