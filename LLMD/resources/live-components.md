@@ -1174,7 +1174,10 @@ export class Cart extends LiveComponent<typeof Cart.defaultState> {
 A state signed with another version is refused and the component mounts again from `defaultState`;
 a singleton restarted with another version starts from `defaultState` too. Adding a field with a
 default value needs no new version. Declaring `stateVersion` for the first time drops the states that
-are open, once. State that has to survive a change of shape belongs in the database.
+are open, once. An open tab keeps the old JavaScript until it is reloaded: after reconnecting it offers to
+reload, but a screen that cannot read the new shape breaks until then. To avoid it, add a field with another
+name instead of changing the type of one
+([Deploy](./deploy.md#o-estado-de-um-live-component-mudou-de-formato)). State that has to survive a change of shape belongs in the database.
 
 ## Multi-User Synchronization
 
