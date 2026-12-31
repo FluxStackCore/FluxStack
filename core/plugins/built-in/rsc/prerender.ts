@@ -26,7 +26,8 @@ export const HOOKS_HASH_PLACEHOLDER = `sha256-${'0'.repeat(64)}`
 /** Prazo (s) do que "não vence": num driver persistente, limpa o que era de builds antigos. */
 const MAX_AGE = 30 * 24 * 3600
 
-export interface PrerenderedPage extends Pick<CachedPage, 'contentType' | 'tags' | 'createdAt' | 'ttl' | 'dataTtl'> {
+export interface PrerenderedPage
+  extends Pick<CachedPage, 'contentType' | 'tags' | 'createdAt' | 'ttl' | 'dataTtl' | 'parts'> {
   /** Chave no cache (`rsc:page:html:/blog`). */
   key: string
   file: string
@@ -76,9 +77,9 @@ export function createBuildStore(
     // A pasta leva o id do build: trocada por outro build em uso, o arquivo só não existe.
     const text = await readFile(join(prerenderDir(rscDir), buildId, page.file), 'utf8').catch(() => null)
     if (text === null) return null
-    const { contentType, tags, createdAt, ttl, dataTtl } = page
+    const { contentType, tags, createdAt, ttl, dataTtl, parts } = page
     const body = text.replaceAll(HOOKS_HASH_PLACEHOLDER, hooksHash())
-    return { ...makeCachedPage(body, contentType), tags, createdAt, ttl, dataTtl, provisional: true }
+    return { ...makeCachedPage(body, contentType), tags, createdAt, ttl, dataTtl, parts, provisional: true }
   }
 
   return {

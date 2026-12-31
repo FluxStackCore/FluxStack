@@ -267,19 +267,26 @@ export class PageCacheRegistry {
 
   private async readOrCompute(key: string, request: DataRequest, run: () => Promise<string>, track: FlightTrack) {
     const store = this.store
+    // Uma parte pessoal montada aqui ficaria presa no dado guardado: `personal()` lança ao ver a marca.
+    const compute = () => {
+      const scope = currentScope()
+      if (scope) scope.data = true
+      return run()
+    }
     try {
       const entry = await this.readFresh<DataEntry>(store, key)
       if (entry && !entry.tags?.some((tag) => track.tags.has(tag))) return { entry, stored: true }
     } catch (err) {
       serverLog.error(`[cache] driver indisponível, calculando sem cache: ${describeError(err)}`)
-      const data = await outsideAction(run) // dividido com quem pediu junto
+      // Dividido com quem pediu junto. As tags continuam indo para o render de quem chamou.
+      const data = await outsideAction(() => runInScope({ ...(currentScope() ?? newScope()), data: true }, run))
       return { entry: { data, tags: request.tags, createdAt: Date.now(), ttl: 0 }, stored: false }
     }
     const ttl = request.revalidate ?? (request.tags.length > 0 ? 0 : (this.options?.ttl ?? DEFAULT_TTL))
     const outcome = await this.compute<DataEntry>(
       store,
       key,
-      async () => ({ entry: { data: await run(), tags: request.tags, ttl }, ttl, store: true }),
+      async () => ({ entry: { data: await compute(), tags: request.tags, ttl }, ttl, store: true }),
       track,
     )
     if (outcome instanceof Response) throw new Error('dado não pode ser uma Response')

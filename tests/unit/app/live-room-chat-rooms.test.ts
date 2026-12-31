@@ -91,6 +91,24 @@ describe('LiveRoomChat — sala com senha', () => {
   })
 })
 
+it('quem para de teclar deixa de aparecer digitando depois de 4 segundos, e ao trocar de sala', async () => {
+  vi.useFakeTimers()
+  const chat = newChat()
+  await chat.joinRoom({ roomId: 'a' })
+  await chat.joinRoom({ roomId: 'b' })
+  const typing = () => ['a', 'b'].map((room) => rooms.getPresence(`chat:${room}`)?.list()[0]?.typing ?? false)
+  await chat.setTyping({ typing: true })
+  await vi.advanceTimersByTimeAsync(3000)
+  await chat.setTyping({ typing: true })
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(typing()).toEqual([false, true])
+  await chat.switchRoom({ roomId: 'a' })
+  await chat.setTyping({ typing: true })
+  expect(typing()).toEqual([true, false])
+  await vi.advanceTimersByTimeAsync(4100)
+  expect(typing()).toEqual([false, false])
+})
+
 describe('LivePingPong', () => {
   it('o primeiro a entrar vê quem chega e quem sai', async () => {
     const first = new LivePingPong({}, createMockLiveWs())

@@ -1,3 +1,5 @@
+import type { PagePart } from './scope'
+
 /**
  * Um render, vários destinos: os visitantes recebem os pedaços conforme saem e o
  * cache recebe a página inteira no fim.
@@ -17,6 +19,8 @@ export class PageBroadcast {
     readonly contentType: string,
     /** As declaradas pela página mais as dos dados que ela leu até agora. */
     readonly tags: () => string[],
+    /** Partes pessoais que o render encontrou até agora; completas em `done`. */
+    readonly parts: () => PagePart[] = () => [],
   ) {
     this.done = this.drain(body)
     // Quem precisa do resultado usa `done`; sem ninguém, a falha não derruba o processo.

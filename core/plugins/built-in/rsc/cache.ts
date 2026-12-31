@@ -11,6 +11,7 @@
  */
 import { createHash } from 'crypto'
 import type { CacheDriver } from '@core/types/cache'
+import type { PagePart } from './scope'
 import { canonicalPath } from '@core/utils/page-route'
 
 export type { CacheDriver } from '@core/types/cache'
@@ -35,6 +36,8 @@ export interface CachedPage {
   provisional?: boolean | undefined
   /** Quando o prazo vence (ms). Daí até o driver apagar (RSC_CACHE_SWR), sai na hora e é remontada em segundo plano. */
   staleAt?: number | undefined
+  /** O que falta nela: as partes que o servidor monta para cada pessoa (framework/personal.tsx). */
+  parts?: PagePart[] | undefined
 }
 
 /** O prazo da cópia já venceu? */

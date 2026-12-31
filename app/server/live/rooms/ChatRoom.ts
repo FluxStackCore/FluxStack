@@ -1,7 +1,7 @@
 // ChatRoom - Typed room with lifecycle hooks using @fluxstack/live LiveRoom
 
 import { LiveRoom } from '@fluxstack/live'
-import type { RoomJoinContext, RoomLeaveContext } from '@fluxstack/live'
+import type { RoomJoinContext } from '@fluxstack/live'
 import { DirectoryRoom } from './DirectoryRoom'
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 
@@ -14,7 +14,6 @@ export interface ChatMessage {
 
 interface ChatState {
   messages: ChatMessage[]
-  onlineCount: number
   isPrivate: boolean
 }
 
@@ -28,6 +27,12 @@ interface ChatEvents {
   'chat:message': ChatMessage
 }
 
+/** O que cada pessoa mostra às outras da sala. */
+interface ChatPerson {
+  name: string
+  typing: boolean
+}
+
 /** Payload de join vem do cliente (unknown): extrai `password` só se for string. */
 function readPassword(payload: unknown): string | undefined {
   if (typeof payload !== 'object' || payload === null || !('password' in payload)) return undefined
@@ -35,9 +40,11 @@ function readPassword(payload: unknown): string | undefined {
   return typeof password === 'string' ? password : undefined
 }
 
-export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
+export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents, ChatPerson> {
   static roomName = 'chat'
-  static defaultState: ChatState = { messages: [], onlineCount: 0, isPrivate: false }
+  // Quem está na sala: uma entrada por pessoa, com quantas abas for, e sem piscar numa queda curta.
+  static presence = true
+  static defaultState: ChatState = { messages: [], isPrivate: false }
   static defaultMeta: ChatMeta = { password: null, createdBy: null }
   // Só o servidor emite: sem isto, um membro da sala pode forjar estes eventos pelo navegador.
   static $options = { maxMembers: 100, clientEvents: [] }
@@ -78,11 +85,6 @@ export class ChatRoom extends LiveRoom<ChatState, ChatMeta, ChatEvents> {
         return false // Rejected — wrong or missing password
       }
     }
-    this.setState({ onlineCount: this.state.onlineCount + 1 })
-  }
-
-  onLeave(_ctx: RoomLeaveContext) {
-    this.setState({ onlineCount: Math.max(0, this.state.onlineCount - 1) })
   }
 
   /**

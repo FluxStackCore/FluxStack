@@ -55,6 +55,9 @@ initAuth()
 //   import { onError } from '@core/server/monitoring'
 //   onError((error, { source, name, requestId }) => Sentry.captureException(error, { tags: { source, name, requestId } }))
 
+// Redirecionar, levar ao login quem não entrou, pôr cabeçalhos: crie app/server/proxy.ts e registre com .use(proxy)
+// https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/request-rules.md
+
 const framework = new FluxStackFramework()
   .use(swaggerPlugin)
   .use(liveComponentsPlugin)

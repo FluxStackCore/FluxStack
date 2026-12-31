@@ -40,7 +40,7 @@ export interface Job<Payload> {
   readonly name: string
   /** Guarda a tarefa e devolve o id. O conteúdo vira JSON: mande ids, não objetos inteiros nem senhas. */
   enqueue(
-    ...args: Payload extends undefined
+    ...args: [Payload] extends [undefined]
       ? [payload?: undefined, options?: EnqueueOptions]
       : [payload: Payload, options?: EnqueueOptions]
   ): Promise<number>
@@ -83,6 +83,7 @@ export class JobRunner {
   private renewal: ReturnType<typeof setInterval> | undefined
   private filling = false
   private again = false
+  private warned = false
 
   constructor(private readonly options: { concurrency: number; retrySeconds: number }) {}
 
@@ -111,6 +112,7 @@ export class JobRunner {
         const runAt = at?.getTime() ?? Date.now() + delay * 1000
         // No banco ela viraria uma tarefa sem hora, que nunca roda e não aparece entre as que falharam.
         if (!Number.isFinite(runAt)) throw new Error(`Tarefa ${name}: \`at\` ou \`delay\` inválido`)
+        this.warnVolatile(name)
         // Até o `add` sem nenhum `await`: dentro de uma transação do SQLite, a tarefa entra junto com os dados.
         const id = this.store.add(name, JSON.stringify(payload ?? null), runAt)
         this.wake()
@@ -123,11 +125,6 @@ export class JobRunner {
     if (this.state === 'on') return
     this.state = 'on'
     if (this.definitions.size === 0) return
-    if (!this.store.durable) {
-      serverLog.warn(
-        `Tarefas (${[...this.definitions.keys()].join(', ')}) guardadas só na memória: as que estiverem na fila se perdem quando o servidor reinicia. Para guardar no SQLite: jobs.use(new SqliteJobStore()).`,
-      )
-    }
     for (const name of this.definitions.keys()) void this.schedule(name)
   }
 
@@ -163,6 +160,15 @@ export class JobRunner {
 
   counts() {
     return this.store.counts(Date.now())
+  }
+
+  /** Na primeira tarefa, e não ao ligar: o framework traz as dele, e nem todo site as usa. */
+  private warnVolatile(name: string): void {
+    if (this.store.durable || this.warned || this.state !== 'on') return
+    this.warned = true
+    serverLog.warn(
+      `Tarefa ${name} guardada só na memória: as que estiverem na fila se perdem quando o servidor reinicia. Para guardar no SQLite: jobs.use(new SqliteJobStore()).`,
+    )
   }
 
   private async schedule(name: string): Promise<void> {

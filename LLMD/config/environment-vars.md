@@ -14,7 +14,7 @@
 
 | Variable             | Type    | Default                     | Description                                                                               | Config File   |
 | -------------------- | ------- | --------------------------- | ----------------------------------------------------------------------------------------- | ------------- |
-| `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap | app.config.ts |
+| `APP_URL`            | string  | empty                       | Public address of the site (`https://site.com`): completes canonical, `og:image` and the sitemap, and goes in the links of [account e-mails](../resources/account-emails.md), which production does not send without it | app.config.ts |
 | `APP_LANG`           | string  | `'pt-BR'`                   | `<html lang>` of the pages; unused with [several languages](../resources/i18n.md)                                                              | app.config.ts |
 | `APP_NAME`           | string  | `'fluxstack-app'`           | Application name                                                                          | app.config.ts |
 | `APP_VERSION`        | string  | `'1.0.0'`                   | Application version, shown in `/swagger`                                                  | app.config.ts |
@@ -107,6 +107,7 @@ With RSC (default), pages are built to `app/client/dist`; `CLIENT_OUTDIR` applie
 | ----------------------- | ------- | ----------------------------- | ----------------------------------------------- | --------------- |
 | `BUILD_COMPRESS`        | boolean | `false` (dev) / `true` (prod) | Write `.br` and `.gz` next to each client file  | build.config.ts |
 | `BUILD_TYPE_CHECK`      | boolean | `true`                        | `bun run build` fails on type errors | build.config.ts |
+| `TYPED_LINKS`           | boolean | `true` in new projects, `false` in upgraded ones | Link to a page that does not exist is a type error ([guide](../reference/routing.md#links-conferidos-pelo-typescript)) | build.config.ts |
 | `SECURITY_CHECK`        | boolean | `true`                        | Once a day, `dev` and `build` report known vulnerabilities in the dependencies. Off when `CI` is set | build.config.ts |
 | `BUILD_CLEAN`           | boolean | `true`                        | Delete the output directory before a full build | build.config.ts |
 | `BUILD_BUNDLE_ANALYZER` | boolean | `false`                       | Print the total JS size                         | build.config.ts |
@@ -173,6 +174,8 @@ In MB. A component can ask for less with `static upload = { maxSize }`, never fo
 | Variable                        | Type   | Default     | Description                                  | Config File    |
 | ------------------------------- | ------ | ----------- | -------------------------------------------- | -------------- |
 | `AUTH_DEFAULT_GUARD`            | enum   | `'session'` | Auth guard: `session`, `token`               | auth.config.ts |
+| `AUTH_REGISTRATION`             | enum   | `'open'`    | `closed`: nobody signs up. The first account comes from `bun run cli make:admin <email>` | auth.config.ts |
+| `AUTH_EMAILS_PER_HOUR`          | number | `5`         | "Forgot password" and confirmation messages per hour to one address, each kind. One IP can ask 10x that | auth.config.ts |
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
 | `AUTH_RATE_LIMIT_MAX_ATTEMPTS`  | number | `5`         | Max login attempts before lockout            | auth.config.ts |
@@ -290,11 +293,12 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 | `VITE_PLUGIN_ENABLED` | boolean | `true`                 | Enable Vite plugin               | plugins.config.ts |
 | `VITE_EXCLUDE_PATHS`  | array   | `['/api', '/swagger']` | Paths to exclude from Vite proxy. Your Elysia routes are never sent to Vite | plugins.config.ts |
 
-## Your Own Database
+## Postgres
 
-| Variable       | Type   | Default | Description                                                                                                    | Config File        |
-| -------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `DATABASE_URL` | string | `''`    | Address of your Postgres or MySQL, in `databaseConfig.url`. The framework does not open it: see [Database](../resources/database.md) | database.config.ts |
+| Variable            | Type   | Default | Description                                                                                                    | Config File        |
+| ------------------- | ------ | ------- | -------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `DATABASE_URL`      | string | `''`    | Address of the Postgres of the projects created with `--db postgres` (`postgres://user:password@host:5432/db`); without it the server does not start. In other projects nothing opens it: it is yours, in `databaseConfig.url`. See [Database](../resources/database.md) | database.config.ts |
+| `DATABASE_POOL_MAX` | number | `10`    | Connections each server process may open with `--db postgres`                                                    | database.config.ts |
 
 ## Removed Variables
 

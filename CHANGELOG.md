@@ -45,6 +45,9 @@ All notable changes to FluxStack will be documented in this file.
 - (SPA) Antes de ligar as páginas no servidor (`RSC_ENABLED=true`), crie um arquivo em `pages/` para cada rota de `App.tsx`: elas deixam de valer, e a página inicial passa a ser `pages/index.tsx` (#152). O `dev` e o `build` listam as rotas que ainda não têm página; o passo a passo está em [Páginas](./LLMD/reference/routing.md#de-spa-para-páginas-no-servidor).
 - Plugin que manda código para o navegador como texto (`context.clientHooks.register`) continua funcionando nesta versão, com um aviso ao ligar que diz qual é, e deixa de funcionar na próxima: publique o código como módulo ([guia](./LLMD/resources/plugins-external.md#browser-code)). O plugin de CSRF não depende mais disso, em nenhuma versão dele (#171).
 - (SPA) Se o `upgrade` apontar conflito em `app/client/src/main.tsx`, fique com a linha `import '@core/client/csrf-fetch'` no topo (#171).
+- Projetos com `--db sqlite`: a migração `0002_email_confirmado.sql` acrescenta a coluna `email_verified_at` a `users`. As contas que já existem começam com o e-mail não confirmado, e nada passa a exigir a confirmação (#123).
+- Um provider de contas seu (`initAuth({ provider })`) continua funcionando. Para "esqueci a senha", ele precisa do método novo `updateAccount`: [Contas com outro banco](./LLMD/resources/account-emails.md#com-outro-banco) (#123).
+- Em produção, o servidor avisa ao ligar se não consegue enviar e-mail. Se o seu site não usa "esqueci a senha", o aviso não muda nada (#123).
 
 ### Segurança no navegador
 
@@ -65,6 +68,8 @@ All notable changes to FluxStack will be documented in this file.
 - Sete ou mais abas do mesmo site em HTTP/1.1 (o `bun run dev`, ou produção sem HTTP/2 no proxy): as abas depois da sexta não carregavam, porque cada uma prendia uma das 6 conexões do navegador no SSE. Agora só 4 abas ficam em SSE e as outras conectam por WebSocket, sem nada para configurar.
 - Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
 - Guia: atualização otimista com o `useOptimistic` do React sobre `Live.use`, sem API nova, e o equivalente em Vue (`LLMD/resources/live-components.md`, "Optimistic Updates"). Um teste mantém a receita funcionando.
+- Quem está na sala (FluxStackCore/fluxstack-live#51): `static presence = true` numa `LiveRoom`, `this.$room(ChatRoom, id).presence.set({ name, typing })` no componente e `chat.$room<ChatRoom>('chat:lobby').presence` na tela. Uma entrada por pessoa, com quantas abas tiver; uma queda de até 5 segundos não aparece para ninguém; só quem está na sala recebe a lista. O chat de exemplo (`/room-chat`) mostra quem está na sala e quem está digitando, no lugar do `onlineCount` contado à mão, que somava abas e nem aparecia na tela. Quem entrou com a conta conversa com o nome dela, o mesmo em todas as abas. [Guia](./LLMD/resources/live-rooms.md#presence-who-is-in-the-room).
+- `onAuthChange()` num Live Component roda depois de um login ou logout com a tela aberta, já com o `this.$auth` novo.
 
 ### Páginas e formulários
 
@@ -105,9 +110,33 @@ All notable changes to FluxStack will be documented in this file.
 - A página de chegada volta na hora no "voltar" do navegador (#115). A primeira visita de cada pessoa saía `no-store` por levar o cookie CSRF, e o Chrome a recarregava inteira; agora sai `private, no-cache` e volta do cache de voltar e avançar, com ou sem Live Component. Um Chrome de verdade confere no teste (`tests/integration/rsc/back-button.test.ts`) que, depois de sair da conta, voltar não mostra o nome de quem saiu.
 - `HybridCacheDriver` aceita `maxEntries` (#134): ao passar do teto, sai do disco a entrada gravada há mais tempo. Sem a opção nada muda: o que vence continua sendo apagado a cada minuto, mas entradas sem prazo se acumulam.
 - Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
+- `personal()`: uma parte de cada pessoa dentro de uma página guardada (#138). A página igual para todos sai do cache na hora, com um `fallback` no lugar da parte, e o servidor monta só a parte, enxergando quem pediu (`currentUser()`, `pageRequest()`), e a manda no fim da mesma resposta. É o que o Next chama de Partial Prerendering.
+
+  ```tsx
+  import { personal } from '../framework/personal'
+  const Cart = personal('cart', async ({ currency }: { currency: string }) => {
+    const user = await currentUser()
+    return <a href="/carrinho">{await countItems(user, currency)} itens</a>
+  })
+  export const cache = { tags: ['produtos'] }
+  export default () => <><Produto /><Cart currency="BRL" fallback={<a href="/carrinho">Carrinho</a>} /></>
+  ```
+
+  Na navegação por link a página vem do cache e as partes chegam num segundo pedido, de endereço próprio (`/produto.parts.rsc`), sempre `private, no-store`. A parte se atualiza depois de uma Server Action, de uma gravação pelo `api` do Eden e quando alguém entra ou sai, em qualquer aba. Se ela falha, fica o `fallback` e o resto da página segue; `redirect()` leva à outra página. Numa página com `cache = false` ela é montada no lugar. Medido no Chromium, num projeto criado e em produção, com uma página cujo conteúdo leva 300 ms para montar e um dado da pessoa de 50 ms: contra a mesma página com `cache = false`, o primeiro conteúdo de quem está logado caiu de 572 para 184 ms e o carrinho dele de 484 para 238 ms. Com conteúdo que não custa nada para montar, o primeiro conteúdo cai de 276 para 176 ms e o dado da pessoa aparece no mesmo tempo (214 e 222 ms): a parte depende do JavaScript da página. Guia em [Cache](./LLMD/resources/page-cache.md#parte-pessoal-personal).
+- O que uma parte pessoal devolve nunca entra na cópia guardada nem chega a outra pessoa, e isso não depende de quem escreve a página: as props vêm da cópia do servidor (o navegador não escolhe a parte nem as props), a resposta que leva uma parte não sai `public` nem vira 304, e `personal()` dentro de `cachedComponent()` lança. `tests/integration/rsc/personal-leak.test.ts` prova com carga: 24 pedidos juntos por rodada, cada um com um segredo, partes que demoram, falham, fazem `redirect()` e `notFound()` e invalidam a própria página enquanto ela vence e é remontada, um CDN na frente que guarda tudo que sai `public`, robôs, e uma página de controle que vaza de propósito e é acusada.
+- O HTML de uma página com parte pessoal sai `private, no-store`, também para o anônimo: não fica no CDN nem vira 304. O servidor continua sem montar a página, e a navegação por link continua usando a cópia `public`. Uma parte no `_layout` da raiz faz isso com todas as páginas.
+
+### Contas
+
+- "Esqueci a senha", confirmação de e-mail e troca de e-mail, com as telas prontas (`/entrar/esqueci`, `/entrar/nova-senha`, `/entrar/confirmar-email` e `/conta`) e com as rotas da API para SPA e celular (#123). Você só escreve a função que envia, em `app/server/auth/mail.ts` (Resend, SMTP ou outro), e define `APP_URL`; em desenvolvimento o link aparece no terminal. O link vale uma vez e tem prazo, a resposta não diz se a conta existe, e trocar a senha encerra as sessões em todos os aparelhos. Funciona com as contas na memória e com `--db sqlite`. Guia: `LLMD/resources/account-emails.md`.
+- `AUTH_REGISTRATION=closed` fecha o cadastro, e `bun run cli make:admin <email>` cria o primeiro administrador ou dá o papel a uma conta que existe (#123).
+- A conta diz se o e-mail foi confirmado: `user.isEmailVerified()`, e `emailVerified` em `/api/auth/me` e no `$auth.session` dos Live Components (#123).
+- Guia de [login com Google e GitHub](./LLMD/resources/social-login.md) (#124), com a biblioteca `openid-client`: a pessoa entra pela mesma sessão e pelas mesmas contas do login com senha.
+- Trocar a senha estando logado, em `/conta` e em `POST /api/auth/password/change` (#123): pede a senha atual, com limite de tentativas, derruba as outras sessões da pessoa e mantém a dela. As telas Live abertas acompanham. Com `mailer`, toda troca de senha, também a do link, manda o aviso "Sua senha foi trocada".
 
 ### Banco de dados
 
+- `create-fluxstack --db postgres` (#122): contas, sessões e tarefas no Postgres de `DATABASE_URL`, com o cliente SQL do Bun e sem dependência nova. `import { sql } from '@server/db'` e `` await sql`SELECT ...` `` nas suas consultas; as migrações são as mesmas da #121, aplicadas ao ligar, com uma trava que deixa vários servidores ligarem juntos. O projeto traz `docker-compose.dev.yml` e `bun run db:up` para desenvolver. Vários servidores no mesmo banco dividem login, sessões e a fila: cada tarefa roda uma vez, e `single` e `every` valem entre todos. Com o banco fora do ar, o servidor não liga e diz onde tentou; se ele cai no meio, `/api/ready` responde 503 e tudo retoma sozinho quando volta. `DATABASE_POOL_MAX` (10) limita as conexões por processo. O SQLite continua no `bun:sqlite`; as duas variantes passam pelo mesmo teste de contrato, que no CI roda sempre com Postgres. Guias: [Postgres pronto](./LLMD/resources/database.md#postgres-pronto), [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança-no-postgres) e [publicar com Postgres](./LLMD/resources/deploy.md#com-postgres).
 - Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
 - Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
 - Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
@@ -123,6 +152,7 @@ All notable changes to FluxStack will be documented in this file.
 - Projeto novo traz `Dockerfile` e `.dockerignore` na raiz, para publicar direto do Git (Coolify, Railway, Render, Fly.io ou `docker build`). Os do build, em `dist/`, continuam para quem monta fora. O banco (`/app/data`) tem pasta própria, que o contêiner pode gravar. O guia novo, `LLMD/resources/deploy.md`, traz volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
 - `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo. O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`; era sempre a 3000, e com outra o contêiner ficava `unhealthy` com o site funcionando (#146).
 - Aba com Live Component aberta durante um deploy: ao reconectar, ela percebe a versão nova e oferece recarregar, sem mexer no que foi digitado (#145). Se o componente quebra porque o estado mudou de formato, a tela de erro diz isso e o botão recarrega; antes dizia "Live connection interrupted", e o "Reconnect" não resolvia. As telas de erro do modelo (`LiveErrorBoundary` e `DefaultErrorFallback`) ficam em português.
+- Pacote que não vem do npm (`file:`, `workspace:`, `github:`, `npm:outro@...`) e os `overrides` do projeto valem também na imagem Docker. Antes ela pedia o nome ao npm: erro 404, ou o pacote de outra pessoa com o mesmo nome.
 - Troca de versão com gente no site (#145): a aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova, em vez de mostrar a tela de erro. Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave; não impede de ligar. O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy.
 - Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP`. `X-Frame-Options` muda com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`): era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
 
@@ -148,6 +178,7 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Desenvolvimento
 
+- Arquivo importado antes de existir: criá-lo conserta a página. Antes o erro ficava até salvar de novo quem o importa.
 - MUI, Mantine e TanStack Query funcionam no dev como manda a documentação delas, com o provider na página e os componentes numa tela client, sem mexer no `vite.config.ts` (#161). O navegador recebia duas cópias da biblioteca: "MantineProvider was not found", "No QueryClient set". As bibliotecas das telas são preparadas ao ligar, estejam as telas em que pasta estiverem; antes, a primeira visita depois de instalar uma recarregava a página, e às vezes parava em `Invalid hook call`. No `vite.config.ts`, `src/live/**/*.tsx` em `optimizeDeps.entries` ficou sem uso e pode sair.
 - Guia das bibliotecas mais comuns, com o que é diferente aqui: `LLMD/resources/libraries.md`. shadcn/ui, MUI, Mantine, TanStack Query, Recharts e axios são conferidos toda semana num projeto novo, no dev e em produção. Erro que vem de `next/*`, quase sempre por uma biblioteca feita para o Next, diz isso e o que procurar; antes a tela mandava instalar o `next`, ou falava do React (#168).
 - O build mostra o tempo da geração de páginas, como já fazia com as outras fases (#151).
@@ -157,7 +188,7 @@ All notable changes to FluxStack will be documented in this file.
 - Num projeto `--db sqlite`, `runAction` cria a conta no banco dos testes. Com ela só na memória, a ação que gravava numa tabela com `REFERENCES users (id)` falharia com `FOREIGN KEY constraint failed` (#129).
 - O que `saveUpload` grava num `bun test` vai para uma pasta temporária, apagada no fim, e não para `uploads/`. O projeto novo traz `bunfig.toml` e `tests/setup.ts` para isso.
 - `runAction(ação, { user, args })`, de `@server/testing`, roda uma Server Action num `bun test`, com ou sem alguém logado, e devolve `{ value }`, `{ redirect }` ou `{ notFound }` (#129). O projeto novo traz um exemplo em `tests/blog.test.ts`; o guia de Server Actions tem um com dois usuários no Playwright. A mensagem de quem chama a ação direto no teste diz o que usar; antes mandava pôr `cache = false` numa página.
-- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127) e ao lado de uma pasta `fluxstack-live` (#170).
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133), também com `--empty` (#127), com `--db postgres`, que liga o Postgres do `docker-compose.dev.yml` do projeto (#122), e ao lado de uma pasta `fluxstack-live` (#170).
 
 ### Documentação
 
@@ -166,6 +197,24 @@ All notable changes to FluxStack will be documented in this file.
 - Os guias ensinam um jeito só para Live Components, o dos projetos novos: estado em `this.state`, limpeza em `onDestroy()`, botões liberados com `$ready`, salas tipadas, e `mountFields` para o `initialState` que vem da página. Antes mandavam não sobrescrever `destroy()` e faziam isso nos exemplos (#132).
 - De SPA para páginas no servidor, passo a passo, com a troca de cada função do React Router: `LLMD/reference/routing.md` (#131). Como desligar o estado guardado no navegador de um Live Component (`persistState: false`): `LLMD/resources/live-components.md` (#132).
 - O `CLAUDE.md` e o `README.md` do projeto novo trazem os links do tutorial e do índice dos guias, e um teste falha quando um guia cita um arquivo que o projeto criado não tem, ou um arquivo de `core/` que não existe mais (#132).
+
+### Regras de pedido
+
+- `defineProxy`, de `@core/server/proxy`: um lugar só para redirecionar, responder antes da página e pôr cabeçalhos (#140). A mesma regra vale na primeira visita, na navegação pelos links, nas Server Actions, na API e nos arquivos enviados, com o endereço já sem `.rsc` e sem o idioma. Opcional: sem `app/server/proxy.ts`, nada muda.
+
+  ```ts
+  export const proxy = defineProxy(async ({ path, redirect, next }) => {
+    if (path === '/blog-antigo') return redirect('/blog', 308)
+    if (path.startsWith('/painel') && !(await currentUser())) return redirect('/entrar')
+    return next({ headers: { 'X-Frame-Options': 'DENY' } })
+  })
+  ```
+
+  Roda antes do cache de página: quem saiu recebe o redirect, não a cópia. **Não é a permissão**: uma Server Action é aceita em qualquer endereço de página, então a conferência continua dentro da página, da ação e do componente. Guia: `LLMD/resources/request-rules.md`.
+
+### Páginas
+
+- Link para página que não existe é erro de tipo (#141): `<RscLink href="/sobr">` aparece no editor, no terminal do `dev` e no `build`. Vale também em `navigate()`, `prefetch()`, `redirect()` e no `href()` dos sites com idiomas, com parâmetro (`` `/blog/${slug}` ``) e sem. Endereço de fora, `#ancora`, `/api/...` e arquivos continuam aceitos; o que só se conhece ao rodar leva `as Href`. Ligado nos projetos novos. **Num projeto atualizado nada muda**; para ligar, `TYPED_LINKS=true` no `.env`. Guia: `LLMD/reference/routing.md`.
 
 ## [1.25.0]
 

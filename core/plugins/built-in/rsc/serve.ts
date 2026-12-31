@@ -42,6 +42,12 @@
  * 7. O que saiu aos poucos chega escondido no fim do HTML, e só o JavaScript o põe no
  *    lugar. Essa cópia é provisória: a que fica no cache (e a do build) é montada sem
  *    ninguém esperando, com tudo no lugar (`whole`).
+ *
+ * 8. Parte pessoal (`personal()`, framework/personal.tsx): o render da página só deixa o lugar dela e anota o que
+ *    falta (`parts`). Quem a monta é `renderParts`, enxergando quem pediu, e o que ele devolve só tem dois destinos,
+ *    os dois `private, no-store` e fora do cache: o fim do HTML daquele visitante (`servePersonal`) e o pedido das
+ *    partes (`serveParts`). Página guardada que tem parte não sai `public` nem vira 304. Quais partes montar, e com
+ *    que props, vem sempre da cópia do servidor, nunca do pedido.
  */
 import {
   normalizeCacheKey,
@@ -56,9 +62,10 @@ import {
 } from './cache'
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
-import { currentScope, newScope } from './scope'
+import { currentScope, newScope, runInScope, type CacheScope, type PagePart } from './scope'
 import { newCsrfCookie } from '@core/utils/csrf-cookie'
 import { untilSent } from '@core/utils/request-scope'
+import { reportError } from '@core/server/monitoring/errors'
 import { NEARBY_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 
 export type RscHandler = (request: Request) => Promise<Response>
@@ -86,6 +93,17 @@ export interface ServePageOptions {
   personal?: boolean
   /** Página com `cache = {...}` declarado: a cópia serve também a quem tem login, `Authorization` ou query. */
   shared?: boolean
+  /**
+   * Monta as partes pessoais enxergando quem pediu. `embed`: em `<script>`, para o fim do HTML; senão, o payload puro.
+   * Sem isto (entry.rsc.tsx de um projeto antigo), o lugar de cada parte fica com o `fallback`.
+   */
+  renderParts?: (
+    request: Request,
+    parts: PagePart[],
+    embed: boolean,
+  ) => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>
+  /** O pedido é só das partes pessoais da página; o endereço é o do `.rsc` dela. */
+  onlyParts?: boolean
   /** Tentativas de render (dev: 2 cobre cold-start). */
   attempts?: number
 }
@@ -143,9 +161,88 @@ export function serveDynamic(request: Request, response: Response): Response {
   return result
 }
 
-/** Página ainda em render: cada pedaço sai assim que fica pronto. */
-function serveBroadcast(request: Request, broadcast: PageBroadcast): Response {
-  return serveDynamic(request, new Response(broadcast.stream(), { headers: { 'Content-Type': broadcast.contentType } }))
+const TRAILER = new TextEncoder().encode('</body></html>')
+const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
+const isHtml = (contentType: string | null) => contentType?.startsWith('text/html') === true
+const noParts = (): PagePart[] => []
+
+/** Partes pessoais achadas pelo render de uma resposta que não vai para o cache (404, erro, `no-store`). */
+const partsFound = new WeakMap<Response, () => PagePart[]>()
+
+/** Roda no escopo do pedido, ou num novo: é nele que o render anota as partes pessoais. */
+function withScope<T>(run: (scope: CacheScope) => T): T {
+  const scope = currentScope()
+  if (scope) return run(scope)
+  const own = newScope()
+  return runInScope(own, () => run(own))
+}
+
+/** O pedido como a parte pessoal o enxerga: o de quem pediu, com o que o servidor acrescenta (IP). */
+function asVisitor(request: Request, { handlerHeaders = {} }: ServePageOptions): Request {
+  const headers = new Headers(request.headers)
+  for (const [name, value] of Object.entries(handlerHeaders)) headers.set(name, value)
+  return new Request(request.url, { headers })
+}
+
+/** O HTML, sem esperar, e as partes pessoais antes de ele fechar. `find` só é chamada quando o HTML terminou. */
+function appendParts(
+  html: ReadableStream<Uint8Array>,
+  find: () => PagePart[],
+  render: (parts: PagePart[]) => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>,
+): ReadableStream<Uint8Array> {
+  let tail: Uint8Array = new Uint8Array()
+  return html.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        const bytes = Buffer.concat([tail, chunk])
+        const cut = Math.max(0, bytes.length - TRAILER.length)
+        tail = bytes.subarray(cut)
+        if (cut > 0) controller.enqueue(bytes.subarray(0, cut))
+      },
+      async flush(controller) {
+        const closing = Buffer.compare(tail, TRAILER) === 0
+        if (!closing) controller.enqueue(tail)
+        try {
+          const parts = find()
+          if (parts.length > 0) for await (const row of await render(parts)) controller.enqueue(row)
+        } catch (error) {
+          // A página já saiu inteira. O navegador vê que as partes não vieram e as pede de novo.
+          reportError(error, { source: 'page', name: 'parte pessoal' })
+        }
+        if (closing) controller.enqueue(tail)
+      },
+    }),
+  )
+}
+
+/**
+ * Página igual para todos mais as partes de quem pediu, numa resposta só. Único lugar em que o que foi montado
+ * para uma pessoa entra num HTML, e o resultado é sempre `private, no-store`.
+ */
+function servePersonal(request: Request, page: Response, find: () => PagePart[], opts: ServePageOptions): Response {
+  const { renderParts } = opts
+  if (!page.body || !renderParts || !isHtml(page.headers.get('content-type'))) return serveDynamic(request, page)
+  const visitor = asVisitor(request, opts)
+  const personal = new Response(
+    appendParts(page.body, find, (parts) => renderParts(visitor, parts, true)),
+    page,
+  )
+  // Um ETag diria que a resposta é a mesma para todos: é por ele que se responde 304 e se guarda a cópia compactada.
+  personal.headers.delete('etag')
+  return serveDynamic(request, personal)
+}
+
+/** Só as partes pessoais, para a navegação sem recarregar: a página guardada já está na tela. */
+async function serveParts(request: Request, parts: PagePart[], opts: ServePageOptions): Promise<Response> {
+  const body = await opts.renderParts?.(asVisitor(request, opts), parts, false)
+  if (!body) return new Response(null, { status: 404, headers: { 'Cache-Control': NO_STORE } })
+  return toPrivateResponse(new Response(untilSent(body), { headers: { 'Content-Type': RSC_CONTENT_TYPE } }))
+}
+
+/** As partes de uma resposta que não foi guardada: só se sabe quais são quando o render termina. */
+async function partsAfter(response: Response, find: () => PagePart[]): Promise<PagePart[]> {
+  await response.arrayBuffer().catch(() => {})
+  return find()
 }
 
 /** Serve uma página a partir do valor cacheado (user-agnostic). */
@@ -242,26 +339,32 @@ export function producePage(
     started = true
     // Preenchido até o fim do envio com o que o render usou: tags, prazo e erros.
     const scope = currentScope() ?? newScope()
+    const parts = () => [...scope.parts.values()]
+    const unstored = (response: Response): Produced => {
+      partsFound.set(response, parts)
+      return { response }
+    }
     const response = await callHandler(anonymous(request), handler, opts)
     const { off, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
     // Página optou por 'off' ou status ≠ 200 (404, 500, redirect...) → resposta
     // dinâmica, status preservado, nada gravado.
-    if (off || response.status !== 200 || !response.body) return { response: toPrivateResponse(response) }
+    if (off || response.status !== 200 || !response.body) return unstored(toPrivateResponse(response))
 
     // O Set-Cookie do handler é descartado: quem serve decide se (e como) setar o cookie.
     const tags = parseCacheTags(response.headers.get('x-rsc-cache-tags'))
     const contentType =
       response.headers.get('content-type') || (isRscNav ? 'text/x-component;charset=utf-8' : 'text/html')
-    const broadcast = new PageBroadcast(response.body, contentType, () => [...tags, ...scope.tags])
+    const broadcast = new PageBroadcast(response.body, contentType, () => [...tags, ...scope.tags], parts)
     boardOf(registry).publish(key, broadcast)
 
     const bytes = await broadcast.done
     const text = scope.storable ? decodeText(bytes) : null
     // Só quem pediu recebe a página com erro; quem esperava junto tenta um render próprio.
     if (text === null)
-      return { response: toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })) }
+      return unstored(toPrivateResponse(new Response(bytes, { headers: { 'Content-Type': contentType } })))
     const provisional = !opts.whole && !isRscNav && text.includes(LATE_PART)
     const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl, provisional }
+    if (scope.parts.size > 0) page.parts = parts()
     return {
       page,
       // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.
@@ -309,16 +412,35 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   if (onlyStored && !cacheable) return nothing()
   // Página por pessoa, no-store ou cache desligado; sem `cache` declarado, também auth, sessão e query: sempre dinâmica.
   if (!cacheable) {
-    return serveDynamic(request, await callHandler(request, handler, opts))
+    // A página por pessoa monta as partes junto com ela: não há o que mandar depois.
+    if (opts.onlyParts && opts.personal) return serveParts(request, [], opts)
+    return withScope(async (scope) => {
+      const parts = () => [...scope.parts.values()]
+      const response = await callHandler(request, handler, opts)
+      if (opts.onlyParts) return serveParts(request, await partsAfter(response, parts), opts)
+      return servePersonal(request, response, parts, opts)
+    })
   }
 
   const registry = opts.registry ?? new PageCacheRegistry()
   const { key } = normalizeCacheKey(new URL(request.url).pathname)
   const stored = await registry.read(opts.store, key)
   if (onlyStored && !stored) return nothing()
+  if (opts.onlyParts) {
+    const page = stored ?? (await producePage(request, handler, { ...opts, registry }))
+    const parts = page instanceof Response ? partsAfter(page, partsFound.get(page) ?? noParts) : (page.parts ?? [])
+    return serveParts(request, await parts, opts)
+  }
   const page = stored ?? (await openPage(request, key, handler, { ...opts, registry }))
-  if (page instanceof Response) return serveDynamic(request, page)
-  if (page instanceof PageBroadcast) return serveBroadcast(request, page)
+  if (page instanceof Response) return servePersonal(request, page, partsFound.get(page) ?? noParts, opts)
+  if (page instanceof PageBroadcast) {
+    const sending = new Response(page.stream(), { headers: { 'Content-Type': page.contentType } })
+    return servePersonal(request, sending, page.parts, opts)
+  }
+  if (page.parts?.length && isHtml(page.contentType)) {
+    const copy = new Response(page.html, { headers: { 'Content-Type': page.contentType } })
+    return servePersonal(request, copy, () => page.parts ?? [], opts)
+  }
   return serveCachedPage(request, page, {
     ...opts,
     ttl: Math.min(page.ttl ?? opts.ttl, page.dataTtl ?? Infinity),

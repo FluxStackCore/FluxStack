@@ -11,9 +11,20 @@ import { logger } from '@core/utils/logger'
 // Componente Cliente (Ctrl+Click para navegar)
 import type { RoomChatDemo as _Client } from '@client/src/live/RoomChatDemo'
 
+/** Sem tecla nova por este tempo, a pessoa parou de digitar. */
+const TYPING_MS = 4000
+
 export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState> {
   static componentName = 'LiveRoomChat'
-  static publicActions = ['createRoom', 'joinRoom', 'leaveRoom', 'switchRoom', 'sendMessage', 'setUsername'] as const
+  static publicActions = [
+    'createRoom',
+    'joinRoom',
+    'leaveRoom',
+    'switchRoom',
+    'sendMessage',
+    'setTyping',
+    'setUsername',
+  ] as const
   // O cliente só muda o estado pelas actions: activeRoom e username não são graváveis direto.
   static updatableFields = []
   // O nome é escolhido na página, ao montar
@@ -29,6 +40,9 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
   // Track event unsubscribers per room
   private roomListeners = new Map<string, (() => void)[]>()
   private directoryUnsubs: (() => void)[] = []
+  /** O nome sorteado na página, para quem não tem conta. */
+  private guestName = ''
+  private typing: { roomId: string; timer: ReturnType<typeof setTimeout> } | null = null
 
   constructor(
     initialState: Partial<typeof LiveRoomChat.defaultState> = {},
@@ -113,6 +127,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // existe quando a Promise resolve.
     const result = await room.join({ password })
     if (result.rejected) return false
+    room.presence.set({ name: this.displayName })
 
     // Duas entradas ao mesmo tempo (duplo clique): um ouvinte só, senão a mensagem dobra.
     if (!this.roomListeners.has(roomId)) {
@@ -134,6 +149,50 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
       messages: { ...this.state.messages, [roomId]: room.state.messages },
     })
     return true
+  }
+
+  private get displayName(): string {
+    return this.state.username || 'Anonymous'
+  }
+
+  protected override onMount(): void {
+    // Numa volta de queda o estado já traz o nome da conta.
+    if (this.state.username !== this.accountName) this.guestName = this.state.username
+    this.chooseName()
+  }
+
+  /** O que a presença guardava era da pessoa anterior: diz de novo o nome desta. */
+  protected override onAuthChange(): void {
+    this.chooseName()
+    this.announceName()
+  }
+
+  private get accountName(): string {
+    const name = this.$auth.session?.name
+    return typeof name === 'string' ? name : ''
+  }
+
+  /** Quem entrou com a conta tem o mesmo nome em todas as abas. */
+  private chooseName(): void {
+    this.state.username = this.accountName || this.guestName
+  }
+
+  private announceName(): void {
+    for (const roomId of this.roomListeners.keys()) {
+      this.$room(ChatRoom, roomId).presence.set({ name: this.displayName })
+    }
+  }
+
+  /** `null`: não está digitando em sala nenhuma. */
+  private showTyping(roomId: string | null): void {
+    if (this.typing) {
+      clearTimeout(this.typing.timer)
+      if (this.typing.roomId !== roomId) this.$room(ChatRoom, this.typing.roomId).presence.set({ typing: false })
+    }
+    this.typing = null
+    if (!roomId) return
+    this.$room(ChatRoom, roomId).presence.set({ typing: true })
+    this.typing = { roomId, timer: setTimeout(() => this.showTyping(null), TYPING_MS) }
   }
 
   /** A sala tem instância viva no servidor (mesmo vazia, dentro do prazo de 5 min). */
@@ -159,7 +218,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
     // Set password and creator (meta is server-only, never sent to clients)
     const room = this.$room(ChatRoom, roomId)
-    const createdBy = this.state.username || 'Anonymous'
+    const createdBy = this.displayName
     if (password) room.setPassword(password)
     room.meta.createdBy = createdBy
 
@@ -194,6 +253,7 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
 
   async leaveRoom(payload: { roomId: string }) {
     const { roomId } = payload
+    if (this.typing?.roomId === roomId) this.showTyping(null)
 
     // A limpeza vem depois do await: uma entrada pedida antes (clique duplo) ainda pode estar
     // terminando, e recolocaria a sala na lista sem o componente estar nela.
@@ -232,19 +292,28 @@ export class LiveRoomChat extends LiveComponent<typeof LiveRoomChat.defaultState
     // Use typed room's custom method — the chat:message event handler
     // (set up in joinRoom) updates component state for all members including sender
     const room = this.$room(ChatRoom, roomId)
-    const message = room.addMessage(this.state.username || 'Anonymous', text)
+    const message = room.addMessage(this.displayName, text)
+    this.showTyping(null)
 
     return { success: true, message }
+  }
+
+  /** A tela chama enquanto a pessoa digita. Se ela parar de avisar, o aviso some sozinho. */
+  async setTyping(payload: { typing: boolean }) {
+    const roomId = this.state.activeRoom
+    this.showTyping(payload.typing === true && roomId && this.roomListeners.has(roomId) ? roomId : null)
   }
 
   async setUsername(payload: { username: string }) {
     const username = payload.username?.trim()
     if (!username || username.length > 30) throw new Error('Invalid username')
     this.state.username = username
+    this.announceName()
     return { success: true }
   }
 
   destroy() {
+    clearTimeout(this.typing?.timer)
     for (const fns of this.roomListeners.values()) fns.forEach((fn) => fn())
     this.roomListeners.clear()
     this.directoryUnsubs.forEach((fn) => fn())

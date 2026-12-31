@@ -90,6 +90,9 @@ export function currentRequest(): ActionRequest {
   return current.request
 }
 
+/** Este render é de uma pessoa só: página com `cache = false`, ou uma parte pessoal. */
+export const seesVisitor = (): boolean => storage.getStore()?.by === 'page'
+
 /** Monta uma página enxergando a requisição. `url`: a da página, se não for a de quem pediu (redirect de uma ação). */
 export type Visitor = <T>(render: () => T, url?: URL) => T
 
@@ -194,6 +197,24 @@ export function openAction(request: Request, ip: string): OpenAction {
       return [...written.values()]
     },
   }
+}
+
+/** O projeto usa um `proxy` (core/server/proxy.ts)? Então a página de um redirect() é pedida, para passar por ele. */
+export const requestRules = processSingleton('request-rules', () => ({ active: false }))
+
+/** Roda enxergando o visitante, e chama `onRead` se `run` olhar quem é. */
+export function watchVisitor<T>(visitor: Visitor, run: () => T, onRead: () => void): T {
+  return visitor(() => {
+    const request = currentRequest()
+    const watched: Current = {
+      by: 'page',
+      get request() {
+        onRead()
+        return request
+      },
+    }
+    return storage.run(watched, run)
+  })
 }
 
 /** O visitante de um pedido de página. */

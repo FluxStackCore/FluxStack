@@ -1,5 +1,6 @@
 'use client'
 import type { MouseEvent, ReactNode } from 'react'
+import type { Href } from '@core/utils/href'
 import { LANGUAGE_COOKIE } from '@core/utils/rsc-action'
 import { navigate } from './navigation'
 
@@ -22,7 +23,7 @@ export function LanguageLink({
     document.cookie = `${LANGUAGE_COOKIE}=${lang}; Path=/; Max-Age=31536000; SameSite=Lax`
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
     event.preventDefault()
-    navigate(href + window.location.search + window.location.hash)
+    navigate((href + window.location.search + window.location.hash) as Href)
   }
   return (
     <a

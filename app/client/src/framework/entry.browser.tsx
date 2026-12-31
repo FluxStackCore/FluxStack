@@ -8,14 +8,14 @@ import '@core/client/csrf-fetch' // primeiro: ver o arquivo
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
-import { NEARBY_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { NEARBY_HEADER, PARTS_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { API_WRITE_EVENT } from '@core/utils/api-write-event'
 import { SearchContext } from './address'
 import { callAction, dataChanged, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
-import { readEmbeddedPayload, type RscPayload } from './payload'
+import { readEmbeddedParts, readEmbeddedPayload, type RscPayload } from './payload'
 import { showNotice } from './notice'
-import { createRouter, NoAnswer, type Loaded } from './router'
+import { createRouter, NoAnswer, type Loaded, type PageParts } from './router'
 import { UPDATED } from './new-version'
 import { isOutdated, mayReload, reloadWhenOutdated } from './version'
 import { onLoginChange } from '../lib/login-cookie'
@@ -99,6 +99,17 @@ async function readPage(rscUrl: string, response: Response): Promise<Loaded> {
   return { payload: await createFromFetch<RscPayload>(Promise.resolve(response)) }
 }
 
+/** As partes pessoais: as que vieram no fim do HTML ou, se ele não trouxe nenhuma, as que o servidor montar agora. */
+async function loadParts(partsUrl: string, embedded: boolean): Promise<PageParts> {
+  const sent = embedded ? await readEmbeddedParts() : null
+  if (sent) return createFromReadableStream<PageParts>(sent)
+  const response = await fetch(partsUrl, { headers: { [PARTS_HEADER]: '1' }, cache: 'no-store' })
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/x-component')) {
+    throw new Error(`Resposta inesperada de ${partsUrl}: ${response.status}`)
+  }
+  return createFromFetch<PageParts>(Promise.resolve(response))
+}
+
 async function main() {
   reloadWhenOutdated()
   const initial = await createFromReadableStream<RscPayload>(readEmbeddedPayload())
@@ -108,6 +119,7 @@ async function main() {
     load,
     loadAhead,
     loadCopy,
+    loadParts,
     initial,
     onForget: dataChanged,
     onOutdated: () => void offerReload(UPDATED),
@@ -120,7 +132,10 @@ async function main() {
 
   setServerCallback(callAction)
   onLoginChange(() => window.__rscRouter?.loginChanged())
-  window.addEventListener(API_WRITE_EVENT, () => window.__rscRouter?.forget())
+  window.addEventListener(API_WRITE_EVENT, () => {
+    window.__rscRouter?.forget()
+    window.__rscRouter?.renewParts() // o carrinho, o nome: o que a gravação mudou pode estar numa parte pessoal
+  })
 
   hydrateRoot(document, <Screen initial={initial} />, {
     formState: initial.formState ?? null,

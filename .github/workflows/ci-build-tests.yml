@@ -17,6 +17,22 @@ jobs:
   qualidade:
     name: Lint, tipos e testes
     runs-on: ubuntu-latest
+    # As duas variantes de app/server/db (SQLite e Postgres) passam pelo mesmo teste de contrato. Sem este banco,
+    # os testes do Postgres falham em vez de serem pulados: ver tests/fixtures/postgres.ts.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: teste
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://postgres:teste@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -77,6 +93,10 @@ jobs:
         include:
           - mode: ssr
             flags: --db sqlite
+            image: true
+          # Liga o Postgres do docker-compose.dev.yml que o projeto traz.
+          - mode: ssr
+            flags: --db postgres
             image: true
           - mode: spa
           - mode: ssr

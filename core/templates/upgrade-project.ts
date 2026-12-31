@@ -31,6 +31,7 @@ import { attentionNotes, compareVersions, isVersion } from './upgrade-notes'
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
 const OLDEST_SUPPORTED = '1.20.0'
+const TYPED_LINKS_SINCE = '1.26.0'
 
 /** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
 const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
@@ -55,6 +56,8 @@ export interface TemplateRequest {
   db: ProjectDatabase | undefined
   /** Criado com `--empty`: base e novo também vêm sem os exemplos. */
   empty: boolean
+  /** A versão de que o projeto partiu já conferia os links? Se não, o código dele ganharia erros de tipo. */
+  typedLinks?: boolean
 }
 
 export interface UpgradeOptions {
@@ -184,9 +187,14 @@ function creationChoices(path: string, version: string): { name: string } & Omit
   return {
     name: toPackageName(described ?? String(pkg.name ?? basename(path))),
     mode: rendering === 'false' || onlySpa(version) ? 'spa' : 'ssr',
-    db: existsSync(entry) && readFileSync(entry, 'utf-8').includes('new SqliteUserProvider()') ? 'sqlite' : undefined,
+    db: databaseOf(existsSync(entry) ? readFileSync(entry, 'utf-8') : ''),
     empty: isJsonObject(pkg.fluxstack) && pkg.fluxstack.empty === true,
   }
+}
+
+function databaseOf(entry: string): ProjectDatabase | undefined {
+  if (entry.includes('new SqliteUserProvider()')) return 'sqlite'
+  return entry.includes('new PostgresUserProvider()') ? 'postgres' : undefined
 }
 
 function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): void {
@@ -203,13 +211,14 @@ function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): 
   }
 }
 
-async function createFromThisVersion({ path, mode, db, empty }: TemplateRequest): Promise<void> {
+async function createFromThisVersion({ path, mode, db, empty, typedLinks = true }: TemplateRequest): Promise<void> {
   await createProject({
     projectName: basename(path),
     cwd: join(path, '..'),
     mode,
     db,
     empty,
+    typedLinks,
     install: false,
     git: false,
   })
@@ -636,7 +645,12 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const dir of Object.values(dirs)) mkdirSync(join(dir, '..'), { recursive: true })
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
     await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
-    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, ...choices })
+    await (options.createNew ?? createFromThisVersion)({
+      version: target,
+      path: dirs.next,
+      ...choices,
+      typedLinks: compareVersions(from, TYPED_LINKS_SINCE) >= 0,
+    })
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)

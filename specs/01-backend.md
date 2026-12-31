@@ -17,6 +17,9 @@
 | GET · PUT · DELETE | `/api/users/:id`                              | buscar, alterar, remover (400 id inválido, 404); requer login     |
 | POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso; 429, 20/h por IP)      |
 | POST               | `/api/auth/login`                             | **5 tentativas/60 s** por e-mail+IP (429 com `Retry-After`)       |
+| POST               | `/api/auth/password/forgot` · `/password/reset` | "esqueci a senha"; 200 exista a conta ou não, 400 link gasto   |
+| POST               | `/api/auth/password/change`                   | requer login; mantém a sessão, derruba as outras; 403 senha errada |
+| POST               | `/api/auth/email/verification` · `/email/verify` | pedir (logado) e confirmar o e-mail                          |
 | POST               | `/api/auth/logout`                            | requer login                                                      |
 | GET                | `/api/auth/live-ticket`                       | bilhete do login na conexão Live, ou `null`                       |
 | GET                | `/api/auth/me` · `/api/auth/session`          | usuário (401 sem login); `{ user: { name } \| null }` para a tela |
@@ -46,6 +49,9 @@
 - **`initAuth({ provider, sessionStore })`** — contas e sessões; sem eles, na memória. `sessionStore` é um `CacheDriver` e serve
   também a tokens e ao RateLimiter. `app/server/db/` é a versão em SQLite, que o gerador só copia com `--db sqlite`; as tabelas vêm de
   `app/server/db/migrations/*.sql`, aplicados ao abrir o banco por `core/server/db/migrate.ts` (uma transação e um registro por arquivo).
+  `app/server/db/postgres/` é a mesma coisa no Postgres, com o cliente SQL do Bun: com `--db postgres` o gerador a põe no lugar de
+  `app/server/db/`. As duas cumprem `UserProvider`, `CacheDriver` e `JobStore` e passam pelas mesmas verificações
+  (`tests/fixtures/db-contract.ts`): mudou uma, mude a outra.
 - **`AuthManager`** — factory de guards/providers com cache (até 100; sai o mais antigo). `guard(name?)`, `freshGuard(name?, ctx?)`, `extend(driver, factory)`.
 - **`SessionGuard`** (`guards/SessionGuard.ts`) — sessão via cookie
   (httpOnly/secure/sameSite); **regenera session no login** (anti-fixation); cache por request.
@@ -70,6 +76,13 @@
   `accountChanged(userId)` chamam `liveServer.refreshAuth()`; o que não avisa (sessão vencida) é visto a cada
   `AUTH_LIVE_CHECK_SECONDS`. Escolhido em vez de ler o cookie ao abrir a conexão: não depende de conferir a origem do WebSocket
   atrás de cada proxy, e trocar de conta não exige reconectar.
+- **`auth/accountEmails.ts`** — "esqueci a senha" e confirmação de e-mail. Um link é `{ kind, userId, email, from, mark }` no `sessionStore`, na chave
+  `reset:<sha256 do código>` ou `verify:<...>`. `redeem()` apaga antes de usar, confere e-mail e marca da senha do pedido e grava com
+  `UserProvider.updateAccount()`, que só muda a conta se ela ainda é a que foi lida. O código nasce dentro da tarefa `account-email`, no envio:
+  não passa pela fila, e a resposta não depende de a conta existir. `mail.ts` (do projeto) tem o `mailer`, os textos e as páginas;
+  `siteAddress.ts`, o `APP_URL` e o que falta para enviar. Guia: `LLMD/resources/account-emails.md`.
+- **`auth/ownPassword.ts`** — `checkPassword()` (5/min por conta) e `changeOwnPassword(guard, atual, nova)`: grava com `updateAccount()`, refaz o login no mesmo
+  guard (id ou token novo), chama `accountChanged()` e manda o aviso (`notifyPasswordChanged()`).
 - **`auth/action.ts`** — `login`, `register`, `currentUser`, `actionGuard` para Server Actions, sempre com sessão.
 
 ### 1.3 Cache — `app/server/cache/`
@@ -97,7 +110,7 @@ Registrados em `core/server/live/auto-generated-components.ts` (gerado ao ligar 
 ### 1.5 Typed Rooms (5) — `app/server/live/rooms/`
 
 - `CounterRoom` — increment/decrement/reset + `onlineCount`.
-- `ChatRoom` — **senha hasheada (SHA256+salt)**, auth no `onJoin`, limite 100 membros, eventos.
+- `ChatRoom` — **senha hasheada (SHA256+salt)**, auth no `onJoin`, limite 100 membros, eventos, presença (`static presence`: quem está e quem está digitando).
 - `DirectoryRoom` — registry de salas custom (`addRoom`/`removeRoom`).
 - `PingRoom` — usado pelo LivePingPong.
 - `ProtectedChatRoom` — mensagens e presença do LiveProtectedChat.

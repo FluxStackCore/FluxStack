@@ -2,6 +2,7 @@
 import { useEffect, useReducer, useRef } from 'react'
 import { Live } from '@/core/client'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
+import type { ChatRoom } from '@server/live/rooms/ChatRoom'
 import { FaArrowLeft, FaLock, FaPlus, FaRightFromBracket } from 'react-icons/fa6'
 import { DEFAULT_CHAT_ROOMS } from '@app/shared/chat-rooms'
 import { Modal } from '../components/Modal'
@@ -72,9 +73,20 @@ function randomName(): string {
   return `${prefix}-${Math.floor(Math.random() * 100)}`
 }
 
+/** De quanto em quanto tempo avisar que a digitação continua (o servidor esquece depois de 4 s). */
+const TYPING_NOTICE_MS = 2000
+
+function typingText(names: string[]): string {
+  if (names.length === 0) return ''
+  if (names.length === 1) return `${names[0]} is typing…`
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`
+  return `${names.length} people are typing…`
+}
+
 export function RoomChatDemo() {
   const [ui, dispatch] = useReducer(chatUIReducer, initialUIState)
   const messagesRef = useRef<HTMLDivElement>(null)
+  const typingNoticeRef = useRef(0)
 
   const defaultUsername = useTabName('room-chat:name', randomName)
 
@@ -86,6 +98,9 @@ export function RoomChatDemo() {
   const mounted = chat.$ready
   const activeRoom = chat.$state.activeRoom
   const activeMessages = activeRoom ? chat.$state.messages[activeRoom] || [] : []
+  // Quem está na sala. A tela é redesenhada quando alguém entra, sai ou digita.
+  const people = activeRoom ? chat.$room<ChatRoom>(`chat:${activeRoom}`).presence : []
+  const typingNow = typingText(people.filter((p) => p.typing && !p.me).map((p) => p.name ?? 'Someone'))
   const joinedRoomIds = chat.$state.rooms.map((r) => r.id)
   const joinedRoomsMap = new Map(chat.$state.rooms.map((r) => [r.id, r]))
   const customRooms = chat.$state.customRooms || []
@@ -171,8 +186,20 @@ export function RoomChatDemo() {
     }
   }
 
+  const handleTextChange = (text: string) => {
+    dispatch({ type: 'SET_TEXT', text })
+    if (!mounted) return
+    const typing = text.trim() !== ''
+    const now = Date.now()
+    if (typing ? now - typingNoticeRef.current < TYPING_NOTICE_MS : typingNoticeRef.current === 0) return
+    typingNoticeRef.current = typing ? now : 0
+    // Só um aviso: se não chegar, ninguém perde nada.
+    chat.setTyping({ typing }).catch(() => {})
+  }
+
   const handleSendMessage = async () => {
     if (!mounted || !ui.text.trim() || !activeRoom) return
+    typingNoticeRef.current = 0
     const { text } = ui
     // Esvazia antes de enviar: o que for digitado durante o envio já é a próxima mensagem.
     dispatch({ type: 'SET_TEXT', text: '' })
@@ -282,7 +309,9 @@ export function RoomChatDemo() {
                     {joinedRoomsMap.get(activeRoom)?.isPrivate && <FaLock className="h-3 w-3 text-theme" />}
                     {joinedRoomsMap.get(activeRoom)?.name || activeRoom}
                   </h3>
-                  <p className="mt-0.5 text-xs text-gray-400">{activeMessages.length} messages</p>
+                  <p className="mt-0.5 text-xs text-gray-400">
+                    {people.length} online · {activeMessages.length} messages
+                  </p>
                 </div>
               </div>
               <button
@@ -292,6 +321,25 @@ export function RoomChatDemo() {
                 Leave
               </button>
             </header>
+
+            <ul
+              aria-label="People in this room"
+              className="flex max-h-20 shrink-0 flex-wrap gap-1.5 overflow-auto border-b border-white/10 px-4 py-2"
+            >
+              {people.map((person) => (
+                <li
+                  key={person.id}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs text-gray-200"
+                >
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full ${person.typing ? 'bg-theme motion-safe:animate-pulse' : 'bg-emerald-300'}`}
+                  />
+                  {person.name}
+                  {person.me && <span className="text-gray-400">(you)</span>}
+                  {person.tabs > 1 && <span className="text-gray-400">{person.tabs} tabs</span>}
+                </li>
+              ))}
+            </ul>
 
             <div
               ref={messagesRef}
@@ -334,10 +382,13 @@ export function RoomChatDemo() {
             </div>
 
             <footer className="border-t border-white/10 p-3">
+              <p data-testid="typing" className="mb-1 h-4 truncate text-xs text-gray-400">
+                {typingNow}
+              </p>
               <div className="flex gap-2">
                 <input
                   value={ui.text}
-                  onChange={(e) => dispatch({ type: 'SET_TEXT', text: e.target.value })}
+                  onChange={(e) => handleTextChange(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !e.shiftKey) {
                       e.preventDefault()

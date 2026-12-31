@@ -129,6 +129,9 @@ describe('createProject', () => {
     expect(envExample).toMatch(/^APP_NAME=app-teste$/m) // o que GET /api mostra
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
+    // No código, para valer também no CI e na imagem, que não têm o .env (#141)
+    expect(readFileSync(join(dir, 'config/system/build.config.ts'), 'utf-8')).toContain("'TYPED_LINKS', true")
+
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
     expect(pkg.name).toBe('app-teste')
     expect(pkg.version).toBe('1.0.0')
@@ -212,11 +215,51 @@ describe('createProject', () => {
     expect(readFileSync(join(plain, 'tests/setup.ts'), 'utf-8')).toContain('afterAll(removeTestUploads)')
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
     expect(existsSync(join(stored, 'app/server/db/migrations/0001_contas_sessoes_tarefas.sql'))).toBe(true)
+    expect(existsSync(join(stored, 'app/server/db/postgres'))).toBe(false)
     expect(entry(stored)).toMatch(/^ready\.check\('banco', \(\) => db\(\)/m)
     expect(entry(stored)).toMatch(/^import \{ ready \} from '@server\/ready'$/m)
     expect(entry(plain)).toMatch(/^\/\/ {3}ready\.check\('banco'/m)
     expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
     expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
+  }, 60_000)
+
+  it('--db postgres leva a variante do Postgres como app/server/db, com o banco de desenvolvimento', async () => {
+    const options = { cwd: tmpRoot, install: false, git: false }
+    const { projectPath: dir } = await createProject({ ...options, projectName: 'com-postgres', db: 'postgres' })
+    const { projectPath: sqlite } = await createProject({ ...options, projectName: 'com-sqlite', db: 'sqlite' })
+    const read = (file: string, from = dir) => readFileSync(join(from, file), 'utf-8')
+    const files = (from: string) =>
+      readdirSync(join(from, 'app/server/db'), { recursive: true, encoding: 'utf-8' })
+        .map((file) => file.replaceAll('\\', '/'))
+        .sort()
+
+    // As duas variantes ocupam os mesmos arquivos: o resto do projeto não sabe qual é.
+    expect(files(dir)).toEqual(files(sqlite))
+    expect(files(dir)).toContain('migrations/0001_contas_sessoes_tarefas.sql')
+    expect(read('app/server/db/index.ts')).toContain("from 'bun'")
+    expect(read('app/server/db/index.ts')).toContain("const MIGRATIONS_DIR = 'app/server/db/migrations'")
+    expect(read('app/server/db/migrations/0001_contas_sessoes_tarefas.sql')).toContain('BIGINT')
+    expect(read('app/server/db/index.ts', sqlite)).toContain("from 'bun:sqlite'")
+
+    const entry = read('app/server/index.ts')
+    // As migrações rodam ao ligar: sem o banco, o servidor não pode ligar e atender pela metade.
+    expect(entry).toContain(
+      'await migrate()\ninitAuth({ provider: new PostgresUserProvider(), sessionStore: new PostgresSessionStore() })\njobs.use(new PostgresJobStore())',
+    )
+    expect(entry).toContain("import { migrate, sql } from '@server/db'\n")
+    expect(entry).toMatch(/^ready\.check\('banco', \(\) => sql`SELECT 1`\)$/m)
+    expect(entry).not.toMatch(/^initAuth\(\)$|na memória|Sqlite|db\(\)/m)
+
+    for (const file of ['.env', '.env.example']) {
+      expect(read(file)).toMatch(/^DATABASE_URL=postgres:\/\/fluxstack:fluxstack@localhost:5432\/app$/m)
+    }
+    expect(read('docker-compose.dev.yml')).toContain('POSTGRES_USER: fluxstack')
+    expect(read('docker-compose.dev.yml')).toContain('POSTGRES_PORT:-5432}:5432"')
+    expect(JSON.parse(read('package.json')).scripts['db:up']).toContain('docker-compose.dev.yml')
+    expect(read('CLAUDE.md')).toContain('Banco Postgres')
+    expect(existsSync(join(sqlite, 'docker-compose.dev.yml'))).toBe(false)
+    expect(read('.env', sqlite)).not.toContain('DATABASE_URL')
+    expect(JSON.parse(read('package.json', sqlite)).scripts['db:up']).toBeUndefined()
   }, 60_000)
 
   // Exemplo novo no modelo? Ele aparece aqui: ponha-o na lista de core/templates/empty-project.ts (#127).

@@ -4,6 +4,8 @@
 //
 //   bun run check:project                              # páginas no servidor, contas na memória
 //   bun run check:project --db sqlite --docker         # e também a imagem que o build gera
+//   bun run check:project --db postgres                # liga o Postgres do docker-compose.dev.yml do projeto
+//   bun run check:project --db postgres --database-url postgres://u:s@host:5432/banco   # sem Docker: um Postgres seu
 //   bun run check:project --empty                      # sem os exemplos
 //   bun run check:project --mode spa --port 4610
 //   bun run check:project --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
@@ -21,6 +23,7 @@ const { values: options } = parseArgs({
   options: {
     mode: { type: 'string', default: 'ssr' },
     db: { type: 'string' },
+    'database-url': { type: 'string' },
     empty: { type: 'boolean', default: false },
     docker: { type: 'boolean', default: false },
     port: { type: 'string', default: '3000' },
@@ -31,6 +34,7 @@ const { values: options } = parseArgs({
 const port = Number(options.port)
 const site = `http://localhost:${port}`
 
+const composeName = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'
 const work = mkdtempSync(join(tmpdir(), 'fluxstack-ensaio-'))
 const project = join(work, 'projeto')
 const startedAt = Date.now()
@@ -129,7 +133,8 @@ async function page(path: string): Promise<void> {
   for (const asset of new Set(assets)) await get(asset.replaceAll('&amp;', '&'))
 }
 
-const account = { email: `ensaio-${Date.now()}@exemplo.com`, password: 'senha-do-ensaio' }
+/** Uma conta por visita: com um Postgres de fora, a da etapa anterior continua no banco. */
+const account = { email: '', password: 'senha-do-ensaio' }
 
 /** Entra pela API como o site faz, com o token CSRF, e devolve o cookie de quem entrou. */
 async function enter(route: 'login' | 'register'): Promise<string> {
@@ -204,7 +209,16 @@ const file = async (url: string) => expect((await get(url)) === FILE_TEXT, `${ur
 
 const PAGES = options.empty ? ['/'] : ['/', '/shared-counter']
 
+/** O banco está entre o que o servidor confere antes de receber visitas. */
+async function databaseIsChecked(): Promise<void> {
+  if (!options.db) return
+  const { checks } = JSON.parse(await get('/api/ready')) as { checks: Record<string, string> }
+  expect(checks.banco === 'ok', `/api/ready não conferiu o banco: ${JSON.stringify(checks)}`)
+}
+
 async function visit(): Promise<string> {
+  account.email = `ensaio-${Date.now()}@exemplo.com`
+  await databaseIsChecked()
   for (const path of PAGES) await page(path)
   const url = await live(await enter('register'))
   await file(url)
@@ -289,6 +303,89 @@ function besideLiveMonorepo(): void {
   }
 }
 
+const postgres = options.db === 'postgres'
+let ownDatabase = false
+const devCompose = (...args: string[]) =>
+  run(project, ['docker', 'compose', '-p', `${composeName}-banco`, '-f', 'docker-compose.dev.yml', ...args], {
+    POSTGRES_PORT: String(port + 2),
+  })
+
+/**
+ * O Postgres do projeto: o de `--database-url`, ou o do `docker-compose.dev.yml` que o projeto traz, como o dev faria com
+ * `bun run db:up`. Os comandos do projeto o recebem por DATABASE_URL, que vale mais que o `.env`.
+ */
+async function startDatabase(): Promise<void> {
+  const given = options['database-url']
+  if (given) {
+    process.env.DATABASE_URL = given
+    return
+  }
+  const env = readFileSync(join(project, '.env'), 'utf-8')
+  const [, url] = /^DATABASE_URL=(.+)$/m.exec(env) ?? []
+  expect(url, 'o .env do projeto veio sem DATABASE_URL')
+  ownDatabase = true
+  await devCompose('up', '-d', '--wait')
+  process.env.DATABASE_URL = url.replace(':5432/', `:${port + 2}/`)
+}
+
+async function stopDatabase(): Promise<void> {
+  if (ownDatabase) {
+    await devCompose('down', '--volumes', '--remove-orphans').catch((error) => console.error(reason(error)))
+  }
+}
+
+/**
+ * O que o guia de publicação manda juntar ao compose do build (LLMD/resources/deploy.md): o Postgres como mais um
+ * serviço, com volume. Com `--database-url`, o contêiner usa esse banco, que fica na máquina de quem roda o ensaio.
+ */
+function databaseForImage(): string {
+  if (!postgres) return ''
+  const given = options['database-url']
+  if (given) {
+    const url = new URL(given)
+    if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
+    return `    environment:
+      DATABASE_URL: ${url.href}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+`
+  }
+  return `    environment:
+      DATABASE_URL: postgres://app:senha-do-ensaio@postgres:5432/app
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: senha-do-ensaio
+      POSTGRES_DB: app
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d app"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  postgres:
+`
+}
+
+/** A imagem da raiz roda com `docker run`: alcança o Postgres de desenvolvimento pela rede dele, ou o de `--database-url`. */
+function databaseForRootImage(): string[] {
+  if (!postgres) return []
+  const given = options['database-url']
+  if (!given) {
+    const url = 'postgres://fluxstack:fluxstack@postgres:5432/app'
+    return ['--network', `${composeName}-banco_default`, '-e', `DATABASE_URL=${url}`]
+  }
+  const url = new URL(given)
+  if (['localhost', '127.0.0.1'].includes(url.hostname)) url.hostname = 'host.docker.internal'
+  return ['--add-host', 'host.docker.internal:host-gateway', '-e', `DATABASE_URL=${url.href}`]
+}
+
 /** Nenhum exemplo do modelo aceita arquivos: o ensaio acrescenta um componente, como um dev faria. */
 function addUploadComponent(): void {
   const path = join(project, 'app', 'server', 'live', 'LiveEnsaio.ts')
@@ -312,33 +409,25 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
-/** Dentro da imagem não há a pasta de `--packages`: os pacotes vão junto, e o Dockerfile passa a copiá-los. */
-function packagesIntoImage(dist: string): void {
-  if (!options.packages) return
-  const manifest = join(dist, 'package.json')
-  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  const inImage: Record<string, string> = {}
-  for (const [name, path] of Object.entries(localPackages())) {
-    copyFileSync(path.replace('file:', ''), join(dist, basename(path)))
-    inImage[name] = `file:./${basename(path)}`
-    if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
-  }
-  writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
-  const dockerfile = join(dist, 'Dockerfile')
-  const original = readFileSync(dockerfile, 'utf-8')
-  const changed = original.replace(' package.json ./\n', ' package.json *.tgz ./\n')
-  expect(changed !== original, 'o Dockerfile mudou: não achei onde ele copia o package.json')
-  writeFileSync(dockerfile, changed)
-}
-
 async function docker(): Promise<void> {
   const dist = join(project, 'dist')
-  packagesIntoImage(dist)
   // Só a porta muda; o resto é o compose que o build gerou.
-  writeFileSync(join(work, 'porta.yml'), `services:\n  fluxstack:\n    ports: !override\n      - "${port}:3000"\n`)
-  const name = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'
+  writeFileSync(
+    join(work, 'porta.yml'),
+    `services:\n  fluxstack:\n    ports: !override\n      - "${port}:3000"\n${databaseForImage()}`,
+  )
   const compose = (...args: string[]) =>
-    run(dist, ['docker', 'compose', '-p', name, '-f', 'docker-compose.yml', '-f', join(work, 'porta.yml'), ...args])
+    run(dist, [
+      'docker',
+      'compose',
+      '-p',
+      composeName,
+      '-f',
+      'docker-compose.yml',
+      '-f',
+      join(work, 'porta.yml'),
+      ...args,
+    ])
   const logs = async (error: unknown) => {
     const text = await compose('logs', '--tail', '80').catch(reason)
     throw new Error(`${reason(error)}\n--- docker compose logs ---\n${text}`)
@@ -363,11 +452,84 @@ async function docker(): Promise<void> {
   }
 }
 
+/** A imagem do Dockerfile da raiz, montada do código do projeto, como uma plataforma que publica a partir do Git. */
+async function rootImage(): Promise<void> {
+  if (options.packages) {
+    const manifest = join(project, 'package.json')
+    const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
+    const inImage: Record<string, string> = {}
+    for (const [name, path] of Object.entries(localPackages())) {
+      copyFileSync(path.replace('file:', ''), join(project, basename(path)))
+      inImage[name] = `file:./${basename(path)}`
+      if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
+    }
+    writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
+    rmSync(join(project, 'bun.lock'), { force: true })
+    const dockerfile = join(project, 'Dockerfile')
+    const original = readFileSync(dockerfile, 'utf-8')
+    // O resto do caminho é o de qualquer projeto: o build leva os pacotes locais em dist/vendor.
+    const changed = original.replace('COPY package.json ', 'COPY *.tgz package.json ')
+    expect(changed !== original, 'o Dockerfile da raiz mudou: não achei onde ele copia o package.json')
+    writeFileSync(dockerfile, changed)
+  }
+  const name = `${process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'}-raiz`
+  const volumes = [`${name}-dados`, `${name}-envios`]
+  const start = async () => {
+    const mounts = ['-v', `${volumes[0]}:/app/data`, '-v', `${volumes[1]}:/app/uploads`]
+    await run(project, [
+      'docker',
+      'run',
+      '-d',
+      '--name',
+      name,
+      '-p',
+      `${port}:3000`,
+      '--health-interval=2s',
+      ...mounts,
+      ...databaseForRootImage(),
+      name,
+    ])
+    for (let i = 0; i < 60; i++) {
+      const state = await run(project, ['docker', 'inspect', '-f', '{{.State.Status}} {{.State.Health.Status}}', name])
+      if (state.includes('running healthy')) return
+      if (!state.includes('running')) break
+      await Bun.sleep(1000)
+    }
+    throw new Error(`o contêiner não ficou pronto\n${await run(project, ['sh', '-c', `docker logs ${name} 2>&1`])}`)
+  }
+  let url = ''
+  try {
+    await portMustBeFree()
+    await step('Docker da raiz: monta do código e liga', async () => {
+      const spa = options.mode === 'spa' ? ['--build-arg', 'RSC_ENABLED=false'] : []
+      await run(project, ['docker', 'build', '-t', name, ...spa, '.'])
+      await start()
+    })
+    await step('Docker da raiz: página, API, login, Live por SSE e envio de arquivo', async () => {
+      url = await visit()
+    })
+    await step('Docker da raiz: conta e arquivo continuam lá noutro contêiner', async () => {
+      await run(project, ['docker', 'rm', '-f', name])
+      await start()
+      await comeBack(url)
+    })
+  } finally {
+    for (const command of [
+      ['rm', '-f', name],
+      ['volume', 'rm', '-f', ...volumes],
+      ['rmi', '-f', name],
+    ]) {
+      await run(project, ['docker', ...command]).catch((error) => console.error(reason(error)))
+    }
+  }
+}
+
 let failed = false
 try {
   await step('empacota e cria o projeto', create)
   pointToLocalPackages(join(project, 'package.json'))
   await step('bun install', () => run(project, ['bun', 'install']))
+  if (postgres) await step('liga o Postgres do projeto', startDatabase)
   if (options.empty) {
     await step('ainda sem nenhum Live Component: build, bunx tsc --noEmit e a página inicial', async () => {
       await run(project, ['bun', 'run', 'build'])
@@ -394,11 +556,15 @@ try {
   await step('ligado de novo: conta e arquivo continuam lá', () =>
     whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
   )
-  if (options.docker) await docker()
+  if (options.docker) {
+    await docker()
+    await rootImage()
+  }
 } catch (error) {
   failed = true
   console.error(`\nO ensaio parou em: ${reason(error)}`)
 } finally {
+  await stopDatabase()
   if (options.keep) console.log(`Projeto em ${project}`)
   else rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
 }

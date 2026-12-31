@@ -5,6 +5,7 @@
 // tratam o que acontece DEPOIS: erro dentro de um <Suspense> que já foi enviado,
 // ou no próprio navegador.
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
+import type { Href } from '@core/utils/href'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
@@ -94,7 +95,7 @@ export function NotFoundBoundary({ fallback, children }: { fallback: ReactNode; 
 }
 
 function GoTo({ url, children }: { url: string; children?: ReactNode }) {
-  useEffect(() => navigate(url, { replace: true, redirect: true }), [url])
+  useEffect(() => navigate(url as Href, { replace: true, redirect: true }), [url])
   return children
 }
 
@@ -104,6 +105,24 @@ export function RedirectBoundary({ fallback, children }: { fallback?: ReactNode;
     <Catch
       handles={(error) => parseRedirect(error) !== null}
       render={(error) => <GoTo url={parseRedirect(error)?.url ?? '/'}>{fallback}</GoTo>}
+    >
+      {children}
+    </Catch>
+  )
+}
+
+/**
+ * Em volta de uma parte pessoal (./personal.tsx): o que falhar nela fica nela. redirect() leva à outra página;
+ * erro e notFound() deixam o `fallback`. `children` tem de ser o que veio do servidor: é a troca dele que desfaz o erro.
+ */
+export function PartBoundary({ fallback, children }: { fallback?: ReactNode; children?: ReactNode }) {
+  return (
+    <Catch
+      handles={() => true}
+      render={(error) => {
+        const target = parseRedirect(error)
+        return target ? <GoTo url={target.url}>{fallback}</GoTo> : fallback
+      }}
     >
       {children}
     </Catch>

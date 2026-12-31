@@ -14,9 +14,12 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Caching Pages or Data?** → [resources/page-cache.md](resources/page-cache.md)
 **Several Languages?** → [resources/i18n.md](resources/i18n.md)
 **Markdown Pages (docs, blog)?** → [resources/mdx.md](resources/mdx.md)
+**Redirects, Closed Areas, Response Headers?** → [resources/request-rules.md](resources/request-rules.md)
 **Forms Without a Route?** → [resources/server-actions.md](resources/server-actions.md)
 **Creating Routes?** → [resources/routes-eden.md](resources/routes-eden.md)
 **REST API Auth?** → [resources/rest-auth.md](resources/rest-auth.md)
+**Forgot Password, E-mail Confirmation, First Admin?** → [resources/account-emails.md](resources/account-emails.md)
+**Login With Google or GitHub?** → [resources/social-login.md](resources/social-login.md)
 **Using MUI, shadcn/ui, TanStack Query, axios...?** → [resources/libraries.md](resources/libraries.md)
 **Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
 **E-mail, Cron, Work After the Response?** → [resources/background-jobs.md](resources/background-jobs.md)
@@ -52,11 +55,13 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Routes with Eden Treaty](resources/routes-eden.md) - Type-safe API routes
 - [Controllers & Services](resources/controllers.md) - Business logic patterns
 - [Live Components](resources/live-components.md) - Real-time components over SSE, WebSocket or HTTP
-- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite ready to use
+- [Database](resources/database.md) - `initAuth({ provider, sessionStore })`, SQLite or Postgres ready to use, migrations, backup
 - [Background Jobs](resources/background-jobs.md) - `after()`, `defineJob()`: queue, retries, cron
 - [Deploy](resources/deploy.md) - Docker, Coolify, Railway, Render, Fly.io: volumes, health check, secrets
 - [Monitoring](resources/monitoring.md) - `/api/ready`, `/api/metrics`, request id, JSON logs, slow routes, `onError()`
 - [REST Auth](resources/rest-auth.md) - Session & Token guards, middleware, rate limiting
+- [Account e-mails](resources/account-emails.md) - "Esqueci a senha", confirmar e-mail, cadastro fechado, `make:admin`
+- [Social login](resources/social-login.md) - Google e GitHub com `openid-client`, na mesma sessão
 - [Live Auth](resources/live-auth.md) - Authentication for Live Components
 - [Live Rooms](resources/live-rooms.md) - Typed rooms (LiveRoom), password protection, room directory, untyped rooms
 - [Live Logging](resources/live-logging.md) - Per-component logging control
@@ -64,10 +69,11 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 - [Live Binary Delta](resources/live-binary-delta.md) - High-frequency binary state sync
 - [External Plugins](resources/plugins-external.md) - Plugin development
 - [Routing (file-based RSC)](reference/routing.md) - Pages, layouts, special screens, navigation, SPA mode
-- [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`
+- [Page & Data Cache](resources/page-cache.md) - `cached`, `cachedComponent`, `revalidateTag`, `personal` (parte de cada pessoa numa página guardada)
 - [Several languages](resources/i18n.md) - Endereço por idioma, textos tipados, hreflang
 - [Markdown pages (MDX)](resources/mdx.md) - Documentação, blog e termos em `.mdx`, com código colorido no build
 - [Bibliotecas](resources/libraries.md) - shadcn/ui, MUI, Mantine, TanStack Query, axios, Drizzle, Sentry...
+- [Regras de pedido](resources/request-rules.md) - `defineProxy`: redirecionar, responder antes da página, cabeçalhos
 - [Server Actions](resources/server-actions.md) - Formulários e chamadas ao servidor sem criar rota
 
 ## Patterns & Rules

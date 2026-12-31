@@ -35,6 +35,7 @@ vi.mock('@config/system/auth.config', () => ({
   authConfig: {
     defaults: { guard: 'session', provider: 'memory' },
     passwords: { hashAlgorithm: 'bcrypt', bcryptRounds: 4 },
+    accounts: { registration: 'open' },
     rateLimit: { maxAttempts: 5, decaySeconds: 60, registrationsPerHour: 3 },
     token: { ttl: 86400 },
   },

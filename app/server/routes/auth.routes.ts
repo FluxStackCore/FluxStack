@@ -5,17 +5,30 @@
  * - POST /api/auth/register — Registrar novo usuário
  * - POST /api/auth/login    — Login (email + password)
  * - POST /api/auth/logout   — Logout (destroi sessão)
+ * - POST /api/auth/password/forgot — "Esqueci a senha": manda o link
+ * - POST /api/auth/password/reset  — Troca a senha com o código do link
+ * - POST /api/auth/password/change — Troca a senha de quem está logado
+ * - POST /api/auth/email/verification — Manda o link que confirma o e-mail
+ * - POST /api/auth/email/verify    — Confirma o e-mail com o código do link
  * - GET  /api/auth/me       — Retorna usuário autenticado
  * - GET  /api/auth/session  — Quem está logado neste navegador, ou null
  * - GET  /api/auth/live-ticket — Bilhete que leva o login à conexão Live
  */
 
-import { Elysia, t } from 'elysia'
+import { Elysia, t, type Context } from 'elysia'
 import { auth, buildRequestContext, getAuthManager, SessionGuard } from '@server/auth'
 import type { Guard } from '@server/auth'
 import { classifyAuthError } from '@server/auth/errors'
 import { reportError } from '@core/server/monitoring'
 import { ACCOUNT_LIMITS, attemptLogin, registerUser } from '@server/auth/accounts'
+import {
+  requestEmailVerification,
+  requestPasswordReset,
+  resetPassword,
+  verifyEmail,
+  type EmailRequest,
+} from '@server/auth/accountEmails'
+import { changeOwnPassword } from '@server/auth/ownPassword'
 import { ACTION_GUARD } from '@server/auth/action'
 import { issueLiveTicket } from '@server/auth/live'
 
@@ -23,10 +36,17 @@ import { issueLiveTicket } from '@server/auth/live'
 
 const Email = t.String({ format: 'email', maxLength: ACCOUNT_LIMITS.email, description: 'E-mail' })
 
+const NewPassword = t.String({
+  minLength: ACCOUNT_LIMITS.passwordMin,
+  maxLength: ACCOUNT_LIMITS.password,
+  description: 'Senha, de 6 a 72 caracteres',
+})
+const LinkToken = t.String({ minLength: 1, maxLength: 200, description: 'O código do link (`?token=`)' })
+
 const RegisterBodySchema = t.Object({
   name: t.String({ minLength: 1, maxLength: ACCOUNT_LIMITS.name, description: 'Nome' }),
   email: Email,
-  password: t.String({ minLength: 6, maxLength: ACCOUNT_LIMITS.password, description: 'Senha, de 6 a 72 caracteres' }),
+  password: NewPassword,
 })
 
 const LoginBodySchema = t.Object({
@@ -40,6 +60,7 @@ const AuthUserResponseSchema = t.Object({
     id: t.Union([t.String(), t.Number()]),
     name: t.Optional(t.String()),
     email: t.Optional(t.String()),
+    emailVerified: t.Optional(t.Boolean()),
     createdAt: t.Optional(t.String()),
   }),
 })
@@ -56,6 +77,7 @@ const LoginResponseSchema = t.Object({
     id: t.Union([t.String(), t.Number()]),
     name: t.Optional(t.String()),
     email: t.Optional(t.String()),
+    emailVerified: t.Optional(t.Boolean()),
     createdAt: t.Optional(t.String()),
   }),
   token: t.Optional(t.String({ description: 'Só com o guard `token`: envie em `Authorization: Bearer`' })),
@@ -73,6 +95,37 @@ function failure(error: unknown) {
   const classified = classifyAuthError(error)
   if (classified.status >= 500) reportError(error, { source: 'route' })
   return classified
+}
+
+const DoneSchema = t.Object({ success: t.Literal(true) })
+
+const InvalidLink = {
+  success: false as const,
+  error: 'InvalidLink',
+  message: 'This link expired or was already used. Ask for a new one.',
+}
+
+/** A resposta de quem pediu um e-mail. Não diz se havia para quem mandar. */
+async function emailResponse(set: Context['set'], ask: () => Promise<EmailRequest>) {
+  try {
+    const request = await ask()
+    if (request.ok) return { success: true as const }
+    set.status = 429
+    set.headers['Retry-After'] = String(request.retryAfter)
+    const message = `Too many requests. Try again in ${request.retryAfter} seconds.`
+    return { success: false as const, error: 'TooManyAttempts', message }
+  } catch (error: unknown) {
+    const classified = failure(error)
+    set.status = classified.status as 500 | 503
+    return { success: false as const, error: classified.error, message: classified.message }
+  }
+}
+
+const emailResponses = {
+  200: DoneSchema,
+  429: AuthErrorResponseSchema,
+  500: AuthErrorResponseSchema,
+  503: AuthErrorResponseSchema,
 }
 
 // ===== Routes =====
@@ -103,6 +156,10 @@ export const authRoutes = new Elysia({
             message: `Too many sign-ups from this address. Try again in ${account.retryAfter} seconds.`,
           }
         }
+        if (!account.ok && account.closed) {
+          set.status = 403
+          return { success: false as const, error: 'RegistrationClosed', message: 'Sign-ups are closed.' }
+        }
         if (!account.ok) {
           set.status = 422
           return { success: false as const, error: 'ValidationError', message: 'Email already in use' }
@@ -128,6 +185,7 @@ export const authRoutes = new Elysia({
       body: RegisterBodySchema,
       response: {
         201: LoginResponseSchema,
+        403: AuthErrorResponseSchema,
         422: AuthErrorResponseSchema,
         429: AuthErrorResponseSchema,
         500: AuthErrorResponseSchema,
@@ -135,7 +193,7 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Criar conta',
         description:
-          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos, e 429 depois de muitas contas criadas ou tentativas do mesmo endereço.',
+          'Cria a conta e já entra nela, como em `/login`: grava o cookie ou devolve `token`. Responde 422 se o e-mail está em uso ou se os dados são inválidos, 403 se o cadastro está fechado (`AUTH_REGISTRATION=closed`), e 429 depois de muitas contas criadas ou tentativas do mesmo endereço.',
       },
     },
   )
@@ -191,6 +249,82 @@ export const authRoutes = new Elysia({
         summary: 'Entrar',
         description:
           'Entra com e-mail e senha. Com o guard `session`, grava o cookie de sessão; com o `token`, devolve `token`. Depois de muitas tentativas erradas, responde 429.',
+      },
+    },
+  )
+
+  // ───── Esqueci a senha ─────
+  .post(
+    '/password/forgot',
+    (ctx) => emailResponse(ctx.set, () => requestPasswordReset(ctx.body.email, buildRequestContext(ctx).ip)),
+    {
+      body: t.Object({ email: Email }),
+      response: emailResponses,
+      detail: {
+        summary: 'Esqueci a senha',
+        description:
+          'Manda o link para criar uma senha nova. Responde 200 exista a conta ou não. 429 depois de muitos pedidos (`AUTH_EMAILS_PER_HOUR`), e 503 se o servidor não tem como enviar e-mail.',
+      },
+    },
+  )
+  .post(
+    '/password/reset',
+    async ({ body, set }) => {
+      try {
+        if (await resetPassword(body.token, body.password)) return { success: true as const }
+        set.status = 400
+        return InvalidLink
+      } catch (error: unknown) {
+        const classified = failure(error)
+        set.status = classified.status as 422 | 500
+        return { success: false as const, error: classified.error, message: classified.message }
+      }
+    },
+    {
+      body: t.Object({ token: LinkToken, password: NewPassword }),
+      response: {
+        200: DoneSchema,
+        400: AuthErrorResponseSchema,
+        422: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Trocar a senha pelo link',
+        description:
+          'Troca a senha com o código recebido por e-mail e encerra as sessões da pessoa em todos os aparelhos. O código vale por 1 hora e uma vez só; depois, 400.',
+      },
+    },
+  )
+
+  // ───── Confirmar o e-mail ─────
+  .post(
+    '/email/verify',
+    async ({ body, set }) => {
+      try {
+        const result = await verifyEmail(body.token)
+        if (result.ok) return { success: true as const }
+        set.status = result.reason === 'taken' ? 409 : 400
+        return result.reason === 'taken'
+          ? { success: false as const, error: 'EmailTaken', message: 'Email already in use' }
+          : InvalidLink
+      } catch (error: unknown) {
+        const classified = failure(error)
+        set.status = classified.status as 500
+        return { success: false as const, error: classified.error, message: classified.message }
+      }
+    },
+    {
+      body: t.Object({ token: LinkToken }),
+      response: {
+        200: DoneSchema,
+        400: AuthErrorResponseSchema,
+        409: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Confirmar o e-mail pelo link',
+        description:
+          'Confirma o e-mail da conta com o código recebido; se era uma troca, passa a valer o novo. O código vale por 24 horas e uma vez só; depois, 400. Responde 409 se outra conta já usa o e-mail.',
       },
     },
   )
@@ -270,6 +404,64 @@ export const authRoutes = new Elysia({
       detail: {
         summary: 'Sair',
         description: 'Encerra a sessão e apaga o cookie, ou invalida o token enviado.',
+        security: [{ sessao: [] }, { bearer: [] }],
+      },
+    },
+  )
+
+  // ───── Trocar a senha ─────
+  .post(
+    '/password/change',
+    async ({ auth: guard, body, set }) => {
+      try {
+        const result = await changeOwnPassword(guard, body.current, body.password)
+        if (result.ok) return { success: true as const, ...issuedToken(guard) }
+        if (result.retryAfter === undefined) {
+          set.status = 403
+          return { success: false as const, error: 'WrongPassword', message: 'The current password is wrong.' }
+        }
+        set.status = 429
+        set.headers['Retry-After'] = String(result.retryAfter)
+        const message = `Too many attempts. Try again in ${result.retryAfter} seconds.`
+        return { success: false as const, error: 'TooManyAttempts', message }
+      } catch (error: unknown) {
+        const classified = failure(error)
+        set.status = classified.status as 422 | 500
+        return { success: false as const, error: classified.error, message: classified.message }
+      }
+    },
+    {
+      body: t.Object({
+        current: t.String({ minLength: 1, maxLength: ACCOUNT_LIMITS.password, description: 'Senha atual' }),
+        password: NewPassword,
+      }),
+      response: {
+        200: t.Object({ success: t.Literal(true), token: LoginResponseSchema.properties.token }),
+        401: AuthErrorResponseSchema,
+        403: AuthErrorResponseSchema,
+        422: AuthErrorResponseSchema,
+        429: AuthErrorResponseSchema,
+        500: AuthErrorResponseSchema,
+      },
+      detail: {
+        summary: 'Trocar a senha',
+        description:
+          'Troca a senha de quem está logado. As outras sessões e tokens da pessoa deixam de valer. A sessão de quem pediu continua, com um cookie novo; com o guard `token`, use o `token` da resposta dali em diante. 403 se a senha atual está errada, e 429 depois de cinco tentativas por minuto.',
+        security: [{ sessao: [] }, { bearer: [] }],
+      },
+    },
+  )
+
+  // ───── Pedir a confirmação do e-mail ─────
+  .post(
+    '/email/verification',
+    (ctx) => emailResponse(ctx.set, () => requestEmailVerification(ctx.user, buildRequestContext(ctx).ip)),
+    {
+      response: { ...emailResponses, 401: AuthErrorResponseSchema },
+      detail: {
+        summary: 'Pedir a confirmação do e-mail',
+        description:
+          'Manda a quem está logado o link que confirma o e-mail da conta. 429 depois de muitos pedidos, e 503 se o servidor não tem como enviar e-mail.',
         security: [{ sessao: [] }, { bearer: [] }],
       },
     },

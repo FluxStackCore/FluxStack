@@ -5,7 +5,7 @@
  *   db().query('SELECT * FROM users').all()
  *
  * Contas, sessões e tarefas já ficam aqui (./accounts.ts, ./sessions.ts e ./jobs.ts, ligados em app/server/index.ts).
- * Tabelas suas e mudanças nas que existem: um arquivo novo em ./migrations (0002_tarefas.sql), aplicado ao abrir o banco.
+ * Tabelas suas e mudanças nas que existem: um arquivo novo em ./migrations (0003_tarefas.sql), aplicado ao abrir o banco.
  */
 import { mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'

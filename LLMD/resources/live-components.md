@@ -316,6 +316,7 @@ Rehydration (reconnect with saved state):
 | `onConnect()`                  | No      | Component created on the connection, before mount  |
 | `onMount()`                    | **Yes** | After all setup (rooms, auth, DI)                  |
 | `onRehydrate(prevState)`       | No      | After state restored from localStorage             |
+| `onAuthChange()`               | Yes     | Login or logout on this connection (new `$auth`)   |
 | `onStateChange(changes)`       | No      | After every state mutation                         |
 | `onRoomJoin(roomId)`           | No      | After `$room.join()`                               |
 | `onRoomLeave(roomId)`          | No      | After `$room.leave()`                              |
@@ -1202,7 +1203,9 @@ const unsub = room.on('counter:updated', (data) => {
 
 ### User Tracking
 
-Track connected users in room:
+To show who is there, or how many people, use the presence of the room: [`static presence = true`](./live-rooms.md#presence-who-is-in-the-room). It counts people, not tabs, and does not blink when a connection drops for a moment.
+
+To count connected components, tabs included, keep the number in the room:
 
 ```typescript
 // In the typed room class, not in each component instance.
@@ -1264,7 +1267,7 @@ export function Notes() {
 }
 ```
 
-Do not calculate presence with `this.state.connectedUsers + 1` inside each component. Each browser tab mounts a separate component instance, so local state starts from its own value and can publish stale counts. Use room state (`room.state.onlineCount`) as the source of truth.
+Do not calculate presence with `this.state.connectedUsers + 1` inside each component. Each browser tab mounts a separate component instance, so local state starts from its own value and can publish stale counts. Use the presence of the room, or a count in its state (`room.state.onlineCount`), as the source of truth.
 
 ## Error Handling
 

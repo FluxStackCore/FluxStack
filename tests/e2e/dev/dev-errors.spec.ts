@@ -58,6 +58,18 @@ test('erro de compilação, sem página nenhuma para mostrar: some ao corrigir',
   await expect(overlay(page)).toHaveCount(0)
 })
 
+test('arquivo importado antes de existir: criá-lo conserta a página, sem salvar de novo quem o importa', async ({
+  page,
+}) => {
+  put('futuro.tsx', `import { Titulo } from './_futuro'\nexport default function Pagina() {\n  return <Titulo />\n}\n`)
+  await open(page, '/futuro')
+  await expect(overlay(page)).toContainText("O arquivo './_futuro' não existe")
+
+  put('_futuro.tsx', `export function Titulo() {\n  return <h1>chegou</h1>\n}\n`)
+  await expect(page.getByRole('heading', { name: 'chegou' })).toBeVisible()
+  await expect(overlay(page)).toHaveCount(0)
+})
+
 test('hidratação: diz o que veio do servidor e o que o navegador montou', async ({ page }) => {
   put(
     '_hidrata.tsx',

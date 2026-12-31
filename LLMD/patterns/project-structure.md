@@ -253,7 +253,7 @@ bunx create-fluxstack my-app --empty   # also with --db sqlite or --mode spa
 ```
 
 What stays: the home page (`pages/index.tsx`), the frame (`pages/_layout.tsx` and `components/SiteHeader.tsx`), the login
-(`app/server/auth/` and `/api/auth/*`; the `/entrar` screen is a demo and is left out), `/api/health`, `/api/ready` and the
+(`app/server/auth/` and `/api/auth/*`; the `/entrar` and `/conta` screens are a demo and are left out), `/api/health`, `/api/ready` and the
 monitoring routes. `upgrade` remembers the choice (`"fluxstack": { "empty": true }` in `package.json`) and does not bring the
 demos back.
 
@@ -264,7 +264,7 @@ In a project that already has the demos, delete:
 - only if you will not use the SPA mode: `App.tsx`, `main.tsx`, `pages/HomePage.tsx`, `pages/ApiTestPage.tsx`, `components/AppLayout.tsx` and `components/DemoPage.tsx`
 
 Start `bun run dev` once before `bun run build`: it rewrites the list of Live Components, and the type check of the build reads that
-list. Then write your home page in `pages/index.tsx`. The frame of every page is `pages/_layout.tsx`, with the top bar in `components/SiteHeader.tsx`, and `pages/entrar/` is the login.
+list. Then write your home page in `pages/index.tsx`. The frame of every page is `pages/_layout.tsx`, with the top bar in `components/SiteHeader.tsx`, and `pages/entrar/` and `pages/conta/` are the login and the account.
 
 ### Creating a New Feature
 

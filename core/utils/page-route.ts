@@ -37,6 +37,14 @@ export function canonicalPath(path: string): string | null {
   }
 }
 
+/**
+ * O caminho de uma página, numa escrita só e sem a barra do fim. null se nenhuma página o atende: codificação
+ * quebrada ou disfarçada (`/%61dmin`). O roteador e o `proxy` (core/server/proxy.ts) usam esta mesma função.
+ */
+export function pagePath(path: string): string | null {
+  return undisguisedPath(path) === null ? (canonicalPath(path)?.replace(/([^/])\/$/, '$1') ?? null) : null
+}
+
 /** Letras, números e `-._~` escritos como código: `/%61dmin`. Nenhum navegador escreve assim. */
 const DISGUISED = /%(?:3\d|4[1-9a-f]|5[\daf]|6[1-9a-f]|7[\dae]|2[de])/gi
 

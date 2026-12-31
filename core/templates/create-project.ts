@@ -19,7 +19,7 @@
  */
 
 import { basename, join, resolve } from 'path'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { FLUXSTACK_VERSION } from '../utils/version'
 import { removeExamples, withoutExampleLinks } from './empty-project'
@@ -27,8 +27,8 @@ import { removeExamples, withoutExampleLinks } from './empty-project'
 /** Modo de renderização do projeto criado. */
 export type RenderMode = 'spa' | 'ssr'
 
-/** Banco que já vem ligado às contas e sessões. */
-export type ProjectDatabase = 'sqlite'
+/** Banco que já vem ligado às contas, sessões e tarefas. */
+export type ProjectDatabase = 'sqlite' | 'postgres'
 
 export interface CreateProjectOptions {
   /** Nome/caminho do projeto; "." (ou caminho terminado em "/" ou "/.") = diretório atual. */
@@ -39,6 +39,8 @@ export interface CreateProjectOptions {
   db?: ProjectDatabase | undefined
   /** Sem os exemplos: ver empty-project.ts. */
   empty?: boolean
+  /** Link para página que não existe é erro de tipo (padrão true). O `upgrade` não liga num projeto que não o tinha. */
+  typedLinks?: boolean
   /** Rodar `bun install` (padrão true). */
   install?: boolean
   /** `git init` + commit inicial (padrão true). */
@@ -121,7 +123,7 @@ export function isRenderMode(value: unknown): value is RenderMode {
 }
 
 export function isProjectDatabase(value: unknown): value is ProjectDatabase {
-  return value === 'sqlite'
+  return value === 'sqlite' || value === 'postgres'
 }
 
 // ─── Resolução do destino ────────────────────────────────────────────────────
@@ -276,10 +278,19 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       })
     }
 
-    if (options.db === 'sqlite') {
-      connectSqlite(join(projectPath, 'app', 'server', 'index.ts'))
-      connectSqliteToTests(join(projectPath, 'app', 'server', 'testing.ts'))
-    } else rmSync(join(projectPath, 'app', 'server', 'db'), { recursive: true, force: true })
+    const entry = join(projectPath, 'app', 'server', 'index.ts')
+    const database = join(projectPath, 'app', 'server', 'db')
+    if (options.db === 'postgres') {
+      installPostgresVariant(database)
+      connectPostgres(entry)
+      writeFileSync(join(projectPath, 'docker-compose.dev.yml'), POSTGRES_DEV_COMPOSE)
+    } else {
+      rmSync(join(database, 'postgres'), { recursive: true, force: true })
+      if (options.db === 'sqlite') {
+        connectSqlite(entry)
+        connectSqliteToTests(join(projectPath, 'app', 'server', 'testing.ts'))
+      } else rmSync(database, { recursive: true, force: true })
+    }
     if (options.empty) removeExamples(projectPath, packageName)
 
     const pluginsDir = join(projectPath, 'plugins')
@@ -296,9 +307,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
-    customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true)
+    customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
-    writeEnvFiles(projectPath, packageName, mode)
+    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'config/system/build.config.ts'))
+    writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
     if (!existing.has('README.md')) {
@@ -383,7 +395,7 @@ function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
   return typeof version === 'string' ? version : undefined
 }
 
-function customizePackageJson(path: string, packageName: string, empty: boolean): void {
+function customizePackageJson(path: string, packageName: string, empty: boolean, db?: ProjectDatabase): void {
   if (!existsSync(path)) return
   const pkg = readJson(path)
   pkg.name = packageName
@@ -401,6 +413,7 @@ function customizePackageJson(path: string, packageName: string, empty: boolean)
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
     }
     pkg.scripts.test = 'bun test'
+    if (db === 'postgres') pkg.scripts['db:up'] = 'docker compose -f docker-compose.dev.yml up -d --wait'
   }
   if (isJsonObject(pkg.devDependencies)) {
     for (const name of Object.keys(pkg.devDependencies)) {
@@ -428,29 +441,113 @@ function customizeTsconfig(path: string): void {
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
 }
 
-/** Liga o banco de app/server/db ao login e à fila de tarefas. */
-function connectSqlite(entry: string): void {
+/** No código, e não no `.env`: vale também no CI, na imagem e para quem clona o projeto. */
+function turnOnTypedLinks(path: string): void {
+  if (!existsSync(path)) return
+  const source = readFileSync(path, 'utf-8')
+  writeFileSync(path, source.replace("config.boolean('TYPED_LINKS', false)", "config.boolean('TYPED_LINKS', true)"))
+}
+
+interface DatabaseWiring {
+  label: string
+  /** `Sqlite` → `SqliteUserProvider`, `SqliteSessionStore`, `SqliteJobStore`. */
+  prefix: string
+  /** O que `@server/db` exporta e a entrada usa. */
+  imports: string
+  /** Comentário e a linha que abre o banco ao ligar. */
+  open: string
+  /** O que `/api/ready` roda para saber se o banco responde. */
+  check: string
+}
+
+const SQLITE: DatabaseWiring = {
+  label: 'SQLite',
+  prefix: 'Sqlite',
+  imports: 'db',
+  open: '// Contas, sessões e tarefas no SQLite: ver app/server/db. O banco abre já, e não no primeiro pedido: uma migração com\n// erro impede o servidor de ligar.\ndb()',
+  check: "db().query('SELECT 1').get()",
+}
+
+const POSTGRES: DatabaseWiring = {
+  label: 'Postgres',
+  prefix: 'Postgres',
+  imports: 'migrate, sql',
+  open: '// Contas, sessões e tarefas no Postgres (DATABASE_URL): ver app/server/db. As migrações rodam já: com erro numa delas,\n// ou com o banco fora do ar, o servidor não liga.\nawait migrate()',
+  check: 'sql`SELECT 1`',
+}
+
+/** Liga o banco de app/server/db ao login, à fila de tarefas e ao `/api/ready`. */
+function connectDatabase(entry: string, { label, prefix, imports, open, check }: DatabaseWiring): void {
   const source = readFileSync(entry, 'utf-8').replace(/\r\n/g, '\n')
   const wired = source
     .replace(
       /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
-      `// Contas, sessões e tarefas no SQLite: ver app/server/db. O banco abre já, e não no primeiro pedido: uma migração com\n// erro impede o servidor de ligar.\ndb()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())\n`,
+      () =>
+        `${open}\ninitAuth({ provider: new ${prefix}UserProvider(), sessionStore: new ${prefix}SessionStore() })\njobs.use(new ${prefix}JobStore())\n`,
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
-      `$&import { db } from '@server/db'\nimport { ready } from '@server/ready'\nimport { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+      (line) =>
+        `${line}import { ${imports} } from '@server/db'\nimport { ready } from '@server/ready'\nimport { ${prefix}UserProvider } from '@server/db/accounts'\nimport { ${prefix}SessionStore } from '@server/db/sessions'\nimport { ${prefix}JobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
     )
-    .replace("//   ready.check('banco'", "ready.check('banco'")
+    .replace(
+      "//   ready.check('banco', () => db().query('SELECT 1').get())",
+      () => `ready.check('banco', () => ${check})`,
+    )
     .replace(
       '// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts',
       '// Tarefas em segundo plano: ver app/server/background.ts',
     )
-  const expected = ['new SqliteUserProvider()', "'@server/db/accounts'", "\nready.check('banco'"]
+  const expected = [`new ${prefix}UserProvider()`, "'@server/db/accounts'", "\nready.check('banco'"]
   if (!expected.every((line) => wired.includes(line))) {
-    throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
+    throw new CreateProjectError(`Não foi possível ligar o ${label} em app/server/index.ts`)
   }
   writeFileSync(entry, wired)
 }
+
+const connectSqlite = (entry: string) => connectDatabase(entry, SQLITE)
+const connectPostgres = (entry: string) => connectDatabase(entry, POSTGRES)
+
+/** No repositório a variante do Postgres mora em `db/postgres`; no projeto, ela é o `db`. */
+function installPostgresVariant(database: string): void {
+  const variant = `${database}-postgres`
+  renameSync(join(database, 'postgres'), variant)
+  rmSync(database, { recursive: true, force: true })
+  renameSync(variant, database)
+  const index = join(database, 'index.ts')
+  const source = readFileSync(index, 'utf-8')
+  const moved = source.replace("'app/server/db/postgres/migrations'", "'app/server/db/migrations'")
+  if (moved === source) throw new CreateProjectError('Não foi possível ajustar a pasta de migrações em app/server/db')
+  writeFileSync(index, moved)
+}
+
+/** O usuário, a senha e o banco do `docker-compose.dev.yml`: só para a máquina de quem desenvolve. */
+const DEV_DATABASE_URL = 'postgres://fluxstack:fluxstack@localhost:5432/app'
+
+const POSTGRES_DEV_COMPOSE = `# Postgres para desenvolver: bun run db:up (ou docker compose -f docker-compose.dev.yml up -d --wait)
+# O endereço dele já está no .env (DATABASE_URL). Os dados ficam no volume: \`docker compose -f docker-compose.dev.yml
+# down -v\` apaga tudo. Em produção, use o Postgres da sua plataforma e ponha o endereço dele em DATABASE_URL.
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fluxstack
+      POSTGRES_PASSWORD: fluxstack
+      POSTGRES_DB: app
+    ports:
+      # Só nesta máquina. Porta ocupada? POSTGRES_PORT=5433 bun run db:up, e a mesma porta em DATABASE_URL
+      - "127.0.0.1:\${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fluxstack -d app"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:
+`
 
 /** `runAction` cria a conta na tabela `users`: uma tabela do app que aponta para ela aceita a gravação da ação. */
 function connectSqliteToTests(file: string): void {
@@ -480,7 +577,7 @@ function setEnvVar(env: string, key: string, value: string, comment?: string): s
   return `${env.replace(/\s*$/, '')}\n${comment ? `\n${comment}\n` : ''}${key}=${value}\n`
 }
 
-function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMode): void {
+function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMode, db?: ProjectDatabase): void {
   const envExamplePath = join(projectPath, '.env.example')
   if (!existsSync(envExamplePath)) return
 
@@ -491,6 +588,14 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
   example = setEnvVar(example, 'APP_NAME', packageName)
   example = setEnvVar(example, 'VITE_APP_NAME', packageName)
   example = setEnvVar(example, 'RSC_ENABLED', rscValue, rscComment)
+  if (db === 'postgres') {
+    example = setEnvVar(
+      example,
+      'DATABASE_URL',
+      DEV_DATABASE_URL,
+      '# Postgres de contas, sessões e tarefas. Este é o do docker-compose.dev.yml (bun run db:up); em produção, o da plataforma.',
+    )
+  }
   writeFileSync(envExamplePath, example)
 
   let env = example.replace(/^NODE_ENV=production$/m, 'NODE_ENV=development')
@@ -549,6 +654,15 @@ function guideUrl(repoUrl: string | undefined, file: string): string | undefined
   return repoUrl ? `${repoUrl.replace(/\/+$/, '')}/blob/main/LLMD/${file}` : undefined
 }
 
+const DATABASE_ROWS: Record<ProjectDatabase | 'memory', string> = {
+  sqlite:
+    '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db`. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
+  postgres:
+    '| Banco Postgres: tabelas, contas, sessões e tarefas | `app/server/db/` — endereço em `DATABASE_URL`; para desenvolver, `bun run db:up` liga o do `docker-compose.dev.yml`. Consultas com `` await sql`SELECT ...` `` de `@server/db` (valores sempre interpolados no template, nunca concatenados; `BIGINT` volta como texto). Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |',
+  memory:
+    '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |',
+}
+
 export interface ClaudeMdInput {
   packageName: string
   mode: RenderMode
@@ -587,7 +701,9 @@ bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
 bunx tsc --noEmit      # type check
-bun run make:live Nome # cria um Live Component: classe no servidor e tela
+bun run make:live Nome # cria um Live Component: classe no servidor e tela${
+    input.db ? '\nbun run cli make:admin ana@exemplo.com # dá o papel admin à conta, ou a cria' : ''
+  }
 \`\`\`
 
 ## Onde fica cada coisa
@@ -599,11 +715,13 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela
 | Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. O que é do site todo (\`title: { template: '%s | Site', default }\`, \`openGraph\`, \`icons\`, \`manifest\`, \`themeColor\`) vai na \`metadata\` de \`pages/_layout.tsx\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
 | Site em vários idiomas | \`app/client/src/messages/index.ts\` com \`createI18n\` de \`framework/i18n\`: \`/sobre\` e \`/en/sobre\`, \`getT('grupo')('chave')\`, links com \`href('/sobre')\`; tela client recebe \`t.texts\` por prop e usa \`createT\`. Exemplo no topo de \`framework/i18n.tsx\` |
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
+| Parte de cada pessoa numa página guardada | \`const Cart = personal('cart', async (props) => ...)\` de \`framework/personal\`, usada como \`<Cart fallback={<a href="/carrinho">Carrinho</a>} />\`: só ali dentro \`currentUser()\` e \`pageRequest()\` funcionam; a página continua igual para todos e em cache. Props só de dados simples; o \`fallback\` é o que aparece sem JavaScript |
 | Cache de página | \`export const cache = { tags: ['posts'] }\` (ou \`{ revalidate: 60 }\`): a cópia serve a todos, inclusive a quem está logado; ao gravar o dado, \`await revalidateTag('posts')\` de \`@server/cache\`. Um Live Component ouve a mesma tag com \`onRevalidate\`. Exemplo em \`pages/blog/\` |
 | Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
 | Scripts de terceiros (analytics, chat) | \`<Script src>\` ou \`<Script id>{codigo}</Script>\` de \`framework/Script\`; um \`<script>\` com código só roda na primeira visita |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
-| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\` |
+| Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\`. Link para página que não existe é erro de tipo; o que só se conhece ao rodar: \`endereco as Href\`, de \`@core/utils/href\` |
+| Redirecionar, levar ao login, cabeçalhos | \`app/server/proxy.ts\` com \`defineProxy\` de \`@core/server/proxy\`, e \`.use(proxy)\` em \`app/server/index.ts\`. Não é a permissão: ela se confere na página, na Server Action, na rota e no Live Component |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
@@ -613,11 +731,8 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela
 | Saber se pode receber visitas | \`/api/ready\`: registre com \`ready.check(nome, fn)\` de \`@server/ready\` o que o site não pode ficar sem. \`/api/health\` só diz que o processo está vivo |
 | Acompanhar em produção | \`/api/metrics\` (Prometheus) e \`/api/jobs\` com \`MONITORING_TOKEN\`; \`LOG_FORMAT=json\`; \`onError()\` de \`@core/server/monitoring\` manda os erros a um serviço |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
-${
-  input.db === 'sqlite'
-    ? '| Banco SQLite: tabelas, contas, sessões e tarefas | `app/server/db/` — arquivo em `data/app.sqlite` (`SQLITE_FILE`); `db()` de `@server/db`. Tabela nova ou mudança: um `.sql` novo em `app/server/db/migrations/`, aplicado ao ligar; nunca edite um já aplicado |'
-    : '| Contas e sessões | na memória, somem ao reiniciar; para guardar, `initAuth({ provider, sessionStore })` em `app/server/index.ts` |'
-}
+| "Esqueci a senha" e confirmar e-mail | \`app/server/auth/mail.ts\`: escreva o \`mailer\` e defina \`APP_URL\`; em dev o link sai no terminal. Funções em \`@server/auth/action\`: \`requestPasswordReset\`, \`resetPassword\`, \`requestEmailVerification\`, \`verifyEmail\`, \`changeOwnPassword\`, \`checkPassword\`. Cadastro fechado: \`AUTH_REGISTRATION=closed\`; exemplo em \`pages/entrar/\` |
+${DATABASE_ROWS[input.db ?? 'memory']}
 | Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
 | Framework (não edite) | \`core/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
