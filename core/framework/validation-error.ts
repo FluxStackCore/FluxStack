@@ -1,4 +1,84 @@
 import type { InvalidFileType, ValidationError } from 'elysia'
+import { ValueErrorType as E } from '@sinclair/typebox/errors'
+
+interface Problem {
+  type?: number
+  path?: string
+  message?: string
+  summary?: string
+  value?: unknown
+  schema?: Record<string, unknown>
+}
+
+const count = (n: unknown, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** O motivo em português, pelo tipo do erro do TypeBox. O que não está aqui fica com o texto do Elysia. */
+function reason({ type, value, schema = {} }: Problem): string | undefined {
+  if (type === E.ObjectAdditionalProperties) return 'campo que a rota não aceita'
+  if (type === E.ObjectRequiredProperty || (value === undefined && type !== E.Undefined)) return 'campo obrigatório'
+  switch (type) {
+    case E.String:
+      return 'precisa ser um texto'
+    case E.StringMinLength:
+      return `precisa ter pelo menos ${count(schema.minLength, 'caractere', 'caracteres')}`
+    case E.StringMaxLength:
+      return `pode ter no máximo ${count(schema.maxLength, 'caractere', 'caracteres')}`
+    case E.StringPattern:
+      return 'não está no formato esperado'
+    case E.StringFormat:
+      return schema.format === 'email' ? 'precisa ser um e-mail válido' : `precisa estar no formato ${schema.format}`
+    case E.Number:
+      return 'precisa ser um número'
+    case E.Integer:
+      return 'precisa ser um número inteiro'
+    case E.NumberMinimum:
+    case E.IntegerMinimum:
+      return `precisa ser ${schema.minimum} ou mais`
+    case E.NumberMaximum:
+    case E.IntegerMaximum:
+      return `precisa ser ${schema.maximum} ou menos`
+    case E.NumberExclusiveMinimum:
+    case E.IntegerExclusiveMinimum:
+      return `precisa ser maior que ${schema.exclusiveMinimum}`
+    case E.NumberExclusiveMaximum:
+    case E.IntegerExclusiveMaximum:
+      return `precisa ser menor que ${schema.exclusiveMaximum}`
+    case E.NumberMultipleOf:
+    case E.IntegerMultipleOf:
+      return `precisa ser múltiplo de ${schema.multipleOf}`
+    case E.Boolean:
+      return 'precisa ser true ou false'
+    case E.Date:
+      return 'precisa ser uma data'
+    case E.Null:
+      return 'precisa ser null'
+    case E.Object:
+      return 'precisa ser um objeto'
+    case E.Array:
+      return 'precisa ser uma lista'
+    case E.ArrayMinItems:
+      return `precisa ter pelo menos ${count(schema.minItems, 'item', 'itens')}`
+    case E.ArrayMaxItems:
+      return `pode ter no máximo ${count(schema.maxItems, 'item', 'itens')}`
+    case E.Literal:
+      return `precisa ser ${schema.const}`
+    case E.Union: {
+      const options = Array.isArray(schema.anyOf) ? schema.anyOf.map((option: { const?: unknown }) => option.const) : []
+      return options.length > 0 && !options.includes(undefined)
+        ? `precisa ser um destes: ${options.join(', ')}`
+        : 'não é um dos valores aceitos'
+    }
+  }
+  return undefined
+}
+
+/** `/itens/0/id` vira `itens.0.id: precisa ser um número`. */
+function inPortuguese(problem: Problem): { message: string | undefined; summary: string | undefined } {
+  const text = reason(problem)
+  if (!text) return { message: problem.message, summary: problem.summary ?? problem.message }
+  const field = (problem.path ?? '').slice(1).replaceAll('/', '.')
+  return { message: text[0]?.toUpperCase() + text.slice(1), summary: field ? `${field}: ${text}` : text }
+}
 
 /**
  * Corpo do 422: o campo e o motivo, sem o que a pessoa enviou. O padrão do Elysia devolve o corpo
@@ -6,8 +86,8 @@ import type { InvalidFileType, ValidationError } from 'elysia'
  */
 export function validationResponse(error: Pick<ValidationError, 'all' | 'customError' | 'type'>) {
   const problems = error.all.map((problem) => {
-    const { path, message, summary } = problem as { path?: string; message?: string; summary?: string }
-    return { property: path || 'root', message, summary: summary ?? message }
+    const found = problem as Problem
+    return { property: found.path || 'root', ...inPortuguese(found) }
   })
   const [first] = problems
   // `error` do schema: um texto, ou um objeto do próprio app, que vai inteiro.
@@ -49,10 +129,7 @@ export function elysiaErrorResponse(code: 'NOT_FOUND' | 'PARSE', { message }: { 
 
 /** Para o log e o `onError`: o campo e o motivo, sem o valor, que é justo o que o schema não deixou sair. */
 export function responseSchemaError(error: Pick<ValidationError, 'all'>): Error {
-  const problems = error.all.map((problem) => {
-    const { path, message } = problem as { path?: string; message?: string }
-    return `${path || 'root'}: ${message}`
-  })
+  const problems = error.all.map((problem) => inPortuguese(problem as Problem).summary)
   return new Error(`A resposta da rota não segue o schema dela: ${problems.join('; ')}`)
 }
 

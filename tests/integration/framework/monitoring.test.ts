@@ -73,7 +73,7 @@ it('resposta fora do schema é erro da rota: vai para o onError; pedido inválid
   expect((await get('/promessa/1')).status).toBe(500)
   expect((await get('/numero/abc')).status).toBe(422)
   off()
-  expect(errors).toEqual(['/promessa/:id A resposta da rota não segue o schema dela: /total: Expected number'])
+  expect(errors).toEqual(['/promessa/:id A resposta da rota não segue o schema dela: total: precisa ser um número'])
 })
 
 it('401 do auth(), 403 e 422: uma linha de log cada, com o id, e a métrica da rota certa', async () => {

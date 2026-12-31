@@ -29,7 +29,7 @@
 | `POST` | `/api/auth/logout`   | Required | Encerrar sessão/revogar token                                                            |
 
 Erros: `{ "success": false, "error": "InvalidCredentials", "message": "..." }`. Dados fora do schema respondem 422
-com o campo: `{ "success": false, "error": "Property 'email' should be email", "type": "validation", "property": "/email", "errors": [...] }`.
+com o campo: `{ "success": false, "error": "email: precisa ser um e-mail válido", "type": "validation", "property": "/email", "errors": [...] }`.
 
 "Esqueci a senha", confirmação de e-mail, cadastro fechado e o primeiro administrador: [Contas](./account-emails.md).
 

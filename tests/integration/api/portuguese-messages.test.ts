@@ -29,6 +29,16 @@ beforeAll(async () => {
         throw new Error('banco caiu')
       })
       .post('/api/nota', ({ body }) => body, { body: t.Object({ texto: t.String() }) })
+      .post('/api/ficha', ({ body }) => body, {
+        body: t.Object({
+          texto: t.String(),
+          nome: t.Optional(t.String({ minLength: 1 })),
+          email: t.Optional(t.String({ format: 'email' })),
+          idade: t.Optional(t.Number({ maximum: 120 })),
+          cor: t.Optional(t.Union([t.Literal('azul'), t.Literal('verde')])),
+          itens: t.Optional(t.Array(t.Object({ id: t.Number() }))),
+        }),
+      })
       .group('/api', (app) => app.use(authRoutes)),
   )
   await framework.start()
@@ -58,6 +68,25 @@ it.each(asked)('%s: a mensagem está em português', async (_name, ask) => {
   const { message } = (await response.json()) as { message?: string }
   expect(message).toEqual(expect.any(String))
   expect(message).not.toMatch(ENGLISH)
+})
+
+// O Elysia responde "Expected property 'email' to be string but found: undefined": aqui, o campo e o motivo.
+const invalid: Array<[string, string, string, string]> = [
+  ['campo que falta', '{}', '/texto', 'texto: campo obrigatório'],
+  ['tipo errado', '{"texto":5}', '/texto', 'texto: precisa ser um texto'],
+  ['curto demais', '{"texto":"oi","nome":""}', '/nome', 'nome: precisa ter pelo menos 1 caractere'],
+  ['e-mail', '{"texto":"oi","email":"x"}', '/email', 'email: precisa ser um e-mail válido'],
+  ['número fora da faixa', '{"texto":"oi","idade":200}', '/idade', 'idade: precisa ser 120 ou menos'],
+  ['fora das opções', '{"texto":"oi","cor":"roxo"}', '/cor', 'cor: precisa ser um destes: azul, verde'],
+  ['item de lista', '{"texto":"oi","itens":[{"id":"a"}]}', '/itens/0/id', 'itens.0.id: precisa ser um número'],
+]
+
+it.each(invalid)('entrada fora do schema (%s): 422 diz o campo e o motivo', async (_name, body, property, summary) => {
+  const response = await post('/api/ficha', body)
+  expect(response.status).toBe(422)
+  const answer = (await response.json()) as { errors: Array<{ message: string; summary: string }> }
+  expect(answer).toMatchObject({ success: false, error: summary, type: 'validation', property, summary })
+  for (const problem of answer.errors) expect(`${problem.message} ${problem.summary}`).not.toMatch(ENGLISH)
 })
 
 it('os erros do framework dizem em português o que houve', () => {

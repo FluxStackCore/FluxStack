@@ -29,7 +29,7 @@ desenvolvimento: não abra o dev para quem não pode vê-lo.
 
 ## O terminal
 
-- Uma linha por página ou chamada da API: `POST /api/users 422 em 3 ms — body /email: Expected string`. Os pedidos do
+- Uma linha por página ou chamada da API: `POST /api/users 422 em 3 ms — body /email: email: campo obrigatório`. Os pedidos do
   próprio framework não aparecem. `ENABLE_REQUEST_LOGGING=false` tira todas.
 - O erro sai inteiro uma vez; repetido, vira `✖ De novo: ...`.
 - Erros de tipo vêm do `tsc`, alguns segundos depois de salvar.
