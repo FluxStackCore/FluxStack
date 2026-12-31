@@ -2,7 +2,8 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { config, defineConfig, type ConfigSchema } from '@fluxstack/config'
 import { describeDevError, type DescribeOptions } from '@core/dev/describe'
 import { devErrorText } from '@core/dev/print'
 import { hydrationMismatch } from '@core/dev/tools'
@@ -139,12 +140,95 @@ describe('erro ao rodar', () => {
   })
 })
 
-it('variável que falta: o nome dela e o que escrever no .env', () => {
-  const error = about(
-    new Error("Configuration validation failed:\n  - Field 'chave' is required: set PAGAMENTO_KEY\n\nx"),
-  )
-  expect(error.message).toContain('Falta a variável de ambiente PAGAMENTO_KEY')
-  expect(error.hint).toContain('PAGAMENTO_KEY=...')
+describe('configuração inválida', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  /** O erro do `@fluxstack/config` seguinte ao 1.1.0: leva `code`, e cada problema o seu, com a variável em `env`. */
+  const coded = (errors: unknown, message = 'um texto que ninguém precisa ler') =>
+    Object.assign(new Error(message), { name: 'ConfigValidationError', code: 'CONFIG_INVALID', errors })
+  const MISSING = {
+    field: 'chave',
+    code: 'REQUIRED',
+    env: 'PAGAMENTO_KEY',
+    message: "Falta a variável de ambiente PAGAMENTO_KEY (campo 'chave')",
+  }
+  const NOT_A_NUMBER = {
+    field: 'server.port',
+    code: 'INVALID_TYPE',
+    env: 'PORT',
+    message: "PORT precisa ser um número (campo 'server.port')",
+    value: 'abc',
+  }
+
+  it('pacote 1.1.0, sem código: reconhece pelo texto em inglês', () => {
+    const error = about(
+      new Error(
+        "Configuration validation failed:\n  - Field 'chave' is required: set PAGAMENTO_KEY\n" +
+          '  - Field \'port\' (from PORT): expected a number (got: "abc")\n\nPlease check your environment variables.',
+      ),
+    )
+    expect(error.message).toBe(
+      "Falta a variável de ambiente PAGAMENTO_KEY (campo 'chave')\nField 'port' (from PORT): expected a number (got: \"abc\")",
+    )
+    expect(error.hint).toBe('ponha no arquivo .env e ligue de novo:\nPAGAMENTO_KEY=...')
+  })
+
+  it('pacote novo: reconhece pelo código, e a variável que falta vem de `env`, não do texto', () => {
+    const error = about(coded([MISSING, NOT_A_NUMBER]))
+    expect(error.message).toBe(
+      "Falta a variável de ambiente PAGAMENTO_KEY (campo 'chave')\n" +
+        'PORT precisa ser um número (campo \'server.port\'); valor recebido: "abc"',
+    )
+    expect(error.hint).toBe('ponha no arquivo .env e ligue de novo:\nPAGAMENTO_KEY=...')
+  })
+
+  it('pacote novo, só valor errado: manda corrigir o valor, e não criar a variável', () => {
+    const error = about(coded([NOT_A_NUMBER]))
+    expect(error.message).toBe('PORT precisa ser um número (campo \'server.port\'); valor recebido: "abc"')
+    expect(error.hint).toBe('corrija o valor no arquivo .env e ligue de novo.')
+  })
+
+  it('o texto do problema pode trazer controles do terminal: saem', () => {
+    const error = about(coded([{ ...NOT_A_NUMBER, message: 'PORT\u001b[2J precisa ser um número' }]))
+    expect(error.message).toBe('PORT precisa ser um número; valor recebido: "abc"')
+  })
+
+  it.each([
+    ['lista vazia', []],
+    ['sem lista', undefined],
+    ['lista de outra coisa', ['texto', null, { code: 'REQUIRED' }]],
+  ])('código sem os problemas (%s): mostra o texto do erro, sem quebrar', (_, errors) => {
+    const error = about(coded(errors, 'Configuração inválida\n\nO que fazer: confira o arquivo .env.'))
+    expect(error.message).toBe('Configuração inválida')
+    expect(error.hint).toBe('confira o arquivo .env.')
+  })
+
+  it('o `code` de outro erro (ENOENT) não é confundido', () => {
+    const error = about(Object.assign(new Error('arquivo sumiu'), { code: 'ENOENT', errors: [MISSING] }))
+    expect(error.message).toBe('arquivo sumiu')
+  })
+
+  // Com o pacote que estiver em node_modules: o 1.1.0 do lockfile ou um mais novo.
+  it('com o pacote instalado: o nome da variável e o que escrever no .env', () => {
+    vi.stubEnv('FLUXSTACK_TESTE_PORTA', 'abc')
+    const failed = (schema: ConfigSchema) => {
+      try {
+        defineConfig(schema)
+      } catch (error) {
+        return about(error)
+      }
+      throw new Error('a configuração deveria ter sido recusada')
+    }
+
+    const missing = failed({ chave: config.string('FLUXSTACK_TESTE_FALTA', undefined, true) })
+    expect(missing.message).toBe("Falta a variável de ambiente FLUXSTACK_TESTE_FALTA (campo 'chave')")
+    expect(missing.hint).toBe('ponha no arquivo .env e ligue de novo:\nFLUXSTACK_TESTE_FALTA=...')
+
+    const invalid = failed({ porta: config.number('FLUXSTACK_TESTE_PORTA', 3000) })
+    expect(invalid.message).toContain('FLUXSTACK_TESTE_PORTA')
+    expect(invalid.message).toContain('"abc"')
+    expect(invalid.hint).toBe('corrija o valor no arquivo .env e ligue de novo.')
+  })
 })
 
 it('no terminal: caminho clicável, linha marcada e controles do terminal neutralizados', () => {
