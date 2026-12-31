@@ -11,6 +11,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Publicação
 
+- Projeto novo traz `Dockerfile` e `.dockerignore` na raiz, para publicar direto do Git (Coolify, Railway, Render, Fly.io ou `docker build`). Os do build, em `dist/`, continuam para quem monta fora. O banco (`/app/data`) tem pasta própria, que o contêiner pode gravar (#148).
+- Guia novo, `LLMD/resources/deploy.md`: volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
 - `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
 - O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
 

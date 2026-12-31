@@ -1,81 +1,40 @@
-# =====================================
-# FluxStack Docker Ignore
-# =====================================
-
-# Node modules (will be installed in container)
-node_modules/
+# Instalado e montado dentro da imagem
 **/node_modules/
-
-# Build artifacts (will be built in container)
-dist/
 **/dist/
+**/.vite/
+.cache/
 
-# Development files
-.git/
-.github/
-.vscode/
-.idea/
-
-# Environment files
+# Segredos entram ao rodar, nunca na imagem
 .env
 .env.*
 !.env.example
 
-# Logs
+# Dados desta máquina: na imagem, ficam em volumes
+data/
+uploads/
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-bun-debug.log*
-lerna-debug.log*
 
-# Testing
+# Não fazem falta para montar
+.git/
+.github/
+.vscode/
+.idea/
+.claude/
 coverage/
-.nyc_output/
+tmp/
+temp/
 **/__tests__/
 **/*.test.ts
 **/*.test.tsx
 **/*.spec.ts
 **/*.spec.tsx
-
-# Documentation
-*.md
+playwright-report/
+test-results/
+/*.md
 !README.md
-ai-context/
-docs/
-
-# Development tools
-.eslintrc*
-.prettierrc*
-vitest.config.ts
-# Note: tsconfig.json is needed for Bun path alias resolution during build
-
-# OS files
 .DS_Store
 Thumbs.db
-
-# Temporary files
-tmp/
-temp/
-*.tmp
-*.swp
-*.swo
-*~
-
-# Lock files (exclude other package managers, keep bun.lock)
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
-
-# CI/CD
-.github/
-
-# Editor directories
-.vscode/
-.idea/
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?

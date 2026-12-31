@@ -7,6 +7,24 @@ import { afterAll, describe, expect, it } from 'vitest'
 const project = mkdtempSync(join(tmpdir(), 'fluxstack-docker-'))
 afterAll(() => rmSync(project, { recursive: true, force: true }))
 
+describe('Dockerfile da raiz, para montar a partir do Git', () => {
+  const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf-8').replaceAll('\r\n', '\n')
+
+  it('segredos e dados desta máquina ficam fora da imagem', () => {
+    const ignored = read('.dockerignore').split('\n')
+    for (const line of ['.env', '.env.*', 'data/', 'uploads/', '.git/']) expect(ignored).toContain(line)
+    expect(read('Dockerfile')).not.toMatch(/^(ARG|ENV) .*(SECRET|KEY|TOKEN|PASSWORD)/m)
+  })
+
+  it('banco e envios têm pastas que o usuário do contêiner pode gravar', () => {
+    expect(read('Dockerfile')).toMatch(/mkdir data uploads logs && chown fluxstack:fluxstack \/app data uploads logs/)
+  })
+
+  it('monta também a SPA, que não tem app/client/dist', () => {
+    expect(read('Dockerfile')).toMatch(/^RUN bun run build && mkdir -p public app\/client\/dist$/m)
+  })
+})
+
 describe('arquivos Docker do build', () => {
   it('os segredos do .env ficam fora da imagem e entram ao rodar', () => {
     writeFileSync(join(project, '.env'), 'NODE_ENV=development\nJWT_SECRET=segredo\n')

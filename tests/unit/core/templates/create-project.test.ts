@@ -108,6 +108,8 @@ describe('createProject', () => {
       'README.md',
       'plugins/README.md',
       'tests/api.test.ts',
+      'Dockerfile',
+      '.dockerignore',
     ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
@@ -123,6 +125,8 @@ describe('createProject', () => {
     expect(envExample).toMatch(/^JWT_SECRET=$/m)
     expect(envExample).toMatch(/^APP_SESSION_SECRET=$/m)
     expect(envExample).toMatch(/^RSC_ENABLED=false$/m)
+    // O .env não vai para a imagem: quem diz a ela que é SPA é o Dockerfile
+    expect(readFileSync(join(dir, 'Dockerfile'), 'utf-8')).toMatch(/^ARG RSC_ENABLED=false\r?$/m)
     expect(envExample).toMatch(/^APP_NAME=app-teste$/m) // o que GET /api mostra
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 

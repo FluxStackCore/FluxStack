@@ -79,5 +79,44 @@ jobs:
             -e JWT_SECRET=ci-only-jwt-secret-not-for-real-use-0123456789 \
             -e APP_SESSION_SECRET=ci-only-session-secret-not-for-real-use-0123456789 \
             fluxstack:ci
-          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/api/health ||
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors http://localhost:3000/api/ready ||
             { docker logs fluxstack-ci; exit 1; }
+
+  docker-projeto:
+    name: Imagem de um projeto criado, com banco
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Só para a CI: em produção o boot falha com segredos ausentes ou padrão.
+      JWT_SECRET: ci-only-jwt-secret-not-for-real-use-0123456789
+      APP_SESSION_SECRET: ci-only-session-secret-not-for-real-use-0123456789
+      # Outra porta: o HEALTHCHECK tem de perguntar na que o servidor escuta.
+      PORT: 8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun create-fluxstack.ts ../projeto --mode ssr --db sqlite --no-git
+      - run: docker build -t projeto:ci --build-arg VITE_LIVE_TRANSPORT=websocket ../projeto
+      - name: O banco e os envios sobrevivem à troca do contêiner
+        run: |
+          start() {
+            docker run -d --name "$1" -p 8080:8080 -v dados:/app/data -v envios:/app/uploads \
+              --health-interval=2s -e PORT -e JWT_SECRET -e APP_SESSION_SECRET projeto:ci
+            for _ in $(seq 60); do
+              [ "$(docker inspect -f '{{.State.Health.Status}}' "$1")" = healthy ] && return
+              sleep 1
+            done
+            docker logs "$1"; exit 1
+          }
+          send() {
+            curl -fsS -X POST -H 'content-type: application/json' -H 'authorization: Bearer x' -d "$2" "http://localhost:8080/api/auth/$1"
+          }
+          start antes
+          send register '{"name":"Ana","email":"ana@x.com","password":"senha-da-ana"}'
+          docker exec antes sh -c 'echo oi > /app/uploads/nota.txt'
+          docker rm -f antes
+          start depois
+          send login '{"email":"ana@x.com","password":"senha-da-ana"}'
+          curl -fsS http://localhost:8080/api/uploads/nota.txt | grep oi

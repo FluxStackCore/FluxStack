@@ -303,6 +303,9 @@ When `optimize: true`, it runs on `dist/` after the bundles are ready: it writes
 
 ## Docker Configuration
 
+This is for images made from an existing build. To build the image from the repository, use the `Dockerfile` in the project root: see
+[Deploy](../resources/deploy.md).
+
 The full build writes three files to `dist/`:
 
 - **`Dockerfile`**: the Bun version that ran the build, on Alpine. Installs only the packages listed in `dist/package.json`, runs

@@ -29,7 +29,7 @@ bun run dev
 | ---------------------------------- | ------------------------------------------------------- |
 | <http://localhost:3000>            | The demo app: counters, chat, forms, login, a blog      |
 | <http://localhost:3000/swagger>    | Every API route, documented, with a button to try it    |
-| <http://localhost:3000/api/health> | The endpoint your monitoring will call                  |
+| <http://localhost:3000/api/ready>  | The endpoint your platform calls before sending visitors |
 
 The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
@@ -292,7 +292,16 @@ bun run build
 bun run start
 ```
 
-**Docker.** The build also writes a `Dockerfile` and a `docker-compose.yml` to `dist/`:
+**From Git (Coolify, Railway, Render, Fly.io, or `docker build` on your server).** The `Dockerfile` in the root installs, builds and keeps only what runs:
+
+```bash
+docker build -t my-app .
+docker run -p 3000:3000 -v data:/app/data -v uploads:/app/uploads --env-file .env.production my-app
+```
+
+The settings of each platform, volumes and build-time variables are in [the deploy guide](./LLMD/resources/deploy.md).
+
+**From a build you already have.** The build also writes a `Dockerfile` and a `docker-compose.yml` to `dist/`:
 
 ```bash
 cd dist
