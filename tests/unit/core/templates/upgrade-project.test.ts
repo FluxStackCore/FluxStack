@@ -400,6 +400,8 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     writeLiveFiles(dir)
     writeServerEntry('app/server/index.ts', dir)
     expect(readdirSync(join(dir, '.fluxstack')).length).toBeGreaterThan(3)
+    // Esta quem escreve é o `@fluxstack/live`, no dev
+    write(dir, { 'app/server/live/auto-generated-components.ts': 'gerado\n' })
     const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
     for (const command of undo.filter((line) => line.startsWith('  git '))) {
       git(dir, ...command.trim().split(' ').slice(1))

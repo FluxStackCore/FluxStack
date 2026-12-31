@@ -572,12 +572,14 @@ const SPA_LINE =
 
 const cli = (version: string) => `bunx create-fluxstack@${version} upgrade`
 
-// O que o dev e o build da versão nova geram fica em `.fluxstack/`, que se tira do Git sozinha: não há o que limpar.
 const undoLines = (origin: string, branch: string) => [
   'Para desistir e voltar a como estava:',
   `  git reset --hard`,
   `  git switch ${origin}`,
   `  git branch -D ${branch}`,
+  // A lista que o `@fluxstack/live` escreve no dev, e que o .gitignore da versão antiga pode não conhecer. O resto do
+  // que a versão nova gera fica em `.fluxstack/`, que se tira do Git sozinha.
+  '  git clean -fq -- app/server/live/auto-generated-components.ts',
   '  bun install',
 ]
 
