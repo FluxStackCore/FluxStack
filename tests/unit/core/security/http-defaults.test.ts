@@ -101,10 +101,12 @@ describe('Swagger', () => {
     expect(await open('admin:ab:cd:e')).toBe(401)
   })
 
-  it('a página usa uma versão fixa do Scalar', async () => {
-    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: false })
-    const html = await (await (await boot(swaggerPlugin))('/swagger')).text()
-    expect(html).toMatch(/@scalar\/api-reference@\d+\.\d+\.\d+/)
+  it('a senha vale também para os arquivos da tela', async () => {
+    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: true, swaggerAuthPassword: 'ab' })
+    const send = await boot(swaggerPlugin)
+    for (const file of ['json', 'start.js', 'swagger-ui-bundle.js', 'swagger-ui.css']) {
+      expect((await send(`/swagger/${file}`)).status, file).toBe(401)
+    }
   })
 
   it('em produção só aparece se for pedido', async () => {

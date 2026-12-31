@@ -145,6 +145,7 @@ dist/
 ├── index.js             # Entry: sets NODE_ENV=production and loads server.js
 ├── server.js            # Bundled server
 ├── app/client/dist/     # Copy of the pages above
+├── swagger-ui/          # Screen of /swagger: JS and CSS
 ├── package.json         # Dependencies for Docker
 ├── .env                 # Copy of your .env with NODE_ENV=production
 ├── Dockerfile

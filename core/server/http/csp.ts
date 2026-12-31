@@ -28,10 +28,8 @@ export function pagePolicy(): { name: string; value: string } | null {
 }
 
 /** Põe a política numa página pronta. A que já veio na resposta, da regra do projeto ou da rota, fica. */
-export function applyPolicy(response: Response, path: string, policy: { name: string; value: string }): Response {
+export function applyPolicy(response: Response, policy: { name: string; value: string }): Response {
   if (!/^text\/html\b/i.test(response.headers.get('content-type') ?? '')) return response
-  // A tela do Swagger vem de um CDN: com a política das páginas, ela não abre.
-  const docs = pluginsConfig.swaggerPath
-  if (response.headers.has(policy.name) || path === docs || path.startsWith(`${docs}/`)) return response
+  if (response.headers.has(policy.name)) return response
   return changeHeaders(response, (headers) => headers.set(policy.name, policy.value))
 }

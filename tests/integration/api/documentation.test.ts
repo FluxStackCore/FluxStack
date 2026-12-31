@@ -16,7 +16,16 @@ interface Operation {
 
 const app = new Elysia()
   .use(apiRoutes)
-  .use(documentation({ path: '/swagger', documentation: { info: { title: 'T', version: '1' } } }, swaggerIntro))
+  .use(
+    documentation(
+      {
+        path: '/swagger',
+        documentation: { info: { title: 'T', version: '1' } },
+        swaggerOptions: { tryItOutEnabled: true },
+      },
+      swaggerIntro,
+    ),
+  )
   .post('/depois', () => 'oi', { body: t.Object({ a: t.String() }), response: t.String() })
 
 let document: { info: { description: string }; paths: Record<string, Record<string, Operation>> }
@@ -59,26 +68,42 @@ describe('documentação das rotas', () => {
     expect(document.paths['/depois']?.post?.responses['200']?.content).toHaveProperty('text/plain')
   })
 
-  it('a página põe o token CSRF e roda os códigos dos plugins antes do Scalar, sem `new Function`; a explicação vai no JSON', async () => {
-    pluginClientHooks.register('onEdenInit', 'window.meu = "</script>" // fim')
+  it('a tela vem toda do próprio servidor, sem código no HTML', async () => {
     const page = await app.handle(new Request('http://localhost/swagger'))
     const html = await page.text()
     expect(page.headers.get('content-type')).toContain('text/html')
-    const scripts = [...html.slice(0, html.indexOf('</head>')).matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
-      ([, code = '']) => code,
-    )
-    expect(scripts).toHaveLength(2)
-    expect(html.indexOf('</head>')).toBeLessThan(html.indexOf('id="api-reference"'))
-    expect(html).not.toContain('new Function')
+    const files = [...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(([, file]) => file)
+    expect(files).toEqual(['/swagger/swagger-ui.css', '/swagger/start.js', '/swagger/swagger-ui-bundle.js'])
+    expect(html).not.toMatch(/https?:|<script>/)
     expect(html).not.toContain('Pedidos que gravam')
+    expect(document.info.description).toContain('X-CSRF-Token')
+  })
 
-    // Rodam sozinhos, como o navegador os recebe.
+  it('antes de a tela abrir: token CSRF, códigos dos plugins e as opções da configuração, sem `new Function`', async () => {
+    pluginClientHooks.register('onEdenInit', 'window.meu = "</script>" // fim')
+    const code = await (await app.handle(new Request('http://localhost/swagger/start.js'))).text()
+    expect(code).not.toContain('new Function')
+
     const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response())
     const window: Record<string, unknown> = { fetch, location: { href: 'http://s/swagger', origin: 'http://s' } }
-    for (const code of scripts) new Function('window', 'document', code)(window, { cookie: 'XSRF-TOKEN=abc' })
+    const open = vi.fn()
+    const onLoad: Array<() => void> = []
+    new Function('window', 'document', 'matchMedia', 'addEventListener', 'SwaggerUIBundle', code)(
+      window,
+      { cookie: 'XSRF-TOKEN=abc' },
+      () => ({ matches: false }),
+      (_name: string, run: () => void) => onLoad.push(run),
+      open,
+    )
     await (window.fetch as typeof globalThis.fetch)('/api/users', { method: 'POST' })
     expect(new Headers(fetch.mock.lastCall?.[1]?.headers).get('x-csrf-token')).toBe('abc')
     expect(window.meu).toBe('</script>')
-    expect(document.info.description).toContain('X-CSRF-Token')
+
+    expect(open).not.toHaveBeenCalled()
+    onLoad.forEach((run) => run())
+    // Sem `validatorUrl: null`, a tela mandaria o endereço do site a um serviço de fora.
+    expect(open).toHaveBeenCalledWith(
+      expect.objectContaining({ url: '/swagger/json', validatorUrl: null, tryItOutEnabled: true }),
+    )
   })
 })

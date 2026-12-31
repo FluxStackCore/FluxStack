@@ -14,7 +14,7 @@ let browser: Browser
 
 beforeAll(async () => {
   if (!installed) return
-  const env = { SECURITY_CSP: 'padrao' }
+  const env = { SECURITY_CSP: 'padrao', SWAGGER_ENABLED: 'true' }
   server = await startProductionServer(env)
   spa = await startProductionServer(env, { spa: true })
   browser = await chromium.launch()
@@ -37,6 +37,35 @@ async function open(path: string, { base } = server): Promise<{ page: Page; prob
   expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
   if (base === server.base) await page.waitForFunction(() => window.__rscRouter) // o JavaScript da página já roda
   return { page, problems }
+}
+
+/** Abre a documentação sem rede para fora e testa por ela uma rota que grava. */
+async function tryDocs({ base }: ProductionServer): Promise<void> {
+  const context = await browser.newContext()
+  const outside: string[] = []
+  await context.route(
+    (url) => url.origin !== base,
+    (route) => {
+      outside.push(route.request().url())
+      return route.abort()
+    },
+  )
+  const page = await context.newPage()
+  const problems: string[] = []
+  page.on('console', (message) => message.type() === 'error' && problems.push(message.text()))
+  page.on('pageerror', (error) => problems.push(error.message))
+  const response = await page.goto(`${base}/swagger`)
+  expect(response?.headers()['content-security-policy']).toContain("default-src 'self'")
+  const route = page.locator('.opblock-post', { hasText: '/api/auth/logout' }).first()
+  await route.locator('.opblock-summary-control').click()
+  const [answer] = await Promise.all([
+    page.waitForResponse('**/api/auth/logout'),
+    route.getByRole('button', { name: 'Execute' }).click(),
+  ])
+  expect(answer.status()).toBe(401) // com o token CSRF: sem ele, 400. 401 é a rota: sair sem ter entrado
+  expect(problems.filter((text) => !text.includes('401'))).toEqual([])
+  expect(outside).toEqual([])
+  await context.close()
 }
 
 /** Cria uma conta com o `fetch` da própria página, que põe o token CSRF. */
@@ -65,6 +94,8 @@ describe.runIf(installed)('CSP com páginas no servidor', () => {
     )
     expect(await run).toBe('EvalError')
   }, 60_000)
+
+  it('/swagger abre sem internet, e o botão de testar funciona', () => tryDocs(server), 60_000)
 
   it('Server Action e formulário', async () => {
     const { page, problems } = await open('/acoes')
@@ -109,6 +140,8 @@ describe.runIf(installed)('CSP com páginas no servidor', () => {
 })
 
 describe.runIf(installed)('CSP no SPA', () => {
+  it('/swagger abre sem internet, e o botão de testar funciona', () => tryDocs(spa), 60_000)
+
   it('nem um <script> no HTML roda', async () => {
     const { page } = await open('/', spa)
     const blocked = page.waitForEvent('console', (message) => /Content Security Policy/.test(message.text()))

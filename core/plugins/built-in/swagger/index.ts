@@ -5,7 +5,8 @@ import { getElysiaApp } from '@core/plugins/host-app'
 import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '@config'
 import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
-import { clientScripts, completeDocument, type OpenApiDocument } from './document'
+import { completeDocument, type OpenApiDocument } from './document'
+import { screenFiles, screenHtml, screenStart } from './screen'
 
 type Plugin = FluxStack.Plugin
 
@@ -22,7 +23,7 @@ function parseServers(str: string): Array<{ url: string; description: string }> 
     .filter((s) => s.url)
 }
 
-/** Página e JSON do Swagger, com o que falta neles (ver `document.ts`). */
+/** A tela do Swagger e o JSON que ela mostra, com o que falta nele (ver `document.ts`). */
 export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>, intro?: string) {
   const source = swagger(config)
   const app = new Elysia({ name: 'fluxstack-documentation' })
@@ -32,22 +33,31 @@ export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>
     getGlobalDefinitions: () => app['getGlobalDefinitions'](),
   })
 
-  for (const { path, handler } of source.routes) {
-    app.get(
-      path,
-      async (context) => {
-        const result: unknown = typeof handler === 'function' ? await handler(context) : handler
-        if (!(result instanceof Response)) return completeDocument(result as OpenApiDocument, intro)
-        const html = await result.clone().text()
-        const scripts = clientScripts(csrfConfig.cookieName, pluginClientHooks.getHook('onEdenInit'))
-        return new Response(
-          html.replace('</head>', () => `${scripts}</head>`),
-          { headers: result.headers },
-        )
-      },
-      { detail: { hide: true } },
-    )
-  }
+  const path = config.path ?? '/swagger'
+  const json = `${path}/json`
+  const hidden = { detail: { hide: true } }
+  const handler = source.routes.find((route) => route.path === json)?.handler
+  app.get(
+    json,
+    async (context) => {
+      const result: unknown = typeof handler === 'function' ? await handler(context) : handler
+      return completeDocument(result as OpenApiDocument, intro)
+    },
+    hidden,
+  )
+  const html = screenHtml(config.documentation?.info?.title ?? 'API', path)
+  app.get(path, () => new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8' } }), hidden)
+  app.get(
+    `${path}/start.js`,
+    () => {
+      const options = { ...config.swaggerOptions, url: json }
+      const code = screenStart(options, csrfConfig.cookieName, pluginClientHooks.getHook('onEdenInit'))
+      return new Response(code, { headers: { 'content-type': 'text/javascript; charset=utf-8' } })
+    },
+    hidden,
+  )
+  const files = screenFiles()
+  for (const name of files.names) app.get(`${path}/${name}`, ({ request }) => files.serve(request, `/${name}`), hidden)
   return app
 }
 
@@ -81,8 +91,6 @@ export const swaggerPlugin: Plugin = {
     // Swagger configuration
     const config = {
       path: (pluginsConfig.swaggerPath as string) ?? '/swagger',
-      // Sem versão fixa, a página roda no navegador o que o CDN publicar amanhã.
-      scalarVersion: '1.89.0',
       documentation: {
         info: {
           title: (pluginsConfig.swaggerTitle as string) ?? (appConfig.name as string) ?? 'FluxStack API',

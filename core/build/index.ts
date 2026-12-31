@@ -25,6 +25,7 @@ import { assertOnePagePerAddress } from '../utils/page-files'
 import { MIGRATIONS_DIR } from '../server/db/migrate'
 import { Optimizer } from './optimizer'
 import { buildLogger } from '../utils/build-logger'
+import { copyScreen } from '../plugins/built-in/swagger/screen'
 import type { PluginRegistry } from '@fluxstack/plugin-kit'
 import type { BuildContext, BuildAssetContext, BuildErrorContext } from '../plugins/types'
 
@@ -284,6 +285,9 @@ coverage
       cpSync(CLIENT_DIST, target, { recursive: true })
       buildLogger.success('Client build and prerendered pages copied')
     }
+
+    // Fora dos pacotes que a imagem instala: ver core/plugins/built-in/swagger/screen.ts
+    await copyScreen(distDir)
 
     // As migrações são lidas do disco ao abrir o banco: vão para o mesmo caminho dentro do build.
     if (existsSync(MIGRATIONS_DIR)) {

@@ -262,7 +262,7 @@ Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`).
 
 | Variable                   | Type    | Default           | Description                   | Config File       |
 | -------------------------- | ------- | ----------------- | ----------------------------- | ----------------- |
-| `SWAGGER_ENABLED`          | boolean | `true` in dev, `false` in production | Enable Swagger UI | plugins.config.ts |
+| `SWAGGER_ENABLED`          | boolean | `true` in dev, `false` in production | Enable `/swagger`. The screen (Swagger UI) comes from your server, no CDN | plugins.config.ts |
 | `SWAGGER_TITLE`            | string  | `'FluxStack API'` | API documentation title       | plugins.config.ts |
 | `SWAGGER_VERSION`          | string  | `APP_VERSION`     | API version                   | plugins.config.ts |
 | `SWAGGER_DESCRIPTION`      | string  | `''`              | API description               | plugins.config.ts |
