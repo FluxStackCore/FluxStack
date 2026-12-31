@@ -7,7 +7,16 @@ import { afterAll, beforeAll, expect, it } from 'vitest'
 
 const ROOT = resolve(__dirname, '../../../..')
 const out = mkdtempSync(join(tmpdir(), 'flux-idiomas-'))
-const ADDRESSES = ['/', '/en', '/sobre', '/en/sobre', '/produto/caneca', '/en/produto/caneca', '/en/produto/camisa']
+const ADDRESSES = [
+  '/',
+  '/en',
+  '/sobre',
+  '/en/sobre',
+  '/produto/caneca',
+  '/en/produto/caneca',
+  '/en/produto/camisa',
+  '/lei',
+]
 
 let site: {
   pages: Record<string, { status: number; html: string }>
@@ -64,6 +73,17 @@ it('os links ficam no idioma, e cada página aponta para ela mesma no outro', ()
   }
 })
 
+it('página que só existe em alguns idiomas não aponta para os outros', () => {
+  expect(page('/lei')).toContain('<link rel="canonical" href="https://site.com/lei"/>')
+  expect(page('/lei')).toContain('hrefLang="pt-BR" href="https://site.com/lei"')
+  expect(page('/lei')).toContain('hrefLang="x-default" href="https://site.com/lei"')
+  expect(page('/lei')).not.toContain('<link rel="alternate" hrefLang="en"')
+})
+
+it('o título de "não encontrado" sai no idioma da página', () => {
+  expect(page('/en/produto/camisa')).toContain('<title>Page not found')
+})
+
 it('cada grupo tem a própria moldura e a própria tela de "não encontrado"', () => {
   expect(page('/en/sobre')).toContain('data-grupo="site"')
   expect(page('/en/produto/caneca')).toContain('data-grupo="loja"')
@@ -73,7 +93,16 @@ it('cada grupo tem a própria moldura e a própria tela de "não encontrado"', (
 })
 
 it('o build e o sitemap têm os endereços de cada idioma, com o staticParams de cada um', () => {
-  const expected = ['/', '/en', '/en/produto/caneca', '/en/sobre', '/produto/camisa', '/produto/caneca', '/sobre']
+  const expected = [
+    '/',
+    '/en',
+    '/en/produto/caneca',
+    '/en/sobre',
+    '/lei',
+    '/produto/camisa',
+    '/produto/caneca',
+    '/sobre',
+  ]
   expect([...site.prerender].sort()).toEqual(expected)
   const urls = [...site.sitemap.matchAll(/<loc>https:\/\/site\.com(.*?)<\/loc>/g)].map(([, path]) => path)
   expect(urls.sort()).toEqual(expected)

@@ -20,5 +20,17 @@ describe('arquivos Docker do build', () => {
     const ignored = readFileSync(join(project, 'dist/.dockerignore'), 'utf-8').split('\n')
     expect(ignored).toContain('.env')
     expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).toContain('env_file: .env')
+
+    // Banco e arquivos recebidos sobrevivem à troca do contêiner, em pastas que o usuário dele pode gravar.
+    const compose = readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')
+    const dockerfile = readFileSync(join(project, 'dist/Dockerfile'), 'utf-8')
+    for (const [volume, folder] of [
+      ['data', '/app/data'],
+      ['uploads', '/app/uploads'],
+    ]) {
+      expect(compose).toContain(`      - ${volume}:${folder}\n`)
+      expect(compose).toMatch(new RegExp(`^volumes:\\n(  \\w+:\\n)*  ${volume}:$`, 'm'))
+      expect(dockerfile).toMatch(new RegExp(`mkdir -p .*${folder}.*&& chown -R fluxstack:fluxstack /app`))
+    }
   }, 60_000)
 })

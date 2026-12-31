@@ -97,7 +97,10 @@ export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcom
   )
 }
 
-const FALLBACK_TITLE = { 200: 'FluxStack', 404: 'Página não encontrada', 500: 'Erro' }
+const FALLBACK_TITLE = {
+  pt: { 200: 'FluxStack', 404: 'Página não encontrada', 500: 'Erro' },
+  en: { 200: 'FluxStack', 404: 'Page not found', 500: 'Error' },
+}
 
 /** Documento completo. Controle client (navegação) vive no
  *  entry.browser; o body renderiza o RscPage direto. */
@@ -111,8 +114,10 @@ export async function RscDocument({
   pluginHooksHash?: string
 }) {
   const metadata = outcome.status === 200 ? withLanguages(page, await readMetadata(page.route, page.params)) : {}
+  const lang = metadata.lang ?? page.lang ?? appConfig.lang
+  const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
   return (
-    <html lang={metadata.lang ?? page.lang ?? appConfig.lang}>
+    <html lang={lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -122,7 +127,7 @@ export async function RscDocument({
         {/* SRI-style integrity for plugin client-hooks — estável, pode cachear. */}
         {pluginHooksHash && <meta name="plugin-hooks-hash" content={pluginHooksHash} />}
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-        <MetadataTags {...metadata} title={metadata.title ?? FALLBACK_TITLE[outcome.status]} />
+        <MetadataTags {...metadata} title={metadata.title ?? fallbackTitle} />
       </head>
       <body>
         <RscPage page={page} outcome={outcome} />

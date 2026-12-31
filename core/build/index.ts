@@ -223,7 +223,7 @@ FROM oven/bun:${bunVersion}-alpine AS production
 # Create non-root user
 RUN addgroup -g 1001 -S fluxstack && \\
     adduser -S fluxstack -u 1001 -G fluxstack && \\
-    mkdir /app && chown fluxstack:fluxstack /app
+    mkdir -p /app/data /app/uploads && chown -R fluxstack:fluxstack /app
 USER fluxstack
 WORKDIR /app
 
@@ -262,6 +262,10 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
+    # O que não pode sumir na troca do contêiner: o banco SQLite e os arquivos recebidos
+    volumes:
+      - data:/app/data
+      - uploads:/app/uploads
     restart: unless-stopped
     # Mais que SHUTDOWN_TIMEOUT_MS: tempo de terminar os pedidos em andamento
     stop_grace_period: 15s
@@ -287,6 +291,10 @@ services:
   #   depends_on:
   #     - fluxstack
   #   restart: unless-stopped
+
+volumes:
+  data:
+  uploads:
 `
 
     // .dockerignore otimizado
@@ -465,11 +473,14 @@ LOG_LEVEL=info
       // Execute onBuildComplete hooks
       await this.executePluginHooks('onBuildComplete', buildContext)
 
+      const assets = join(CLIENT_DIST, pluginsConfig.rscEnabled ? 'client/assets' : 'assets')
+      const assetCount = existsSync(assets) ? readdirSync(assets).filter((file) => !/\.(br|gz)$/.test(file)).length : 0
+
       // Print build summary
       buildLogger.summary('Build Completed Successfully', [
         { label: 'Build Time', value: buildLogger.formatDuration(duration), highlight: true },
         { label: 'Output Directory', value: this.config.build.outDir ?? 'dist' },
-        { label: 'Client Assets', value: clientResult.assets?.length || 0 },
+        { label: 'Client Assets', value: assetCount },
         { label: 'Total Size', value: buildLogger.formatSize(optimizationResult?.optimizedSize || 0) },
         {
           label: 'Compression',
@@ -488,7 +499,7 @@ LOG_LEVEL=info
           totalSize: optimizationResult?.optimizedSize || 0,
           gzippedSize: 0,
           chunkCount: 0,
-          assetCount: clientResult.assets?.length || 0,
+          assetCount,
           entryPoints: [serverResult.entryPoint || ''].filter(Boolean),
           dependencies: [],
         },

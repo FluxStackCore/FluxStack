@@ -10,6 +10,8 @@ export interface Metadata {
   canonical?: string
   /** Idioma desta página, se for diferente do endereço (ou de APP_LANG, num site de um idioma só). */
   lang?: string
+  /** Num site com idiomas, os que esta página tem, se não forem todos. Nos outros, chame `notFound()`. */
+  languages?: string[]
   /** Ex.: `noindex`, que também tira a página do sitemap.xml. */
   robots?: string
   /** Prévia em redes sociais. Título, descrição e endereço, se faltarem, são os da página. */
@@ -53,9 +55,13 @@ export function withLanguages({ pathname, lang }: ResolvedPage, metadata: Metada
     ...metadata,
     canonical: localPath(canonical, lang),
     ...(openGraph?.url && { openGraph: { ...openGraph, url: localPath(openGraph.url, lang) } }),
-    alternates: everyLanguage(pathname),
+    alternates: everyLanguage(pathname).filter((path) => existsIn(metadata, splitLanguage(path).lang)),
   }
 }
+
+/** A página foi traduzida para este idioma? */
+export const existsIn = ({ languages }: Metadata, lang: string | undefined): boolean =>
+  !languages || lang === undefined || languages.includes(lang)
 
 /** Completa `/caminho` com APP_URL: redes sociais e buscadores só aceitam o endereço inteiro. */
 function absolute(path?: string): string | undefined {
@@ -95,7 +101,7 @@ export function MetadataTags({
       {alternates?.map((path) => (
         <link key={path} rel="alternate" hrefLang={splitLanguage(path).lang} href={absolute(path)} />
       ))}
-      {alternates && <link rel="alternate" hrefLang="x-default" href={absolute(alternates[0])} />}
+      {alternates?.[0] && <link rel="alternate" hrefLang="x-default" href={absolute(alternates[0])} />}
       {Object.entries(names).map(([name, content]) => content && <meta key={name} name={name} content={content} />)}
       {Object.entries(properties ?? {}).map(
         ([property, content]) => content && <meta key={property} property={property} content={content} />,

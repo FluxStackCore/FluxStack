@@ -2,7 +2,7 @@
 import { localPath, onPage } from '@core/utils/page-language'
 import { staticPath } from '@core/plugins/built-in/rsc/static-path'
 import { isControlFlow } from './control-flow'
-import { readMetadata } from './metadata'
+import { existsIn, readMetadata } from './metadata'
 import type { RouteEntry, RouteParams } from './route-table'
 import { i18n, routes } from './routes'
 
@@ -39,7 +39,13 @@ export async function prerenderPaths(): Promise<string[]> {
   const paths = new Set<string>()
   for (const route of routes) {
     if (route.cache === false || route.prerender === false) continue
-    for (const { path } of await addresses(route)) paths.add(path)
+    for (const { path, params, lang } of await addresses(route)) {
+      // Se a leitura falhar, a página entra, e é ao montá-la que o build mostra o erro.
+      const metadata = lang
+        ? await onPage({ pathname: path, lang }, () => readMetadata(route, params)).catch(() => ({}))
+        : {}
+      if (existsIn(metadata, lang)) paths.add(path)
+    }
   }
   return [...paths]
 }
@@ -57,7 +63,7 @@ export async function sitemapPaths(): Promise<string[]> {
           return null // uma página com defeito não tira as outras do sitemap
         },
       )
-      if (metadata && !metadata.robots?.includes('noindex')) paths.push(path)
+      if (metadata && !metadata.robots?.includes('noindex') && existsIn(metadata, lang)) paths.push(path)
     }
   }
   return paths

@@ -971,9 +971,6 @@ export class FluxStackFramework {
     // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
     assertProductionSecretsFromEnv()
 
-    // Start the framework (load plugins)
-    await this.start()
-
     const port = this.cfg.server.port
     const apiPrefix = this.cfg.server.apiPrefix
 
@@ -982,7 +979,19 @@ export class FluxStackFramework {
     // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
     const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
 
-    if (hostname) await assertPortFree(port, hostname)
+    if (hostname) {
+      try {
+        await assertPortFree(port, hostname)
+      } catch (error) {
+        // Antes de ligar o Vite, e com exit: num erro comum, o `bun --watch` fica vivo esperando um arquivo mudar.
+        logger.error(error instanceof Error ? error.message : String(error))
+        process.exit(1)
+      }
+    }
+
+    // Start the framework (load plugins)
+    await this.start()
+
     const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
     this.app.listen(
       { port, maxRequestBodySize, reusePort: this.cfg.server.reusePort ?? false, ...(hostname && { hostname }) },

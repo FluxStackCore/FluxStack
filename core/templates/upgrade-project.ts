@@ -219,7 +219,8 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
       picked.conflicts.push({ path, reason })
       continue
     }
-    git(root, mine ? ['add', '--', fullPath] : ['rm', '-q', '--cached', '--', fullPath])
+    // -f: a versão nova pode ignorar a pasta de um arquivo que o projeto guarda no Git.
+    git(root, mine ? ['add', '-f', '--', fullPath] : ['rm', '-q', '--cached', '--', fullPath])
     if (!mine) rmSync(join(root, fullPath), { force: true })
     picked.kept.push({ path, reason })
   }

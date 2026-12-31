@@ -201,6 +201,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
   })
 
+  it('arquivo mudado pelo dono, que a versão nova apagou de uma pasta que agora ignora, continua no projeto', async () => {
+    const dir = project({ 'app/.gerado/a.js': lines('meu') })
+    const { run } = upgrade(dir, {
+      createOld: ({ path }) => write(path, { ...OLD, 'app/.gerado/a.js': lines() }),
+      createNew: ({ path }) => write(path, { ...NEXT, '.gitignore': 'node_modules/\n.env\napp/.gerado/\n' }),
+    })
+    expect(await run()).toBe('done')
+    expect(read(dir, 'app/.gerado/a.js')).toBe(lines('meu'))
+    expect(git(dir, 'ls-files', 'app/.gerado')).toBe('app/.gerado/a.js')
+  })
+
   it('arquivo de core/ que o dono mudou e a versão nova apagou é conflito', async () => {
     const dir = project({ 'core/saiu.ts': lines('meu') })
     const { run, output } = upgrade(dir)

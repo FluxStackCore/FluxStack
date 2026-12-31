@@ -91,7 +91,8 @@ describe('desligamento (SIGTERM)', () => {
 it('porta ocupada: o segundo servidor sai com erro, em vez de dividir a porta com o primeiro', async () => {
   await start()
   const first = child
-  const second = spawn('bun', ['tests/fixtures/lifecycle-server.ts'], {
+  // --watch, como no `bun run dev`: um erro comum deixaria o processo vivo, esperando um arquivo mudar.
+  const second = spawn('bun', ['--watch', 'tests/fixtures/lifecycle-server.ts'], {
     cwd: ROOT,
     env: { ...process.env, NODE_ENV: 'development', PORT: String(port), SHOW_SERVER_BANNER: 'false' },
   })

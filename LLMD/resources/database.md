@@ -39,7 +39,8 @@ const tasks = db().query<Task, [number]>('SELECT * FROM tasks WHERE project_id =
 ```
 
 - O arquivo é `data/app.sqlite` (`SQLITE_FILE`), relativo à pasta de onde o servidor é ligado, e fica fora do Git.
-- Docker: a pasta precisa de um volume, senão o banco vai embora com o contêiner: `-v dados:/app/data`.
+- Docker: o `docker-compose.yml` do build já guarda `/app/data` e `/app/uploads` em volumes. Com `docker run`, passe
+  `-v dados:/app/data -v envios:/app/uploads`, senão o banco e os arquivos vão embora com o contêiner.
 - Em `bun test` o banco é novo e na memória (`:memory:`).
 - `bun run build` monta as páginas de endereço fixo lendo o banco da máquina do build. Se ele não existir ali, use
   `export const prerender = false` na página ou `RSC_PRERENDER=false`.

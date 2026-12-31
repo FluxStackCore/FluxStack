@@ -23,6 +23,7 @@ All notable changes to FluxStack will be documented in this file.
 - Grupos de rotas: a pasta `(nome)` organiza as páginas e dá a elas um `_layout` (e `_loading`, `_error`, `_not-found`) próprio, sem mudar o endereço.
 - Site em vários idiomas: com `app/client/src/messages/`, cada página abre em `/sobre` e `/en/sobre`, com textos de chaves tipadas, plural, `hreflang`, canonical e sitemap de cada um. Quem abre `/` pela primeira vez vai para o idioma do navegador. Projeto de um idioma só não muda. Guia: `LLMD/resources/i18n.md`.
 - `nav` aceita uma função, e `_error.tsx` recebe `lang`.
+- `metadata.languages` diz em que idiomas a página existe: os outros saem do `hreflang`, do sitemap e do build. O título de "não encontrado" sai em inglês fora do português.
 - `<Image>`: com `import capa from './capa.jpg?image'`, o build gera tamanhos menores em WebP, o navegador baixa o que cabe na tela e o texto não pula. A foto de teste, de 2400 px e 315 KB, virou de 17 a 72 KB, conforme a tela. Quem converte é o `sharp`, que não vem instalado: `bun add -d sharp`. Sem ele vai a original, com aviso. Guia: `LLMD/reference/routing.md`.
 - Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
 - O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
@@ -50,6 +51,13 @@ All notable changes to FluxStack will be documented in this file.
 - `GET /api/metrics` no formato do Prometheus: pedidos e tempos por rota, página e action de Live Component, sempre pelo padrão da rota.
 - Rota, página ou action acima de `SLOW_REQUEST_MS` (1 s em produção) vai para o log.
 - `onError()`, de `@core/server/monitoring`, recebe todo erro inesperado do servidor, para mandar ao Sentry ou outro serviço. Guia: `LLMD/resources/monitoring.md`, com um exemplo de OpenTelemetry.
+
+### Corrigido no dev e no build
+
+- Docker: o banco SQLite e os arquivos recebidos sumiam a cada troca do contêiner. O `docker-compose.yml` gerado agora os guarda em volumes, e a imagem cria as pastas com o dono certo. **Quem já publicou com o compose antigo** deve copiar o banco para fora antes de trocar: `docker compose cp fluxstack:/app/data ./copia`.
+- `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite.
+- Apagar a pasta `app/server/live` não impede mais o servidor de ligar.
+- O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
 ## [1.24.0]
 
