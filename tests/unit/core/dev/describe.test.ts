@@ -9,10 +9,12 @@ import { hydrationMismatch } from '@core/dev/tools'
 
 const root = mkdtempSync(join(tmpdir(), 'erros-'))
 const PAGE = 'app/client/src/pages/post.tsx'
+const FIELDS = 'core/config/system/auth.config.ts'
 const FILES = {
   [PAGE]: `import { Cartao } from '../components/Cartao'\nimport _ from 'lodash'\n\nexport default async function Post() {\n  const post = buscar(1)\n  return <h1>{post.titulo.toUpperCase()}</h1>\n}\n`,
   'app/client/src/live/Busca.tsx': `'use client'\nimport { listar } from '@server/artigos'\n`,
   '.env': 'SENHA=123\n',
+  [FIELDS]: `import { defineConfig, integerBetween } from '../define'\nexport const authConfig = defineConfig({\n  rounds: integerBetween('AUTH_BCRYPT_ROUNDS', 10, 4, 31),\n})\n`,
 }
 beforeAll(() => {
   for (const [file, code] of Object.entries(FILES)) {
@@ -145,6 +147,24 @@ it('variável que falta: o nome dela e o que escrever no .env', () => {
   )
   expect(error.message).toContain('Falta a variável de ambiente PAGAMENTO_KEY')
   expect(error.hint).toContain('PAGAMENTO_KEY=...')
+})
+
+it('valor errado no .env: o lugar é o campo, que mora no framework (#116)', () => {
+  const error = about(
+    thrown(
+      'Configuration validation failed:\n  - AUTH_BCRYPT_ROUNDS precisa ser um número inteiro, de 4 a 31 (got: 99)\n\nx',
+      at('node_modules/@fluxstack/config/dist/index.js', 371, 36, 'defineConfig'),
+      at(FIELDS, 2, 27, 'module code'),
+      at('core/framework/server.ts', 5),
+    ),
+  )
+  expect(error.message).toBe('AUTH_BCRYPT_ROUNDS precisa ser um número inteiro, de 4 a 31 (got: 99)')
+  expect(error.place).toMatchObject({ file: FIELDS, line: 2, column: 27 })
+  expect(error.code?.find(({ line }) => line === 3)?.text).toContain('AUTH_BCRYPT_ROUNDS')
+  expect(error.hidden.map(({ file }) => file)).toEqual([
+    'node_modules/@fluxstack/config/dist/index.js',
+    'core/framework/server.ts',
+  ])
 })
 
 it('no terminal: caminho clicável, linha marcada e controles do terminal neutralizados', () => {
