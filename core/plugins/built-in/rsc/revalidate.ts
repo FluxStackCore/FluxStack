@@ -25,6 +25,7 @@
  * só para o processo que chamou.
  */
 import { everyLanguage } from '@core/utils/page-language'
+import { outsideRequests } from '@core/utils/request-scope'
 import { outsideAction } from './action-context'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, normalizeCacheKey, type CachedPage, type RscCacheStore } from './cache'
 import {
@@ -359,7 +360,7 @@ export class PageCacheRegistry {
     if (this.timer || this.running) return
     this.timer = setTimeout(() => {
       this.timer = null
-      this.running = this.drain().finally(() => {
+      this.running = outsideRequests(() => this.drain()).finally(() => {
         this.running = null
         if (this.queue.size > 0) this.arm()
       })

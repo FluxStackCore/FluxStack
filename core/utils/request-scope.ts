@@ -30,6 +30,12 @@ export const newScope = (id = newId()): RequestScope => ({
   waiting: [],
 })
 
+/**
+ * Roda fora de qualquer pedido. Use no timer que atende a todos (fila, limpeza): um timer enxerga o login e o id de
+ * quem o ligou, e o trabalho de uma pessoa rodaria com o login de outra.
+ */
+export const outsideRequests = processSingleton('outside-requests', () => AsyncLocalStorage.snapshot())
+
 export const currentScope = (): RequestScope | undefined => storage.getStore()
 
 export const runInScope = <T>(scope: RequestScope, run: () => T): T => storage.run(scope, run)
