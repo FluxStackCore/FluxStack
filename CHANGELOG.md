@@ -35,7 +35,18 @@ All notable changes to FluxStack will be documented in this file.
 ### Atualizar e segurança
 
 - `bunx create-fluxstack@latest upgrade` atualiza um projeto já criado, a partir da 1.20: compara com a versão original, criada de novo pelo npm, e traz num branch só o que mudou. As suas mudanças, dependências e o `bun.lock` ficam; onde os dois lados mudaram as mesmas linhas, para e diz o que fazer. No fim roda tipos, testes e build. `--dry-run` mostra o plano sem escrever nada, e não é preciso ter o primeiro commit nem Git. Nos projetos novos, também `bun run cli upgrade`.
+- Projeto da 1.20 à 1.23.0 que já rodou `bun run build` também atualiza: aquele build gravava a versão do app no lugar da do framework, e o `upgrade` a descobre pelos arquivos. Se errar, `--from`.
 - `bun run dev` e `bun run build` avisam, uma vez por dia, de falha de segurança conhecida nas dependências, com o que atualizar. Saem da máquina só nome e versão dos pacotes que vieram do npm público. Não atrasa, não falha sem internet e não roda no `start` nem em CI; `SECURITY_CHECK=false` desliga.
+
+### Linha de comando
+
+- `create-fluxstack .`, ou com o nome terminado em `/`, recusa uma pasta que já tem arquivos do projeto. Antes trocava `.env`, `package.json` e `app/` sem perguntar. Num repositório recém-clonado, o `README.md` fica e o `.gitignore` é completado.
+- Dentro de outro repositório Git, o projeto novo não cria um segundo: no commit do de fora ele viraria uma pasta vazia.
+- Quando a instalação ou o primeiro commit falham, aparece o motivo. "Meu projeto ação" vira `meu-projeto-acao`.
+- `generate controller` e `generate service` criam tudo o que importam, e o código de todos os modelos passa nos tipos; antes o build falhava. `--template` desconhecido e arquivos que já existem são erro.
+- `plugin:add` procura de verdade falhas conhecidas do plugin; o `npm audit` de antes falhava sempre. Sem terminal, `plugin:add` e `plugin:remove` pedem `--skip-confirmation` em vez de sair com 0 sem fazer nada.
+- `bun run dev:frontend` com páginas no servidor diz o que usar; antes ligava e respondia 404 em tudo.
+- Projeto novo grava `APP_NAME`: `GET /api` dizia `fluxstack-app` em todos.
 
 ### Tarefas em segundo plano
 
@@ -56,6 +67,8 @@ All notable changes to FluxStack will be documented in this file.
 
 - Docker: o banco SQLite e os arquivos recebidos sumiam a cada troca do contêiner. O `docker-compose.yml` gerado agora os guarda em volumes, e a imagem cria as pastas com o dono certo. **Quem já publicou com o compose antigo** deve copiar o banco para fora antes de trocar: `docker compose cp fluxstack:/app/data ./copia`.
 - `bun run dev` com a porta ocupada termina com o erro. Antes ficava vivo, segurando a porta do Vite.
+- O primeiro build depois de apagar um Live Component não falha mais por tipo; antes só o segundo passava.
+- Página vazia ou sem `export default`: o build e o dev dizem o arquivo e o que falta, em vez de "status 500".
 - Apagar a pasta `app/server/live` não impede mais o servidor de ligar.
 - O resumo do build conta os arquivos do navegador; dizia sempre 0.
 
