@@ -4,15 +4,42 @@
  */
 import { existsSync } from 'fs'
 import { join } from 'path'
-import { pathToFileURL } from 'url'
 import { buildLogger } from '../../utils/build-logger'
+import { importFromProject } from '../../utils/project'
 import { parseInput } from '../../plugins/built-in/rsc/action-input'
-import type { AccountChanges, Authenticatable, AuthenticatableJSON, UserProvider } from '@server/auth/contracts'
 import { t } from 'elysia'
 import type { CLICommand } from '../command-registry'
 
 /** As contas do banco: todo projeto com `--db` exporta `userProvider()` daqui. */
 const ACCOUNTS = 'app/server/db/accounts.ts'
+
+/**
+ * O que o comando usa das contas do projeto, escrito aqui porque o core não importa de `app/`. O `UserProvider` e o
+ * `Authenticatable` de app/server/auth/contracts.ts cumprem.
+ */
+export interface AccountJSON {
+  name?: string
+  email?: string
+  createdAt?: string
+}
+
+export interface Account {
+  getRoles?(): string[]
+  isEmailVerified?(): boolean
+  toJSON(): AccountJSON
+}
+
+export interface AccountChanges {
+  password?: string
+  emailVerified?: boolean
+  role?: string
+}
+
+export interface AccountStore {
+  retrieveByCredentials(credentials: Record<string, unknown>): Promise<Account | null>
+  createUser(data: Record<string, unknown>): Promise<Account>
+  updateAccount?(user: Account, changes: AccountChanges): Promise<boolean>
+}
 
 export interface NewAdmin {
   name: string
@@ -27,9 +54,9 @@ export interface AdminQuestions {
    * A conta existe, mas ninguém provou que o e-mail é seu: qualquer visitante pode tê-la criado, e sabe a senha. Uma senha
    * nova tira dele o acesso.
    */
-  newPassword(account: AuthenticatableJSON): Promise<string>
+  newPassword(account: AccountJSON): Promise<string>
   /** A conta existe, com o e-mail confirmado. */
-  confirm(account: AuthenticatableJSON): Promise<boolean>
+  confirm(account: AccountJSON): Promise<boolean>
 }
 
 /** As telas usam o mesmo formato: uma conta com e-mail que elas recusam não conseguiria entrar. */
@@ -37,7 +64,7 @@ const Email = t.Object({ email: t.String({ format: 'email', maxLength: 200 }) })
 
 /** Dá o papel `admin` à conta do e-mail, criada se preciso. */
 export async function makeAdmin(
-  provider: UserProvider,
+  provider: AccountStore,
   typed: string,
   ask: AdminQuestions,
 ): Promise<'created' | 'promoted' | 'already' | 'cancelled'> {
@@ -64,19 +91,21 @@ export async function makeAdmin(
   return 'promoted'
 }
 
-async function save(provider: UserProvider, user: Authenticatable, changes: AccountChanges): Promise<void> {
+async function save(provider: AccountStore, user: Account, changes: AccountChanges): Promise<void> {
   if (!(await provider.updateAccount?.(user, changes))) {
     throw new Error('A conta mudou enquanto você respondia. Rode o comando de novo')
   }
 }
 
-const describe = ({ name, email, createdAt }: AuthenticatableJSON) =>
+const describe = ({ name, email, createdAt }: AccountJSON) =>
   `${name ?? 'sem nome'} <${email}>, criada em ${createdAt?.slice(0, 10) ?? 'data desconhecida'}`
 
 /** `yes`: já respondeu que sim, com `--yes`. */
 function terminalQuestions(email: string, yes: boolean): AdminQuestions {
   const inTerminal = async () => {
-    const { ACCOUNT_LIMITS } = await import('@server/auth/accounts')
+    const { ACCOUNT_LIMITS } = await importFromProject<{
+      ACCOUNT_LIMITS: { name: number; password: number; passwordMin: number }
+    }>('app/server/auth/accounts.ts')
     const { default: prompts } = await import('prompts')
     const { passwordMin: min, password: max, name: longest } = ACCOUNT_LIMITS
     const passwordQuestion = {
@@ -159,9 +188,11 @@ export const makeAdminCommand: CLICommand = {
         `As contas deste projeto ficam na memória do servidor (não há ${ACCOUNTS}): um comando não chega até elas`,
       )
     }
-    const { userProvider } = (await import(pathToFileURL(file).href)) as { userProvider?: () => UserProvider }
+    const { userProvider } = await importFromProject<{ userProvider?: () => AccountStore }>(ACCOUNTS)
     if (!userProvider) throw new Error(`${ACCOUNTS} precisa exportar userProvider(), que devolve o UserProvider`)
-    const { initAuth } = await import('@server/auth')
+    const { initAuth } = await importFromProject<{ initAuth(options: { provider: AccountStore }): unknown }>(
+      'app/server/auth/index.ts',
+    )
     const provider = userProvider()
     // O hash da senha usa o algoritmo da configuração.
     initAuth({ provider })

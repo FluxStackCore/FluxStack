@@ -3,6 +3,7 @@
  * ligar (import errado, erro de sintaxe), o motivo aparece no navegador até o arquivo ser corrigido.
  */
 import { devTools } from '../utils/dev-tools'
+import { importFromProject } from '../utils/project'
 import { serverLog } from '../utils/server-log'
 import { createDevTools } from './tools'
 import { serveBootError } from './boot-error'
@@ -16,7 +17,7 @@ watchLiveFiles()
 watchMigrations({ restart: await watchRestart(), warn: (message) => serverLog.warn(message) })
 
 try {
-  await import('../../app/server/index')
+  await importFromProject('app/server/index.ts')
 } catch (error) {
   await serveBootError(error)
 }

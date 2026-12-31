@@ -8,6 +8,7 @@ All notable changes to FluxStack will be documented in this file.
 
 - O `core/` deixou de contar com a pasta em que está, primeiro passo para o framework chegar por `bun update` (#116). A pasta do projeto é aquela em que o comando roda, e o `dev` acha os arquivos do framework ao lado de si mesmo, e não em `core/` do projeto. Nada muda no uso.
 - Para religar o servidor quando você salva uma migração, o `dev` regrava `.fluxstack/restart.ts`, gerado e fora do Git, e não mais `core/dev/restart.ts` (#116). Com o framework em `node_modules`, onde o `bun --watch` não vigia nada, o servidor deixaria de religar.
+- O `core/` não importa mais arquivo do projeto, fora a configuração (#116). O `dev` e o `make:admin` carregam `app/server/index.ts`, `app/server/auth` e `app/server/db/accounts.ts` ao rodar, pelo caminho a partir da pasta do projeto, e não por `@server/...` nem por `../../app`.
 
 ## [1.26.0]
 
