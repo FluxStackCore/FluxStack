@@ -11,7 +11,7 @@
  */
 
 import type { Guard, Authenticatable, UserProvider, RequestContext } from '../contracts'
-import { Hash } from '../HashManager'
+import { checkCredentials } from '../checkCredentials'
 import { accountMark, isSameAccount } from '../passwordMark'
 import type { SessionManager } from '../sessions/SessionManager'
 import { LOGIN_COOKIE } from '@app/shared/login-cookie'
@@ -90,20 +90,8 @@ export class SessionGuard implements Guard {
   }
 
   async attempt(credentials: Record<string, unknown>, _remember?: boolean): Promise<Authenticatable | null> {
-    // 1. Buscar usuário pelas credenciais (SEM password)
-    const user = await this.provider.retrieveByCredentials(credentials)
-    if (!user) {
-      await Hash.checkNothing(String(credentials.password ?? ''))
-      return null
-    }
-
-    // 2. Validar password
-    const valid = await this.provider.validateCredentials(user, credentials)
-    if (!valid) return null
-
-    // 3. Login
-    await this.login(user)
-
+    const user = await checkCredentials(this.provider, credentials)
+    if (user) await this.login(user)
     return user
   }
 

@@ -22,6 +22,7 @@ const EXPECTED = {
     papel: ['admin'],
     deNovo: 'already',
   },
+  custoDoHash: ['$2b$04$', '$2b$04$', '$2b$05$', true, 'antiga@x.com', true],
   trocaDeEmail: {
     trocou: [{ ok: true, email: 'invasor1@x.com' }, { celular: null, quemConfirmou: 'invasor1@x.com' }, true],
     aviso: '/entrar/desfazer-email',

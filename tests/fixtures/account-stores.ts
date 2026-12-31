@@ -6,6 +6,7 @@ import { serverLog } from '@core/utils/server-log'
 import { getAuthManager, initAuth, type AuthOptions } from '@server/auth'
 import { requestEmailVerification, resetPassword, undoEmailChange, verifyEmail } from '@server/auth/accountEmails'
 import { attemptLogin, registerUser } from '@server/auth/accounts'
+import { HashManager, setHashManager } from '@server/auth/HashManager'
 import { changeOwnPassword } from '@server/auth/ownPassword'
 
 async function storage(variant: string): Promise<AuthOptions & { queue?: JobStore }> {
@@ -143,6 +144,26 @@ async function emailChange() {
   }
 }
 
-const report = { admin: await admin(), trocaDeEmail: await emailChange() }
+/** AUTH_BCRYPT_ROUNDS subiu de 4 para 5 depois que a conta foi criada. */
+async function newHashCost() {
+  const email = 'antiga@x.com'
+  await create(email)
+  const cost = async () => (await account(email)).getAuthPassword().slice(0, 7)
+  const before = await cost()
+  setHashManager(new HashManager({ algorithm: 'bcrypt', bcryptRounds: 5 }))
+  const [wrong, right] = [browser(), browser()]
+  await wrong.login(email, 'errada-123')
+  const afterWrong = await cost()
+  const entered = await right.login(email)
+  const report = [before, afterWrong, await cost(), entered, await right.who(), await browser().login(email)]
+  setHashManager(new HashManager({ algorithm: 'bcrypt', bcryptRounds: 4 }))
+  return report
+}
+
+const report = {
+  custoDoHash: await newHashCost(),
+  admin: await admin(),
+  trocaDeEmail: await emailChange(),
+}
 console.log(`RESULTADO ${JSON.stringify(report)}`)
 process.exit(0)

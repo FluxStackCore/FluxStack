@@ -83,6 +83,7 @@
   `siteAddress.ts`, o `APP_URL` e o que falta para enviar. Guia: `LLMD/resources/account-emails.md`.
 - **`auth/emailUndo.ts`** — desfazer a troca de e-mail. O link `undo:<sha256>` guarda `{ userId, email, changedAt }` e não depende da senha nem do e-mail de agora;
   `undone:<userId>` lista os intervalos já desfeitos, que anulam as trocas de dentro deles; `reserved-email:<e-mail>` segura o endereço antigo por 7 dias.
+- **`auth/checkCredentials.ts`** — o passo comum de `attempt()` nos dois guards: tempo igual com e sem conta e hash regravado no login certo.
 - **`auth/passwordMark.ts`** — `accountMark()` (senha e e-mail) vai na sessão e no token; as marcas de antes da 1.26, só da senha, ainda valem.
 - **`auth/ownPassword.ts`** — `checkPassword()` (5/min por conta) e `changeOwnPassword(guard, atual, nova)`: grava com `updateAccount()`, refaz o login no mesmo
   guard (id ou token novo), chama `accountChanged()` e manda o aviso (`notifyPasswordChanged()`).

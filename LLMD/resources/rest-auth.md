@@ -225,6 +225,10 @@ Nome, e-mail e senha têm até 80, 200 e 72 caracteres (`ACCOUNT_LIMITS` em `app
 
 Opções: `bcrypt` ou `argon2id`.
 
+Mudou um dos dois? Cada conta ganha o hash novo quando a pessoa entrar com a senha certa, com qualquer provider que tenha `updateAccount`. Nesse
+primeiro login as outras sessões dela caem, como numa troca de senha. Subindo o custo do `bcrypt`, a senha errada numa conta que ainda não entrou leva o mesmo
+tempo que um e-mail sem conta. Trocando de algoritmo, ou baixando o custo, os tempos ficam diferentes até cada pessoa entrar.
+
 ## Middleware
 
 Três níveis de proteção disponíveis para rotas customizadas:
