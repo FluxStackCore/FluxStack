@@ -127,6 +127,24 @@ it('sair numa aba vale na hora nas outras, e só nesta sessão', async () => {
   expect(await celular.call(other, 'roles')).toEqual([])
 })
 
+it('sair enquanto a conexão ainda está entrando vale para ela também', async () => {
+  const { cookie } = await act('', () => register(ana))
+  const connection = await connectLive(net)
+  open.push(connection)
+  const ticket = await ticketFor(cookie)
+  const users = getAuthManager().getProvider('users')!
+  const find = users.retrieveById.bind(users)
+  let left: Promise<unknown> | undefined
+  // Banco lento: a pessoa sai depois de a sessão ser lida e antes de a conta chegar.
+  vi.spyOn(users, 'retrieveById').mockImplementation(async (id) => {
+    left ??= act(cookie, () => actionGuard().logout())
+    await left
+    return find(id)
+  })
+  expect(await connection.authenticate({ ticket })).toBe(false)
+  expect(connection.state.auth.session ?? null).toBeNull()
+})
+
 it('trocar o papel vale nas telas abertas, e a senha trocada encerra', async () => {
   const { cookie } = await act('', () => register(ana))
   const user = await account()
