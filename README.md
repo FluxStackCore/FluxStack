@@ -313,7 +313,7 @@ Variables you are likely to touch:
 | `HTTP_COMPRESSION`    | `true`                                          | `false` when nginx or a CDN in front should compress. Leaving it on is safe: a proxy passes on what is already compressed |
 | `RSC_ENABLED`         | `true`                                          | `false` turns the app into an SPA                                                   |
 | `APP_URL`             | empty                                           | Public address of the site, for canonical links, social previews and `/sitemap.xml` |
-| `APP_LANG`            | `pt-BR`                                         | Language of the pages (`<html lang>`)                                               |
+| `APP_LANG`            | `pt-BR`                                         | Language of the pages (`<html lang>`). For a site in [several languages](./LLMD/resources/i18n.md), add `app/client/src/messages/` |
 | `RSC_PRERENDER`       | `true`                                          | `false` when the build cannot reach your database                                   |
 | `RSC_CACHE_TTL`       | `60`                                            | Seconds a CDN in front may keep a page after you invalidate it                      |
 

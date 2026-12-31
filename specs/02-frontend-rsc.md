@@ -135,6 +135,19 @@ O envio do token CSRF pelo Eden e por `fetch` vem de um desses hooks, registrado
   ela difere da atual: ao mudar o login, ao mostrar uma página que vinha a caminho e ao ligar, quando alguém saiu entre o HTML
   e o JavaScript. Uma vez por navegação, para não haver laço.
 
+### 1.8.2 Vários idiomas — `core/utils/page-language.ts`, `framework/{i18n,translate,LanguageLink}`
+
+Uso: `LLMD/resources/i18n.md`. `routes.ts` procura `messages/index.ts` com `import.meta.glob`: sem o arquivo, `i18n.tsx` e o
+JavaScript de `LanguageLink` não entram no pacote.
+
+- `resolvePage` separa o idioma do endereço antes da tabela de rotas, que não o conhece. `ResolvedPage.pathname` é sem idioma
+  (trocar de idioma mantém layouts e o que foi digitado); `addressOf(page)` é o completo. A chave do cache é o endereço completo.
+- A lista de idiomas fica em `processSingleton`: `revalidatePath` e o sitemap a leem fora do entry RSC.
+- `onPage(page, run)` põe a página num `AsyncLocalStorage`, no render, nas ações e em `staticParams`. `outsideAction` o limpa: o
+  que `cached()` calcula é dividido entre idiomas, e ali `getT()` lança em vez de guardar o texto do primeiro que pediu.
+- `preferredHome` só roda para `/`, antes do cache. `Sec-Fetch-Site: same-origin` não é desviado: sem JavaScript, o link para o
+  idioma padrão não grava o cookie.
+
 ### 1.9 Cache por dado e por trecho — `core/plugins/built-in/rsc/{data,scope,serialize}.ts`
 
 `cached(fn, { key, tags, revalidate })` (de `@server/cache`) e `cachedComponent` (de

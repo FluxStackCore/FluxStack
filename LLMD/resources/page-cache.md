@@ -69,7 +69,7 @@ export async function updatePost(slug: string, data: PostInput) {
 - Se o dado for invalidado durante o cálculo, ele é refeito antes de ser entregue.
 - Funciona também em dev. Lá, salvar o arquivo descarta o que o código antigo calculou.
 - Aceita dados simples, `Date`, `Map`, `Set` e `bigint`. Instância de classe dá erro: converta antes.
-- `revalidatePath('/blog')` remonta a página, mas **não** descarta os dados de `cached()`.
+- `revalidatePath('/blog')` remonta a página (em todos os [idiomas](./i18n.md)), mas **não** descarta os dados de `cached()`.
 
 ### Dado de usuário
 

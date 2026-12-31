@@ -1,13 +1,14 @@
 // O <head> de cada página, a partir de `export const metadata` (ou de title e description soltos).
 import { appConfig } from '@config'
-import type { PageText, RouteEntry, RouteParams } from './route-table'
+import { everyLanguage, localPath, splitLanguage } from '@core/utils/page-language'
+import type { PageText, ResolvedPage, RouteEntry, RouteParams } from './route-table'
 
 export interface Metadata {
   title?: string
   description?: string
   /** Endereço oficial da página: `/blog/ola` ou completo. */
   canonical?: string
-  /** Idioma desta página. O do site é APP_LANG. */
+  /** Idioma desta página, se for diferente do endereço (ou de APP_LANG, num site de um idioma só). */
   lang?: string
   /** Ex.: `noindex`, que também tira a página do sitemap.xml. */
   robots?: string
@@ -39,12 +40,37 @@ export async function readMetadata(route: RouteEntry | undefined, params: RouteP
   return { ...(title && { title }), ...(description && { description }), ...metadata }
 }
 
+/** Endereços da mesma página em cada idioma. */
+interface Alternates {
+  alternates?: string[]
+}
+
+/** Num site com idiomas, cada página é a oficial no seu, e diz onde estão as outras. */
+export function withLanguages({ pathname, lang }: ResolvedPage, metadata: Metadata): Metadata & Alternates {
+  if (lang === undefined) return metadata
+  const { canonical = pathname, openGraph } = metadata
+  return {
+    ...metadata,
+    canonical: localPath(canonical, lang),
+    ...(openGraph?.url && { openGraph: { ...openGraph, url: localPath(openGraph.url, lang) } }),
+    alternates: everyLanguage(pathname),
+  }
+}
+
 /** Completa `/caminho` com APP_URL: redes sociais e buscadores só aceitam o endereço inteiro. */
 function absolute(path?: string): string | undefined {
   return path && appConfig.url ? new URL(path, appConfig.url).href : path
 }
 
-export function MetadataTags({ title, description, canonical, robots, openGraph, twitter }: Metadata) {
+export function MetadataTags({
+  title,
+  description,
+  canonical,
+  robots,
+  openGraph,
+  twitter,
+  alternates,
+}: Metadata & Alternates) {
   const image = absolute(openGraph?.image)
   const properties = openGraph && {
     'og:title': openGraph.title ?? title,
@@ -66,6 +92,10 @@ export function MetadataTags({ title, description, canonical, robots, openGraph,
     <>
       <title>{title}</title>
       {canonical && <link rel="canonical" href={absolute(canonical)} />}
+      {alternates?.map((path) => (
+        <link key={path} rel="alternate" hrefLang={splitLanguage(path).lang} href={absolute(path)} />
+      ))}
+      {alternates && <link rel="alternate" hrefLang="x-default" href={absolute(alternates[0])} />}
       {Object.entries(names).map(([name, content]) => content && <meta key={name} name={name} content={content} />)}
       {Object.entries(properties ?? {}).map(
         ([property, content]) => content && <meta key={property} property={property} content={content} />,

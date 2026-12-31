@@ -7,7 +7,7 @@ import '../index.css' // Tailwind + temas
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '@config'
 import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
-import { MetadataTags, readMetadata } from './metadata'
+import { MetadataTags, readMetadata, withLanguages } from './metadata'
 import { RscNav } from './RscNav'
 import { withDefaultScreens } from './route-table'
 import type { ResolvedPage, Segment } from './routes'
@@ -76,7 +76,7 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
     if (ErrorPage) {
       const serverError = outcome.status === 500 && level === last ? outcome.error : undefined
       node = (
-        <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError}>
+        <ErrorBoundary ErrorPage={ErrorPage} serverError={serverError} lang={page.lang}>
           {node}
         </ErrorBoundary>
       )
@@ -91,7 +91,7 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
 export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcome }) {
   return (
     <RedirectBoundary>
-      <RscNav active={page.pathname} />
+      <RscNav active={page.pathname} lang={page.lang} />
       {renderSegments(page, outcome)}
     </RedirectBoundary>
   )
@@ -110,9 +110,9 @@ export async function RscDocument({
   outcome: Outcome
   pluginHooksHash?: string
 }) {
-  const metadata = outcome.status === 200 ? await readMetadata(page.route, page.params) : {}
+  const metadata = outcome.status === 200 ? withLanguages(page, await readMetadata(page.route, page.params)) : {}
   return (
-    <html lang={metadata.lang ?? appConfig.lang}>
+    <html lang={metadata.lang ?? page.lang ?? appConfig.lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />

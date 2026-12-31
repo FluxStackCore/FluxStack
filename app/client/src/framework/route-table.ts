@@ -45,6 +45,8 @@ export interface ErrorPageProps {
   error: Error & { digest?: string }
   /** Busca a página de novo no servidor e tenta mostrá-la. */
   reset: () => void
+  /** Idioma da página, num site com vários. */
+  lang?: string | undefined
 }
 
 /**
@@ -71,7 +73,8 @@ export interface PageModule {
   description?: PageText
   /** `<head>` completo: canonical, prévia em redes sociais, robots, idioma (ver ./metadata.tsx). */
   metadata?: PageMetadata
-  nav?: boolean | string
+  /** `false` esconde do menu; texto (ou função, num site com idiomas) é o nome nele. */
+  nav?: boolean | string | (() => string)
   /** Override de cache por página (ver PageCacheDirective). */
   cache?: PageCacheDirective
   /** Página dinâmica: endereços que o build já deixa prontos. Os demais são montados na visita. */
@@ -90,7 +93,7 @@ export interface RouteEntry {
   description?: PageText
   metadata?: PageMetadata
   inNav: boolean
-  navLabel: string
+  navLabel: string | (() => string)
   /** regex que casa o pathname; os grupos seguem a ordem de paramNames */
   matcher: RegExp
   paramNames: { name: string; catchAll: boolean }[]
@@ -123,7 +126,10 @@ export interface MatchResult {
 
 /** O que mostrar num endereço; sem `route`, a página não existe. */
 export interface ResolvedPage {
+  /** Sem o idioma: `/en/sobre` → `/sobre`. */
   pathname: string
+  /** `undefined` num site de um idioma só. */
+  lang?: string | undefined
   route?: RouteEntry
   params: RouteParams
   segments: Segment[]
@@ -284,7 +290,7 @@ export function buildRouteTable(files: PageFiles) {
         description: module.description,
         metadata: module.metadata,
         inNav: module.nav !== false && !dynamic, // rotas dinâmicas não vão na navbar por padrão
-        navLabel: typeof module.nav === 'string' ? module.nav : label,
+        navLabel: typeof module.nav === 'boolean' ? label : (module.nav ?? label),
         cache: module.cache,
         staticParams: module.staticParams,
         prerender: module.prerender,

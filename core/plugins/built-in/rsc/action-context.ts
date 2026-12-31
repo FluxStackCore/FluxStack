@@ -13,6 +13,7 @@
  * `currentUser()` lançam, em vez de misturar o dado de uma pessoa ao que todos recebem.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { outsidePage } from '@core/utils/page-language'
 import { VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { processSingleton } from './scope'
 
@@ -87,9 +88,9 @@ export function currentRequest(): ActionRequest {
 /** Monta uma página enxergando a requisição. `url`: a da página, se não for a de quem pediu (redirect de uma ação). */
 export type Visitor = <T>(render: () => T, url?: URL) => T
 
-/** Roda sem acesso à requisição: tudo que pode ser guardado para outras pessoas. */
+/** Roda sem acesso à requisição, nem ao idioma da página: tudo que pode ser guardado para outras pessoas. */
 export function outsideAction<T>(run: () => T): T {
-  return storage.run(undefined, run)
+  return storage.run(undefined, () => outsidePage(run))
 }
 
 function decode(value: string): string {

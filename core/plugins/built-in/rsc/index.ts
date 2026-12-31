@@ -17,6 +17,7 @@ import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/typ
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { isDevelopment } from '@core/utils/helpers'
 import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
+import { preferredHome } from '@core/utils/page-language'
 import { BUILD_HEADER, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { getElysiaApp } from '@core/plugins/host-app'
@@ -410,6 +411,16 @@ export const rscPlugin: Plugin = {
       }
       const handler = await getHandler()
       if (!handler) return // sem handler → fallback
+
+      const home = ctx.path === '/' ? preferredHome(ctx.request.headers) : null
+      if (home !== null) {
+        ctx.handled = true
+        ctx.response = new Response(null, {
+          status: 307,
+          headers: { Location: home + new URL(absoluteUrl(ctx)).search, 'Cache-Control': 'private, no-store' },
+        })
+        return
+      }
 
       const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
       const options = pageOptions()

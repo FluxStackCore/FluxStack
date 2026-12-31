@@ -25,7 +25,9 @@
 // Metadata opcional: export const metadata = { title, description, canonical, openGraph, robots, lang },
 // fixo ou função dos params (ver ./metadata.tsx); ou só export const title = '...' ou ({ slug }) => `Post ${slug}`;
 // export const description = (idem); export const nav = false|'Label'.
-import { buildRouteTable, type PageFiles } from './route-table'
+import { localPath, splitLanguage } from '@core/utils/page-language'
+import type { I18n } from './i18n'
+import { buildRouteTable, type PageFiles, type ResolvedPage } from './route-table'
 
 export type { Metadata, PageMetadata } from './metadata'
 export type {
@@ -45,6 +47,31 @@ export type {
 
 const files = import.meta.glob<PageFiles[string]>('../pages/**/*.tsx', { eager: true })
 
-export const { routes, matchRoute, resolvePage, warnings } = buildRouteTable(files)
+/** Site em vários idiomas: só se o projeto tiver este arquivo (ver ./i18n.tsx). */
+const [messages] = Object.values(import.meta.glob<{ i18n?: I18n }>('../messages/index.ts', { eager: true }))
+export const i18n = messages?.i18n
+if (messages && !i18n) throw new Error('messages/index.ts precisa de `export const i18n = createI18n(...)`')
+
+const table = buildRouteTable(files)
+export const { routes } = table
+
+export const matchRoute = (address: string) => table.matchRoute(splitLanguage(address).path)
+
+export function resolvePage(address: string): ResolvedPage {
+  const { lang, path } = splitLanguage(address)
+  return { ...table.resolvePage(path), lang }
+}
+
+/** O endereço completo da página, com o idioma. */
+export const addressOf = ({ pathname, lang }: ResolvedPage) => localPath(pathname, lang)
+
+/** `pages/en.tsx` num site com o idioma `en`: quem abre `/en` vê a página inicial em inglês. */
+const hidden = routes.filter(({ path }) => splitLanguage(path).path !== path)
+
+export const warnings = [
+  ...table.warnings,
+  ...(i18n?.warnings ?? []),
+  ...hidden.map(({ path }) => `${path}: nunca abre, porque o endereço é o de um idioma`),
+]
 
 if (import.meta.env.DEV) for (const warning of warnings) console.warn(`[páginas] ${warning}`)

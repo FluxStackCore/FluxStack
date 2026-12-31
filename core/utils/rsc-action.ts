@@ -13,5 +13,8 @@ export const ACTION_HEADER = 'x-rsc-action'
 /** Endereço da página que veio na resposta, quando a ação fez redirect(). */
 export const LOCATION_HEADER = 'x-rsc-location'
 
+/** Idioma que a pessoa escolheu no site (ver core/utils/page-language.ts). */
+export const LANGUAGE_COOKIE = 'fluxstack_lang'
+
 /** O IP de quem pediu a página, do rscPlugin para o entry RSC. O que vier do navegador é sempre sobrescrito. */
 export const VISITOR_IP_HEADER = 'x-fluxstack-visitor-ip'

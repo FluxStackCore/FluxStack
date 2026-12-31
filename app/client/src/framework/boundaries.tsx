@@ -66,9 +66,11 @@ function toError(error: unknown): ErrorPageProps['error'] {
 export function ErrorBoundary({
   ErrorPage,
   serverError,
+  lang,
   children,
 }: {
   ErrorPage: ComponentType<ErrorPageProps>
+  lang?: string | undefined
   serverError?: ServerError
   children?: ReactNode
 }) {
@@ -76,7 +78,7 @@ export function ErrorBoundary({
     <Catch
       initialError={serverError}
       handles={(error) => !isControlFlow(error)}
-      render={(error) => <ErrorPage error={toError(error)} reset={refresh} />}
+      render={(error) => <ErrorPage error={toError(error)} reset={refresh} lang={lang} />}
     >
       {children}
     </Catch>

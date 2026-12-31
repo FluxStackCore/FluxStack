@@ -3,10 +3,11 @@ import { pageVisitor } from '@core/plugins/built-in/rsc/action-context'
 import { REDIRECT_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
-import { matchRoute, resolvePage, routes, warnings, type ResolvedPage } from './routes'
+import { everyLanguage } from '@core/utils/page-language'
+import { addressOf, matchRoute, resolvePage, routes, warnings, type ResolvedPage } from './routes'
 
 /** Páginas de endereço fixo e cacheáveis: o rscPlugin as prepara ao ligar o servidor. */
-export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).map((r) => r.path)
+export const staticPaths = routes.filter((r) => !r.dynamic && r.cache !== false).flatMap((r) => everyLanguage(r.path))
 
 /** Há uma página neste endereço? `/tags/next.js` parece arquivo; só a tabela de rotas sabe. */
 export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route.path ?? '')
@@ -58,7 +59,7 @@ export default async function handler(request: Request): Promise<Response> {
   })
 
   if ('redirect' in result) {
-    const location = resolveLocation(result.redirect, new URL(page.pathname, url).href)
+    const location = resolveLocation(result.redirect, new URL(addressOf(page), url).href)
     return isRscNav
       ? new Response(null, { status: 204, headers: { [REDIRECT_HEADER]: location } })
       : new Response(null, { status: result.status, headers: { Location: location } })

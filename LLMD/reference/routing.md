@@ -67,7 +67,7 @@ export const metadata: Metadata = {
   canonical: '/sobre',
   openGraph: { image: '/capa.jpg', type: 'article' }, // título, descrição e endereço vêm de cima
   robots: 'noindex', // só se a página não deve aparecer em buscadores
-  lang: 'en', // só se for diferente do resto do site (APP_LANG, padrão pt-BR)
+  lang: 'en', // só se for diferente do resto do site (APP_LANG, padrão pt-BR). Site em vários idiomas: ../resources/i18n.md
 }
 ```
 
