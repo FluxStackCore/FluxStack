@@ -56,8 +56,14 @@ function filesIn(dir: string): string[] {
 const brotli = promisify(brotliCompress)
 const gzipped = promisify(gzip)
 
-/** Usado no build. Compacta ao máximo: é feito uma vez e baixado muitas. Todos juntos, um por núcleo do processador. */
-export async function compressFiles(dir: string): Promise<{ files: number; before: number; after: number }> {
+/**
+ * Usado no build. Compacta ao máximo: é feito uma vez e baixado muitas. Todos juntos, um por núcleo do processador.
+ * `quality`: a do brotli. A 11 leva segundos num arquivo de 2 MB; a 9, uns 15 vezes menos, com 9% a mais para baixar.
+ */
+export async function compressFiles(
+  dir: string,
+  quality = 11,
+): Promise<{ files: number; before: number; after: number }> {
   const sizes = await Promise.all(
     filesIn(dir).map(async (file) => {
       if (PACKED.test(file) || !TEXT_FILES.has(extname(file).toLowerCase())) return null
@@ -66,7 +72,7 @@ export async function compressFiles(dir: string): Promise<{ files: number; befor
       if (content.length < MIN_BYTES) return null
       const [br, gz] = await Promise.all([
         brotli(content, {
-          params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: content.length },
+          params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: content.length },
         }),
         gzipped(content, { level: 9 }),
       ])

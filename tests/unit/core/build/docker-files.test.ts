@@ -77,6 +77,20 @@ describe('arquivos Docker do build', () => {
     // O servidor pronto lê as migrações do disco, no mesmo caminho do projeto.
     expect(readFileSync(join(project, 'dist/app/server/db/migrations/0002_tarefas.sql'), 'utf-8')).toContain('tasks')
   }, 60_000)
+
+  it('a tela do /swagger vai compactada, sem a compressão máxima, que levava segundos em todo build (#175)', () => {
+    const screen = JSON.stringify(join(process.cwd(), 'core/plugins/built-in/swagger/screen.ts'))
+    const script = `const { copyScreen } = await import(${screen})
+      const { constants, brotliCompressSync, brotliDecompressSync } = await import('zlib')
+      const read = async (name) => Buffer.from(await Bun.file('tela/swagger-ui/' + name).bytes())
+      await copyScreen('tela')
+      const [code, zipped] = await Promise.all([read('swagger-ui-bundle.js'), read('swagger-ui-bundle.js.br')])
+      const params = { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_SIZE_HINT]: code.length }
+      console.log(brotliDecompressSync(zipped).equals(code), zipped.equals(brotliCompressSync(code, { params })))`
+    const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
+    expect(run.stdout.trim(), run.stderr).toBe('true true')
+  }, 60_000)
+
   it('projeto com Postgres: o banco sobe junto, com a senha do .env e sem porta publicada', () => {
     cpSync(join(process.cwd(), 'app/server/db/postgres/index.ts'), join(project, 'app/server/db/index.ts'))
     const compose = createDockerFiles()

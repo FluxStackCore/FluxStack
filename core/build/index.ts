@@ -176,6 +176,7 @@ export class FluxStackBuilder {
 
   async createDockerFiles() {
     buildLogger.section('Arquivos do Docker', '🐳')
+    const startTime = Date.now()
 
     const distDir = this.config.build.outDir ?? 'dist'
     buildLogger.step(`Pasta de saída: ${distDir}`)
@@ -326,7 +327,7 @@ LOG_LEVEL=info
       buildLogger.success('.env padrão criado')
     }
 
-    buildLogger.success('Arquivos do Docker prontos')
+    buildLogger.success(`Arquivos do Docker prontos em ${buildLogger.formatDuration(Date.now() - startTime)}`)
   }
 
   async build({ typeCheck = this.config.build.typeCheck ?? true } = {}): Promise<BuildResult> {
