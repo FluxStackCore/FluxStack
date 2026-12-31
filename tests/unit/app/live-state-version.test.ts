@@ -39,7 +39,7 @@ let live: TestLive | null = null
 let page: ReturnType<typeof useLiveComponent<{ tags: unknown }, { add(p: { tag: string }): Promise<void> }>>
 
 function TagsView() {
-  page = useLiveComponent('Tags', { tags: null })
+  page = useLiveComponent('Tags', { tags: null as unknown })
   return createElement('p', null, `tags: ${JSON.stringify(page.$state.tags)}`)
 }
 

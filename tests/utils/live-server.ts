@@ -7,7 +7,7 @@
  */
 import type { LiveRoomClass, LiveServer } from '@fluxstack/live'
 import { LiveConnection } from '@fluxstack/live-client'
-import type { ClientTransportFactory } from '@fluxstack/live-client'
+import type { ClientTransport } from '@fluxstack/live-client'
 import { testLive, until as waitUntil } from '@fluxstack/live-client/testing'
 
 type LiveComponentClasses = NonNullable<ConstructorParameters<typeof LiveServer>[0]['components']>
@@ -17,7 +17,7 @@ export const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 export const until = (check: () => unknown, what = 'condição', ms = 4000): Promise<void> => waitUntil(check, what, ms)
 
 export interface MemoryNet {
-  readonly client: ClientTransportFactory
+  readonly client: () => ClientTransport
   /** Derruba as conexões abertas, como uma queda de rede. */
   drop(): void
 }
