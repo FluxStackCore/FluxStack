@@ -17,6 +17,8 @@ function readSaved(): [string, number][] {
 export interface ScrollMemory {
   /** A entrada do histórico que está na tela agora. */
   enter(key: string): void
+  /** A página acabou de carregar (F5, volta de outro site): retoma a posição, se o navegador não chegou a ela. */
+  resume(): void
   /** Volta para onde o usuário estava nesta entrada (ou para o hash/topo). */
   restore(hash: string): void
   /** Vai para o elemento do hash, ou para o topo. */
@@ -82,18 +84,29 @@ export function createScrollMemory(): ScrollMemory {
     })
   }
 
+  const backTo = (top: number) =>
+    scrollWhenReady(() => {
+      scrollTo(top)
+      return Math.abs(window.scrollY - top) < 2
+    })
+
   return {
     enter(next) {
       key = next
     },
     toHash,
+    resume() {
+      const top = positions.get(key)
+      const { scrollY, innerHeight } = window
+      // O navegador para de tentar quando o controle passa a ser nosso, e o fim da página pode ainda não ter
+      // chegado. Em outro ponto que não o começo ou o fim, foi a pessoa que rolou.
+      const cutShort = scrollY === 0 || scrollY + innerHeight >= document.documentElement.scrollHeight - 2
+      if (top && scrollY < top && cutShort) backTo(top)
+    },
     restore(hash) {
       const top = positions.get(key)
-      if (top === undefined) return toHash(hash)
-      scrollWhenReady(() => {
-        scrollTo(top)
-        return Math.abs(window.scrollY - top) < 2
-      })
+      if (top === undefined) toHash(hash)
+      else backTo(top)
     },
   }
 }

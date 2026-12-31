@@ -9,7 +9,7 @@ import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
 import { NEARBY_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
 import { API_WRITE_EVENT } from '@core/utils/api-write-event'
-import { callAction, offerReload, pageCacheMode } from './call-action'
+import { callAction, dataChanged, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
 import { readEmbeddedPayload, type RscPayload } from './payload'
 import { createRouter, type Loaded } from './router'
@@ -99,6 +99,7 @@ async function main() {
     loadAhead,
     loadCopy,
     initial,
+    onForget: dataChanged,
     onOutdated: () => void offerReload('O site foi atualizado. Recarregue para ver a página nova.'),
     show: (payload, onCommit, now) => showView({ payload, onCommit }, now),
   })

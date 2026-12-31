@@ -52,6 +52,22 @@ describe('páginas', () => {
     expect(warnings.join()).toContain('pages/painel.tsx')
   })
 
+  it('título, cache e o resto num arquivo client: a página abre sem eles, com aviso', () => {
+    const reference = Object.assign(
+      () => {
+        throw new Error('client reference')
+      },
+      { $$typeof: Symbol.for('react.client.reference') },
+    ) as never
+    const exported = { title: reference, metadata: reference, cache: reference, staticParams: reference }
+    const { routes, warnings } = buildRouteTable({ '../pages/painel.tsx': { default: reference, ...exported } })
+    for (const name of Object.keys(exported)) expect(routes[0]).toHaveProperty(name, undefined)
+    expect(routes[0]!.Component).toBe(reference)
+    expect(warnings).toEqual([
+      expect.stringContaining('pages/painel.tsx: `title`, `metadata`, `cache`, `staticParams`'),
+    ])
+  })
+
   it('o menu usa o título de `metadata`', () => {
     const { routes } = buildRouteTable({ '../pages/sobre.tsx': { default: Page, metadata: { title: 'Quem somos' } } })
     expect(routes[0]).toMatchObject({ navLabel: 'Quem somos' })
@@ -85,6 +101,13 @@ describe('páginas', () => {
     expect(resolvePage('/tag/100%25').params).toEqual({ nome: '100%' })
     expect(resolvePage('/docs/a%2Fb/c').params).toEqual({ rest: ['a/b', 'c'] })
     expect(resolvePage('/tag/a%2Fb').params).toEqual({ nome: 'a/b' })
+  })
+
+  it('a barra no fim não muda a página: as duas formas dividem a mesma cópia no cache', () => {
+    const { resolvePage } = table('index', 'blog/[slug]')
+    expect(resolvePage('/blog/ola/')).toEqual(resolvePage('/blog/ola'))
+    expect(resolvePage('/blog/nao/existe/').pathname).toBe('/blog/nao/existe')
+    expect(resolvePage('/').pathname).toBe('/')
   })
 
   it('codificação quebrada ou disfarçada não chega a página nenhuma', () => {

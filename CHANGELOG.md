@@ -44,6 +44,10 @@ All notable changes to FluxStack will be documented in this file.
 - `metadata.languages` diz em que idiomas a página existe: os outros saem do `hreflang`, do sitemap e do build. O título de "não encontrado" sai em inglês fora do português.
 - `<Image>`: com `import capa from './capa.jpg?image'`, o build gera tamanhos menores em WebP, o navegador baixa o que cabe na tela e o texto não pula. A foto de teste, de 2400 px e 315 KB, virou de 17 a 72 KB, conforme a tela. Quem converte é o `sharp`, que não vem instalado: `bun add -d sharp`. Sem ele vai a original, com aviso. Guia: `LLMD/reference/routing.md`.
 - Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
+- Firefox: `refresh()` e o clique num link depois de gravar pela API mostram o dado novo. Ele reaproveitava por até um minuto a cópia que tinha guardado.
+- F5, ou a volta de outro site, numa página enviada aos poucos mantém a rolagem; no Chrome ela ia para o topo.
+- `/sobre/`, com barra no fim, mostra a mesma página que `/sobre`. Os dois dividem a cópia guardada, e quem abria com a barra deixava para os outros um canonical e um `hreflang` com ela, e o menu sem a página atual.
+- `title`, `metadata`, `cache` e os outros exports de página num arquivo `'use client'` geram um aviso, e a página abre sem eles. `title` e `metadata` davam erro 500 e impediam o build; `cache` era ignorado calado.
 - O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
 
 ### API

@@ -14,13 +14,18 @@ const NOT_SENT = 'O site foi atualizado e o envio não foi feito. Copie o que es
 /** Respostas do proxy enquanto o servidor não atende. */
 const UNAVAILABLE = new Set([502, 503, 504])
 
-let acted = false
+let changed = false
+
+/** Uma ação, uma gravação pela API ou `refresh()`: os dados podem ter mudado. */
+export const dataChanged = (): void => {
+  changed = true
+}
 
 /**
- * Depois de uma ação, o navegador confere com o servidor antes de reaproveitar uma página
- * que guardou: o `stale-while-revalidate` dela mostraria o dado de antes.
+ * Depois disso, o navegador confere com o servidor antes de reaproveitar uma página que
+ * guardou: o `stale-while-revalidate` dela (que o Firefox segue) mostraria o dado de antes.
  */
-export const pageCacheMode = (): RequestCache => (acted ? 'no-cache' : 'default')
+export const pageCacheMode = (): RequestCache => (changed ? 'no-cache' : 'default')
 
 const readCsrfToken = () =>
   document.cookie
@@ -55,7 +60,7 @@ interface Call {
 
 async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<ActionReply | null> {
   const { id, body, temporaryReferences, isForm } = call
-  acted = true
+  dataChanged()
   const headers = { [ACTION_HEADER]: id, 'X-CSRF-Token': await csrfToken() }
   const response = await fetch(rscUrl, { method: 'POST', body, headers }).catch(() => null)
   if (!response || (isForm && UNAVAILABLE.has(response.status))) {
