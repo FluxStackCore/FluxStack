@@ -39,6 +39,8 @@ export default defineConfig({
 
   test: {
     globals: true,
+    // Falha se algum teste gravar em core/.
+    globalSetup: ['tests/core-untouched.ts'],
     // Muitos testes criam processos e pastas: com a máquina ocupada, os 5 e 10 s do padrão não bastam.
     testTimeout: 20_000,
     hookTimeout: 60_000,

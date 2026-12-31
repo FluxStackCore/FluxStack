@@ -12,7 +12,17 @@
 //   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
 import { spawn } from 'child_process'
-import { appendFileSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import {
+  appendFileSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs'
 import { createServer } from 'net'
 import { tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
@@ -388,6 +398,26 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
+/** Cada arquivo de core/ do projeto, com a hora da última gravação e o tamanho. */
+function coreFiles(): Map<string, string> {
+  const core = join(project, 'core')
+  const files = new Map<string, string>()
+  for (const name of readdirSync(core, { recursive: true, encoding: 'utf8' })) {
+    const stat = statSync(join(core, name))
+    if (stat.isFile()) files.set(name.replaceAll('\\', '/'), `${stat.mtimeMs} ${stat.size}`)
+  }
+  return files
+}
+
+/** O framework vai virar um pacote em node_modules: usar o projeto não pode gravar na pasta dele (#116). */
+function coreIsUntouched(before: Map<string, string>): void {
+  const after = coreFiles()
+  const written = [...new Set([...before.keys(), ...after.keys()])].filter(
+    (name) => before.get(name) !== after.get(name),
+  )
+  expect(written.length === 0, `gravados em core/ do projeto: ${written.join(', ')}`)
+}
+
 async function docker(): Promise<void> {
   const dist = join(project, 'dist')
   // Só a porta muda; o resto é o compose que o build gerou.
@@ -519,6 +549,7 @@ try {
   await step('empacota e cria o projeto', create)
   pointToLocalPackages(join(project, 'package.json'))
   await step('bun install', () => run(project, ['bun', 'install']))
+  const core = coreFiles()
   if (postgres) await step('liga o Postgres do projeto', startDatabase)
   if (options.empty) {
     await step('ainda sem nenhum Live Component: build, bunx tsc --noEmit e a página inicial', async () => {
@@ -545,6 +576,9 @@ try {
   )
   await step('ligado de novo: conta e arquivo continuam lá', () =>
     whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
+  )
+  await step('core/ do projeto ficou como veio: tipos, testes, dev, build e produção não gravam nele', async () =>
+    coreIsUntouched(core),
   )
   if (options.docker) {
     await docker()
