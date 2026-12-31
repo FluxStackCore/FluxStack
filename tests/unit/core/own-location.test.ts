@@ -1,0 +1,111 @@
+// O core não pode depender de onde está: hoje é a pasta `core/` do projeto, amanhã `node_modules/fluxstack`
+// (FluxStackCore/FluxStack#116). Duas coisas quebram na mudança, e nenhuma aparece enquanto ele está no projeto:
+//   - achar a pasta do projeto subindo a partir do próprio arquivo: ela é `process.cwd()`;
+//   - achar um arquivo do framework a partir da pasta do projeto (`'core/dev/start.ts'`): ele é vizinho do módulo.
+// `core/templates` fica de fora: o gerador e o `upgrade` saem em `create-fluxstack`, e o assunto deles é a pasta
+// `core/` que copiam para o projeto.
+import { existsSync, readdirSync, readFileSync, statSync } from 'fs'
+import { dirname, join, relative, resolve, sep } from 'path'
+import ts from 'typescript'
+import { expect, it } from 'vitest'
+
+const ROOT = join(import.meta.dirname, '../../..')
+const CORE = join(ROOT, 'core')
+
+/** Sai quando as listas do Live forem para `.fluxstack/` (#116, etapa 1, item b). */
+const WRITES_INTO_CORE = ['core/build/live-files.ts']
+
+function files(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name)
+    if (statSync(path).isDirectory())
+      return name === 'node_modules' || path === join(CORE, 'templates') ? [] : files(path)
+    return /\.tsx?$/.test(name) ? [path] : []
+  })
+}
+
+const sources = files(CORE).map((file) => ({
+  name: relative(ROOT, file).replaceAll('\\', '/'),
+  file,
+  source: ts.createSourceFile(file, readFileSync(file, 'utf-8'), ts.ScriptTarget.Latest, true),
+}))
+
+function each(source: ts.SourceFile, visit: (node: ts.Node) => void): void {
+  const walk = (node: ts.Node): void => {
+    visit(node)
+    ts.forEachChild(node, walk)
+  }
+  walk(source)
+}
+
+const at = (name: string, node: ts.Node) =>
+  `${name}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}`
+
+const isImportMeta = (node: ts.Node): node is ts.PropertyAccessExpression =>
+  ts.isPropertyAccessExpression(node) &&
+  ts.isMetaProperty(node.expression) &&
+  node.expression.keywordToken === ts.SyntaxKind.ImportKeyword
+
+/** O lugar do próprio arquivo, em qualquer das formas que o Bun aceita. */
+const isOwnPlace = (node: ts.Node) =>
+  (isImportMeta(node) && ['dirname', 'dir', 'filename', 'path', 'file', 'url'].includes(node.name.text)) ||
+  (ts.isIdentifier(node) &&
+    ['__dirname', '__filename'].includes(node.text) &&
+    !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node))
+
+const inside = (path: string) => path === CORE || path.startsWith(CORE + sep)
+
+/**
+ * Os pedaços de caminho escritos depois do lugar do arquivo, nas duas formas que dá para conferir:
+ * `join(import.meta.dirname, 'a', 'b')` e `new URL('a/b', import.meta.url)`. `whole`: não há pedaço calculado depois.
+ */
+function pathFrom(node: ts.PropertyAccessExpression): { parts: string[]; whole: boolean } | null {
+  const user = node.parent
+  if (node.name.text === 'url' && ts.isNewExpression(user) && user.expression.getText() === 'URL') {
+    const [path, base] = user.arguments ?? []
+    return base === node && path && ts.isStringLiteralLike(path) ? { parts: [path.text], whole: true } : null
+  }
+  if (node.name.text !== 'dirname' || !ts.isCallExpression(user) || !user.arguments.includes(node)) return null
+  const after = user.arguments.slice(user.arguments.indexOf(node) + 1)
+  const parts = after.filter(ts.isStringLiteralLike).map((part) => part.text)
+  const literal = after.findIndex((part) => !ts.isStringLiteralLike(part))
+  return literal === -1 ? { parts, whole: true } : { parts: parts.slice(0, literal), whole: false }
+}
+
+it('o lugar do próprio arquivo só serve para achar outro arquivo do core', () => {
+  const wrong: string[] = []
+  for (const { name, file, source } of sources) {
+    each(source, (node) => {
+      if (!isOwnPlace(node)) return
+      // Guardado numa variável, ninguém confere para onde o caminho vai.
+      const path = isImportMeta(node) ? pathFrom(node) : null
+      if (!path) {
+        wrong.push(`${at(name, node)}: ${node.getText()} tem de estar direto no join(import.meta.dirname, ...)`)
+        return
+      }
+      const target = resolve(dirname(file), ...path.parts)
+      const written = node.parent.getText()
+      if (!inside(target)) wrong.push(`${at(name, node)}: ${written} sai do core. A pasta do projeto é process.cwd()`)
+      else if (path.whole && !existsSync(target)) wrong.push(`${at(name, node)}: ${written} não existe`)
+    })
+  }
+  expect(wrong).toEqual([])
+})
+
+it('nenhum caminho em texto entra em core/ a partir da pasta do projeto', () => {
+  const wrong: string[] = []
+  for (const { name, source } of sources) {
+    if (WRITES_INTO_CORE.includes(name)) continue
+    each(source, (node) => {
+      const text = ts.isStringLiteralLike(node) ? node.text : ts.isTemplateExpression(node) ? node.head.text : null
+      if (text === null) return
+      const isPath = /^(?:\.{0,2}\/)*core\//.test(text)
+      const isPart =
+        text === 'core' &&
+        ts.isCallExpression(node.parent) &&
+        /\b(?:join|resolve)$/.test(node.parent.expression.getText())
+      if (isPath || isPart) wrong.push(`${at(name, node)}: ${node.parent.getText().slice(0, 80)}`)
+    })
+  }
+  expect(wrong, 'um arquivo do framework é vizinho do módulo: join(import.meta.dirname, ...)').toEqual([])
+})

@@ -2,6 +2,13 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Desenvolvimento
+
+- O `core/` deixou de contar com a pasta em que está, primeiro passo para o framework chegar por `bun update` (#116). A pasta do projeto é aquela em que o comando roda, e o `dev` acha os arquivos do framework ao lado de si mesmo, e não em `core/` do projeto. Nada muda no uso.
+- Para religar o servidor quando você salva uma migração, o `dev` regrava `.fluxstack/restart.ts`, gerado e fora do Git, e não mais `core/dev/restart.ts` (#116). Com o framework em `node_modules`, onde o `bun --watch` não vigia nada, o servidor deixaria de religar.
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.

@@ -20,8 +20,6 @@ import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
 
-const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
-
 /**
  * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
  * de app/client/src/pages, e a messages ao lado dela, se houver. Os testes sobem o app real com tests/fixtures/pages.
@@ -103,22 +101,24 @@ function hashedListPlugin(): Plugin {
 }
 
 export function fluxstackVitePlugins(): PluginOption[] {
+  // A pasta do projeto, e não a deste arquivo: o framework pode estar em node_modules.
+  const root = process.cwd()
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageStylesPlugin(),
     pageFilesPlugin(),
     devErrorsPlugin(),
-    checkExportsPlugin(PROJECT_ROOT),
-    lightIconsPlugin(PROJECT_ROOT),
-    clientPackagesPlugin(PROJECT_ROOT),
+    checkExportsPlugin(root),
+    lightIconsPlugin(root),
+    clientPackagesPlugin(root),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
-    boundaryPlugin(PROJECT_ROOT),
-    imagePlugin(PROJECT_ROOT),
+    boundaryPlugin(root),
+    imagePlugin(root),
     liveStripPlugin({ verbose: false }),
     hashedListPlugin(),
     tsconfigPaths({
-      projects: [resolve(PROJECT_ROOT, 'tsconfig.json')],
+      projects: [resolve(root, 'tsconfig.json')],
     }),
   ]
 }
