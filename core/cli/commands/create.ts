@@ -7,6 +7,7 @@
 
 import type { CLICommand } from '../command-registry'
 import {
+  cdCommand,
   createProject,
   isProjectDatabase,
   isRenderMode,
@@ -73,7 +74,7 @@ export const createCommand: CLICommand = {
     buildLogger.success('🎉 Project created successfully!')
     buildLogger.info(`📁 ${result.projectPath}`)
     buildLogger.info('Next steps:')
-    if (!result.isCurrentDir) buildLogger.info(`  cd ${projectName}`)
+    if (!result.isCurrentDir) buildLogger.info(`  ${cdCommand(projectName)}`)
     if (!result.installed) buildLogger.info('  bun install')
     buildLogger.info('  bun run dev')
   },

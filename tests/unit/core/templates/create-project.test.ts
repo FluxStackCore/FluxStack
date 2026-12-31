@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import {
@@ -45,6 +45,7 @@ describe('create-project helpers', () => {
   it('toPackageName gera nome npm válido', () => {
     expect(toPackageName('My App!')).toBe('my-app')
     expect(toPackageName('___')).toBe('fluxstack-app')
+    expect(toPackageName('Meu projeto ação')).toBe('meu-projeto-acao')
   })
 
   it('sanitizeEnvExample zera segredos e mantém comentário', () => {
@@ -122,6 +123,7 @@ describe('createProject', () => {
     expect(envExample).toMatch(/^JWT_SECRET=$/m)
     expect(envExample).toMatch(/^APP_SESSION_SECRET=$/m)
     expect(envExample).toMatch(/^RSC_ENABLED=false$/m)
+    expect(envExample).toMatch(/^APP_NAME=app-teste$/m) // o que GET /api mostra
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
@@ -205,6 +207,54 @@ describe('createProject', () => {
     },
     60_000,
   )
+
+  // O gerador roda no Bun; o Vitest, no Node.
+  const create = (cwd: string, ...args: string[]) =>
+    spawnSync('bun', [join(process.cwd(), 'create-fluxstack.ts'), ...args, '--no-install'], {
+      cwd,
+      encoding: 'utf-8',
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'x',
+        GIT_AUTHOR_EMAIL: 'x@x',
+        GIT_COMMITTER_NAME: 'x',
+        GIT_COMMITTER_EMAIL: 'x@x',
+      },
+    })
+
+  it.each(['.', '../ocupada/'])('"%s" numa pasta com arquivos do projeto: recusa e não toca em nada', (name) => {
+    const dir = join(tmpRoot, 'ocupada')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, '.env'), 'SEGREDO=1\n')
+    writeFileSync(join(dir, 'package.json'), '{}')
+    const { status, stdout } = create(dir, name, '--no-git')
+    expect(status).toBe(1)
+    expect(stdout).toContain('já tem package.json, .env')
+    expect(readFileSync(join(dir, '.env'), 'utf-8')).toBe('SEGREDO=1\n')
+    expect(readdirSync(dir).sort()).toEqual(['.env', 'package.json'])
+  })
+
+  it('num repositório recém-clonado, o README fica e o .env não vai para o Git', () => {
+    const dir = join(tmpRoot, 'clonado')
+    mkdirSync(dir)
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    writeFileSync(join(dir, 'README.md'), 'meu\n')
+    writeFileSync(join(dir, '.gitignore'), 'meu-segredo.txt')
+    expect(create(dir, '.').status).toBe(0)
+    expect(readFileSync(join(dir, 'README.md'), 'utf-8')).toBe('meu\n')
+    const ignored = execFileSync('git', ['check-ignore', '.env', 'meu-segredo.txt'], { cwd: dir, encoding: 'utf-8' })
+    expect(ignored.trim().split('\n')).toEqual(['.env', 'meu-segredo.txt'])
+  }, 60_000)
+
+  it('dentro de outro repositório não cria um segundo, e o nome com espaço vai entre aspas', () => {
+    const outer = join(tmpRoot, 'monorepo')
+    mkdirSync(outer)
+    execFileSync('git', ['init', '-q'], { cwd: outer })
+    const { status, stdout } = create(outer, 'minha loja')
+    expect(status).toBe(0)
+    expect(stdout).toContain('cd "minha loja"')
+    expect(existsSync(join(outer, 'minha loja/.git'))).toBe(false)
+  }, 60_000)
 
   it('recusa diretório existente', async () => {
     await expect(

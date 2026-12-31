@@ -21,6 +21,7 @@ import chalk from 'chalk'
 import ora, { type Ora } from 'ora'
 import { FLUXSTACK_VERSION } from './core/utils/version'
 import {
+  cdCommand,
   createProject,
   CreateProjectError,
   isProjectDatabase,
@@ -110,7 +111,7 @@ program
       console.log(chalk.gray(`📁 Location: ${result.projectPath}`))
       console.log(chalk.green('\n🎉 Project created successfully!'))
       console.log(chalk.cyan('\nNext steps:'))
-      if (!result.isCurrentDir) console.log(chalk.white(`  cd ${projectName}`))
+      if (!result.isCurrentDir) console.log(chalk.white(`  ${cdCommand(projectName)}`))
       if (!result.installed) console.log(chalk.white('  bun install'))
       console.log(chalk.white('  bun run dev'))
       console.log(chalk.magenta('\nHappy coding with the divine Bun runtime! ⚡🔥'))
