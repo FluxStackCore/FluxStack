@@ -1,7 +1,7 @@
-import type { CliCommand } from '@core/plugins/types'
+import type { CliCommand } from '../../../types'
 import { promises as fs } from 'fs'
 import path from 'path'
-import { templateEngine } from '@core/cli/generators/template-engine'
+import { templateEngine } from '../../../../cli/generators/template-engine'
 
 // ===== SERVER TEMPLATES =====
 

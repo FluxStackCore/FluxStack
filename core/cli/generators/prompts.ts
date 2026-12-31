@@ -1,5 +1,5 @@
 import type { PromptConfig } from './types'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export class PromptSystem {
   async prompt(config: PromptConfig): Promise<unknown> {

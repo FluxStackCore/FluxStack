@@ -13,8 +13,8 @@ import {
   isRenderMode,
   promptCreateOptions,
   type CreateProjectReporter,
-} from '@core/templates/create-project'
-import { buildLogger } from '@core/utils/build-logger'
+} from '../../templates/create-project'
+import { buildLogger } from '../../utils/build-logger'
 
 const loggerReporter: CreateProjectReporter = {
   start: (message) => buildLogger.info(`⏳ ${message}`),

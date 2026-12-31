@@ -6,7 +6,7 @@
  * Quem formata os pedaços continua sendo o Elysia. `watchStream` só observa a origem deles, e `cutOnFailure`,
  * o corpo pronto.
  */
-import type { RequestScope } from '@core/utils/request-scope'
+import type { RequestScope } from '../../utils/request-scope'
 
 type Step = IteratorResult<unknown, unknown>
 interface Source {

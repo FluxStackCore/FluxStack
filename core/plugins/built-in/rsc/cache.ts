@@ -10,11 +10,11 @@
  * de Cache-Control / Set-Cookie / Vary.
  */
 import { createHash } from 'crypto'
-import type { CacheDriver } from '@core/types/cache'
+import type { CacheDriver } from '../../../types/cache'
 import type { PagePart } from './scope'
-import { canonicalPath } from '@core/utils/page-route'
+import { canonicalPath } from '../../../utils/page-route'
 
-export type { CacheDriver } from '@core/types/cache'
+export type { CacheDriver } from '../../../types/cache'
 
 /** O que o cache de página precisa de um driver (qualquer `CacheDriver` serve). */
 export type RscCacheStore = Pick<CacheDriver, 'get' | 'set' | 'delete'>

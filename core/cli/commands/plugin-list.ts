@@ -6,7 +6,7 @@
 import { Command } from 'commander'
 import { readFileSync, existsSync, readdirSync } from 'fs'
 import { join } from 'path'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export function createPluginListCommand(): Command {
   const command = new Command('plugin:list')

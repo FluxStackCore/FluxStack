@@ -2,7 +2,7 @@ import type { GeneratorContext, GeneratorOptions, Template, GeneratedFile, Templ
 import { join, dirname } from 'path'
 import { mkdir, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 import { GeneratorUtils } from './utils'
 
 export class TemplateEngine {

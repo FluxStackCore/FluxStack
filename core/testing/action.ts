@@ -1,7 +1,7 @@
 /** Roda uma Server Action num teste, com a requisição que ela teria. O `runAction` do app, em app/server/testing.ts, usa este. */
-import { openAction } from '@core/plugins/built-in/rsc/action-context'
-import { isNotFound, parseRedirect } from '@core/utils/control-flow'
-import { onPage, splitLanguage } from '@core/utils/page-language'
+import { openAction } from '../plugins/built-in/rsc/action-context'
+import { isNotFound, parseRedirect } from '../utils/control-flow'
+import { onPage, splitLanguage } from '../utils/page-language'
 
 export interface TestRequest {
   /** Endereço da página de onde a ação é chamada, com o idioma, se houver: `/en/blog`. Padrão `/`. */

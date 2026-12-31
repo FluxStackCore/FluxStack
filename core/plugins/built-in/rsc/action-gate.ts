@@ -12,9 +12,9 @@
  *
  * Quem a pessoa é e o que ela pode fazer é a própria ação que decide.
  */
-import { reportError } from '@core/server/monitoring/errors'
-import { isPageRoute } from '@core/utils/page-route'
-import { ACTION_HEADER } from '@core/utils/rsc-action'
+import { reportError } from '../../../server/monitoring/errors'
+import { isPageRoute } from '../../../utils/page-route'
+import { ACTION_HEADER } from '../../../utils/rsc-action'
 import { serveDynamic } from './serve'
 
 export interface ActionGateOptions {

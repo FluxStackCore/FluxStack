@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, watch } from 'fs'
 import { join, resolve } from 'path'
-import { MIGRATIONS_DIR, migrationsInDatabase } from '@core/server/db/migrate'
+import { MIGRATIONS_DIR, migrationsInDatabase } from '../server/db/migrate'
 
 interface Options {
   restart: () => void

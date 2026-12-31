@@ -1,9 +1,9 @@
 /** Um lugar só por onde passam os erros inesperados do servidor: log, contagem e o seu serviço de erros. */
-import { describeError } from '@core/utils/describe-error'
-import { devTools } from '@core/utils/dev-tools'
-import { processSingleton } from '@core/utils/process-singleton'
-import { currentScope } from '@core/utils/request-scope'
-import { serverLog } from '@core/utils/server-log'
+import { describeError } from '../../utils/describe-error'
+import { devTools } from '../../utils/dev-tools'
+import { processSingleton } from '../../utils/process-singleton'
+import { currentScope } from '../../utils/request-scope'
+import { serverLog } from '../../utils/server-log'
 import { metrics } from './metrics'
 
 export interface ErrorInfo {

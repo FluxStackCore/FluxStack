@@ -1,6 +1,6 @@
 // Põe o token CSRF em todo `fetch` que grava neste site. É o primeiro import de `entry.browser.tsx` e de `main.tsx`:
 // uma biblioteca que guarda o `fetch` ao ser importada (Better Auth, ky) já guarda este.
-import { CSRF_COOKIE } from '@core/utils/csrf'
+import { CSRF_COOKIE } from '../utils/csrf'
 
 /**
  * Não pode usar nada de fora dela: a página do Swagger, que não passa pelo Vite, a recebe como texto, em `/swagger/start.js`.

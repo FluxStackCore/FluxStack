@@ -1,5 +1,5 @@
 /** Contadores e tempos em memória, no formato que o Prometheus lê. */
-import { processSingleton } from '@core/utils/process-singleton'
+import { processSingleton } from '../../utils/process-singleton'
 
 /** Faixas de tempo, em ms. Cada uma conta o que durou até ela. */
 const BUCKETS = [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10_000]

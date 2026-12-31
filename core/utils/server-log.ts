@@ -1,4 +1,4 @@
-import { processSingleton } from '@core/utils/process-singleton'
+import { processSingleton } from './process-singleton'
 
 type Write = (message: string) => void
 

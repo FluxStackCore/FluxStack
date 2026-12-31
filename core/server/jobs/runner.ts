@@ -1,7 +1,7 @@
 /** Pega as tarefas da fila e as executa neste processo. */
-import { describeError } from '@core/utils/describe-error'
-import { closeScope, newScope, outsideRequests, runInScope } from '@core/utils/request-scope'
-import { serverLog } from '@core/utils/server-log'
+import { describeError } from '../../utils/describe-error'
+import { closeScope, newScope, outsideRequests, runInScope } from '../../utils/request-scope'
+import { serverLog } from '../../utils/server-log'
 import { reportError } from '../monitoring/errors'
 import { metrics } from '../monitoring/metrics'
 import { nextRun } from './cron'

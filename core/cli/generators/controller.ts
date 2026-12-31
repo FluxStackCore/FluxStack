@@ -2,7 +2,7 @@ import type { Generator } from './index'
 import type { GeneratorContext, GeneratorOptions, Template } from './types'
 import { templateEngine } from './template-engine'
 import { crudServiceFiles } from './service'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export class ControllerGenerator implements Generator {
   name = 'controller'

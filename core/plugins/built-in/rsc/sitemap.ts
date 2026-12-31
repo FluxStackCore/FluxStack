@@ -1,5 +1,5 @@
 /** `/sitemap.xml` e `/robots.txt`, montados na hora com as páginas do app. */
-import { everyLanguage } from '@core/utils/page-language'
+import { everyLanguage } from '../../../utils/page-language'
 import { processSingleton } from './scope'
 
 type PathList = () => string[] | Promise<string[]>

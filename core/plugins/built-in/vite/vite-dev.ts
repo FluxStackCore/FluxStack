@@ -1,6 +1,6 @@
-import type { PluginContext } from '@core/plugins/types'
+import type { PluginContext } from '../../types'
 import { clientConfig } from '@config'
-import { devTools } from '@core/utils/dev-tools'
+import { devTools } from '../../../utils/dev-tools'
 import type { AddressInfo } from 'net'
 import type { LogLevel } from 'vite'
 // Dynamic import type for vite

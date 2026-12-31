@@ -1,5 +1,5 @@
 import type { LiveServer } from '@fluxstack/live'
-import { processSingleton } from '@core/plugins/built-in/rsc/scope'
+import { processSingleton } from '../../plugins/built-in/rsc/scope'
 
 /** As Server Actions rodam em outra cópia dos módulos do servidor: a referência fica no processo. */
 const current = processSingleton<{ server: LiveServer | null }>('live-server', () => ({ server: null }))

@@ -1,5 +1,5 @@
 import { join, resolve } from 'path'
-import { isLocalVisitor } from '@core/utils/local-visitor'
+import { isLocalVisitor } from '../utils/local-visitor'
 import { describeDevError } from './describe'
 import { errorPageHtml } from './error-page'
 import { devErrorText } from './print'

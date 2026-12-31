@@ -63,11 +63,11 @@ import {
 import { BroadcastBoard, PageBroadcast } from './broadcast'
 import { PageCacheRegistry, type Produced } from './revalidate'
 import { currentScope, newScope, runInScope, type CacheScope, type PagePart } from './scope'
-import { takeReady } from '@core/server/http/ready-body'
-import { newCsrfCookie } from '@core/utils/csrf-cookie'
-import { untilSent } from '@core/utils/request-scope'
-import { reportError } from '@core/server/monitoring/errors'
-import { NEARBY_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
+import { takeReady } from '../../../server/http/ready-body'
+import { newCsrfCookie } from '../../../utils/csrf-cookie'
+import { untilSent } from '../../../utils/request-scope'
+import { reportError } from '../../../server/monitoring/errors'
+import { NEARBY_HEADER, WHOLE_HEADER } from '../../../utils/rsc-action'
 
 export type RscHandler = (request: Request) => Promise<Response>
 

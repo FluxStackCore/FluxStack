@@ -6,7 +6,7 @@
 import { cliRegistry } from './command-registry'
 import { pluginDiscovery } from './plugin-discovery'
 import { generateCommand, interactiveGenerateCommand } from './generators/index'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../utils/build-logger'
 
 // Import modular commands
 import { builtInCommands } from './commands'

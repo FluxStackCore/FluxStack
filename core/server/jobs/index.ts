@@ -1,6 +1,6 @@
 /** Tarefas em segundo plano. Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/background-jobs.md */
 import { jobsConfig } from '@config/system/jobs.config'
-import { processSingleton } from '@core/utils/process-singleton'
+import { processSingleton } from '../../utils/process-singleton'
 import { JobRunner, type Job, type JobOptions } from './runner'
 
 export { MAX_FAILED, MemoryJobStore, type ClaimedJob, type FailedJob, type JobClaim, type JobStore } from './store'

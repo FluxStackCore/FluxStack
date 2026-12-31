@@ -4,9 +4,9 @@
  */
 
 import type { CLICommand } from '../command-registry'
-import { FluxStackBuilder } from '@core/build'
+import { FluxStackBuilder } from '../../build/index'
 import { buildConfig, fluxStackConfig } from '@config'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
 
 export const buildCommand: CLICommand = {

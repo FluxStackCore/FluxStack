@@ -1,7 +1,7 @@
 /** A tela de `/swagger`: a Swagger UI do pacote instalado, sem CDN. Nada vai como `<script>` com código no HTML. */
 import { copyFileSync, existsSync, mkdirSync } from 'fs'
 import { dirname, join } from 'path'
-import { compressFiles, createAssetServer, type AssetServer } from '@core/server/http/assets'
+import { compressFiles, createAssetServer, type AssetServer } from '../../../server/http/assets'
 import { clientCode } from './document'
 
 const FILES = ['swagger-ui-bundle.js', 'swagger-ui.css'] as const

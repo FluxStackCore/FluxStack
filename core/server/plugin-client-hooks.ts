@@ -18,7 +18,7 @@
  */
 
 import { createHmac, randomBytes } from 'crypto'
-import { logger } from '@core/utils/logger'
+import { logger } from '../utils/logger/index'
 
 class PluginClientHookRegistry {
   private hooks = new Map<string, string[]>()

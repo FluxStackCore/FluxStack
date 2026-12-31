@@ -1,6 +1,6 @@
 import { existsSync, watch } from 'fs'
 import { join } from 'path'
-import { writeLiveFiles } from '@core/build/live-files'
+import { writeLiveFiles } from '../build/live-files'
 
 /**
  * Componente ou sala em arquivo novo aparece sem reiniciar à mão: ninguém importa o arquivo ainda, então o

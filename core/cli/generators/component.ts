@@ -1,7 +1,7 @@
 import type { Generator } from './index'
 import type { GeneratorContext, GeneratorOptions, Template } from './types'
 import { templateEngine } from './template-engine'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export class ComponentGenerator implements Generator {
   name = 'component'

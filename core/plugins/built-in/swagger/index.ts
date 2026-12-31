@@ -1,10 +1,10 @@
 import { swagger } from '@elysiajs/swagger'
 import { Elysia } from 'elysia'
-import type { FluxStack, PluginContext } from '@core/plugins/types'
-import { getElysiaApp } from '@core/plugins/host-app'
+import type { FluxStack, PluginContext } from '../../types'
+import { getElysiaApp } from '../../host-app'
 import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '@config'
 import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
-import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+import { pluginClientHooks } from '../../../server/plugin-client-hooks'
 import { completeDocument, type OpenApiDocument } from './document'
 import { screenFiles, screenHtml, screenStart } from './screen'
 

@@ -13,9 +13,9 @@
  * `currentUser()` lançam, em vez de misturar o dado de uma pessoa ao que todos recebem.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { outsidePage } from '@core/utils/page-language'
-import { VISITOR_IP_HEADER } from '@core/utils/rsc-action'
-import { cookieValue } from '@core/utils/cookie-value'
+import { outsidePage } from '../../../utils/page-language'
+import { VISITOR_IP_HEADER } from '../../../utils/rsc-action'
+import { cookieValue } from '../../../utils/cookie-value'
 import { processSingleton } from './scope'
 
 export interface ActionCookieOptions {

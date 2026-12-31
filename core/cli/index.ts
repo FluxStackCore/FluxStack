@@ -10,7 +10,7 @@ try {
     await startProduction()
   } else await import('./main')
 } catch (error) {
-  const { startErrorText } = await import('@core/dev/boot-error')
+  const { startErrorText } = await import('../dev/boot-error')
   console.error(startErrorText(error, `bun run ${process.argv[2] ?? 'cli'}`))
   process.exit(1)
 }

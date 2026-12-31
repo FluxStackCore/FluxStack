@@ -1,6 +1,6 @@
 import type { LiveRefusal } from '@fluxstack/live'
 import type { ViteDevServer, Logger as ViteLogger } from 'vite'
-import type { ErrorInfo } from '@core/server/monitoring/errors'
+import type { ErrorInfo } from '../server/monitoring/errors'
 import { processSingleton } from './process-singleton'
 
 export interface ReadyInfo {

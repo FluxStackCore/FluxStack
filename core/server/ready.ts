@@ -1,7 +1,7 @@
 /** Pronto para receber visitas (`/api/ready`), que é mais do que estar ligado (`/api/health`). */
-import { describeError } from '@core/utils/describe-error'
-import { processSingleton } from '@core/utils/process-singleton'
-import { serverLog } from '@core/utils/server-log'
+import { describeError } from '../utils/describe-error'
+import { processSingleton } from '../utils/process-singleton'
+import { serverLog } from '../utils/server-log'
 
 export interface ReadyCheckOptions {
   /** Quanto esperar, em ms, antes de dar por falha. Padrão: 2000. */

@@ -3,7 +3,7 @@
  * resposta, a rota que o atendeu e as tarefas do `after()`.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { processSingleton } from '@core/utils/process-singleton'
+import { processSingleton } from './process-singleton'
 
 /** O que o `proxy` do projeto decidiu para um pedido que segue adiante (ver core/server/proxy.ts). */
 export interface RuleOutcome {

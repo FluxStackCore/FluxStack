@@ -6,8 +6,8 @@
  * estado do cache fica em `globalThis`: os dois lados enxergam o mesmo objeto.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { isControlFlow } from '@core/utils/control-flow'
-import { processSingleton } from '@core/utils/process-singleton'
+import { isControlFlow } from '../../../utils/control-flow'
+import { processSingleton } from '../../../utils/process-singleton'
 
 export { processSingleton }
 

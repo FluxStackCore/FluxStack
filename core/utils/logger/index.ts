@@ -4,8 +4,8 @@
  */
 
 import chalk from 'chalk'
-import { currentScope } from '@core/utils/request-scope'
-import { devTools } from '@core/utils/dev-tools'
+import { currentScope } from '../request-scope'
+import { devTools } from '../dev-tools'
 import { LOGGER_CONFIG } from './config'
 import { formatJsonLine } from './json'
 import { getCallerInfo, formatCallerInfo, clearCallerCache } from './stack-trace'

@@ -1,6 +1,6 @@
 /** Completa o documento que o `@elysiajs/swagger` gera a partir das rotas. A tela que o mostra: `screen.ts`. */
 
-import { installCsrfFetch } from '@core/client/csrf-fetch'
+import { installCsrfFetch } from '../../../client/csrf-fetch'
 
 interface MediaType {
   schema?: { type?: string }

@@ -1,5 +1,5 @@
 import type { Elysia } from 'elysia'
-import { isPageRoute } from '@core/utils/page-route'
+import { isPageRoute } from '../../../utils/page-route'
 
 /** O app declarou esta rota? O Elysia guarda as de endereço fixo fora da árvore de busca, só na lista. */
 export function hasRoute(app: Elysia, method: string, path: string): boolean {

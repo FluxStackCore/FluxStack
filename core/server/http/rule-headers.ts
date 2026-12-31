@@ -1,5 +1,5 @@
 /** O que o `proxy` do projeto decidiu, posto na resposta pronta: vale para página, `.rsc`, API, arquivo e erro. */
-import type { RuleOutcome } from '@core/utils/request-scope'
+import type { RuleOutcome } from '../../utils/request-scope'
 import { changeHeaders } from './change-headers'
 import { dropCdnHeaders, isPrivate } from './shared-cache'
 

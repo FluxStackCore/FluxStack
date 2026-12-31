@@ -7,8 +7,8 @@
 
 import { spawnSync } from 'child_process'
 import type { CLICommand } from '../command-registry'
-import { compareVersions, isVersion } from '@core/templates/upgrade-notes'
-import { FLUXSTACK_VERSION } from '@core/utils/version'
+import { compareVersions, isVersion } from '../../templates/upgrade-notes'
+import { FLUXSTACK_VERSION } from '../../utils/version'
 
 /** Argumentos do `bun`. Uma versão anterior não teria o comando, e criaria um projeto chamado "upgrade". */
 export function upgradeArgs(version: unknown, options: Record<string, unknown>): string[] {

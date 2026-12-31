@@ -2,8 +2,8 @@
 import { Command } from 'commander'
 import { existsSync, readdirSync } from 'fs'
 import { join } from 'path'
-import { buildLogger } from '@core/utils/build-logger'
-import { logger } from '@core/utils/logger'
+import { buildLogger } from '../../utils/build-logger'
+import { logger } from '../../utils/logger/index'
 import { PluginDependencyManager } from '@fluxstack/plugin-kit'
 
 const DIR = 'plugins'

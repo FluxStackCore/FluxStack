@@ -5,7 +5,7 @@ import { ComponentGenerator } from './component'
 import { ServiceGenerator } from './service'
 import { PluginGenerator } from './plugin'
 import type { GeneratorContext, GeneratorOptions } from './types'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export interface Generator {
   name: string

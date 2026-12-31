@@ -1,4 +1,4 @@
-import { encodeSegment } from '@core/utils/page-route'
+import { encodeSegment } from '../../../utils/page-route'
 
 /** Endereço de uma página dinâmica a partir de um item do `staticParams`. */
 export interface DynamicRoute {

@@ -32,10 +32,10 @@
  * para todas, pela marca de tempo gravada por tag. Com o driver em memória, vale
  * só para o processo que chamou. `onRevalidate` só ouve o próprio processo.
  */
-import { everyLanguage } from '@core/utils/page-language'
-import { describeError } from '@core/utils/describe-error'
-import { currentScope as currentRequest, outsideRequests, runInScope as inRequest } from '@core/utils/request-scope'
-import { serverLog } from '@core/utils/server-log'
+import { everyLanguage } from '../../../utils/page-language'
+import { describeError } from '../../../utils/describe-error'
+import { currentScope as currentRequest, outsideRequests, runInScope as inRequest } from '../../../utils/request-scope'
+import { serverLog } from '../../../utils/server-log'
 import { outsideAction } from './action-context'
 import {
   MemoryPageStore,

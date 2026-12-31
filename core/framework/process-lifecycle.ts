@@ -1,11 +1,11 @@
 /**
  * O processo em produção: erros que ninguém tratou e o desligamento a cada deploy.
  */
-import { describeError } from '@core/utils/describe-error'
-import { devTools } from '@core/utils/dev-tools'
-import { reportError } from '@core/server/monitoring'
-import { ready } from '@core/server/ready'
-import { logger } from '@core/utils/logger'
+import { describeError } from '../utils/describe-error'
+import { devTools } from '../utils/dev-tools'
+import { reportError } from '../server/monitoring/index'
+import { ready } from '../server/ready'
+import { logger } from '../utils/logger/index'
 
 export interface ProcessLifecycleOptions {
   /** Para de aceitar conexões novas; as abertas continuam. */

@@ -2,7 +2,7 @@ import type { CliCommand } from '../../plugins/types'
 import { generatorRegistry } from './index'
 import type { GeneratorContext, GeneratorOptions } from './types'
 import { promptSystem } from './prompts'
-import { buildLogger } from '@core/utils/build-logger'
+import { buildLogger } from '../../utils/build-logger'
 
 export const interactiveGenerateCommand: CliCommand = {
   name: 'generate:interactive',

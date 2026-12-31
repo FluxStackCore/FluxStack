@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { processSingleton } from '@core/utils/process-singleton'
-import { currentScope } from '@core/utils/request-scope'
+import { processSingleton } from '../utils/process-singleton'
+import { currentScope } from '../utils/request-scope'
 import { reportError } from './monitoring/errors'
 
 const pending = processSingleton('after', () => new Set<Promise<void>>())
