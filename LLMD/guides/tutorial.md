@@ -44,7 +44,7 @@ CREATE TABLE recados (
 );
 ```
 
-Salvar um `.sql` não reinicia o servidor: pare o `bun run dev` (Ctrl+C) e ligue de novo. O terminal mostra
+Ao salvar o arquivo, o `bun run dev` religa o servidor e aplica a migração. O terminal mostra
 `Migração aplicada: app/0002_recados.sql`. Detalhes: [Banco de dados](../resources/database.md#migrações).
 
 ## 3. Ler e gravar
