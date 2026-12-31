@@ -27,6 +27,7 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { attentionNotes, compareVersions, isVersion } from './upgrade-notes'
+import { accountsPending, liveFieldsPending } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
@@ -363,7 +364,8 @@ function keepVitestTests(dirs: { old: string; next: string }): void {
   const old = new Set(listFiles(dirs.old))
   for (const path of listFiles(dirs.next).filter((path) => path.startsWith('tests/'))) {
     if (!readFileSync(join(dirs.next, path), 'utf-8').includes("'bun:test'")) continue
-    if (old.has(path) && inVitest(dirs.old, path)) writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+    if (old.has(path) && inVitest(dirs.old, path))
+      writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
     else if (!old.has(path)) rmSync(join(dirs.next, path))
   }
   for (const path of old) {
@@ -384,6 +386,8 @@ interface Rehearsal extends Picked {
   /** Mudados pelos dois lados e juntados sem conflito. */
   joined: string[]
   packageNotes: string[]
+  /** O que o dono mudou ou criou em relação ao modelo de que partiu. */
+  mine: string[]
 }
 
 function rehearse(
@@ -481,7 +485,7 @@ function rehearse(
   const joined = changes
     .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
     .map(([, path]) => path)
-  return { ...picked, orphans, repo, commit, changes, joined, packageNotes }
+  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -554,6 +558,9 @@ const undoLines = (origin: string, branch: string) => [
 // ─── Atualização ─────────────────────────────────────────────────────────────
 
 const originKey = (branch: string) => `branch.${branch}.fluxstackFrom`
+/** O dono tinha mudado `app/server/auth/index.ts`: no fim, confere se as contas dele não foram parar na memória. */
+const AUTH_FILE = 'app/server/auth/index.ts'
+const authChangedKey = (branch: string) => `branch.${branch}.fluxstackAuthChanged`
 /** Posta quando as conferências passam: sem ela, falta um --continue. */
 const checkedKey = (branch: string) => `branch.${branch}.fluxstackChecked`
 
@@ -697,6 +704,9 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
     if (options.dryRun) {
+      const live = liveFieldsPending(projectPath)
+      if (live.length > 0) log('\nDepois de atualizar, vai faltar você fazer:\n')
+      for (const line of live) log(line)
       log('\n--dry-run: nada foi escrito no projeto.')
       if (source && git(projectPath, ['status', '--porcelain'])) log('As mudanças sem commit não entraram na conta.')
       return 'planned'
@@ -709,6 +719,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     git(projectPath, ['fetch', '-q', '--no-tags', plan.repo, 'refs/heads/fluxstack'])
     git(projectPath, ['switch', '-q', '-c', branch])
     git(projectPath, ['config', originKey(branch), symbolic ? origin : `--detach ${origin}`])
+    if (plan.mine.includes(AUTH_FILE)) git(projectPath, ['config', authChangedKey(branch), 'true'])
     log(`\nAplicando no branch ${branch}...`)
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
     if (conflicts.length > 0) {
@@ -801,11 +812,24 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
 
   if (failed.length === 0) git(path, ['config', checkedKey(branch), 'true'])
   if (missingLine) log(`\n${SPA_LINE}`)
-  log(
-    failed.length > 0
-      ? `\nOs arquivos já são da versão nova, mas falhou: ${failed.join(', ')}. Corrija, faça o commit e confira de novo com:\n  ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`
-      : `\nPronto no branch ${branch}. Abra o site, confira e aceite:\n  git switch ${origin} && git merge ${branch}`,
-  )
+  const pending = [
+    liveFieldsPending(path),
+    tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
+  ].filter((lines) => lines.length > 0)
+  if (pending.length > 0) {
+    log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')
+    for (const lines of pending) for (const [i, line] of lines.entries()) log(i === 0 ? `\n${line}` : line)
+  }
+  const accept = `  git switch ${origin} && git merge ${branch}`
+  if (failed.length > 0) {
+    log(
+      `\nOs arquivos já são da versão nova, mas falhou: ${failed.join(', ')}. Corrija, faça o commit e confira de novo com:\n  ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`,
+    )
+  } else if (pending.length > 0) {
+    log(
+      `\nOs arquivos já são da versão nova, no branch ${branch}. Faça o que falta acima, abra o site, confira e aceite:\n${accept}`,
+    )
+  } else log(`\nPronto no branch ${branch}. Abra o site, confira e aceite:\n${accept}`)
   log('')
   for (const line of undoLines(origin, branch)) log(line)
   return failed.length > 0 ? 'checks-failed' : 'done'

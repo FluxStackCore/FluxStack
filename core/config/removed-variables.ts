@@ -46,7 +46,12 @@ const OF_PLUGIN = [
   {
     version: '1.24.0',
     plugin: '@fluxstack/plugin-crypto-auth',
-    names: ['CRYPTO_AUTH_ADMIN_KEYS', 'CRYPTO_AUTH_ENABLED', 'CRYPTO_AUTH_ENABLE_METRICS', 'CRYPTO_AUTH_MAX_TIME_DRIFT'],
+    names: [
+      'CRYPTO_AUTH_ADMIN_KEYS',
+      'CRYPTO_AUTH_ENABLED',
+      'CRYPTO_AUTH_ENABLE_METRICS',
+      'CRYPTO_AUTH_MAX_TIME_DRIFT',
+    ],
   },
 ]
 
