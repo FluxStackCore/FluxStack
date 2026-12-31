@@ -21,6 +21,7 @@ import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
+import { keepCookiePrivate } from '../server/http/cookie-cache'
 import { fileTypeResponse, hasOwnResponse, responseSchemaError, validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { currentScope } from '@core/utils/request-scope'
@@ -308,7 +309,11 @@ export class FluxStackFramework {
               received,
               () => {
                 devTools.current?.began(received, this.showsDetails(received))
-                return handle(received)
+                // Depois de tudo: o Elysia já juntou à resposta o que o caminho pôs em `set.headers`.
+                const guard = (response: unknown) =>
+                  response instanceof Response ? keepCookiePrivate(response) : response
+                const response = handle(received)
+                return response instanceof Promise ? response.then(guard) : guard(response)
               },
               (response) => this.logMissed(received, response),
             )) as unknown as Parameters<Elysia['wrap']>[0])

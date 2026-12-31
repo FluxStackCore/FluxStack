@@ -15,6 +15,9 @@ export const hasPage = (path: string) => /^\/[^:*]/.test(matchRoute(path)?.route
 /** A página é montada para cada pessoa? O rscPlugin nem consulta o cache para ela. */
 export const isPersonal = (path: string) => matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.cache === false
 
+/** A página declara `cache = {...}`? A cópia dela serve a todos, com ou sem login. */
+export const isShared = (path: string) => typeof matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.cache === 'object'
+
 /** O padrão da rota da página (`/blog/:slug`), para as métricas. */
 export const pagePattern = (path: string) => matchRoute(path.replace(/\.rsc$/, '') || '/')?.route.path
 

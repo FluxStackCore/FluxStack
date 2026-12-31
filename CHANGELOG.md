@@ -8,8 +8,14 @@ All notable changes to FluxStack will be documented in this file.
 
 - `RSC_CACHE_SWR` (60 s) agora vale também no servidor: a página com prazo é mostrada por até `prazo + RSC_CACHE_SWR` segundos, e não mais só até o prazo. Para o prazo exato, `RSC_CACHE_SWR=0`. Um driver próprio (`setRscCacheDriver`) passa a receber as páginas com esse prazo somado.
 
+- Página que declara `export const cache = { tags }` ou `{ revalidate }` agora serve a cópia guardada também a quem está logado, manda `Authorization` ou abre com query (`?utm_source=...`). O conteúdo é o mesmo de antes; muda a idade: quem grava pela API e contava com o render novo a cada visita logada precisa chamar `revalidateTag`. Página sem `cache` declarado fica como estava.
+- Página com `Cache-Control: public` que saia com `Set-Cookie` (posto por um `onRequest` seu, por exemplo) passa a sair `private, no-store`.
+- Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
+
 ### Cache
 
+- Quem está logado recebe a cópia das páginas com `cache` declarado, em vez de um render a cada visita (#138). É seguro porque o render dessas páginas nunca enxergou quem pediu; agora, além disso, o que vai para o cache é montado sem cookie, sem `Authorization` e sem a query de quem pediu. `/blog` e `/blog/:slug` do modelo declaram `cache`.
+- Teste de vazamento com carga no repositório (`tests/integration/rsc/page-leak.test.ts`): 24 pessoas ao mesmo tempo num servidor de produção, cada uma com um segredo no cookie, na sessão, no `Authorization` ou na query. Uma página que vaza de propósito prova que o teste acusa.
 - Página com prazo vencido responde na hora (#139). Antes, a cada vez que o prazo vencia, um visitante esperava o render inteiro. Agora, por `RSC_CACHE_SWR` segundos depois do prazo, quem entra recebe a cópia e a página é remontada por trás, uma vez só, mesmo com vários pedidos juntos; a visita seguinte já traz a nova. Se a remontagem falhar, a cópia continua e o erro vai para o log. A cópia vencida sai com `s-maxage=1, stale-while-revalidate=0`, para um CDN não somar o prazo dele. `revalidateTag` e `revalidatePath` continuam descartando na hora.
 
 ## [1.25.0]

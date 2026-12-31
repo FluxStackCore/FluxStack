@@ -162,6 +162,7 @@ interface RscEntry {
   sitemapPaths?: () => Promise<string[]>
   hasPage?: (path: string) => boolean
   isPersonal?: (path: string) => boolean
+  isShared?: (path: string) => boolean
   pagePattern?: (path: string) => string | undefined
   clientBuild?: () => Promise<string | undefined>
   handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
@@ -459,7 +460,9 @@ export const rscPlugin: Plugin = {
 
       const request = withPlainEtag(new Request(absoluteUrl(ctx), { method: ctx.method, headers: ctx.request.headers }))
       const options = pageOptions()
-      options.personal = (await getEntry())?.isPersonal?.(ctx.path) === true
+      const entry = await getEntry()
+      options.personal = entry?.isPersonal?.(ctx.path) === true
+      options.shared = entry?.isShared?.(ctx.path) === true
       options.handlerHeaders = { ...options.handlerHeaders, [VISITOR_IP_HEADER]: visitorIP(ctx.request) }
       const response = await runInScope(newScope(), () => servePage(request, handler, options))
       ctx.handled = true

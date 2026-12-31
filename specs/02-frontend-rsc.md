@@ -108,6 +108,13 @@ que é compartilhado. No navegador, o hook do plugin csrf-protection lê o cooki
 - **Falha:** `reportRenderError` marca o escopo, inclusive para erros que viraram tela de erro com status 200.
   A página não é guardada. Se o próprio stream cair, quem já recebia tem a conexão cortada (não dá para
   desfazer o que foi enviado) e o próximo visitante ganha um render novo.
+- **Quem usa a cópia:** `isRequestCacheable` deixa de fora sessão, `Authorization` e query, exceto na página que declara
+  `cache = {...}` (o entry exporta `isShared`). O render que vai para o cache recebe o pedido sem cookie, `Authorization`
+  e query (`anonymous`, em `serve.ts`). `tests/integration/rsc/page-leak.test.ts` prova com carga, num servidor de produção.
+- **Prazo vencido:** a página é gravada com `prazo + RSC_CACHE_SWR` e leva `staleAt`. Vencida, `read()` a devolve e agenda
+  a remontagem; sai com `s-maxage=1, stale-while-revalidate=0`.
+- **`Set-Cookie` e `public`:** `serve.ts` cuida do cookie CSRF; `keepCookiePrivate` (`core/server/http/cookie-cache.ts`),
+  chamado por fora de tudo em `core/framework/server.ts`, cobre o cookie que outro código pôs na resposta.
 - **Invalidação durante o envio:** quem já recebia termina de receber a versão velha; quem chega depois do `await`
   espera o render novo, que é o que fica guardado.
 

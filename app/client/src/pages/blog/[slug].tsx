@@ -17,6 +17,9 @@ export const metadata = async (params: Params): Promise<Metadata> => ({
   canonical: `/blog/${params.slug}`,
   openGraph: { type: 'article' },
 })
+// A cópia serve a todos, com ou sem login. Os comentários entram sozinhos: `getComments` é um `cached()` com a
+// própria tag, e `addComment` a descarta, então quem comentou já recebe a página nova.
+export const cache = { tags: ['posts'] }
 export const staticParams = async () => (await getPosts()).map(({ slug }) => ({ slug }))
 
 export default async function BlogPost({ params }: PageProps<'blog/[slug]'>) {

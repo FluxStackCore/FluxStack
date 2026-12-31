@@ -5,6 +5,8 @@ import { getPosts } from './posts'
 
 export const title = 'Blog'
 export const description = 'Posts de exemplo do FluxStack.'
+// Com `cache` declarado, a cópia guardada serve a todos, inclusive a quem está logado.
+export const cache = { tags: ['posts'] }
 
 export default async function BlogIndex() {
   const posts = await getPosts()

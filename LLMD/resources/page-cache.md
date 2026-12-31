@@ -10,8 +10,27 @@ export const cache = { revalidate: 120 } // prazo em segundos
 export const cache = false // montada para cada pessoa, nunca guardada
 ```
 
-Sem nada disso, vale `RSC_CACHE_TTL` (60 s). O cache de página só liga em produção; pedidos
-com sessão, `Authorization` ou query nunca o usam.
+Sem nada disso, vale `RSC_CACHE_TTL` (60 s). O cache de página só liga em produção.
+
+### Quem recebe a cópia
+
+| A página                                       | Anônimo | Com login, `Authorization` ou query                        |
+| ---------------------------------------------- | ------- | ---------------------------------------------------------- |
+| declara `cache = { tags }` ou `{ revalidate }` | cópia   | cópia                                                      |
+| não declara `cache`                            | cópia   | render novo a cada pedido, com o mesmo conteúdo do anônimo |
+| `cache = false`                                | render  | render, enxergando quem pediu                              |
+
+Declarar `cache` é dizer como a página se renova, e por isso a cópia passa a servir a todos:
+
+- Quem grava um dado precisa avisar: `await revalidateTag('posts')`. Sem isso, quem gravou também vê a cópia antiga.
+- A query é ignorada no servidor: `/blog?utm_source=x` recebe a cópia de `/blog`. A tela ainda a lê no navegador.
+- O render não enxerga quem pediu, com ou sem `cache` declarado: `currentUser()` e `pageRequest()` lançam, e o que
+  vai para o cache é montado sem cookie, sem `Authorization` e sem a query. O que é da pessoa vem depois, pelo
+  navegador (`useSessionUser()`), ou a página é `cache = false`.
+- Um pedido com `Cache-Control: no-store` continua fora do cache.
+
+Uma página nunca sai com `Cache-Control: public` e `Set-Cookie` ao mesmo tempo: se algum código puser um cookie
+na resposta, ela vira `private, no-store`, para um CDN não guardar o cookie de alguém.
 
 ### Quando o prazo vence
 

@@ -7,6 +7,11 @@
  *    `Authorization`, sem cookie de sessão, sem query, sem `no-store`. Requests
  *    autenticadas nunca LEEM nem GRAVAM o cache e saem `private, no-store`.
  *
+ *    A exceção é a página que declara `export const cache = {...}` (`shared`): a cópia dela
+ *    serve a todos, com login, `Authorization` ou query. Vale porque o render que vai para o
+ *    cache não recebe cookie, `Authorization` nem a busca de quem pediu (`anonymous`), e a
+ *    página só enxerga a requisição com `cache = false`.
+ *
  * 2. `Set-Cookie` NUNCA sai junto de `Cache-Control: public`. Quando o visitante
  *    ainda não tem o cookie CSRF, servimos o HTML (mesmo cacheado no server) com
  *    `private, no-store` + Set-Cookie; quem já tem o cookie recebe `public`
@@ -74,6 +79,8 @@ export interface ServePageOptions {
   whole?: boolean
   /** Página montada para cada pessoa (`cache = false`): o cache nem é consultado. */
   personal?: boolean
+  /** Página com `cache = {...}` declarado: a cópia serve também a quem tem login, `Authorization` ou query. */
+  shared?: boolean
   /** Tentativas de render (dev: 2 cobre cold-start). */
   attempts?: number
 }
@@ -188,6 +195,16 @@ async function callHandler(request: Request, handler: RscHandler, opts: ServePag
   return response
 }
 
+/** O pedido sem o que é de quem pediu: o que vai para o cache é montado como para um anônimo. */
+function anonymous(request: Request): Request {
+  const url = new URL(request.url)
+  url.search = ''
+  const headers = new Headers(request.headers)
+  headers.delete('cookie')
+  headers.delete('authorization')
+  return new Request(url, { method: request.method, headers })
+}
+
 /** O cache guarda texto; payload com bytes binários (null) não é guardado. */
 function decodeText(bytes: Uint8Array): string | null {
   try {
@@ -218,7 +235,7 @@ export function producePage(
     started = true
     // Preenchido até o fim do envio com o que o render usou: tags, prazo e erros.
     const scope = currentScope() ?? newScope()
-    const response = await callHandler(request, handler, opts)
+    const response = await callHandler(anonymous(request), handler, opts)
     const { off, ttl: pageTtl } = parseCacheDirective(response.headers.get('x-rsc-cache'))
     // Página optou por 'off' ou status ≠ 200 (404, 500, redirect...) → resposta
     // dinâmica, status preservado, nada gravado.
@@ -283,7 +300,7 @@ export async function servePage(request: Request, handler: RscHandler, opts: Ser
   const onlyStored = request.headers.has(NEARBY_HEADER)
   const nothing = () => new Response(null, { status: 204, headers: { 'Cache-Control': NO_STORE } })
   if (onlyStored && !cacheable) return nothing()
-  // Página por pessoa, auth, sessão, query, no-store ou cache desligado: sempre dinâmica.
+  // Página por pessoa, no-store ou cache desligado; sem `cache` declarado, também auth, sessão e query: sempre dinâmica.
   if (!cacheable) {
     return serveDynamic(request, await callHandler(request, handler, opts))
   }

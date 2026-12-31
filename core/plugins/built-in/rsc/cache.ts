@@ -104,9 +104,16 @@ export function hasSessionCookie(cookieHeader: string | null | undefined, sessio
  * A request pode ler/gravar o cache COMPARTILHADO de página? Só se for pública:
  * cache ligado, sem query, sem `Authorization`, sem cookie de sessão e sem
  * `Cache-Control: no-store`.
+ *
+ * `shared`: a página declara `export const cache = {...}`, ou seja, já disse como se renova. O render
+ * dela não enxerga quem pediu nem a busca do endereço, então a cópia serve também a quem está logado.
  */
-export function isRequestCacheable(request: Request, opts: { cacheEnabled: boolean; sessionCookie: string }): boolean {
+export function isRequestCacheable(
+  request: Request,
+  opts: { cacheEnabled: boolean; sessionCookie: string; shared?: boolean | undefined },
+): boolean {
   if (!opts.cacheEnabled) return false
+  if (opts.shared) return !(request.headers.get('cache-control') ?? '').includes('no-store')
   if (new URL(request.url).search !== '') return false
   if (request.headers.has('authorization')) return false
   if (hasSessionCookie(request.headers.get('cookie'), opts.sessionCookie)) return false
