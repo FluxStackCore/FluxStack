@@ -466,7 +466,7 @@ export function renderClaudeMd(input: ClaudeMdInput): string {
   const modeLine =
     input.mode === 'ssr'
       ? 'RSC/SSR (`RSC_ENABLED=true`, padrão) — páginas são React Server Components.'
-      : 'SPA (`RSC_ENABLED=false`) — Vite + React Router, sem render no servidor.'
+      : 'SPA (`RSC_ENABLED=false`) — Vite + React Router, sem render no servidor. As rotas ficam em `app/client/src/App.tsx`; o que se diz abaixo de `pages/`, SEO, idiomas, `currentUser()` e Server Actions só vale com `RSC_ENABLED=true`.'
 
   return `# ${input.packageName} — contexto para IAs
 
@@ -477,13 +477,13 @@ Projeto criado com FluxStack v${input.frameworkVersion}. Modo de renderização:
 - **Backend:** Elysia (HTTP + WebSocket), Swagger em \`/swagger\`
 - **Frontend:** React 19 + Vite + Tailwind CSS 4; RSC via \`@vitejs/plugin-rsc\`
 - **Type safety:** Eden Treaty (tipos do server inferidos no client)
-- **Realtime:** Live Components (\`@fluxstack/live${input.liveVersion ? ` ${input.liveVersion}` : ''}\`) — WebSocket ou SSE, msgpack
+- **Realtime:** Live Components (\`@fluxstack/live${input.liveVersion ? ` ${input.liveVersion}` : ''}\`) — SSE, HTTP ou WebSocket
 
 ## Comandos
 \`\`\`bash
 bun run dev            # full-stack em http://localhost:3000
 bun run dev:backend    # só backend
-bun run dev:frontend   # só frontend (Vite)
+bun run dev:frontend   # só o Vite (modo SPA; com RSC as páginas dão 404)
 bun run build          # build de produção (dist/); falha com erro de tipo
 bun run start          # roda o build (NODE_ENV=production)
 bun test               # testes (tests/), no Bun: bun:sqlite e os demais módulos dele funcionam
@@ -599,14 +599,18 @@ export function renderReadme(packageName: string, repoUrl?: string): string {
 bun run dev      # development (http://localhost:3000)
 bun run build    # production build
 bun run start    # start production server
+bun test         # tests
 \`\`\`
+
+With server-rendered pages (the default), every file in \`app/client/src/pages/\` is a route. In a SPA project
+(\`RSC_ENABLED=false\`) the routes are in \`app/client/src/App.tsx\`.
 
 ## 📁 Project Structure
 
 \`\`\`
 ${packageName}/
 ├── app/
-│   ├── client/src/pages/  # File-based routes (React Server Components)
+│   ├── client/src/pages/  # File-based routes (server-rendered pages)
 │   ├── client/src/live/   # Client components for Live Components
 │   ├── server/            # Elysia API, auth, Live Components (server/live)
 │   └── shared/            # Shared types
@@ -621,7 +625,7 @@ ${packageName}/
 - **⚡ Bun Runtime** + **Elysia** backend
 - **🔒 Full Type Safety** - Eden Treaty + TypeScript
 - **🎨 React 19 + RSC** - server-rendered pages, Tailwind CSS v4
-- **🔄 Live Components** - server-side state synced over WebSocket or SSE
+- **🔄 Live Components** - server-side state synced over SSE, HTTP or WebSocket
 - **📋 Auto Documentation** - Swagger UI at \`/swagger\`
 - **🔌 Plugin System** - explicit \`framework.use()\` registration
 
@@ -639,7 +643,8 @@ framework.use(csrfProtectionPlugin)
 ## 🔐 Production
 
 Set \`JWT_SECRET\` and \`APP_SESSION_SECRET\` in \`.env\` (\`openssl rand -hex 32\`).
-The server refuses to start in production without them.
+The server refuses to start in production without them. Serve the site over HTTPS: the login
+cookie is \`Secure\` in production, and browsers drop it on plain HTTP.
 
 ## 📖 Learn More
 
