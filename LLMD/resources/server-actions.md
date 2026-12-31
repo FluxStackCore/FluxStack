@@ -92,6 +92,77 @@ Para mostrar na tela quem entrou, use `useSessionUser()`: a página é igual par
 - Deploy com o formulário aberto: a ação roda, a tela recebe o que ela devolveu e um aviso pede para recarregar. Se ela não devolve nada, a página nova abre sozinha.
 - Erro lançado num `<form action>` abre o `_error.tsx` da pasta. Para erro esperado, devolva um estado.
 
+## Arquivo no formulário
+
+Valide com `t.File` no schema e grave com `saveUpload`, que devolve o endereço público do arquivo:
+
+```ts
+// app/client/src/pages/perfil/_actions.ts
+'use server'
+import { actionRequest, parseInput, saveUpload, t } from '@server/action'
+import { getRateLimiter } from '@server/auth'
+
+const Profile = t.Object({
+  name: t.String({ minLength: 1, error: 'Diga o seu nome.' }),
+  photo: t.Optional(t.File({ type: 'image', maxSize: '2m', error: 'Envie uma imagem de até 2 MB.' })),
+})
+
+export interface ProfileState {
+  errors?: Record<string, string>
+  photo?: string
+}
+
+export async function saveProfile(_state: ProfileState, form: FormData): Promise<ProfileState> {
+  // Sem isto, um formulário aberto a todos é um jeito de encher o disco: 20 envios por hora de cada endereço.
+  if ((await getRateLimiter().hit(`perfil:${actionRequest().ip}`, 3600)) > 20) {
+    return { errors: { photo: 'Muitos envios. Tente de novo mais tarde.' } }
+  }
+  const input = parseInput(Profile, form)
+  if (!input.ok) return { errors: input.errors }
+  const photo = input.data.photo && (await saveUpload(input.data.photo, { folder: 'fotos' }))
+  // photo: '/api/uploads/fotos/3f9c…e1.png', ou undefined se o campo ficou em branco. Guarde no banco.
+  return { photo }
+}
+```
+
+```tsx
+// app/client/src/pages/perfil/ProfileForm.tsx
+'use client'
+import { useActionState } from 'react'
+import { saveProfile } from './_actions'
+
+export function ProfileForm() {
+  const [state, action, pending] = useActionState(saveProfile, {})
+  return (
+    <form action={action}>
+      <input name="name" />
+      <input name="photo" type="file" accept="image/*" />
+      {state.errors?.photo && <p role="alert">{state.errors.photo}</p>}
+      <button disabled={pending}>Salvar</button>
+      {state.photo && <img src={state.photo} alt="" width={96} height={96} />}
+    </form>
+  )
+}
+```
+
+- **`saveUpload(file, { folder })` só grava.** Tipo e tamanho ficam no schema, num lugar só. O nome do arquivo é sorteado, e o que
+  veio do navegador nunca é usado. A extensão sai de uma lista fixa (imagens, PDF, texto, CSV, JSON, ZIP, áudio, vídeo, `.docx`,
+  `.xlsx`); tipo fora dela é gravado sem extensão e baixado como arquivo comum.
+- **`folder` é escrito no código**, com letras, números, `-`, `_` e `/`. Não monte com valor do formulário: `..`, barra no começo e
+  `\` são recusados com erro.
+- **Onde fica:** na pasta de envios (`uploads/`, ou `STATIC_UPLOADS_DIR`), servida em `/api/uploads/*`. No Docker, é o volume
+  `/app/uploads`. Trocar a foto não apaga a antiga: guarde o endereço e apague o arquivo você mesmo.
+- **Limite do envio inteiro:** acima de `RSC_ACTIONS_MAX_BODY_BYTES` (1 MB por padrão) o servidor para de ler e responde 413, com a
+  tela de erro no lugar do formulário; a ação nem roda. Defina a variável como o maior arquivo aceito mais uma folga
+  (`RSC_ACTIONS_MAX_BODY_BYTES=3145728` para arquivos de até 2 MB) e deixe o `maxSize` do schema abaixo dela: assim o arquivo
+  um pouco grande vira erro no campo.
+- **O tipo é o que o navegador declarou**, e pode ser mentira. O servidor entrega os envios com `nosniff` e força o download de
+  HTML e SVG, então um arquivo falso não roda como página. Se o conteúdo importa (foto de documento), abra-o com uma biblioteca
+  de imagem antes de aceitar.
+- **Cota:** `saveUpload` não conta o que cada pessoa já enviou. Em formulário público, limite as tentativas na ação, como acima;
+  em formulário de quem entrou, use o id da conta na chave (`perfil:${user.getAuthId()}`).
+- Arquivo grande, com barra de progresso: [envio pelo Live](./live-upload.md).
+
 ## Sem JavaScript
 
 O formulário funciona com um POST comum quando `action` recebe a ação direto, ou a que vem de `useActionState`.
