@@ -28,6 +28,16 @@ All notable changes to FluxStack will be documented in this file.
 - Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
 - O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
 
+### Celular e acessibilidade
+
+- Cabeçalho das páginas: em tela estreita ou com zoom, os links ficam numa linha só, que rola de lado, e ele sobe com a página. Antes ficava fixo e cobria 237 dos 664 px de um celular, e a tela toda com zoom de 400%. Num projeto já criado, está em `framework/RscNav.tsx`.
+- `prefers-reduced-motion` vale: quem pede menos movimento não recebe rolagem suave nem animações.
+- Textos cinza com contraste de pelo menos 4,5:1. Antes, `text-gray-500` e `text-gray-600` ficavam entre 2,6 e 4,2.
+- Os campos têm letra de 16 px em telas de toque: com menos, o Safari do iPhone dá zoom ao focar.
+- Demo de chat: as janelas de criar sala e de senha prendem o teclado, fecham com Esc e devolvem o foco (`components/Modal.tsx`); mensagens novas e erros são anunciados ao leitor de tela e não rolam mais a página inteira; dá para sair de uma sala pela lista sem mouse.
+- Demos: o aviso de conexão perdida é anunciado, e os botões "+" e "-" têm nome.
+- Live Components: ao voltar para a aba depois de a conexão morrer sem aviso, a tela percebe em 5 s, e não em até 2 minutos (`@fluxstack/live-client` 0.12.2).
+
 ### API
 
 - Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.

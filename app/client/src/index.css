@@ -159,7 +159,13 @@
   box-shadow: 0 0 0 2px var(--theme-primary-glow);
 }
 .input-theme::placeholder {
-  color: rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.55);
+}
+/* O Safari do iPhone dá zoom na página ao focar um campo com letra menor que 16px. */
+@media (pointer: coarse) {
+  .input-theme {
+    font-size: 1rem;
+  }
 }
 
 /* Themed card */
@@ -251,8 +257,20 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-html {
-  scroll-behavior: smooth;
+/* Rolagem suave e animações só para quem não pediu menos movimento no sistema. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Custom scrollbar */
