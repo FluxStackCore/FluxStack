@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { writeLiveFiles, writeServerEntry } from '@core/build/live-files'
 import { continueUpgrade, upgradeProject, type UpgradeOptions } from '@core/templates/upgrade-project'
 import { attentionNotes, compareVersions } from '@core/templates/upgrade-notes'
 
@@ -395,8 +396,10 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const commit = git(dir, 'rev-parse', 'HEAD')
     const { run, output } = upgrade(dir)
     await run()
-    // O dev da versão nova gera esta lista, que o .gitignore antigo não conhece
-    write(dir, { 'core/server/live/auto-generated-rooms.ts': 'gerado\n' })
+    // O dev e o build da versão nova geram as listas do Live numa pasta que o .gitignore antigo não conhece
+    writeLiveFiles(dir)
+    writeServerEntry('app/server/index.ts', dir)
+    expect(readdirSync(join(dir, '.fluxstack')).length).toBeGreaterThan(3)
     const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
     for (const command of undo.filter((line) => line.startsWith('  git '))) {
       git(dir, ...command.trim().split(' ').slice(1))
@@ -611,13 +614,21 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(existsSync(join(dir, generated))).toBe(false)
   })
 
-  it('lista gerada pela versão antiga, que o Git ignora, não fica para trás importando o que o dono apagou', async () => {
-    const list = 'app/server/live/auto-generated-components.ts'
-    const ignore = `node_modules/\n.env\n${list}\n`
-    const dir = project({ '.gitignore': ignore, [list]: `import './Apagado'\n` })
-    expect(await upgrade(dir).run()).toBe('done')
-    expect(existsSync(join(dir, list))).toBe(false)
-  })
+  // Até a 1.26 as listas ficavam em core/; a de app/ é de antes ainda.
+  it.each([
+    'core/server/live/auto-generated-components.ts',
+    'core/server/live/auto-generated-rooms.ts',
+    'app/server/live/auto-generated-components.ts',
+  ])(
+    '%s, gerada pela versão antiga e que o Git ignora, não fica para trás importando o que o dono apagou',
+    async (list) => {
+      const ignore = `node_modules/\n.env\n${list}\n`
+      const dir = project({ '.gitignore': ignore, [list]: `import './Apagado'\n` })
+      expect(await upgrade(dir).run()).toBe('done')
+      expect(existsSync(join(dir, list))).toBe(false)
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    },
+  )
 
   it('arquivo novo que usa um exemplo apagado pelo dono não vem', async () => {
     const dir = project({}, ['app/demo.tsx'])
