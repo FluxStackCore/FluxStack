@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
@@ -27,4 +27,8 @@ it('sem erro devolve null; com erro, o arquivo e a linha', async () => {
 
 it('sem o TypeScript instalado (imagem de produção) não confere', () => {
   expect(startTypeCheck(project)).toBeNull()
+})
+
+it('o tsc não lê app/client/dist, que o build refaz ao mesmo tempo', () => {
+  expect(readFileSync('tsconfig.json', 'utf8')).toContain('"app/client/dist/**/*"')
 })
