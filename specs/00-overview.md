@@ -80,6 +80,26 @@ FluxStack/
 └── LLMD/                    # guias de uso (não vão para os projetos criados)
 ```
 
+## O core não depende de onde está
+
+Hoje `core/` é uma pasta do projeto; a meta é ele chegar por `bun update`, em `node_modules/fluxstack` (#116). O que
+já vale, com um teste para cada regra:
+
+| Regra | Como se escreve | Teste |
+| --- | --- | --- |
+| Um arquivo do core acha outro por caminho relativo, e não por `@core/*` | `import { x } from '../utils/x'` | `tests/unit/core/relative-imports.test.ts` |
+| O core não importa arquivo do projeto, nem por apelido (`@server/...`) nem com `../../app` | `importFromProject('app/server/index.ts')`, de `core/utils/project.ts`; os tipos, num contrato mínimo dentro do core | idem |
+| A pasta do projeto é aquela em que o comando roda | `process.cwd()` | `tests/unit/core/own-location.test.ts` |
+| Um arquivo do framework é vizinho do módulo, e não filho de `core/` no projeto | `join(import.meta.dirname, '../dev/start.ts')`, com `import.meta.dirname` direto na chamada | idem |
+| O `vite build` roda no Bun: o Node.js recusa TypeScript vindo de `node_modules` | `viteBuildCommand()`, em `core/build/bundler.ts` | `tests/integration/build/vite-runtime.test.ts` |
+
+Ficam de fora, por enquanto: o apelido `@config` (os esquemas de `config/system` ainda são do projeto), as listas do
+Live geradas em `core/server/live/`, e `core/templates/`, que é o gerador e sai em `create-fluxstack`.
+
+Dois comportamentos mudam com o lugar, e o código já conta com isso: o `bun --watch` não vigia nenhum arquivo de
+`node_modules` (por isso o `dev` religa regravando `.fluxstack/restart.ts`, do projeto), e quem diz de qual arquivo
+veio uma linha do log pula as bibliotecas de `node_modules`, menos os arquivos do próprio framework.
+
 ## Onde olhar para cada coisa
 
 - **"Como crio uma rota REST / uso o Eden?"** → `01-backend.md`.
