@@ -290,6 +290,15 @@ describe('página que usa dados', () => {
     expect(await (await visit(get, { 'x-rsc-cache-tags': 'home' })).text()).toBe('v2')
   })
 
+  it('a página só vale o tempo que ainda resta ao dado', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    const get = cached(query, { key: 'idade', revalidate: 10 })
+    await get()
+    vi.setSystemTime(Date.now() + 7000)
+    const res = await visit(get, { 'x-rsc-cache-tags': 'home' })
+    expect(res.headers.get('cache-control')).toContain('s-maxage=3,')
+  })
+
   it('dado alterado enquanto a página é gravada: quem pediu já recebe a versão nova', async () => {
     const get = cached(query, { key: 'gravando', tags: ['posts'] })
     const save = store.set.bind(store)
