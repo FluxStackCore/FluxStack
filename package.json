@@ -43,6 +43,7 @@
     "format": "biome format --write",
     "check:any": "bun scripts/check-any.ts",
     "check:strict": "bun scripts/check-strict.ts",
+    "check:project": "bun scripts/check-project.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",

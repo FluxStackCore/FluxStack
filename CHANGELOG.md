@@ -2,6 +2,14 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.26.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+### Testes
+
+- `bun run check:project`: empacota o repositório, cria um projeto a partir do pacote e o usa como um dev e um visitante (tipos, testes, dev, build, produção, login, Live por SSE, envio de arquivo). Com `--docker`, faz o mesmo na imagem que o build gera e recria o contêiner para conferir que a conta e o arquivo continuam lá. Roda no CI (#133).
+
 ## [1.25.0]
 
 ### Mudanças que pedem atenção ao atualizar

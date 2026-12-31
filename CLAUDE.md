@@ -34,6 +34,7 @@ bunx vitest run          # testes unitários e de integração
 bun run test:e2e         # Playwright
 bunx tsc --noEmit        # tipos
 bun run check:strict     # tipos com regras mais rígidas em core/ e tests/unit
+bun run check:project    # cria um projeto do pacote e o usa: tipos, testes, dev, build e produção (--db sqlite --docker, --mode spa)
 bun run check:any        # falha se surgir um `any` novo (teto: 0)
 bun run lint             # Biome
 bun run format           # Biome, grava a formatação

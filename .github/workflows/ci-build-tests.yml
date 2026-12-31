@@ -67,6 +67,37 @@ jobs:
             echo "ok $path"
           done
 
+  # Cria um projeto a partir do pacote deste commit, antes de ele ir para o npm, e o usa como um dev e um visitante.
+  projeto:
+    name: Projeto criado (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - mode: ssr
+            flags: --db sqlite
+          - mode: spa
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # O commit antes do pull request também: é com ele que se vê o que mudou.
+          fetch-depth: 2
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      # A imagem leva mais uns minutos: só na main e no pull request que mexe no que a monta.
+      - name: Precisa testar a imagem?
+        id: imagem
+        if: matrix.mode == 'ssr'
+        run: |
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(core/build/|core/templates/|scripts/check-project\.ts|package\.json)'; then
+            echo 'flag=--docker' >> "$GITHUB_OUTPUT"
+          fi
+      - run: bun scripts/check-project.ts --mode ${{ matrix.mode }} ${{ matrix.flags }} ${{ steps.imagem.outputs.flag }}
+
   docker:
     name: Imagem Docker
     runs-on: ubuntu-latest
