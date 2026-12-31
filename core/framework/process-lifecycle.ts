@@ -4,6 +4,7 @@
 import { describeError } from '@core/utils/describe-error'
 import { devTools } from '@core/utils/dev-tools'
 import { reportError } from '@core/server/monitoring'
+import { ready } from '@core/server/ready'
 import { logger } from '@core/utils/logger'
 
 export interface ProcessLifecycleOptions {
@@ -27,6 +28,7 @@ export function handleProcessLifecycle(options: ProcessLifecycleOptions): void {
   const shutdown = async (code: number): Promise<void> => {
     if (stopping) return
     stopping = true
+    ready.stopping()
     const deadline = setTimeout(() => {
       logger.warn(`Shutdown took more than ${options.timeoutMs} ms, leaving ${options.pendingRequests()} request(s)`)
       process.exit(code)

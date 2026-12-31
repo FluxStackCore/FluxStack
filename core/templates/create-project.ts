@@ -99,6 +99,9 @@ export const FILES_TO_COPY = [
   // Para a CLI do shadcn/ui: sem ele, ela trata o projeto como SPA e grava os componentes fora de app/client.
   'components.json',
   '.env.example',
+  // Para as plataformas que montam a imagem a partir do Git: o do build fica em dist/, que não vai para lá.
+  'Dockerfile',
+  '.dockerignore',
 ] as const
 
 /** Diretórios nunca copiados (em qualquer nível). */
@@ -287,6 +290,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     customizePackageJson(join(projectPath, 'package.json'), packageName)
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
     writeEnvFiles(projectPath, packageName, mode)
+    if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
     if (!existing.has('README.md')) {
       writeFileSync(join(projectPath, 'README.md'), renderReadme(packageName, repoUrl))
@@ -418,13 +422,15 @@ function connectSqlite(entry: string): void {
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
-      `$&import { db } from '@server/db'\nimport { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+      `$&import { db } from '@server/db'\nimport { ready } from '@server/ready'\nimport { SqliteUserProvider } from '@server/db/accounts'\nimport { SqliteSessionStore } from '@server/db/sessions'\nimport { SqliteJobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
     )
+    .replace("//   ready.check('banco'", "ready.check('banco'")
     .replace(
       '// Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts',
       '// Tarefas em segundo plano: ver app/server/background.ts',
     )
-  if (!wired.includes('new SqliteUserProvider()') || !wired.includes("'@server/db/accounts'")) {
+  const expected = ['new SqliteUserProvider()', "'@server/db/accounts'", "\nready.check('banco'"]
+  if (!expected.every((line) => wired.includes(line))) {
     throw new CreateProjectError('Não foi possível ligar o SQLite em app/server/index.ts')
   }
   writeFileSync(entry, wired)
@@ -473,6 +479,12 @@ function writeEnvFiles(projectPath: string, packageName: string, mode: RenderMod
   let env = example.replace(/^NODE_ENV=production$/m, 'NODE_ENV=development')
   env = setEnvVar(env, 'NODE_ENV', 'development')
   writeFileSync(join(projectPath, '.env'), env)
+}
+
+/** O `.env`, que diz ao build que o projeto é SPA, não vai para o Git nem para a imagem. */
+function setDockerfileToSpa(path: string): void {
+  if (!existsSync(path)) return
+  writeFileSync(path, readFileSync(path, 'utf-8').replace(/^ARG RSC_ENABLED=true/m, 'ARG RSC_ENABLED=false'))
 }
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -571,6 +583,8 @@ bun run make:component # scaffold de Live Component
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
 | Trabalho em segundo plano | \`after()\` (depois da resposta; uma queda perde) e \`defineJob()\` (fila, novas tentativas, \`every: '0 3 * * *'\`) de \`@server/background\`. Cada tarefa num arquivo de \`app/server/jobs/\`, exportado no \`index.ts\` |
+| Publicar | \`Dockerfile\` na raiz monta a partir do Git; o de \`dist/\`, a partir do build. Volumes em \`/app/data\` e \`/app/uploads\`. O guia por plataforma está no topo do primeiro |
+| Saber se pode receber visitas | \`/api/ready\`: registre com \`ready.check(nome, fn)\` de \`@server/ready\` o que o site não pode ficar sem. \`/api/health\` só diz que o processo está vivo |
 | Acompanhar em produção | \`/api/metrics\` (Prometheus) e \`/api/jobs\` com \`MONITORING_TOKEN\`; \`LOG_FORMAT=json\`; \`onError()\` de \`@core/server/monitoring\` manda os erros a um serviço |
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 ${
@@ -665,6 +679,7 @@ bun run dev      # development (http://localhost:3000)
 bun run build    # production build
 bun run start    # start production server
 bun test         # tests
+docker build -t ${packageName} .   # production image; the guide is linked in the Dockerfile
 \`\`\`
 
 With server-rendered pages (the default), every file in \`app/client/src/pages/\` is a route. In a SPA project

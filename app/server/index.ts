@@ -48,6 +48,9 @@ if (shouldEnableDevAuth()) {
 // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/database.md
 initAuth()
 
+// Do que o site precisa para atender (GET /api/ready): ver app/server/ready.ts
+//   ready.check('banco', () => db().query('SELECT 1').get())
+
 // Mandar os erros do servidor a um serviço (Sentry etc.):
 //   import { onError } from '@core/server/monitoring'
 //   onError((error, { source, name, requestId }) => Sentry.captureException(error, { tags: { source, name, requestId } }))

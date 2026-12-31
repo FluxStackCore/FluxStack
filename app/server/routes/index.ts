@@ -1,11 +1,16 @@
-import { Elysia, t } from 'elysia'
+import { Elysia, status, t } from 'elysia'
 import { usersRoutes } from './users.routes'
 import { roomRoutes } from './room.routes'
 import { authRoutes } from './auth.routes'
 import { monitoringRoutes } from './monitoring.routes'
 import { pluginClientHooks } from '@core/server/plugin-client-hooks'
+import { ready } from '@server/ready'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { appConfig } from '@config'
+
+const ChecksSchema = t.Record(t.String(), t.Union([t.Literal('ok'), t.Literal('failed')]), {
+  description: 'Resultado de cada conferência',
+})
 
 export const apiRoutes = new Elysia({ prefix: '/api' })
   .get('/', () => ({ name: appConfig.name, message: 'API no ar', docs: '/swagger' }), {
@@ -45,7 +50,32 @@ export const apiRoutes = new Elysia({ prefix: '/api' })
       detail: {
         tags: ['Health'],
         summary: 'Saúde do servidor',
-        description: 'Para monitoramento e deploy: responde 200 se o servidor está no ar.',
+        description:
+          'O processo está vivo: responde 200 sem conferir mais nada. Para saber se ele consegue atender, `/api/ready`.',
+      },
+    },
+  )
+  .get(
+    '/ready',
+    async () => {
+      const { ready: isReady, checks } = await ready.report()
+      return isReady
+        ? { status: 'ready' as const, checks }
+        : status(503, { success: false, error: 'NotReady' as const, checks })
+    },
+    {
+      response: {
+        200: t.Object({ status: t.Literal('ready'), checks: ChecksSchema }, { description: 'Pode receber visitas' }),
+        503: t.Object(
+          { success: t.Literal(false), error: t.Literal('NotReady'), checks: ChecksSchema },
+          { description: 'Uma conferência falhou, ou o servidor está desligando' },
+        ),
+      },
+      detail: {
+        tags: ['Health'],
+        summary: 'Pronto para receber visitas',
+        description:
+          'Para a plataforma decidir se manda visitas a este servidor: roda o que foi registrado com `ready.check()`. O motivo de uma falha fica no log.',
       },
     },
   )

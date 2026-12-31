@@ -43,6 +43,7 @@ export { authConfig } from './system/auth.config'
 export { sessionConfig } from './system/session.config'
 export { cacheConfig } from './system/cache.config'
 export { csrfConfig } from './system/csrf.config'
+export { securityConfig } from './system/security.config'
 
 // Main FluxStack config (composed)
 export { fluxStackConfig, config as fluxConfig, type FluxStackConfig } from './fluxstack.config'
@@ -79,6 +80,7 @@ export type { AuthConfig } from './system/auth.config'
 export type { SessionConfig } from './system/session.config'
 export type { CacheConfig } from './system/cache.config'
 export type { CsrfConfig } from './system/csrf.config'
+export type { SecurityConfig } from './system/security.config'
 
 // ============================================================================
 // UNIFIED CONFIG OBJECT
@@ -99,6 +101,7 @@ import { authConfig } from './system/auth.config'
 import { sessionConfig } from './system/session.config'
 import { cacheConfig } from './system/cache.config'
 import { csrfConfig } from './system/csrf.config'
+import { securityConfig } from './system/security.config'
 
 /**
  * All configs in one object
@@ -125,6 +128,7 @@ export const config = {
   session: sessionConfig,
   cache: cacheConfig,
   csrf: csrfConfig,
+  security: securityConfig,
 } as const
 
 export default config

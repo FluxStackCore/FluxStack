@@ -3,7 +3,7 @@
  * Declarative plugin management configuration
  */
 
-import { defineConfig, config } from '../../core/config/define'
+import { defineConfig, config, integerBetween } from '../../core/config/define'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 
 const defaultPluginConfigs = {
@@ -86,6 +86,12 @@ export const pluginsConfig = defineConfig({
   // quando nem WebSocket nem SSE passam. Rotas: GET /api/live/http, GET /poll,
   // POST /send e POST /close. O modo 'auto' do cliente chega nele sozinho.
   liveHttpEnabled: config.boolean('LIVE_HTTP_ENABLED', true),
+
+  // Limites do envio de arquivos pelos Live Components, em MB. O `static upload` de cada componente pode pedir menos.
+  // 0 numa cota não aceita nada dela. O arquivo não passa de 1024 porque fica na memória enquanto chega.
+  liveUploadMaxFileMb: integerBetween('LIVE_UPLOAD_MAX_FILE_MB', 50, 1, 1024),
+  liveUploadUserMbPerDay: integerBetween('LIVE_UPLOAD_USER_MB_PER_DAY', 500, 0), // quem entrou
+  liveUploadIpMbPerDay: integerBetween('LIVE_UPLOAD_IP_MB_PER_DAY', 500, 0), // quem não entrou, por IP
 
   // Quem pode usar as rotas HTTP de sala e de estatísticas (/api/rooms/*, /api/live/stats...):
   // pedidos com `Authorization: Bearer <LIVE_API_TOKEN>`. Sem token definido, elas funcionam

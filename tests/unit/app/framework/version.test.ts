@@ -33,4 +33,31 @@ describe('versão', () => {
     expect(again('/b.rsc', from('/2.js'))).toBe(true)
     expect(again('/a.rsc', from('/3.js'))).toBe(true)
   })
+
+  it('`import()` que falha: recarrega uma vez, e só se o JavaScript desta aba saiu do servidor', async () => {
+    vi.stubEnv('DEV', false)
+    const reload = vi.fn()
+    const listen = vi.spyOn(window, 'addEventListener')
+    vi.stubGlobal(
+      'window',
+      new Proxy(window, { get: (it, name) => (name === 'location' ? { reload } : Reflect.get(it, name, it)) }),
+    )
+    const answers: Array<() => Promise<Response>> = []
+    vi.stubGlobal('fetch', () => answers.shift()!())
+    const { reloadWhenOutdated } = await import('@client/src/framework/version')
+    reloadWhenOutdated()
+    const failed = listen.mock.calls.find(([name]) => name === 'vite:preloadError')![1] as () => void
+    const reloadsWith = async (answer: () => Promise<Response>) => {
+      answers.push(answer)
+      failed()
+      await new Promise((resolve) => setTimeout(resolve))
+      return reload.mock.calls.length
+    }
+    expect(await reloadsWith(() => Promise.reject(new TypeError('sem rede')))).toBe(0)
+    expect(await reloadsWith(async () => new Response())).toBe(0)
+    expect(await reloadsWith(async () => new Response(null, { status: 404 }))).toBe(1)
+    expect(await reloadsWith(async () => new Response(null, { status: 404 }))).toBe(1)
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
 })

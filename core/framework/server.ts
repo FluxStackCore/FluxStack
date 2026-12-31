@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '@core/types'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { csrfConfig, fluxStackConfig, pluginsConfig } from '@config'
+import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '@config'
 import { getEnvironmentInfo } from '@core/config'
 import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
 import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
@@ -15,14 +15,23 @@ import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { csrfCookieOptions } from '@core/utils/csrf-cookie'
+import { deploySecretWarnings } from '@core/utils/deploy-secrets'
 import { describeError } from '@core/utils/describe-error'
 import { devTools } from '@core/utils/dev-tools'
+import { isHttps } from '@core/utils/is-https'
 import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
 import { keepCookiePrivate } from '../server/http/cookie-cache'
-import { fileTypeResponse, hasOwnResponse, responseSchemaError, validationResponse } from './validation-error'
+import { cutOnFailure, watchStream } from '../server/http/stream-guard'
+import {
+  elysiaErrorResponse,
+  fileTypeResponse,
+  hasOwnResponse,
+  responseSchemaError,
+  validationResponse,
+} from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { currentScope } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
@@ -310,11 +319,14 @@ export class FluxStackFramework {
               received,
               () => {
                 devTools.current?.began(received, this.showsDetails(received))
+                const answer = handle(received)
+                const scope = currentScope()
                 // Depois de tudo: o Elysia já juntou à resposta o que o caminho pôs em `set.headers`.
-                const guard = (response: unknown) =>
-                  response instanceof Response ? keepCookiePrivate(response) : response
-                const response = handle(received)
-                return response instanceof Promise ? response.then(guard) : guard(response)
+                const finish = (response: unknown) => {
+                  if (!(response instanceof Response)) return response
+                  return keepCookiePrivate(scope ? cutOnFailure(response, scope) : response)
+                }
+                return answer instanceof Promise ? answer.then(finish) : finish(answer)
               },
               (response) => this.logMissed(received, response),
             )) as unknown as Parameters<Elysia['wrap']>[0])
@@ -370,10 +382,16 @@ export class FluxStackFramework {
     // Headers de segurança básicos. Em onRequest (não onBeforeHandle) para valer
     // também nas respostas devolvidas cedo por plugins (onBeforeRoute: RSC, Vite
     // proxy, static) — o Elysia mescla `set.headers` nessas respostas.
-    // CSP fica a cargo do app (depende de scripts/estilos inline do Vite em dev).
-    this.app.onRequest(({ set }) => {
+    // CSP fica a cargo do app: o HTML é igual para todos, e um código por visita não caberia nele.
+    const { hstsMaxAge, coop, frameOptions } = securityConfig
+    const { isProduction } = this.context
+    this.app.onRequest(({ request, set }) => {
       set.headers['X-Content-Type-Options'] = 'nosniff'
-      set.headers['X-Frame-Options'] = 'DENY'
+      if (frameOptions !== 'off') set.headers['X-Frame-Options'] = frameOptions
+      if (isProduction && coop !== 'off') set.headers['Cross-Origin-Opener-Policy'] = coop
+      if (isProduction && hstsMaxAge > 0 && isHttps(request)) {
+        set.headers['Strict-Transport-Security'] = `max-age=${hstsMaxAge}`
+      }
       set.headers['X-XSS-Protection'] = '0' // Deprecated, CSP is better
       set.headers['Referrer-Policy'] = 'strict-origin-when-cross-origin'
       const id = currentScope()?.id
@@ -537,10 +555,11 @@ export class FluxStackFramework {
         if (!validationContext.isValid && errors.length > 0) {
           devTools.current?.note(errors.map(({ field, message }) => EXPLAINED[field] ?? message).join('; '))
           this.logEarlyResponse(request, requestContext.path, 400)
-          return new Response(JSON.stringify({ success: false, errors }), {
-            status: 400,
-            headers: { 'Content-Type': 'application/json' },
-          })
+          const [first] = errors
+          return Response.json(
+            { success: false, error: first?.code || 'INVALID_REQUEST', message: first?.message, errors },
+            { status: 400 },
+          )
         }
       }
 
@@ -563,6 +582,11 @@ export class FluxStackFramework {
       if (scope) {
         scope.route ??= route // um HEAD já traz a do GET
         scope.logged = true
+        watchStream(response, scope, (error) => {
+          // Quem pediu já foi embora: o erro é só a consequência.
+          if (request.signal.aborted) return
+          reportError(error, { source: 'route', name: scope.route, requestId: scope.id })
+        })
       }
 
       // O cookie da rota do plugin CSRF sai com os mesmos atributos do cookie das páginas.
@@ -660,6 +684,12 @@ export class FluxStackFramework {
 
   private setupErrorHandling() {
     this.app.onError(async ({ error, request, code, set, route }) => {
+      // Uma `Response` pronta: sem rota que atenda, o Elysia troca um objeto por nada se houver um gancho `mapResponse`,
+      // como o da compactação.
+      const answerError = (status: number, body: object) => {
+        set.status = status
+        return Response.json(body, { status })
+      }
       const scope = currentScope()
       if (scope && code !== 'NOT_FOUND') scope.route ??= route
       const url = this.parseRequestURL(request)
@@ -694,21 +724,19 @@ export class FluxStackFramework {
         const { on, property = '', summary = '' } = answer
         devTools.current?.note(`${on} ${property}: ${summary}`)
         this.logEarlyResponse(request, url.pathname, error.status)
-        set.status = error.status
-        return answer
+        return answerError(error.status, answer)
       }
 
       // O conteúdo do arquivo não é do tipo que o nome dele diz.
       if (fromElysia && code === 'INVALID_FILE_TYPE') {
         this.logEarlyResponse(request, url.pathname, error.status)
-        set.status = error.status
-        return fileTypeResponse(error)
+        return answerError(error.status, fileTypeResponse(error))
       }
 
-      // Not found and parse: Elysia sets proper status codes and messages natively
+      // Sem isto o Elysia responde em texto puro.
       if (fromElysia && (code === 'PARSE' || code === 'NOT_FOUND')) {
         this.logEarlyResponse(request, url.pathname, error.status)
-        return
+        return answerError(error.status, elysiaErrorResponse(code, error, request))
       }
 
       // `throw status(403, ...)`: quem monta a resposta é o Elysia.
@@ -720,13 +748,13 @@ export class FluxStackFramework {
       // For FluxStackErrors, use their status code and message
       if (error instanceof FluxStackError) {
         if (error.statusCode >= 500) reportError(error, { source: 'route' })
-        set.status = error.statusCode
         this.logEarlyResponse(request, url.pathname, error.statusCode)
-        return {
+        return answerError(error.statusCode, {
+          success: false,
           error: error.code,
           message: error.userMessage || error.message,
           ...(this.showsDetails(request) && { stack: error.stack }),
-        }
+        })
       }
 
       // Erro do app que sabe a própria resposta.
@@ -738,9 +766,9 @@ export class FluxStackFramework {
 
       reportError(failure, { source: 'route' })
 
-      set.status = 500
       this.logEarlyResponse(request, url.pathname, 500)
-      return {
+      return answerError(500, {
+        success: false,
         error: 'INTERNAL_SERVER_ERROR',
         message: this.showsDetails(request)
           ? failure instanceof Error
@@ -748,7 +776,7 @@ export class FluxStackFramework {
             : String(failure)
           : 'An unexpected error occurred',
         requestId: scope?.id,
-      }
+      })
     })
   }
 
@@ -1031,6 +1059,7 @@ export class FluxStackFramework {
     // Produção: aborta o boot se JWT_SECRET/APP_SESSION_SECRET estiverem com
     // defaults inseguros (no-op em dev/test). Antes de carregar plugins/abrir porta.
     assertProductionSecretsFromEnv()
+    for (const warning of deploySecretWarnings()) logger.warn(warning)
 
     const port = this.cfg.server.port
     const apiPrefix = this.cfg.server.apiPrefix

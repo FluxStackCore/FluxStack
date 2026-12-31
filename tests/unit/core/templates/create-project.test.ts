@@ -108,6 +108,8 @@ describe('createProject', () => {
       'README.md',
       'plugins/README.md',
       'tests/api.test.ts',
+      'Dockerfile',
+      '.dockerignore',
     ]) {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
@@ -123,6 +125,8 @@ describe('createProject', () => {
     expect(envExample).toMatch(/^JWT_SECRET=$/m)
     expect(envExample).toMatch(/^APP_SESSION_SECRET=$/m)
     expect(envExample).toMatch(/^RSC_ENABLED=false$/m)
+    // O .env não vai para a imagem: quem diz a ela que é SPA é o Dockerfile
+    expect(readFileSync(join(dir, 'Dockerfile'), 'utf-8')).toMatch(/^ARG RSC_ENABLED=false\r?$/m)
     expect(envExample).toMatch(/^APP_NAME=app-teste$/m) // o que GET /api mostra
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
@@ -198,6 +202,9 @@ describe('createProject', () => {
     expect(entry(stored)).toContain("import { db } from '@server/db'\n")
     expect(entry(stored)).not.toMatch(/^initAuth\(\)$|na memória/m)
     expect(existsSync(join(stored, 'app/server/db/migrations/0001_contas_sessoes_tarefas.sql'))).toBe(true)
+    expect(entry(stored)).toMatch(/^ready\.check\('banco', \(\) => db\(\)/m)
+    expect(entry(stored)).toMatch(/^import \{ ready \} from '@server\/ready'$/m)
+    expect(entry(plain)).toMatch(/^\/\/ {3}ready\.check\('banco'/m)
     expect(readFileSync(join(stored, 'CLAUDE.md'), 'utf-8')).toContain('app/server/db/')
     expect(readFileSync(join(plain, 'CLAUDE.md'), 'utf-8')).not.toContain('app/server/db/')
   }, 60_000)

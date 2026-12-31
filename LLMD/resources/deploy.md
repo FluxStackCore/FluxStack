@@ -1,0 +1,151 @@
+# Publicar o site
+
+## Qual Dockerfile usar
+
+| Arquivo           | Quando                                                                             | Como                                       |
+| ----------------- | ---------------------------------------------------------------------------------- | ------------------------------------------ |
+| `Dockerfile`      | A plataforma monta a partir do Git, ou você não quer instalar o Bun para publicar   | `docker build -t meu-app .`                |
+| `dist/Dockerfile` | Você já rodou `bun run build` (no CI, por exemplo) e envia só a pasta `dist/`       | `cd dist && docker compose up -d --build`  |
+
+`dist/` não vai para o Git. O da raiz instala, monta e fica só com o necessário. Versione o `bun.lock`: sem ele, a imagem
+pode instalar versões diferentes das suas.
+
+## Numa máquina sua, com Docker
+
+```bash
+docker build -t meu-app --build-arg APP_URL=https://meusite.com .
+docker run -d --name meu-app -p 3000:3000 --restart unless-stopped \
+  -v dados:/app/data -v envios:/app/uploads \
+  --env-file .env.production meu-app
+```
+
+Na frente, um proxy com HTTPS (Caddy, nginx) e `TRUST_PROXY=true`: em produção o cookie de login só vale em HTTPS.
+
+## O que configurar em qualquer plataforma
+
+| O quê               | Valor                                                                                                          |
+| ------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Porta               | A de `PORT`; 3000 se ninguém definir                                                                             |
+| Pronto para visitas | `/api/ready`. É por ele que a plataforma decide se a versão nova entra ([detalhes](./monitoring.md#pronto-para-receber-visitas)) |
+| Processo vivo       | `/api/health`                                                                                                  |
+| Volumes             | `/app/data` (banco SQLite) e `/app/uploads` (arquivos recebidos)                                                 |
+| Segredos            | Variáveis da plataforma, nunca na imagem nem no Git: o `.env` fica fora dos dois                                 |
+| Tempo para parar    | Mais que `SHUTDOWN_TIMEOUT_MS` (8 s), para os pedidos em andamento terminarem                                    |
+
+**A plataforma só aceita um volume?** Monte-o em `/app/data` e defina `STATIC_UPLOADS_DIR=data/uploads`.
+
+**O volume precisa aceitar gravação.** O servidor não roda como root (usuário 1001). Um volume do Docker já nasce certo; uma pasta da
+máquina ou o disco de uma plataforma pode ser do root. Com `--db sqlite`, isso aparece logo: `/api/ready` responde 503, e o motivo está no
+log.
+
+## Variáveis que são do build
+
+O que o navegador recebe é gravado no build. Definir só ao rodar não muda nada. O `Dockerfile` já aceita, com `--build-arg`:
+`APP_URL`, `APP_LANG`, `VITE_LIVE_TRANSPORT`, `RSC_ENABLED`, `RSC_PRERENDER` e `BUILD_TYPE_CHECK`. Para um `VITE_*` seu, acrescente uma linha
+`ARG VITE_MINHA` ao lado delas. `APP_URL` e `APP_LANG` valem também ao rodar: defina nos dois.
+
+Argumento de build fica gravado na imagem: nunca passe um segredo assim.
+
+O build monta as páginas de endereço fixo e **não vê o volume**, então encontra um banco vazio. Página que lê o banco precisa de
+`export const prerender = false`, ou use `RSC_PRERENDER=false`.
+
+## Memória do build
+
+A conferência de tipos é o que mais pede memória e pode derrubar a montagem num servidor pequeno. Se o CI já confere
+(`bunx tsc --noEmit`), monte com `--build-arg BUILD_TYPE_CHECK=false`.
+
+## Trocar de versão
+
+### Com um proxy que espera (o caminho recomendado)
+
+Parar a versão antiga e ligar a nova leva um ou dois segundos. Quem chega nesse intervalo não precisa ver erro: o Caddy segura o pedido até
+o servidor voltar.
+
+```
+meusite.com {
+  reverse_proxy app:3000 {
+    lb_try_duration 30s
+    lb_try_interval 100ms
+  }
+}
+```
+
+`lb_try_duration` precisa ser maior que a sua troca inteira, do `docker stop` ao `/api/ready` da nova. Medido com 8 visitantes e a troca de
+um contêiner: com 30 s, nenhum pedido perdido em três trocas de 2 a 4,4 s; com 10 s, uma troca que levou 16 s, numa máquina ocupada, perdeu
+6; sem as duas linhas, a troca sempre perde. Só o Caddy foi medido. Quem já estava com um pedido em andamento termina: o servidor espera por ele antes de sair.
+
+### Sem proxy, em Linux: uma versão liga antes de a outra parar
+
+1. Uma vez, na máquina: `sysctl -w net.ipv4.tcp_migrate_req=1` (Linux 5.14 ou mais novo).
+2. Ligue as duas com `SERVER_REUSE_PORT=true`, na mesma porta.
+3. Espere a nova dizer no log que está no ar.
+4. Mande `SIGTERM` à antiga: ela termina o que tem e sai.
+
+Medido com 8 visitantes, seis trocas de cada jeito: com o passo 1, nenhum pedido perdido; sem ele, de 1 a 5 em cerca de 2.500, porque o
+Linux corta as conexões que a antiga ainda não tinha aceitado.
+
+Por alguns segundos as duas atendem na mesma porta. Uma visita pode receber a página de uma e pedir o JavaScript à outra, que não o
+tem. Por isso a receita do proxy, em que isso não acontece, vem primeiro.
+
+Enquanto as duas convivem, com o mesmo SQLite:
+
+| Funciona nas duas                                       | Não funciona                                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Login, sessões e limite de tentativas                    | Salas e Live Components: cada processo tem os seus                                |
+| Tarefas: cada uma roda uma vez, a agendada também       | Tarefas na fila da memória: a agendada roda nas duas                              |
+| `revalidateTag` com `FileCacheDriver` na mesma pasta     | `revalidateTag` com o cache na memória: vale só no processo que chamou            |
+|                                                         | Live por SSE ou HTTP: o envio pode cair no processo que não tem a conexão         |
+
+Se a versão nova muda uma tabela grande ao ligar, a antiga fica sem gravar até a mudança acabar.
+
+### O que vê quem está com o site aberto
+
+| A pessoa                                     | O que acontece                                                                                      |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Clica num link                               | A página abre por inteiro, já na versão nova                                                          |
+| Está numa tela com Live Component            | Reconecta sozinha. Com `LIVE_STATE_SECRET`, volta de onde estava; sem ele, do começo                 |
+| Envia um formulário que já estava aberto     | Funciona. Se a ação usa um valor capturado da página, precisa de `RSC_ACTIONS_KEY`                    |
+| Abre algo carregado só na hora (`import()`)  | O arquivo não existe mais: a página recarrega uma vez, na versão nova                                |
+| Está logada                                  | Continua, se as sessões ficam no banco (`--db sqlite`)                                               |
+
+Gere cada chave uma vez (`openssl rand -base64 32`) e guarde nas variáveis do servidor. Em produção, ele avisa ao ligar se faltar
+uma. Com `RSC_ACTIONS_KEY` só ao rodar, e não no build, as páginas prontas do build são montadas de novo ao ligar.
+
+## Plataformas
+
+O que vem da documentação de cada uma está sem teste nosso: confira ao publicar.
+
+| Plataforma     | Testado                              | O que muda                                                                                                      |
+| -------------- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| VPS com Docker | **sim**, com troca do contêiner      | O comando acima                                                                                                 |
+| Coolify        | não                                  | Build pack *Dockerfile*, *Ports Exposes* 3000 e os dois volumes em *Persistent Storage*. Monta na própria máquina: veja a memória |
+| Railway        | não                                  | Acha o `Dockerfile` sozinho e passa as variáveis aos `ARG`. O volume é do root: a documentação manda definir `RAILWAY_RUN_UID=0` |
+| Render         | não                                  | *Language: Docker*. As variáveis do serviço chegam também como `ARG`. *Health Check Path*: `/api/ready`. |
+| Fly.io         | não                                  | `fly.toml` abaixo. Um volume por máquina, e por isso uma máquina só com SQLite                                    |
+
+Com volume, Railway e Render param a versão antiga antes de ligar a nova: o site fica fora do ar por alguns segundos.
+
+```toml
+# fly.toml
+kill_timeout = 15
+
+[env]
+  STATIC_UPLOADS_DIR = "data/uploads"
+
+[build.args]
+  APP_URL = "https://meusite.com"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+
+[[http_service.checks]]
+  path = "/api/ready"
+  interval = "15s"
+  timeout = "5s"
+  grace_period = "20s"
+
+[[mounts]]
+  source = "dados"
+  destination = "/app/data"
+```

@@ -113,6 +113,18 @@ A **response** that does not match its schema is a bug in the route: the visitor
 
 `throw status(403, body)` works like `return status(403, body)`, from any function the route calls, but TypeScript does not check the body.
 
+## Sending the Answer in Pieces
+
+A generator route sends each `yield` as soon as it is ready:
+
+```typescript
+.get('/export', async function* () {
+  for await (const line of lines()) yield line // an error here drops the connection
+})
+```
+
+The status has already left by then, so an error in the middle cannot become a 500: it goes to [`onError`](./monitoring.md) and the connection drops, so the client knows a part is missing. Before the first `yield`, it is an ordinary 500.
+
 ## Compression
 
 In production, objects, arrays and text of 1 KB or more leave compressed (`br` or `gzip`). Nothing to configure, but know what is left alone:
@@ -208,7 +220,16 @@ const { data } = await api.posts.get({
 
 ### Handling Errors
 
-The error body is in `error.value`, typed by `error.status`:
+Every error of the API is JSON in one format, also for an unknown address, malformed JSON and an unexpected failure:
+
+```typescript
+{ success: false, error: string, message?: string } // plus own fields, such as `errors` in a 422
+```
+
+`error` is a short name (`NOT_FOUND`) or the sentence itself; when it is a name, `message` has the sentence.
+`getErrorMessage(error)` from `eden-api.ts` picks the right one. Answer errors of your routes in the same format.
+
+The body is in `error.value`, typed by `error.status`:
 
 ```typescript
 const { data, error } = await api.users.post({ name, email })

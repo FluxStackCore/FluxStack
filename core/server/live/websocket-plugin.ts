@@ -16,6 +16,8 @@ import { observeAction } from '@core/server/monitoring'
 import { logger } from '@core/utils/logger'
 import { devTools } from '@core/utils/dev-tools'
 
+const MB = 1024 * 1024
+
 /** Só neste módulo, no processo do servidor. No app, use `getLiveServer()`, que vale também em Server Actions. */
 export let liveServer: LiveServer | null = null
 
@@ -68,8 +70,14 @@ export const liveComponentsPlugin: Plugin = {
       sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse', getRemoteAddress } : false,
       // Transporte HTTP puro (long-polling): passa em qualquer rede.
       http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http', getRemoteAddress } : false,
-      // A pasta e o endereço em que o staticFilesPlugin serve os arquivos recebidos
-      fileUpload: { uploadsDir: pluginsConfig.staticUploadsDir, publicPath: '/api/uploads' },
+      fileUpload: {
+        // A pasta e o endereço em que o staticFilesPlugin serve os arquivos recebidos
+        uploadsDir: pluginsConfig.staticUploadsDir,
+        publicPath: '/api/uploads',
+        maxUploadSize: pluginsConfig.liveUploadMaxFileMb * MB,
+        maxBytesPerUser: pluginsConfig.liveUploadUserMbPerDay * MB,
+        maxBytesPerIp: pluginsConfig.liveUploadIpMbPerDay * MB,
+      },
       rooms: [...findRoomClasses(liveRoomModules), ...pendingRoomClasses],
       components: liveComponentClasses,
       wrapAction: observeAction,

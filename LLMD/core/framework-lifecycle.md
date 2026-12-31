@@ -177,9 +177,10 @@ Error Occurs → onError (each plugin) → Plugin Handled? → Return Response o
 ```
 
 - Data outside the schema: 422 `{ success: false, error, type, on, property, message, summary, errors }`. It never has the value sent
-- Parse and not-found errors keep Elysia's own response
-- `FluxStackError` instances use their status code and return `{ error: code, message }`. `message` is the text of the class for visitors, not the one you passed
-- Other errors return 500 `{ error: 'INTERNAL_SERVER_ERROR', message, requestId }`, with the message generic in production
+- Unknown address: 404 `{ success: false, error: 'NOT_FOUND', message }`. Body that cannot be parsed: 400 with `error: 'PARSE'`
+- `FluxStackError` instances use their status code and return `{ success: false, error: code, message }`. `message` is the text of the class for visitors, not the one you passed
+- Other errors return 500 `{ success: false, error: 'INTERNAL_SERVER_ERROR', message, requestId }`, with the message generic in production
+- A refusal by a plugin in `onRequestValidation` (such as CSRF): 400 `{ success: false, error, message, errors }`, with `error` and `message` of the first item
 - `context.handled = true` in `onError` skips the remaining plugins; the client still gets the error response above
 
 ## Request Lifecycle Details

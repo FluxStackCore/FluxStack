@@ -20,6 +20,8 @@ export interface RequestScope {
   readonly waiting: Array<() => void>
   /** Página enviada aos poucos: termina junto com o envio. */
   body?: Promise<void> | undefined
+  /** A rota responde aos poucos; `error`, se falhou no meio. */
+  stream?: { error?: unknown }
   /** Encerra o envio: quem pediu foi embora. */
   giveUp?: (() => void) | undefined
 }

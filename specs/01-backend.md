@@ -12,7 +12,7 @@
 
 | Método             | Rota                                          | Notas                                                             |
 | ------------------ | --------------------------------------------- | ----------------------------------------------------------------- |
-| GET                | `/api` · `/api/health`                        | início e saúde                                                    |
+| GET                | `/api` · `/api/health` · `/api/ready`         | início; processo vivo; pronto para visitas (503 se não)           |
 | GET · POST         | `/api/users`                                  | listar; criar (201; 409 e-mail em uso); requer login              |
 | GET · PUT · DELETE | `/api/users/:id`                              | buscar, alterar, remover (400 id inválido, 404); requer login     |
 | POST               | `/api/auth/register`                          | registrar + login (201; 422 e-mail em uso; 429, 20/h por IP)      |
@@ -30,7 +30,12 @@
   `Authorization: Bearer <LIVE_API_TOKEN>`; sem a variável, respondem 403. `/api/metrics` e `/api/jobs*`: o mesmo, com
   `MONITORING_TOKEN` (`core/server/http/service-token.ts`).
 - As rotas do app respondem erro com `{ success: false, error }`; entrada fora do schema é 422 com `property` e `errors`
-  (`core/framework/validation-error.ts`). Um `FluxStackError` lançado sai como `{ error: código, message }`, sem `success`.
+  (`core/framework/validation-error.ts`). O resto sai no mesmo formato, com `message`:
+  `FluxStackError`, 404, JSON malformado, recusa de plugin e o 500.
+- Resposta em pedaços que falha no meio: o erro vai para o `onError` e a conexão cai (`core/server/http/stream-guard.ts`); o Elysia
+  sozinho a encerraria como completa.
+- `/api/ready` roda as conferências de `ready.check()` (`core/server/ready.ts`, fachada em `app/server/ready.ts`), em paralelo e com
+  prazo. O desligamento a faz responder 503 (`core/framework/process-lifecycle.ts`). O `HEALTHCHECK` dos dois `Dockerfile` a usa.
 - Pedido que grava precisa do token CSRF, exceto com `Authorization: Bearer` e sem cookie (`isUnforgeable` em
   `core/framework/server.ts`).
 - Toda rota declara `response` por status e `detail`; `tests/integration/api/documentation.test.ts` confere. Os

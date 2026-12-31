@@ -378,13 +378,15 @@ docker logs <container-id>
 
 **Common causes:**
 
-1. Missing env vars → The image has no `.env`; docker-compose.yml reads it from the folder at start
-2. Port conflict → Change exposed ports
-3. Build failure → Rebuild image
+1. `unhealthy` → `/api/ready` answers 503: the log says which check failed
+2. Missing env vars → The image has no `.env`; docker-compose.yml reads it from the folder at start
+3. Port conflict → Change exposed ports
+4. Build failure → Rebuild image
 
 ### Problem: Docker Build Fails
 
-Build from `dist/`, after `bun run build`: the `Dockerfile`, the `package.json` and the server are there, not in the project root.
+The `Dockerfile` in the root builds from source; the one in `dist/` needs `bun run build` first and uses only that folder. If the build is
+killed for lack of memory, pass `--build-arg BUILD_TYPE_CHECK=false` ([Deploy](../resources/deploy.md#memória-do-build)).
 
 ## Testing Issues
 

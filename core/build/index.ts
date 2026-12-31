@@ -84,6 +84,10 @@ type ResolvedFluxStackConfig = FluxStackConfig & {
 /** Saída do `vite build` com RSC (client, rsc e ssr); o servidor lê daqui. */
 const CLIENT_DIST = join('app', 'client', 'dist')
 
+/** Pergunta se o servidor pode receber visitas, na porta em que ele escuta. O Dockerfile da raiz traz a mesma. */
+const HEALTH_CHECK =
+  'fetch("http://127.0.0.1:" + (process.env.PORT || 3000) + "/api/ready").then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))'
+
 export class FluxStackBuilder {
   private config: ResolvedFluxStackConfig
   private bundler: Bundler
@@ -236,13 +240,14 @@ RUN bun install --production && rm -rf ~/.bun
 # Copy built application
 COPY --chown=fluxstack:fluxstack . .
 
-# Environment variables
+# Secrets come in at run time, never in the image. To keep open tabs working across versions, set
+# LIVE_STATE_SECRET and RSC_ACTIONS_KEY (each one: openssl rand -base64 32)
 ENV NODE_ENV=production
 ENV PORT=3000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \\
-  CMD bun run -e "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))" || exit 1
+# Ready to take visits, not just running: see app/server/ready.ts
+HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \\
+  CMD bun -e '${HEALTH_CHECK}'
 
 # Expose port
 EXPOSE 3000
@@ -270,11 +275,6 @@ services:
     restart: unless-stopped
     # Mais que SHUTDOWN_TIMEOUT_MS: tempo de terminar os pedidos em andamento
     stop_grace_period: 15s
-    healthcheck:
-      test: ["CMD", "bun", "run", "-e", "fetch('http://localhost:3000/api/health').then(r => r.ok ? process.exit(0) : process.exit(1))"]
-      interval: 30s
-      timeout: 3s
-      retries: 3
     deploy:
       resources:
         limits:

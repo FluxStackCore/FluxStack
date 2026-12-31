@@ -3,6 +3,28 @@
 Já vem ligado: id em cada pedido, métricas, aviso do que está lento e um lugar só para os erros. Falta abrir a porta para o seu
 Prometheus e, se quiser, ligar um serviço de erros.
 
+## Pronto para receber visitas
+
+| Endereço      | Responde                                                      | Quem pergunta                                             |
+| ------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| `/api/health` | 200 sempre: o processo está vivo                              | um monitor de fora; quem reinicia processo travado        |
+| `/api/ready`  | 200 ou 503: ele consegue atender. 503 também ao desligar      | a plataforma, antes de mandar visitas à versão nova       |
+
+`/api/ready` roda o que você registrar em `app/server/index.ts`. Com `--db sqlite`, o banco já vem registrado:
+
+```ts
+import { ready } from '@server/ready'
+
+ready.check('banco', () => db().query('SELECT 1').get())
+ready.check('estoque', () => estoque.ping(), { timeout: 1000 }) // padrão: 2000 ms
+```
+
+Falha se a função lançar, rejeitar ou passar do prazo. A resposta traz só o nome e `ok` ou `failed`, porque a rota é pública; o
+motivo vai para o log, uma vez ao cair e outra ao voltar.
+
+**Registre só o indispensável.** Com um servidor só, uma conferência que falha tira o site inteiro do ar. Serviço de e-mail,
+pagamento ou qualquer coisa sem a qual o site ainda mostra as páginas fica de fora.
+
 ## Id do pedido
 
 Cada pedido recebe um id curto (`3f9a1c20b7de`), que aparece:
@@ -81,6 +103,8 @@ onError((error, { source, name, requestId }) => {
   escreveu: não ponha senha nem documento nela.
 - Não contam como erro: dados inválidos (422), `throw status(...)`, não encontrado, `notFound()`, `redirect()` e `LiveError`. Numa action, use
   `throw new LiveError('SEM_ESTOQUE', 'Produto esgotado')` para o que é esperado; um `Error` comum é tratado como falha.
+- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio chega aqui, e a conexão cai. Quem baixa vê a falha,
+  e não um arquivo pela metade com cara de completo. Numa `Response` montada por você a conexão também cai, mas o erro não chega aqui.
 - Um `onError` que falha vai para o log e não atrapalha o pedido. O desligamento espera os envios.
 
 É diferente do `onError` de um plugin, que só vê os erros das rotas da API, inclusive 404 e dados inválidos. Nenhum dos dois troca a resposta.

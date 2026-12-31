@@ -4,7 +4,7 @@
  * (CSRF_SIGNED). No build não há plugin nem visitante: o HTML gerado não leva cookie.
  */
 import { csrfConfig } from '@config/system/csrf.config'
-import { isTrustProxyEnabled } from './client-ip'
+import { isHttps } from './is-https'
 
 interface CsrfTokens {
   generateToken(): string
@@ -14,11 +14,6 @@ interface CsrfTokens {
 const pluginTokens = () => (globalThis as { csrfService?: CsrfTokens }).csrfService
 
 const randomToken = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('hex')
-
-function isHttps(request: Request): boolean {
-  if (URL.canParse(request.url) && new URL(request.url).protocol === 'https:') return true
-  return isTrustProxyEnabled() && request.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() === 'https'
-}
 
 /** `Secure` só com HTTPS: sem ele o navegador descartaria o cookie, e nenhum envio passaria. */
 export function csrfCookieOptions(request: Request) {

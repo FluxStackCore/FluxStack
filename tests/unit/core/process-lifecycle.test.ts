@@ -73,6 +73,7 @@ describe('desligamento (SIGTERM)', () => {
     await get('/para')
     expect(await (await slow).text()).toBe('terminou')
     expect(await exited).toBe(0)
+    expect(output).toContain('PRONTO AO DESLIGAR: false')
     expect(output).toContain('PLUGIN PAROU')
   }, 60_000)
 

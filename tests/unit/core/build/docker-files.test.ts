@@ -7,6 +7,24 @@ import { afterAll, describe, expect, it } from 'vitest'
 const project = mkdtempSync(join(tmpdir(), 'fluxstack-docker-'))
 afterAll(() => rmSync(project, { recursive: true, force: true }))
 
+describe('Dockerfile da raiz, para montar a partir do Git', () => {
+  const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf-8').replaceAll('\r\n', '\n')
+
+  it('segredos e dados desta máquina ficam fora da imagem', () => {
+    const ignored = read('.dockerignore').split('\n')
+    for (const line of ['.env', '.env.*', 'data/', 'uploads/', '.git/']) expect(ignored).toContain(line)
+    expect(read('Dockerfile')).not.toMatch(/^(ARG|ENV) .*(SECRET|KEY|TOKEN|PASSWORD)/m)
+  })
+
+  it('banco e envios têm pastas que o usuário do contêiner pode gravar', () => {
+    expect(read('Dockerfile')).toMatch(/mkdir data uploads logs && chown fluxstack:fluxstack \/app data uploads logs/)
+  })
+
+  it('monta também a SPA, que não tem app/client/dist', () => {
+    expect(read('Dockerfile')).toMatch(/^RUN bun run build && mkdir -p public app\/client\/dist$/m)
+  })
+})
+
 describe('arquivos Docker do build', () => {
   it('os segredos do .env ficam fora da imagem e entram ao rodar', () => {
     writeFileSync(join(project, '.env'), 'NODE_ENV=development\nJWT_SECRET=segredo\n')
@@ -22,6 +40,15 @@ describe('arquivos Docker do build', () => {
     const ignored = readFileSync(join(project, 'dist/.dockerignore'), 'utf-8').split('\n')
     expect(ignored).toContain('.env')
     expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).toContain('env_file: .env')
+
+    // Pergunta se o servidor pode atender, na porta em que ele escuta. O compose usa a da imagem.
+    for (const file of ['Dockerfile', 'dist/Dockerfile']) {
+      const image = readFileSync(join(file === 'Dockerfile' ? process.cwd() : project, file), 'utf-8')
+      const command = /^HEALTHCHECK [^\n]*\\\r?\n {2}CMD bun -e '([^'\n]+)'\r?$/m.exec(image)?.[1]
+      expect(command, file).toContain('/api/ready')
+      expect(command, file).toContain('process.env.PORT || 3000')
+    }
+    expect(readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')).not.toContain('healthcheck')
 
     // Banco e arquivos recebidos sobrevivem à troca do contêiner, em pastas que o usuário dele pode gravar.
     const compose = readFileSync(join(project, 'dist/docker-compose.yml'), 'utf-8')

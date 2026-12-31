@@ -29,7 +29,7 @@ bun run dev
 | ---------------------------------- | ------------------------------------------------------- |
 | <http://localhost:3000>            | The demo app: counters, chat, forms, login, a blog      |
 | <http://localhost:3000/swagger>    | Every API route, documented, with a button to try it    |
-| <http://localhost:3000/api/health> | The endpoint your monitoring will call                  |
+| <http://localhost:3000/api/ready>  | The endpoint your platform calls before sending visitors |
 
 The generator asks how to render: server-rendered pages (the default) or a plain SPA. Skip the question with `--mode ssr` or `--mode spa`; without a terminal (CI, a coding agent) it does not ask and uses `ssr`. Use `.` as the name to create the project in the current folder; `--no-install` and `--no-git` do what they say.
 
@@ -292,7 +292,16 @@ bun run build
 bun run start
 ```
 
-**Docker.** The build also writes a `Dockerfile` and a `docker-compose.yml` to `dist/`:
+**From Git (Coolify, Railway, Render, Fly.io, or `docker build` on your server).** The `Dockerfile` in the root installs, builds and keeps only what runs:
+
+```bash
+docker build -t my-app .
+docker run -p 3000:3000 -v data:/app/data -v uploads:/app/uploads --env-file .env.production my-app
+```
+
+The settings of each platform, volumes and build-time variables are in [the deploy guide](./LLMD/resources/deploy.md).
+
+**From a build you already have.** The build also writes a `Dockerfile` and a `docker-compose.yml` to `dist/`:
 
 ```bash
 cd dist
@@ -334,6 +343,7 @@ On by default:
 - **CSRF tokens** on every request that writes. The typed client and the Swagger page send them for you; a request with `Authorization: Bearer` and no cookie does not need one.
 - **Nothing is callable by accident.** A Live Component method not listed in `publicActions` cannot be reached from a browser.
 - **No personal data in shared HTML.** Requests with a session or `Authorization` skip the page cache, and responses carry `Vary: Cookie, Authorization`. The page is the same for everyone and asks who you are afterwards; one that declares `export const cache = false` is rendered for each visitor and never stored. Without it, reading the user while rendering is an error, not a leak.
+- **Security headers** on every answer, with HSTS on HTTPS visits. To let another page embed the site, set `SECURITY_FRAME_OPTIONS`.
 - **Production closes what development leaves open.** `/api/rooms/*` and `/api/live/stats` answer 403 until you set `LIVE_API_TOKEN`, `/api/metrics` and `/api/jobs` until you set `MONITORING_TOKEN`, and the demo tokens are never registered.
 
 Up to you:

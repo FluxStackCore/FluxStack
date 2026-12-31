@@ -12,6 +12,10 @@ All notable changes to FluxStack will be documented in this file.
 - Num projeto já criado, copie a linha `isShared` de `app/client/src/framework/entry.rsc.tsx`: sem ela, nada muda.
 - A primeira visita de um anônimo a uma página pública já guardada sai `Cache-Control: private, no-cache`, e não mais `private, no-store` (é a resposta que leva o cookie CSRF). Com sessão, `Authorization`, `cache = false`, Server Action e página ainda em envio, continua `no-store`.
 - Projetos com `--db sqlite`: as tabelas saem do `SCHEMA` de `app/server/db/index.ts` e passam para arquivos em `app/server/db/migrations/`. Os dados não mudam: o `0001` usa `IF NOT EXISTS` e, num banco que já existe, só fica registrado. Se você acrescentou tabelas ao `SCHEMA`, o upgrade aponta conflito nesse arquivo: fique com a versão nova e leve as suas tabelas para um `0002_...sql`, mantendo o `IF NOT EXISTS`. O upgrade também põe `db()` em `app/server/index.ts`: o banco abre ao ligar, e uma migração com erro impede o servidor de subir. Passo a passo em [Banco de dados](./LLMD/resources/database.md#vindo-da-125).
+- Rota que não existe e JSON malformado respondem em JSON (`{ success: false, error: 'NOT_FOUND', message }`), e não mais em texto puro. Quem comparava o texto da resposta (`NOT_FOUND`, `Bad Request`) deve olhar o status ou `error`.
+- `/api/ready` é uma rota nova do modelo (`app/server/routes/index.ts`), e o `HEALTHCHECK` gerado pelo build a usa. Num projeto atualizado sem ela, o contêiner fica `unhealthy`: junte essa mudança de `app/`, com o `app/server/ready.ts` novo.
+- `main.tsx` (SPA) e `framework/entry.browser.tsx` chamam `reloadWhenOutdated()`. Quem mudou esses arquivos deve acrescentar a linha.
+- Em produção com HTTPS, o site passa a mandar HSTS: por 180 dias o navegador recusa esse endereço sem HTTPS. Se algo nele ainda é servido só por HTTP, defina `SECURITY_HSTS_MAX_AGE=0` antes de atualizar.
 
 ### Cache
 
@@ -31,6 +35,27 @@ All notable changes to FluxStack will be documented in this file.
 - Migrações (#121): cada mudança no banco é um arquivo `.sql` numerado em `app/server/db/migrations/`, aplicado em ordem ao ligar o servidor e anotado na tabela `migrations`. Um arquivo é uma transação: com erro, nada fica pela metade, o servidor não liga e a mensagem diz qual arquivo foi. Vários servidores ligando juntos aplicam uma vez só, e quem chega durante uma migração demorada espera por ela (até 10 minutos) em vez de desistir aos 5 s. Durante a migração as chaves estrangeiras ficam desligadas e são conferidas antes de gravar: recriar uma tabela não apaga mais as linhas das que apontam para ela. O build leva a pasta para `dist/`.
 - Guia de [cópia de segurança](./LLMD/resources/database.md#cópia-de-segurança) do SQLite (#135): `VACUUM INTO` em vez de copiar o arquivo, que perde as gravações recentes ou segura o servidor, e como escrever scripts que usam o mesmo banco sem parar os pedidos por até 5 s. O prazo de espera não virou opção: baixá-lo troca uma espera rara por falhas em situações normais.
 - Guia de [Drizzle](./LLMD/resources/database.md#drizzle-opcional) (#92): consultas tipadas sobre a conexão que o projeto já tem, sem abrir outra, e com o `.sql` do `drizzle-kit generate` aplicado pelas migrações do projeto. O framework continua sem ORM.
+
+### Publicação
+
+- Projeto novo traz `Dockerfile` e `.dockerignore` na raiz, para publicar direto do Git (Coolify, Railway, Render, Fly.io ou `docker build`). Os do build, em `dist/`, continuam para quem monta fora. O banco (`/app/data`) tem pasta própria, que o contêiner pode gravar (#148).
+- Guia novo, `LLMD/resources/deploy.md`: volumes, segredos, variáveis do build, memória e o que muda em cada plataforma (#148).
+- `GET /api/ready` diz se o servidor consegue atender: 503 se uma conferência falhar (`ready.check('banco', () => ...)`, de `@server/ready`) ou durante o desligamento. Projeto novo com `--db sqlite` já confere o banco. `/api/health` continua dizendo só que o processo está vivo (#146).
+- O `HEALTHCHECK` dos dois `Dockerfile` usa `/api/ready`, na porta de `PORT`. Era sempre a 3000: com outra, o contêiner ficava `unhealthy` com o site funcionando (#146).
+- Aba aberta antes de um deploy que pede um arquivo que não existe mais (`import()`, `React.lazy`) recarrega uma vez, na versão nova. Antes mostrava a tela de erro (#145).
+- Em produção, o servidor avisa ao ligar se falta `LIVE_STATE_SECRET` ou `RSC_ACTIONS_KEY`: o que as pessoas com o site aberto perdem numa troca de versão, e o comando que gera a chave. Não impede de ligar (#145).
+- O guia de publicação ganhou "Trocar de versão": como não perder pedidos, com ou sem proxy, e o que vê quem está com o site aberto (#145).
+- Cabeçalhos novos em produção, em páginas, API e arquivos: `Strict-Transport-Security` (180 dias, só em visita por HTTPS) e `Cross-Origin-Opener-Policy: same-origin-allow-popups`. Mudam com `SECURITY_HSTS_MAX_AGE` e `SECURITY_COOP` (#113).
+- `X-Frame-Options` pode mudar com `SECURITY_FRAME_OPTIONS` (`DENY`, `SAMEORIGIN` ou `off`). Era sempre `DENY`, e um site que precisa aparecer num `<iframe>` não tinha saída (#113).
+
+### Live Components
+
+- Limites do envio de arquivos no `.env`: `LIVE_UPLOAD_MAX_FILE_MB` (50), `LIVE_UPLOAD_USER_MB_PER_DAY` (500) e `LIVE_UPLOAD_IP_MB_PER_DAY` (500, para quem não entrou). Os padrões são os de antes; não havia como mudá-los sem editar `core/` (#136).
+
+### API
+
+- Todo erro sai no mesmo formato, `{ success: false, error, message? }`: também o 404, o JSON malformado, o `FluxStackError`, o 500 e a recusa de um plugin, como a do token CSRF. Antes eram cinco formatos. Nenhum campo saiu (#156).
+- Resposta enviada aos poucos (`async function*`, `ReadableStream`): um erro no meio vai para o log e o `onError()`, e a conexão cai. Antes ninguém ficava sabendo, e quem baixava recebia metade como se fosse tudo (#157).
 
 ## [1.25.0]
 

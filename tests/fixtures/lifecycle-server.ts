@@ -1,6 +1,7 @@
 // Servidor mínimo do framework, ligado de verdade por tests/unit/core/process-lifecycle.test.ts.
 import { Elysia } from 'elysia'
 import { FluxStackFramework } from '@core/server'
+import { ready } from '@core/server/ready'
 
 const framework = new FluxStackFramework()
 framework.use({
@@ -14,6 +15,7 @@ framework.use({
     } else return
     context.handled = true
   },
+  onBeforeServerStop: async () => void console.log(`PRONTO AO DESLIGAR: ${(await ready.report()).ready}`),
   onServerStop: async () => void console.log('PLUGIN PAROU'),
 })
 if (process.env.PLUGIN_QUEBRA) {
