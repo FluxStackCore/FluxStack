@@ -45,6 +45,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Acompanhar em produção
 
 - Todo pedido tem um id, no header `X-Request-Id`, no log e nos erros. Com `TRUST_PROXY`, vale o que o proxy mandar.
+- O 401 das rotas com `auth()` aparece no log de pedidos; antes não ia para log nenhum.
 - `GET /api/metrics` no formato do Prometheus: pedidos e tempos por rota, página e action de Live Component, sempre pelo padrão da rota.
 - Rota, página ou action acima de `SLOW_REQUEST_MS` (1 s em produção) vai para o log.
 - `onError()`, de `@core/server/monitoring`, recebe todo erro inesperado do servidor, para mandar ao Sentry ou outro serviço. Guia: `LLMD/resources/monitoring.md`, com um exemplo de OpenTelemetry.

@@ -66,10 +66,15 @@ export async function metricsText(): Promise<string> {
   })
 }
 
-/** Atende um pedido com id, medindo o tempo até a resposta começar a sair. */
-export function observeRequest(request: Request, handle: () => unknown): unknown {
+/** Atende um pedido com id, medindo o tempo até a resposta começar a sair. `answered` ainda roda dentro do pedido. */
+export function observeRequest(
+  request: Request,
+  handle: () => unknown,
+  answered: (response: unknown) => void = () => {},
+): unknown {
   const scope = newScope(proxyRequestId(request.headers))
   const finish = (response: unknown) => {
+    runInScope(scope, () => answered(response))
     finishRequest(request, scope, response)
     return response
   }

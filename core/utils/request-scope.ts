@@ -10,6 +10,8 @@ export interface RequestScope {
   readonly startedAt: number
   /** Padrão da rota (`/users/:id`), nunca o endereço pedido. */
   route?: string | undefined
+  /** Já está no log de pedidos. */
+  logged?: boolean
   /** A resposta já saiu. */
   sent: boolean
   /** O que roda depois dela. */
