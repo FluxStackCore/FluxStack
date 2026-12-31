@@ -5,8 +5,7 @@ import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
 import { NOTICE } from './image-plugin'
 import { writeProductionEntry } from './production-entry'
-import { writeLiveRoomsFile } from './live-rooms-file'
-import { generateLiveComponentsFile } from '@fluxstack/live/build'
+import { writeLiveFiles } from './live-files'
 
 /** Ferramentas de build: fora do pacote do servidor e desnecessárias em produção. */
 export const BUILD_ONLY_PACKAGES = [
@@ -16,7 +15,6 @@ export const BUILD_ONLY_PACKAGES = [
   'vite',
   '@vitejs/plugin-react',
   'rollup',
-  'vite-plugin-checker',
   'sharp',
 ]
 
@@ -314,16 +312,7 @@ export class Bundler {
    * Scan and generate the Live Components registration file.
    */
   private discoverLiveComponents(): void {
-    writeLiveRoomsFile({
-      roomsDir: join(process.cwd(), 'app', 'server', 'live', 'rooms'),
-      outFile: join(process.cwd(), 'core', 'server', 'live', 'auto-generated-rooms.ts'),
-      importPrefix: '@app/server/live/rooms',
-    })
-    const count = generateLiveComponentsFile({
-      componentsDir: join(process.cwd(), 'app', 'server', 'live'),
-      outFile: join(process.cwd(), 'core', 'server', 'live', 'auto-generated-components.ts'),
-      importPrefix: '@app/server/live',
-    })
+    const count = writeLiveFiles()
     if (count >= 0) {
       buildLogger.success(`Discovered ${count} Live Components`)
     } else {

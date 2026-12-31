@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test'
+import { existsSync, mkdirSync, writeFileSync } from 'fs'
 
 /**
  * Servidores de E2E. Cada um é o app completo (Elysia + Vite RSC) com um
@@ -11,13 +12,22 @@ import { defineConfig, devices } from '@playwright/test'
  *   http      :3102  cliente VITE_LIVE_TRANSPORT=http
  *   sse-off   :3103  servidor LIVE_SSE_ENABLED=false, cliente padrão (sse→http)
  *   rsc       :3104  app padrão com as páginas de tests/fixtures/pages
+ *   dev       :3105  como no `bun run dev`: com a tela de erro, e páginas que o próprio teste escreve
  */
+/** Páginas do servidor `dev`. */
+export const DEV_PAGES_DIR = 'tests/.dev-pages/pages'
+mkdirSync(DEV_PAGES_DIR, { recursive: true })
+if (!existsSync(`${DEV_PAGES_DIR}/index.tsx`)) {
+  writeFileSync(`${DEV_PAGES_DIR}/index.tsx`, 'export default function Pagina() {\n  return <h1>dev</h1>\n}\n')
+}
+
 export const E2E_SERVERS = {
   default: { port: 3000, vitePort: 5173, env: {} },
   websocket: { port: 3101, vitePort: 5201, env: { VITE_LIVE_TRANSPORT: 'websocket' } },
   http: { port: 3102, vitePort: 5202, env: { VITE_LIVE_TRANSPORT: 'http' } },
   'sse-off': { port: 3103, vitePort: 5203, env: { VITE_LIVE_TRANSPORT: 'sse', LIVE_SSE_ENABLED: 'false' } },
   rsc: { port: 3104, vitePort: 5204, env: { FLUXSTACK_PAGES_DIR: 'tests/fixtures/pages' } },
+  dev: { port: 3105, vitePort: 5205, env: { FLUXSTACK_PAGES_DIR: DEV_PAGES_DIR } },
 } as const
 
 type ServerName = keyof typeof E2E_SERVERS
@@ -28,7 +38,7 @@ function webServer(name: ServerName) {
   const s = E2E_SERVERS[name]
   return {
     // Sem `--watch` (o `bun run dev` usa): um servidor de teste não deve reiniciar.
-    command: 'bun app/server/index.ts',
+    command: name === 'dev' ? 'bun core/dev/start.ts' : 'bun app/server/index.ts',
     // Espera o SSR responder (não só a porta abrir): já aquece o ambiente RSC.
     url: `${baseURL(name)}/`,
     reuseExistingServer: false,
@@ -87,6 +97,7 @@ export default defineConfig({
         '**/transport/http.spec.ts',
         '**/transport/fallback.spec.ts',
         '**/rsc/**',
+        '**/dev/**',
       ],
       use: { ...chrome, baseURL: baseURL('default') },
     },
@@ -110,7 +121,19 @@ export default defineConfig({
       testMatch: '**/rsc/*.spec.ts',
       use: { ...chrome, baseURL: baseURL('rsc') },
     },
+    {
+      name: 'dev',
+      testMatch: '**/dev/*.spec.ts',
+      use: { ...chrome, baseURL: baseURL('dev') },
+    },
   ],
 
-  webServer: [webServer('default'), webServer('websocket'), webServer('http'), webServer('sse-off'), webServer('rsc')],
+  webServer: [
+    webServer('default'),
+    webServer('websocket'),
+    webServer('http'),
+    webServer('sse-off'),
+    webServer('rsc'),
+    webServer('dev'),
+  ],
 })

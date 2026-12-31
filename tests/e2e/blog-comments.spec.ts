@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 // Exemplo de Server Actions: conta em /entrar e comentários em /blog/<post>.
 const POST = '/blog/hello-world'

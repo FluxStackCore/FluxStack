@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { test, expect } from '../fixtures'
+import { test, expect } from '@playwright/test'
 
 // App real com as páginas de tests/fixtures/pages (servidor `rsc` do playwright.config).
 const go = (page: Page, href: string) => page.getByRole('link', { name: `ir ${href}`, exact: true }).click()

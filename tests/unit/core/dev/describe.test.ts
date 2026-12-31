@@ -1,0 +1,152 @@
+// O que a tela de erro e o terminal do dev dizem de cada erro comum.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describeDevError, type DescribeOptions } from '@core/dev/describe'
+import { devErrorText } from '@core/dev/print'
+import { hydrationMismatch } from '@core/dev/tools'
+
+const root = mkdtempSync(join(tmpdir(), 'erros-'))
+const PAGE = 'app/client/src/pages/post.tsx'
+const FILES = {
+  [PAGE]: `import { Cartao } from '../components/Cartao'\nimport _ from 'lodash'\n\nexport default async function Post() {\n  const post = buscar(1)\n  return <h1>{post.titulo.toUpperCase()}</h1>\n}\n`,
+  'app/client/src/live/Busca.tsx': `'use client'\nimport { listar } from '@server/artigos'\n`,
+  '.env': 'SENHA=123\n',
+}
+beforeAll(() => {
+  for (const [file, code] of Object.entries(FILES)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    writeFileSync(join(root, file), code)
+  }
+})
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+const thrown = (message: string, ...stack: string[]) =>
+  Object.assign(new Error(message), { stack: [`Error: ${message}`, ...stack].join('\n') })
+const at = (file: string, line: number, column = 1, fn = 'fn') => `    at ${fn} (${join(root, file)}:${line}:${column})`
+const about = (error: unknown, options: Partial<DescribeOptions> = {}) =>
+  describeDevError(error, { title: 'Página /post', root, ...options })
+
+describe('import que não existe', () => {
+  it.each([
+    [
+      `Failed to load url ./x (resolved id: ./x) in ${root}/${PAGE}. Does the file exist?`,
+      "O arquivo './x' não existe",
+    ],
+    [`Cannot find module 'lodash' imported from '${root}/${PAGE}'`, "O pacote 'lodash' não está instalado"],
+    [`Cannot find package 'lodash' from '${root}/${PAGE}'`, "O pacote 'lodash' não está instalado"],
+    [`Failed to resolve import "./y" from "src/pages/post.tsx". Does the file exist?`, "O arquivo './y' não existe"],
+  ])('%s', (message, expected) => {
+    expect(about(new Error(message))).toMatchObject({ message: expected, place: { file: PAGE } })
+  })
+
+  it('pacote: a linha do import e o comando que instala', () => {
+    const error = about(new Error(`Cannot find module 'lodash' imported from '${root}/${PAGE}'`))
+    expect(error).toMatchObject({ hint: 'rode: bun add lodash', place: { line: 2, column: 15 } })
+    expect(error.code?.map(({ line }) => line)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('pacote com escopo e subcaminho instala pelo nome do pacote', () => {
+    const error = about(new Error(`Cannot find module '@tanstack/query/core' imported from '${root}/${PAGE}'`))
+    expect(error.hint).toBe('rode: bun add @tanstack/query')
+  })
+})
+
+it('erro de sintaxe: a mensagem do compilador, sem o desenho dele, e a tag que falta fechar', () => {
+  const message = [
+    'Transform failed with 1 error:\n',
+    "\u001b[31m[PARSE_ERROR] Expected corresponding JSX closing tag for 'h1'.\u001b[0m",
+    `   ╭─[ ${PAGE}:6:10 ]`,
+    '   │',
+    ' 6 │  ─┬',
+  ].join('\n')
+  expect(about(new Error(message))).toMatchObject({
+    message: "Expected corresponding JSX closing tag for 'h1'.",
+    place: { file: PAGE, line: 6, column: 10 },
+    hint: 'feche a tag: </h1>',
+  })
+})
+
+it('mensagem do framework: o lugar e o que fazer saem do texto, que é o que o Vite repassa', () => {
+  const error = about(new Error(`post.tsx usa useState.\n    em ${PAGE}:3:1\nO que fazer: comece com 'use client'.`))
+  expect(error).toMatchObject({
+    message: 'post.tsx usa useState.',
+    place: { file: PAGE, line: 3 },
+    hint: "comece com 'use client'.",
+  })
+})
+
+it('código do servidor numa tela: a linha do import, e não o começo do arquivo', () => {
+  const text = 'Código do servidor no navegador: app/client/src/live/Busca.tsx importa app/server/artigos.ts.'
+  expect(about(new Error(text)).place).toMatchObject({ file: 'app/client/src/live/Busca.tsx', line: 2 })
+})
+
+describe('erro ao rodar', () => {
+  it('await esquecido: diz qual chamada', () => {
+    const error = about(thrown("undefined is not an object (evaluating 'post.titulo.toUpperCase')", at(PAGE, 6, 20)))
+    expect(error.hint).toContain('const post = await buscar(...)')
+    expect(error.place).toEqual({ fn: 'fn', file: PAGE, line: 6, column: 20 })
+  })
+
+  it('a pilha traz só o projeto; framework e bibliotecas ficam à parte', () => {
+    const error = about(
+      thrown('x', at('node_modules/react/index.js', 1), at(PAGE, 6, 1, 'Post'), at('core/framework/server.ts', 9)),
+    )
+    expect(error.stack.map(({ file }) => file)).toEqual([PAGE])
+    expect(error.hidden.map(({ file }) => file)).toEqual(['node_modules/react/index.js', 'core/framework/server.ts'])
+  })
+
+  it('sem linha do projeto na pilha, vale o componente que o React desenhava', () => {
+    const error = about(thrown('x', at('node_modules/react/index.js', 1)), { componentStack: at(PAGE, 6, 10) })
+    expect(error.place).toMatchObject({ file: PAGE, line: 6 })
+  })
+
+  it('causas em ordem', () => {
+    const error = new Error('não salvou', { cause: new Error('banco fora', { cause: new TypeError('porta') }) })
+    expect(about(error).causes).toEqual(['banco fora', 'TypeError: porta'])
+  })
+
+  it('o que foi lançado pode não ser um Error', () => {
+    expect(about('texto').message).toBe('texto')
+    expect(about({ status: 3 }).message).toBe('{"status":3}')
+    expect(about(undefined).message).toBeTruthy()
+  })
+
+  it('nunca mostra o conteúdo de um .env', () => {
+    expect(about(thrown('x', at('.env', 1))).code).toBeUndefined()
+  })
+})
+
+it('variável que falta: o nome dela e o que escrever no .env', () => {
+  const error = about(
+    new Error("Configuration validation failed:\n  - Field 'chave' is required: set PAGAMENTO_KEY\n\nx"),
+  )
+  expect(error.message).toContain('Falta a variável de ambiente PAGAMENTO_KEY')
+  expect(error.hint).toContain('PAGAMENTO_KEY=...')
+})
+
+it('no terminal: caminho clicável, linha marcada e controles do terminal neutralizados', () => {
+  const text = devErrorText(about(thrown('x\u001b[2Jy', at(PAGE, 6, 10))))
+  expect(text).toContain(`${PAGE}:6:10`)
+  expect(text).toMatch(/> 6 \| {3}return <h1>/)
+  expect(text).not.toContain('\u001b[2J')
+})
+
+it('hidratação: separa os dois lados da árvore do React, sem confundir com a lista de motivos', () => {
+  const message = [
+    "Hydration failed because the server rendered text didn't match the client.",
+    '',
+    '- Variable input such as `Date.now()`',
+    '',
+    'https://react.dev/link/hydration-mismatch',
+    '',
+    '  <Pagina>',
+    '    <Relogio>',
+    '      <p>',
+    '+       10:01',
+    '-       10:00',
+  ].join('\n')
+  expect(hydrationMismatch(message)).toEqual({ component: 'Relogio', diff: { server: '10:00', browser: '10:01' } })
+  expect(hydrationMismatch('outro erro')).toBeNull()
+})

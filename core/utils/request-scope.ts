@@ -12,6 +12,8 @@ export interface RequestScope {
   route?: string | undefined
   /** Já está no log de pedidos. */
   logged?: boolean
+  /** Algo falhou ao atendê-lo. */
+  failed?: boolean
   /** A resposta já saiu. */
   sent: boolean
   /** O que roda depois dela. */

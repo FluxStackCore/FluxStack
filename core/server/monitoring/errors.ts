@@ -1,5 +1,6 @@
 /** Um lugar só por onde passam os erros inesperados do servidor: log, contagem e o seu serviço de erros. */
 import { describeError } from '@core/utils/describe-error'
+import { devTools } from '@core/utils/dev-tools'
 import { processSingleton } from '@core/utils/process-singleton'
 import { currentScope } from '@core/utils/request-scope'
 import { serverLog } from '@core/utils/server-log'
@@ -40,8 +41,10 @@ export function reportError(error: unknown, about: ErrorInfo): void {
   const scope = currentScope()
   const info = { ...about, name: about.name ?? scope?.route, requestId: about.requestId ?? scope?.id }
   metrics.countError(info.source)
+  if (scope) scope.failed = true
+  devTools.current?.report(error, info)
   const label = [info.source, info.name, info.digest && `código ${info.digest}`].filter(Boolean).join(' ')
-  serverLog.error(`Erro em ${label}: ${describeError(error)}`)
+  if (!devTools.current?.terminal) serverLog.error(`Erro em ${label}: ${describeError(error)}`)
   for (const handler of state.handlers) {
     const sending = (async () => handler(error, info))().then(
       () => {},

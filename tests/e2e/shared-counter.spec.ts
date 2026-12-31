@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 import { sharedValue } from './transport/helpers'
 
 test.describe('Shared Counter', () => {

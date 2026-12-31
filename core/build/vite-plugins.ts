@@ -12,11 +12,13 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
 import { boundaryPlugin } from './boundary-plugin'
+import { checkExportsPlugin } from '../dev/check-exports'
+import { lightIconsPlugin } from '../dev/light-icons'
+import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
-const isDevelopment = env.get('NODE_ENV', 'development') === 'development'
 
 /**
  * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
@@ -26,6 +28,8 @@ function pagesDirPlugin(dir: string): Plugin {
   return {
     name: 'fluxstack:pages-dir',
     enforce: 'pre',
+    // Fora de app/client o Vite só vigia os arquivos que já leu, e uma página nova não apareceria.
+    configureServer: ({ watcher }) => void watcher.add(resolve(dir)),
     transform(code, id) {
       const file = id.split('?')[0] ?? id
       if (!file.endsWith('/framework/routes.ts')) return null
@@ -72,6 +76,9 @@ export function fluxstackVitePlugins(): PluginOption[] {
   return [
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageFilesPlugin(),
+    devErrorsPlugin(),
+    checkExportsPlugin(PROJECT_ROOT),
+    lightIconsPlugin(PROJECT_ROOT),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
     boundaryPlugin(PROJECT_ROOT),
     imagePlugin(PROJECT_ROOT),
@@ -80,15 +87,5 @@ export function fluxstackVitePlugins(): PluginOption[] {
     tsconfigPaths({
       projects: [resolve(PROJECT_ROOT, 'tsconfig.json')],
     }),
-    // Only run type checker in development (saves ~5+ minutes in Docker builds).
-    // Import dinâmico: o servidor empacota este arquivo, e o checker importa
-    // linters opcionais (stylelint, biome...) que não estão instalados.
-    isDevelopment &&
-      import('vite-plugin-checker').then(({ default: checker }) =>
-        checker({
-          typescript: true,
-          overlay: true,
-        }),
-      ),
   ]
 }

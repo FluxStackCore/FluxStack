@@ -22,6 +22,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Debugging Logs?** → [resources/live-logging.md](resources/live-logging.md)
 **Config Issues?** → [config/declarative-system.md](config/declarative-system.md)
 **Plugin Development?** → [resources/plugins-external.md](resources/plugins-external.md)
+**Reading a Dev Error?** → [reference/dev-errors.md](reference/dev-errors.md)
 **Errors?** → [reference/troubleshooting.md](reference/troubleshooting.md)
 
 ## Core Concepts

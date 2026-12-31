@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 // /api-test é uma rota do React Router legado (App.tsx). No modo padrão (RSC,
 // file-based em app/client/src/pages) ela não existe: pages/ApiTestPage.tsx é

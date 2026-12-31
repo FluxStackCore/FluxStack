@@ -20,6 +20,8 @@ import { isPageRoute, mayBePage, undisguisedPath } from '@core/utils/page-route'
 import { preferredHome } from '@core/utils/page-language'
 import { BUILD_HEADER, REDIRECT_HEADER, VISITOR_IP_HEADER } from '@core/utils/rsc-action'
 import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
+import { devTools } from '@core/utils/dev-tools'
+import { isLocalVisitor } from '@core/utils/local-visitor'
 import { getElysiaApp } from '@core/plugins/host-app'
 import { appConfig, clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
 import { createAssetServer, type AssetServer } from '@core/server/http/assets'
@@ -41,7 +43,6 @@ import { newScope, runInScope } from './scope'
 import { currentScope as currentRequest } from '@core/utils/request-scope'
 import { reportError } from '@core/server/monitoring/errors'
 import { errorDigest } from '@core/utils/control-flow'
-import { devErrorPage } from './dev-error'
 import { robotsTxt, sitemapXml } from './sitemap'
 import { createBuildStore, readPrerenderManifest, type PrerenderManifest } from './prerender'
 
@@ -249,6 +250,27 @@ async function nameRequest(path: string): Promise<void> {
   if (request) request.route = (await getEntry())?.pagePattern?.(path)
 }
 
+const failed = () =>
+  new Response('Erro interno do servidor', {
+    status: 500,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
+  })
+
+/**
+ * Dev com o HOST aberto na rede: o React escreve mensagem e pilha dos erros dentro da página, e só quem está nesta
+ * máquina pode ver. Para os outros a página é montada inteira antes de sair e, se algo falhou, vai só o aviso.
+ */
+async function hideDetails({ request }: RequestContext, response: Response): Promise<Response> {
+  const { headers } = request
+  const address = host?.server?.requestIP(request)?.address
+  if (isLocalVisitor(address, headers.get('host'), headers.get('x-forwarded-for'))) {
+    devTools.current?.pageDone()
+    return response
+  }
+  const body = await response.arrayBuffer()
+  return currentRequest()?.failed ? failed() : new Response(body.byteLength > 0 ? body : null, response)
+}
+
 /** Server Action: chamada pelo JavaScript da página ou por um formulário comum. */
 async function respondToAction(ctx: RequestContext): Promise<Response> {
   const ip = visitorIP(ctx.request)
@@ -387,7 +409,8 @@ export const rscPlugin: Plugin = {
     if (ctx.method === 'POST' && claimsAction(ctx.request, ctx.path, hasPostRoute, await isPage(ctx.path))) {
       ctx.handled = true
       await nameRequest(ctx.path)
-      ctx.response = await withBuild(ctx.path, await respondToAction(ctx))
+      const response = await withBuild(ctx.path, await respondToAction(ctx))
+      ctx.response = IS_DEV ? await hideDetails(ctx, response) : response
       return
     }
     if (ctx.method !== 'GET') return
@@ -440,18 +463,15 @@ export const rscPlugin: Plugin = {
       options.handlerHeaders = { ...options.handlerHeaders, [VISITOR_IP_HEADER]: visitorIP(ctx.request) }
       const response = await runInScope(newScope(), () => servePage(request, handler, options))
       ctx.handled = true
-      ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
+      if (IS_DEV) ctx.response = await hideDetails(ctx, response)
+      else ctx.response = await withBuild(ctx.path, COMPRESS ? await compressResponse(request, response) : response)
     } catch (err) {
       // Com digest, o render já o registrou.
       if (!errorDigest(err)) reportError(err, { source: 'page' })
       ctx.handled = true
       // Em produção, sem detalhes do erro para o visitante.
-      ctx.response = IS_DEV
-        ? devErrorPage(err)
-        : new Response('Erro interno do servidor', {
-            status: 500,
-            headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'private, no-store' },
-          })
+      const page = devTools.current?.errorPage(err)
+      ctx.response = page ? await hideDetails(ctx, page) : failed()
     }
   },
 }

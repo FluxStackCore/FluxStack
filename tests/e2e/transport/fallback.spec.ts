@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures'
+import { test, expect } from '@playwright/test'
 import { recordLiveTraffic, openCounterAndIncrement, assertFollowsSiteLogin } from './helpers'
 
 // Servidor :3103 com LIVE_SSE_ENABLED=false e cliente padrão (sse→http).

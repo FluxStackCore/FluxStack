@@ -27,6 +27,7 @@ beforeAll(() => {
       throw new Error('banco caiu')
     })
     .get('/lenta', () => new Promise((resolve) => setTimeout(() => resolve('ok'), 40)))
+    .get('/promessa/:id', () => ({ total: '3' }) as never, { response: { 200: t.Object({ total: t.Number() }) } })
     .get('/numero/:n', ({ params }) => params.n, { params: t.Object({ n: t.Numeric() }) })
     // Como o `auth()` de app/server/auth/middleware.ts
     .group('/minha', (app) => app.resolve(({ status }) => status(401, 'entre')).get('/conta/:id', () => 'x'))
@@ -64,6 +65,15 @@ describe('id do pedido', () => {
     expect(errors).toEqual([['banco caiu', { source: 'route', name: '/quebra/:token', requestId, digest: undefined }]])
     expect(JSON.stringify(errors)).not.toContain('segredo-123')
   })
+})
+
+it('resposta fora do schema é erro da rota: vai para o onError; pedido inválido, não', async () => {
+  const errors: string[] = []
+  const off = onError((error, { name }) => void errors.push(`${name} ${(error as Error).message}`))
+  expect((await get('/promessa/1')).status).toBe(422)
+  expect((await get('/numero/abc')).status).toBe(422)
+  off()
+  expect(errors).toEqual(['/promessa/:id A resposta não é a que o schema promete: /total Expected number'])
 })
 
 it('401 do auth(), 403 e 422: uma linha de log cada, com o id, e a métrica da rota certa', async () => {

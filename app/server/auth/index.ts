@@ -161,11 +161,6 @@ export function initAuth({ provider, sessionStore }: AuthOptions = {}): AuthInst
   // 6. Conectar middleware
   setAuthManagerForMiddleware(authManager)
 
-  if (process.env.NODE_ENV !== 'production')
-    console.log(
-      `🔐 Auth system initialized (guard: ${authConfig.defaults.guard}, hash: ${authConfig.passwords.hashAlgorithm})`,
-    )
-
   return Object.assign(instances, { authManager, rateLimiter, sessionManager, liveTickets })
 }
 

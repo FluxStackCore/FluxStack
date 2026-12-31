@@ -1,5 +1,6 @@
 import type { FluxStack, PluginContext, RequestContext } from '@core/plugins/types'
 import { getElysiaApp } from '@core/plugins/host-app'
+import { isLocalVisitor } from '@core/utils/local-visitor'
 import { ownsPathInDev } from '@core/plugins/built-in/rsc/app-routes'
 import { FLUXSTACK_VERSION } from '@core/utils/version'
 import { clientConfig, pluginsConfig, serverConfig } from '@config'
@@ -73,8 +74,21 @@ let warnedUnreachable = false
 
 let host: Elysia | null = null
 
+/** Abre um arquivo no editor desta máquina. */
+const OPENS_EDITOR = /^\/(?:__open-in-editor|@fluxstack\/editor)$/
+
+function isLocal(request: Request): boolean {
+  const { headers } = request
+  return isLocalVisitor(host?.server?.requestIP(request)?.address, headers.get('host'), headers.get('x-forwarded-for'))
+}
+
 /** Proxy request to Vite dev server — streams the response body */
 async function proxyToVite(ctx: RequestContext): Promise<void> {
+  if (OPENS_EDITOR.test(ctx.path) && !isLocal(ctx.request)) {
+    ctx.handled = true
+    ctx.response = new Response(null, { status: 403 })
+    return
+  }
   try {
     // Parse URL (handle relative URLs)
     let url: URL
@@ -93,6 +107,11 @@ async function proxyToVite(ctx: RequestContext): Promise<void> {
     })
 
     ctx.handled = true
+    // A página de falha do Vite traz código e pilha.
+    if (response.status >= 500 && !isLocal(ctx.request)) {
+      ctx.response = new Response(null, { status: response.status })
+      return
+    }
     // Stream the response body instead of buffering the entire payload in memory
     ctx.response = new Response(response.body, {
       status: response.status,

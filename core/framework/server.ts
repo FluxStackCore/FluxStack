@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '@core/types'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '@core/plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { csrfConfig, fluxStackConfig } from '@config'
+import { csrfConfig, fluxStackConfig, pluginsConfig } from '@config'
 import { getEnvironmentInfo } from '@core/config'
 import { logger, type Logger, flushRequestLog } from '@core/utils/logger'
 import { displayStartupBanner, type StartupInfo } from '@core/utils/logger/startup-banner'
@@ -16,6 +16,8 @@ import { buildCorsHeaders, isPreflight } from '@core/framework/cors'
 import { resolveClientIP, trustedProxyHops } from '@core/utils/client-ip'
 import { csrfCookieOptions } from '@core/utils/csrf-cookie'
 import { describeError } from '@core/utils/describe-error'
+import { devTools } from '@core/utils/dev-tools'
+import { isLocalVisitor } from '@core/utils/local-visitor'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
@@ -79,6 +81,11 @@ async function readJsonBody(request: Request): Promise<unknown> {
 function isUnforgeable(path: string, request: Request): boolean {
   if (/^bearer /i.test(request.headers.get('authorization') ?? '')) return !request.headers.has('cookie')
   return /^\/api\/live\/(sse\/send|http\/(send|close))$/.test(path) && request.headers.has('x-live-session')
+}
+
+/** No terminal do dev, ao lado do pedido recusado. */
+const EXPLAINED: Record<string, string> = {
+  csrf: 'faltou o token CSRF. No site, use o `api` de lib/eden-api; fora dele, mande Authorization: Bearer',
 }
 
 /** Status que a rota devolveu: numa `Response`, em `status(422, …)` ou em `set.status` (número ou nome). */
@@ -299,7 +306,10 @@ export class FluxStackFramework {
         : (received: Request) =>
             observeRequest(
               received,
-              () => handle(received),
+              () => {
+                devTools.current?.began(received, this.showsDetails(received))
+                return handle(received)
+              },
               (response) => this.logMissed(received, response),
             )) as unknown as Parameters<Elysia['wrap']>[0])
 
@@ -308,6 +318,17 @@ export class FluxStackFramework {
       const scope = currentScope()
       if (scope && route !== '*') scope.route ??= route
     })
+  }
+
+  /** Mensagem de erro inteira na resposta: só em desenvolvimento, e para quem está nesta máquina. */
+  private showsDetails(request: Request): boolean {
+    if (!this.context.isDevelopment) return false
+    const { headers } = request
+    return isLocalVisitor(
+      this.app.server?.requestIP(request)?.address,
+      headers.get('host'),
+      headers.get('x-forwarded-for'),
+    )
   }
 
   private setupCors() {
@@ -508,6 +529,7 @@ export class FluxStackFramework {
             ? validationContext.errors.filter(({ field }) => field !== 'csrf')
             : validationContext.errors
         if (!validationContext.isValid && errors.length > 0) {
+          devTools.current?.note(errors.map(({ field, message }) => EXPLAINED[field] ?? message).join('; '))
           this.logEarlyResponse(request, requestContext.path, 400)
           return new Response(JSON.stringify({ success: false, errors }), {
             status: 400,
@@ -652,9 +674,17 @@ export class FluxStackFramework {
       }
 
       if (code === 'VALIDATION') {
+        const answer = validationResponse(error)
+        const { on, property = '', summary = '' } = answer
+        // A resposta fora do schema é erro da rota, não de quem pediu.
+        if (error.type === 'response') {
+          reportError(new Error(`A resposta não é a que o schema promete: ${property} ${summary}`), {
+            source: 'route',
+          })
+        } else devTools.current?.note(`${on} ${property}: ${summary}`)
         this.logEarlyResponse(request, url.pathname, error.status)
         set.status = error.status
-        return validationResponse(error)
+        return answer
       }
 
       // Not found and parse: Elysia sets proper status codes and messages natively
@@ -671,7 +701,7 @@ export class FluxStackFramework {
         return {
           error: error.code,
           message: error.userMessage || error.message,
-          ...(this.context.isDevelopment && { stack: error.stack }),
+          ...(this.showsDetails(request) && { stack: error.stack }),
         }
       }
 
@@ -681,7 +711,7 @@ export class FluxStackFramework {
       this.logEarlyResponse(request, url.pathname, 500)
       return {
         error: 'INTERNAL_SERVER_ERROR',
-        message: this.context.isDevelopment
+        message: this.showsDetails(request)
           ? error instanceof Error
             ? error.message
             : String(error)
@@ -1020,9 +1050,9 @@ export class FluxStackFramework {
         }
 
         // Display banner if enabled
-        if (showBanner) {
-          displayStartupBanner(startupInfo)
-        }
+        if (showBanner && devTools.current?.terminal) {
+          devTools.current.ready({ port, host: startupInfo.host ?? 'localhost', swagger: pluginsConfig.swaggerEnabled })
+        } else if (showBanner) displayStartupBanner(startupInfo)
 
         jobs.start()
 

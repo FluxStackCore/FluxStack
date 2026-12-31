@@ -35,7 +35,7 @@ const liveAliases: Record<string, string> = hasLocalLiveMonorepo
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
-    // FluxStack internal plugins (live-strip, tsconfig-paths, type-checker)
+    // FluxStack internal plugins (live-strip, tsconfig-paths)
     ...fluxstackVitePlugins(),
     // RSC plugin ANTES do react() — quando ligado, ele gerencia os ambientes.
     // Entries com caminho ABSOLUTO: no dev relativo ao root funciona, mas no

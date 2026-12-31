@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 test.describe('Homepage', () => {
   test('should render homepage with FluxStack title', async ({ page }) => {

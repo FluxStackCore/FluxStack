@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures'
+import { expect, test } from '@playwright/test'
 
 test('página sem Live não baixa o cliente nem conecta; com Live, uma conexão só entre páginas', async ({ page }) => {
   const connections: string[] = []

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures'
+import { test, expect } from '@playwright/test'
 
 // SSR/RSC (modo padrão): o HTML chega renderizado do servidor, sem depender de JS.
 test.describe('SSR (RSC)', () => {

@@ -1,5 +1,5 @@
 import type { Browser, Page } from '@playwright/test'
-import { test, expect } from '../fixtures'
+import { test, expect } from '@playwright/test'
 
 // tests/fixtures/pages/pessoal: página com `cache = false`, no app real (servidor `rsc` do playwright.config).
 
