@@ -71,6 +71,9 @@ Só o que está no `index.ts` é retomado ao ligar: uma tarefa importada só por
 export const limpeza = defineJob({ name: 'limpeza', every: '0 3 * * *', single: true, run: () => apagarAntigos() })
 ```
 
+**Horário de verão:** com a hora marcada (`30 2 * * *`), roda uma vez por dia. No dia em que essa hora não existe, roda uma hora
+depois; no dia em que ela se repete, só na primeira. Com `*` na hora (`0 * * * *`, `0 */2 * * *`), segue o tempo corrido.
+
 Se o servidor estava desligado na hora marcada, ela roda uma vez ao ligar (com SQLite).
 
 **Repetir não pode fazer mal.** Se o servidor cai depois de mandar o e-mail e antes de anotar que terminou, a tarefa roda de novo.
