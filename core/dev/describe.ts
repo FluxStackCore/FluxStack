@@ -2,7 +2,7 @@
 import { readFileSync } from 'fs'
 import { resolve } from 'path'
 import { stripVTControlCharacters } from 'util'
-import { hintFor } from './hints'
+import { hintFor, NEXT_ONLY } from './hints'
 import { codeAround, isProjectFile, parseStack, relativePath } from './stack'
 import type { DevError, Frame, Place } from './types'
 
@@ -72,7 +72,11 @@ function missingImport(message: string, root: string): Known | null {
     .slice(0, specifier.startsWith('@') ? 2 : 1)
     .join('/')
   return isPackage
-    ? { message: `O pacote '${packageName}' não está instalado`, place, hint: `rode: bun add ${packageName}` }
+    ? {
+        message: `O pacote '${packageName}' não está instalado`,
+        place,
+        hint: packageName === 'next' ? NEXT_ONLY : `rode: bun add ${packageName}`,
+      }
     : {
         message: `O arquivo '${specifier}' não existe`,
         place,
@@ -179,12 +183,17 @@ export function describeDevError(error: unknown, options: DescribeOptions): DevE
 
   const message = known.message || thrown.name
   const context = { file: place?.file, source: place && readSource(root, place.file) }
+  const inNext = frames.some(({ file }) => file.includes('node_modules/next/'))
   return {
     id: [message, place?.file, place?.line].join('|'),
     title,
     message,
     hint:
-      options.hint ?? known.hint ?? hintFor(message, context) ?? causes.map((c) => hintFor(c, context)).find(Boolean),
+      options.hint ??
+      known.hint ??
+      (inNext ? NEXT_ONLY : undefined) ??
+      hintFor(message, context) ??
+      causes.map((c) => hintFor(c, context)).find(Boolean),
     place,
     code: place && codeAround(root, place),
     stack: compiled ? [] : stack,

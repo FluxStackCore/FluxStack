@@ -12,6 +12,11 @@ export const BROWSER_ONLY =
 
 type Hint = [pattern: RegExp, hint: (match: RegExpExecArray, context: HintContext) => string | undefined]
 
+/** `next/link` e parecidos, quase sempre pedidos por uma biblioteca. O Bun instala o `next` sozinho se ela o pedir. */
+export const NEXT_ONLY =
+  "`next/*` só funciona dentro do Next. Se foi uma biblioteca que pediu, veja se ela tem um adaptador para React puro (a nuqs tem: 'nuqs/adapters/react'). " +
+  'Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/libraries.md'
+
 const USE_CLIENT =
   "ponha essa parte num componente de tela (app/client/src/live ou components) que comece com 'use client'"
 
