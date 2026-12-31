@@ -28,7 +28,7 @@ beforeEach(() => {
     const reply = await send('/blog.rsc', leave.signal)
     return reply && 'value' in reply ? { value: await reply.value } : null
   }
-  window.__rscRouter = { act, navigate() {}, refresh() {}, prefetch() {}, loginChanged() {} }
+  window.__rscRouter = { act, navigate() {}, refresh() {}, prefetch() {}, nearby() {}, loginChanged() {} }
 })
 afterEach(() => {
   leave.abort()

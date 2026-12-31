@@ -12,6 +12,7 @@ import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
 import { env } from '@fluxstack/config'
 import { boundaryPlugin } from './boundary-plugin'
+import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
 
 const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
@@ -73,6 +74,7 @@ export function fluxstackVitePlugins(): PluginOption[] {
     pageFilesPlugin(),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
     boundaryPlugin(PROJECT_ROOT),
+    imagePlugin(PROJECT_ROOT),
     liveStripPlugin({ verbose: false }),
     hashedListPlugin(),
     tsconfigPaths({

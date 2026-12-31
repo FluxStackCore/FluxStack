@@ -3,7 +3,7 @@
 // Esconde a cerimônia: cabeçalho + conexão Live + params. O dev só escreve
 // <LivePage><MeuDemoLive/></LivePage>: o HTML já sai com o estado inicial
 // (defaultState + initialState) e, no navegador, o componente conecta e assume o
-// estado do servidor. A conexão é única (connectionPool + keep-alive no entry.browser).
+// estado do servidor. A conexão é única e continua entre as páginas (./LiveConnection.tsx).
 //
 // Se o demo quebrar no servidor, só ele vira placeholder; o navegador tenta de
 // novo. Para um componente que não suporta SSR, use <LivePage ssr={false}>.

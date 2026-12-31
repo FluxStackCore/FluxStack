@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router'
 import { api } from './lib/eden-api'
 import { useLiveComponents } from '@/core/client'
-import { FollowLogin, LiveConnection } from './framework/LiveConnection'
+import { LiveConnection } from './framework/LiveConnection'
 import { executeHook } from './lib/plugin-hooks'
 import { FormDemo } from './live/FormDemo'
 import { CounterDemo } from './live/CounterDemo'
@@ -252,7 +252,6 @@ function App() {
   // (Acessar o Vite cru na 5173 não tem WS Live — entre sempre pela 3000.)
   return (
     <LiveConnection>
-      <FollowLogin />
       <PluginHookExecutor />
       <ScrollOnNavigate />
       <AppContent />

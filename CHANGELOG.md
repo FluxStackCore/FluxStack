@@ -9,17 +9,22 @@ All notable changes to FluxStack will be documented in this file.
 - Duas páginas no mesmo endereço (`blog.tsx` e `blog/index.tsx`, ou `[id].tsx` e `[slug].tsx` na mesma pasta) impedem o build e aparecem como erro no dev. Antes uma delas nunca abria, sem aviso.
 - Pasta de páginas com nome entre parênteses deixa de aparecer no endereço: `pages/(loja)/carrinho.tsx` é `/carrinho`.
 - `UserMenu` recebe `href`, e `RscNav`, `lang`. Quem mudou `framework/RscRoot.tsx` ou `RscNav.tsx` deve juntar as duas mudanças.
+- `<FollowLogin>` saiu: `<LiveConnection>` já acompanha o login. Tire-o de `App.tsx` (modo SPA) e do seu `entry.browser.tsx`.
+- `vite.config.ts`: copie o `clientChunks` novo. Sem ele, o cliente Live continua indo para todas as páginas.
+- Quem conta visitas por pedidos `.rsc` deve ignorar os que trazem o header `x-rsc-nearby`: são links que só apareceram na tela.
 
 ### Páginas
 
 - Grupos de rotas: a pasta `(nome)` organiza as páginas e dá a elas um `_layout` (e `_loading`, `_error`, `_not-found`) próprio, sem mudar o endereço.
 - Site em vários idiomas: com `app/client/src/messages/`, cada página abre em `/sobre` e `/en/sobre`, com textos de chaves tipadas, plural, `hreflang`, canonical e sitemap de cada um. Quem abre `/` pela primeira vez vai para o idioma do navegador. Projeto de um idioma só não muda. Guia: `LLMD/resources/i18n.md`.
 - `nav` aceita uma função, e `_error.tsx` recebe `lang`.
+- `<Image>`: com `import capa from './capa.jpg?image'`, o build gera tamanhos menores em WebP, o navegador baixa o que cabe na tela e o texto não pula. A foto de teste, de 2400 px e 315 KB, virou de 17 a 72 KB, conforme a tela. Quem converte é o `sharp`, que não vem instalado: `bun add -d sharp`. Sem ele vai a original, com aviso. Guia: `LLMD/reference/routing.md`.
+- Links que ficam na tela adiantam a página, se o servidor já a tiver pronta: o clique não espera mais a rede. Em 1,6 Mbps com 150 ms de atraso, a troca de página caiu de cerca de 290 para 120 a 270 ms. Nenhuma página é montada por causa disso; quem está logado, com economia de dados ou em 2G não busca nada. `prefetch={false}` desliga no link.
+- O cliente Live só é baixado, e a conexão só é aberta, na primeira página que o usa. As outras ficam com 83 KB de JavaScript em vez de 94, e um site sem Live não abre conexão nenhuma. A conexão continua uma só entre as páginas.
 
-### Build
+### API
 
-- O segundo `bun run build` seguido não falha mais, às vezes, com `TS6053: File ... app/client/dist/... not found`: o tsc lia arquivos que o build estava trocando. Num projeto já criado, ponha `"app/client/dist/**/*"` no `exclude` do `tsconfig.json`.
-- Módulo do Node (`fs`, `crypto`...) importado por uma tela falha também no build de produção, com o caminho até ele. Só o dev avisava; em produção a tela quebrava ao abrir.
+- Objeto, lista e texto devolvidos por rotas da API saem compactados em produção, a partir de 1 KB: uma lista de 6,8 KB vira 0,9 KB. Continuam inteiros: `Response` montada pela rota e streams, login, bilhete do Live e token CSRF, resposta com cookie, `ETag` ou `Cache-Control: no-store`/`no-transform`, e pedidos vindos de outro site. `HTTP_COMPRESSION=false` desliga, como nas páginas.
 
 ## [1.24.0]
 

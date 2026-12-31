@@ -4,6 +4,7 @@
 // endereços que não são páginas (/api, /swagger, arquivos).
 import { useEffect, useRef, type AriaAttributes, type ReactNode, type MouseEvent } from 'react'
 import { navigate, pageUrl, prefetch as fetchAhead } from './navigation'
+import { watchLink } from './visible-links'
 
 /** Tempo do mouse parado no link antes de buscar: só passar por cima não conta. */
 const HOVER_MS = 50
@@ -26,11 +27,20 @@ export function RscLink({
   className?: string
   children: ReactNode
   external?: boolean
-  /** Buscar a página ao pousar o mouse, focar ou tocar. Desligue se só abri-la já tem efeito ou é cara. */
+  /**
+   * Buscar a página antes do clique: ao aparecer na tela, se o servidor já a tem pronta, ou ao pousar o
+   * mouse, focar ou tocar. Desligue se só abri-la já tem efeito ou é cara.
+   */
   prefetch?: boolean
 }) {
   const hover = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const link = useRef<HTMLAnchorElement>(null)
   useEffect(() => () => clearTimeout(hover.current), [])
+  useEffect(() => {
+    // Em dev o servidor não guarda páginas.
+    if (import.meta.env.PROD && prefetch && !external && link.current) return watchLink(link.current, href)
+    return undefined
+  }, [prefetch, external, href])
 
   const early = () => {
     if (prefetch && !external) fetchAhead(href)
@@ -48,6 +58,7 @@ export function RscLink({
   return (
     <a
       {...aria}
+      ref={link}
       href={href}
       className={className}
       onClick={onClick}

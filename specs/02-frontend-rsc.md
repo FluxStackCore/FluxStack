@@ -84,10 +84,10 @@ demos: nomes sorteados no render, diferentes no servidor e no navegador.
 - Só o stub do componente (`componentName`, `defaultState`, `publicActions`) entra no SSR e no
   navegador; o `defaultState` é, portanto, público.
 
-### 1.5 Keep-alive da conexão Live — `entry.browser.tsx`
+### 1.5 Conexão Live — `LiveConnection.tsx`
 
-Um nó DOM oculto (`data-ws-keepalive`) monta o `LiveComponentsProvider` num **root
-React dedicado**, **nunca tocado pela navegação** (a raiz do documento é separada).
+Na primeira página com Live, um nó DOM oculto (`data-live-keepalive`) monta o `LiveComponentsProvider` num **root
+React dedicado**, **nunca tocado pela navegação** (a raiz do documento é separada). Antes disso nada é baixado nem aberto.
 → **uma única conexão** (SSE, WebSocket ou HTTP; `liveTransport.ts`) sobrevive a todas as transições de página SPA.
 
 ### 1.6 CSRF — `core/utils/csrf-cookie.ts`, `core/plugins/built-in/rsc/serve.ts`

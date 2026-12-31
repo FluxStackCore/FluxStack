@@ -495,6 +495,7 @@ bun run make:component # scaffold de Live Component
 | Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
 | Site em vários idiomas | \`app/client/src/messages/index.ts\` com \`createI18n\` de \`framework/i18n\`: \`/sobre\` e \`/en/sobre\`, \`getT('grupo')('chave')\`, links com \`href('/sobre')\`; tela client recebe \`t.texts\` por prop e usa \`createT\`. Exemplo no topo de \`framework/i18n.tsx\` |
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
+| Imagens | \`import capa from './capa.jpg?image'\` e \`<Image src={capa} alt="..." />\`, de \`framework/Image\`; \`bun add -d sharp\` para gerar tamanhos menores no build |
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
 | Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |

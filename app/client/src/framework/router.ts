@@ -2,6 +2,7 @@
 // rolagem. Buscar (`load`) e desenhar (`show`) vêm do entry.browser.
 import { browserLoad, pageUrl, toRscUrl, type RscRouter } from './navigation'
 import type { RscPayload } from './payload'
+import { NearbyPages, type OpenPage } from './nearby'
 import { PrefetchCache } from './prefetch'
 import { createScrollMemory } from './scroll'
 import { loginMark } from '../lib/login-cookie'
@@ -27,6 +28,8 @@ export interface RouterDeps {
   load(rscUrl: string, signal?: AbortSignal): Promise<Loaded>
   /** O mesmo antes do clique; rejeita também se o servidor falhou, para não guardar o erro. */
   loadAhead(rscUrl: string): Promise<Loaded>
+  /** Cópia ainda fechada, só se o servidor já a tiver pronta. */
+  loadCopy(rscUrl: string): Promise<OpenPage | null>
   /**
    * Desenha a página e chama `onCommit` quando ela estiver na tela. `now`: sem esperar
    * uma Server Action em andamento, a que o React prenderia a troca.
@@ -64,9 +67,14 @@ function readKey(): string | undefined {
   return typeof state.rscKey === 'string' ? state.rscKey : undefined
 }
 
-export function createRouter({ load, loadAhead, show, onOutdated, initial }: RouterDeps): RscRouter {
+export function createRouter({ load, loadAhead, loadCopy, show, onOutdated, initial }: RouterDeps): RscRouter {
   const scroll = createScrollMemory()
   const ahead = new PrefetchCache(loadAhead)
+  const near = new NearbyPages(loadCopy)
+  const forget = () => {
+    ahead.clear()
+    near.clear()
+  }
   /** Só a navegação mais recente mexe na tela e no histórico. */
   let current: Navigation | null = null
   let shown = { payload: initial, path: pathOf(window.location) }
@@ -98,6 +106,7 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
   }
 
   function commit(url: URL, mode: Mode): void {
+    if (mode !== 'refresh') near.newView()
     if (mode === 'push') {
       const key = crypto.randomUUID()
       window.history.pushState({ rscKey: key }, '', url.href)
@@ -147,7 +156,7 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
     const rscUrl = toRscUrl(url)
     let result: Loaded
     try {
-      const early = ahead.take(rscUrl)
+      const early = ahead.take(rscUrl) ?? near.take(rscUrl)?.()
       const ready = early && (await early.catch(() => undefined))
       if (current !== navigation) return
       result = ready ?? (await load(rscUrl, navigation.abort.signal))
@@ -170,7 +179,7 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
   }
 
   function refresh(): void {
-    ahead.clear() // buscadas antes do que motivou a atualização
+    forget() // buscadas antes do que motivou a atualização
     // Uma navegação em andamento já trará dados novos: recomeça ela.
     if (current) void go(current.url, current.mode)
     else void go(new URL(window.location.href), 'refresh')
@@ -185,7 +194,7 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
     try {
       reply = await send(toRscUrl(page), signal)
     } finally {
-      ahead.clear() // mesmo se falhou: a ação pode ter mudado algo antes
+      forget() // mesmo se falhou: a ação pode ter mudado algo antes
     }
     if (!reply) return null
     if (signal.aborted) {
@@ -231,7 +240,7 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
 
   return {
     loginChanged() {
-      ahead.clear() // buscadas para quem estava antes
+      forget() // buscadas para quem estava antes
       // Numa ação, a página que ela devolve já é a de quem entrou.
       if (acting === 0 && isForSomeoneElse(shown.payload)) refresh()
     },
@@ -242,7 +251,11 @@ export function createRouter({ load, loadAhead, show, onOutdated, initial }: Rou
       void go(url, replace || same ? 'replace' : 'push')
     },
     prefetch(url) {
-      ahead.add(toRscUrl(url))
+      const rscUrl = toRscUrl(url)
+      ahead.add(rscUrl, near.take(rscUrl))
+    },
+    nearby(url, visible) {
+      near.set(toRscUrl(url), visible)
     },
     refresh,
     act(send) {

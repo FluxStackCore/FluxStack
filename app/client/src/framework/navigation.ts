@@ -5,6 +5,7 @@
 // o entry.browser é o grafo client). window é o único estado compartilhado
 // garantido entre eles no browser. O roteador em si está em ./router.ts.
 import { isPageRoute } from '@core/utils/page-route'
+import { loginMark } from '../lib/login-cookie'
 import type { ActionResult, SendAction } from './router'
 
 export const RSC_CONTENT_TYPE = 'text/x-component;charset=utf-8'
@@ -20,6 +21,8 @@ export interface RscRouter {
   navigate(url: URL, options?: NavigateOptions): void
   refresh(): void
   prefetch(url: URL): void
+  /** Um link para `url` entrou na tela, ou saiu dela. */
+  nearby(url: URL, visible: boolean): void
   /** Alguém entrou ou saiu, nesta aba ou em outra: o que era de quem estava antes sai da tela. */
   loginChanged(): void
   /** Executa uma Server Action. `send` recebe o endereço da página a atualizar. */
@@ -71,9 +74,20 @@ function savesData(): boolean {
   return Boolean(connection?.saveData || connection?.effectiveType?.includes('2g'))
 }
 
-/** Busca a página antes do clique. Ignora a atual e o que não é página deste site. */
-export function prefetch(href: string): void {
+/** A página do link, se vale buscá-la antes: outra página deste site, sem economia de dados. */
+function worthFetching(href: string): URL | null {
   const url = pageUrl(href)
-  if (!url || savesData()) return
-  if (toRscUrl(url) !== toRscUrl(new URL(window.location.href))) window.__rscRouter?.prefetch(url)
+  return url && !savesData() && toRscUrl(url) !== toRscUrl(new URL(window.location.href)) ? url : null
+}
+
+/** Busca a página antes do clique. */
+export function prefetch(href: string): void {
+  const url = worthFetching(href)
+  if (url) window.__rscRouter?.prefetch(url)
+}
+
+/** O link entrou na tela ou saiu. O servidor não guarda página com query nem de quem entrou: nem pergunta. */
+export function nearby(href: string, visible: boolean): void {
+  const url = worthFetching(href)
+  if (url && !url.search && !loginMark()) window.__rscRouter?.nearby(url, visible)
 }

@@ -25,7 +25,7 @@ async function liveLogin(): Promise<LiveAuthOptions> {
   }
 }
 
-export function LiveConnection({ children }: { children?: ReactNode }) {
+function Provider({ children }: { children?: ReactNode }) {
   return (
     <LiveComponentsProvider
       transport={LIVE_TRANSPORT}
@@ -39,9 +39,35 @@ export function LiveConnection({ children }: { children?: ReactNode }) {
   )
 }
 
-/** Refaz o login da conexão quando alguém entra ou sai, também em outra aba. Um por página aberta. */
-export function FollowLogin() {
+/** Refaz o login da conexão quando alguém entra ou sai, também em outra aba. */
+function FollowLogin() {
   const { authenticate } = useLiveComponents()
   useEffect(() => onLoginChange(() => void authenticate(liveLogin)), [authenticate])
   return null
+}
+
+let kept = false
+
+/**
+ * Dali em diante a conexão é da aba, e não da página: fica numa raiz à parte, que a navegação não
+ * toca. Só começa na primeira página com Live; quem não passa por uma não baixa nem conecta nada.
+ */
+async function keepOpen(): Promise<void> {
+  if (kept) return
+  kept = true
+  const { createRoot } = await import('react-dom/client')
+  const root = document.createElement('div')
+  root.hidden = true
+  root.dataset.liveKeepalive = ''
+  document.body.append(root)
+  createRoot(root).render(
+    <Provider>
+      <FollowLogin />
+    </Provider>,
+  )
+}
+
+export function LiveConnection({ children }: { children?: ReactNode }) {
+  useEffect(() => void keepOpen(), [])
+  return <Provider>{children}</Provider>
 }

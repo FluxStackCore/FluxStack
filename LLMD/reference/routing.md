@@ -91,6 +91,28 @@ addSitemapPaths(async () => (await listProducts()).map(({ id }) => `/produto/${i
 
 Um arquivo em `app/client/public/` ou uma rota sua no mesmo endereço tem preferência. `RSC_SITEMAP=false` desliga.
 
+## Imagens
+
+```tsx
+import { Image } from '../framework/Image'
+import capa from './capa.jpg?image'
+
+<Image src={capa} alt="Fachada da loja" priority />
+<Image src={capa} alt="" width={400} />
+<Image src="/api/uploads/x.png" alt="Foto do perfil" width={200} height={200} />
+```
+
+- `bun add -d sharp` uma vez no projeto: o build gera WebP de 640, 1080 e 1920 px (nunca maior que a original), e o
+  navegador baixa só o que cabe na tela. Sem ele, vai a original, com um aviso no build. O `sharp` fica fora da
+  imagem Docker final. No Alpine ele precisa da versão 3.20 ou mais nova.
+- As medidas vêm do arquivo: o texto não pula quando a imagem chega. Foto de celular tirada em pé pode trazer o giro só
+  anotado; quem o lê é o `sharp`, e sem ele as medidas saem trocadas.
+- `priority` só na maior imagem do começo da página. As outras carregam ao se aproximar da tela.
+- Se a imagem não ocupa a largura toda, diga quanto: `sizes="(max-width: 700px) 100vw, 50vw"`.
+- Vale para PNG, JPEG, WebP e GIF (este sem conversão) guardados junto do código. SVG: `import logo from './logo.svg'`
+  e `<img>`. Imagem enviada por alguém vai como está, e o tipo pede `width` e `height`.
+- Em dev nada é convertido. As conversões ficam em `node_modules/.cache/fluxstack/images`.
+
 ## Fontes
 
 O modelo usa a fonte do sistema, que não pesa nada. Para outra, sirva-a pelo próprio site:
@@ -186,6 +208,12 @@ Uma navegação nova cancela a anterior. Se a busca falhar, ou se o servidor já
 com até 20 guardadas. Não busca links externos, endereços que não são páginas nem com economia de dados ligada.
 Use `prefetch={false}` quando só abrir a página já tem efeito (ex.: `/sair`) ou é caro.
 
+Em produção, o link que fica na tela também adianta a página, **se o servidor já a tiver pronta** (do build ou do
+cache). Página pessoal, com query ou sem cópia guardada responde vazio, sem ser montada; para quem entrou nem se
+pergunta. São no máximo dez páginas por tela, duas por vez, depois que a página atual carregou, e cada cópia vale dois
+minutos. O JavaScript da outra página só vem com o mouse no link ou o clique. Para uma página estar sempre pronta, dê a
+ela `cache = { tags: [...] }`: sem isso a cópia vence em 60 s e só volta com uma visita.
+
 Em código client: `navigate('/x')`, `navigate('/x', { replace: true })` e `refresh()`, de `framework/navigation`.
 
 ## Formulários
@@ -246,7 +274,9 @@ export function Placar({ inicial }: { inicial: number }) {
   `<LivePage>`), a primeira visita após ligar o servidor pode mandar o placeholder antes do
   conteúdo; com JavaScript a tela se completa sozinha.
 
-A conexão é mantida viva por um keep-alive root separado da navegação.
+A conexão abre na primeira página com `<LivePage>` e continua a mesma dali em diante, também ao passar por páginas sem
+Live. Quem só visita páginas sem Live não baixa o cliente (cerca de 10 KB) nem conecta. Para usar `Live.use()` fora de um
+`<LivePage>`, envolva com `<LiveConnection>`, de `framework/LiveConnection.tsx`.
 
 ## Modo SPA (sem RSC)
 

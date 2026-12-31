@@ -4,7 +4,7 @@ import { MemoryPageStore, PAGE_CACHE_PREFIX } from '@core/plugins/built-in/rsc/c
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, reportRenderError, runInScope } from '@core/plugins/built-in/rsc/scope'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
-import { WHOLE_HEADER } from '@core/utils/rsc-action'
+import { NEARBY_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
 import { CSRF_COOKIE } from '@core/utils/csrf'
 
 const encoder = new TextEncoder()
@@ -116,6 +116,32 @@ describe('HTML com partes que só o JavaScript mostra', () => {
     await registry.idle()
     expect(await stored()).toMatchObject({ html: '<p>v1</p><p>no lugar</p>', provisional: false })
     expect(wholes).toEqual([false, true])
+  })
+})
+
+describe('link que só apareceu na tela', () => {
+  const ask = (cookie = '') =>
+    servePage(
+      new Request('http://localhost/blog.rsc', { headers: { [NEARBY_HEADER]: '1', cookie } }),
+      handler,
+      options(),
+    )
+
+  it('recebe a página guardada; sem cópia, ou com sessão, 204 sem montar nada', async () => {
+    expect((await ask()).status).toBe(204)
+    expect(renders).toHaveLength(0)
+
+    const visit = servePage(new Request('http://localhost/blog.rsc'), handler, options())
+    await vi.waitFor(() => expect(renders).toHaveLength(1), { interval: 1 })
+    renders[0].finish()
+    await (await visit).text()
+    await settled()
+    const copy = await ask()
+    expect([copy.status, await copy.text()]).toEqual([200, '<p>v1</p><p>fim</p>'])
+
+    const loggedIn = await ask('fluxstack_session=x')
+    expect([loggedIn.status, loggedIn.headers.get('cache-control')]).toEqual([204, 'private, no-store'])
+    expect(renders).toHaveLength(1)
   })
 })
 

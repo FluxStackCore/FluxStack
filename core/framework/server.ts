@@ -18,6 +18,7 @@ import { csrfCookieOptions } from '@core/utils/csrf-cookie'
 import { describeError } from '@core/utils/describe-error'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
+import { compressApiResponse } from '../server/http/api-compression'
 import { validationResponse } from './validation-error'
 import { isPageRoute } from '@core/utils/page-route'
 import { assertProductionSecretsFromEnv } from '@core/utils/production-secrets'
@@ -232,6 +233,7 @@ export class FluxStackFramework {
     this.setupHeadHandler()
     this.setupElysiaHeadBugFilter()
     this.setupHooks()
+    if (this.cfg.server.compression && this.cfg.app.env === 'production') this.app.mapResponse(compressApiResponse)
     this.setupErrorHandling()
 
     logger.debug('FluxStack framework initialized', {

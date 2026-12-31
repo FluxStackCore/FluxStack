@@ -11,9 +11,9 @@ export class PrefetchCache {
   constructor(private readonly load: (rscUrl: string) => Promise<Loaded>) {}
 
   /** Busca, se já não houver uma cópia recente ou um pedido em andamento. */
-  add(rscUrl: string): void {
+  add(rscUrl: string, load = this.load): void {
     if (this.find(rscUrl)) return
-    const entry = { page: this.load(rscUrl), expiresAt: Date.now() + MAX_AGE_MS }
+    const entry = { page: load(rscUrl), expiresAt: Date.now() + MAX_AGE_MS }
     // Falhou: a navegação tenta de novo por conta própria.
     entry.page.catch(() => {
       if (this.entries.get(rscUrl) === entry) this.entries.delete(rscUrl)
