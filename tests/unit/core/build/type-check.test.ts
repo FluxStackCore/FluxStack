@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -32,3 +33,25 @@ it('sem o TypeScript instalado (imagem de produção) não confere', () => {
 it('o tsc não lê app/client/dist, que o build refaz ao mesmo tempo', () => {
   expect(readFileSync('tsconfig.json', 'utf8')).toContain('"app/client/dist/**/*"')
 })
+
+it('a lista de Live Components é refeita antes da conferência: um componente apagado não é erro de tipo', () => {
+  installTypeScript()
+  writeFileSync(
+    join(project, 'tsconfig.json'),
+    '{ "compilerOptions": { "types": [], "module": "esnext", "paths": { "@app/*": ["./app/*"] } } }',
+  )
+  mkdirSync(join(project, 'app/server/live'), { recursive: true })
+  mkdirSync(join(project, 'core/server/live'), { recursive: true })
+  writeFileSync(join(project, 'core/server/live/auto-generated-components.ts'), "import '@app/server/live/Apagado'\n")
+  writeFileSync(join(project, 'package.json'), '{ "version": "1.0.0" }')
+  // O build roda no Bun; o Vitest, no Node. Cliente e servidor não são gerados: só interessam os tipos.
+  const script = `
+    const { FluxStackBuilder } = await import('@core/build')
+    const { fluxStackConfig } = await import('@config')
+    process.chdir(${JSON.stringify(project)})
+    const builder = new FluxStackBuilder(fluxStackConfig)
+    builder.buildClient = builder.buildServer = async () => ({ success: false, duration: 0, error: 'fim' })
+    await builder.build({ typeCheck: true })`
+  const { stdout, stderr } = spawnSync('bun', ['-e', script], { encoding: 'utf-8' })
+  expect(stdout + stderr).toMatch(/Tipos conferidos/)
+}, 60_000)
