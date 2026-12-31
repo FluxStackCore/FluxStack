@@ -614,7 +614,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(existsSync(join(dir, generated))).toBe(false)
   })
 
-  // Até a 1.26 as listas ficavam em core/; a de app/ é de antes ainda.
+  // Até a 1.26 as listas ficavam em core/. A de app/ é a que o `@fluxstack/live` escreve no dev.
   it.each([
     'core/server/live/auto-generated-components.ts',
     'core/server/live/auto-generated-rooms.ts',
