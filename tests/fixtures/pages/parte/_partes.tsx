@@ -19,7 +19,8 @@ export const Who = personal('parte-quem', async ({ place }: { place: string }) =
 /** O que `?modo=` pedir: demora, falha, redirect() ou notFound(). */
 export const Risky = personal('parte-arriscada', async () => {
   const mode = pageRequest().searchParams.get('modo')
-  if (mode === 'lenta') await pause(1200)
+  // Longa de propósito: num navegador sem folga de processador, a outra parte precisa aparecer antes desta chegar.
+  if (mode === 'lenta') await pause(3000)
   if (mode === 'falha') throw new Error('parte quebrada')
   if (mode === 'redirect') redirect('/parte/outra')
   if (mode === 'notfound') notFound()
