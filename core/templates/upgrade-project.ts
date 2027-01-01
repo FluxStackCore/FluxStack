@@ -734,7 +734,7 @@ function describePlan(
   const list = (title: string, items: string[]) => {
     if (items.length > 0) lines.push('', title, ...items.map((item) => `  ${item}`))
   }
-  const leaving = plan.changes.filter(([status, path]) => status === 'D' && inCore(path))
+  const leaving = plan.changes.filter(([status, path]) => plan.leavesCore && status === 'D' && inCore(path))
   if (plan.leavesCore) {
     lines.push(
       'O framework sai da pasta core/ e passa a vir do pacote fluxstack, em node_modules. @core/... continua valendo.',
@@ -743,7 +743,7 @@ function describePlan(
   if (dryRun)
     list('Todos:', [
       ...plan.changes.filter((change) => !leaving.includes(change)).map(([status, path]) => `${status} ${path}`),
-      ...(leaving.length > 0 ? [`D core/ (${leaving.length} arquivos)`] : []),
+      ...(leaving.length > 0 ? [`D core/ (${leaving.length} arquivo(s))`] : []),
     ])
   list('Você mudou e a versão nova também; o Git juntou os dois:', plan.joined)
   list('package.json:', plan.packageNotes)

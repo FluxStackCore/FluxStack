@@ -17,7 +17,7 @@ const ALLOWED = [
   // Só pergunta se este código está dentro de um pacote montado; não acha arquivo nenhum.
   'core/server/live/registry.ts: import.meta.url tem de estar direto',
   // Apaga a sobra das listas que até a 1.26 eram geradas no core/ do projeto. Com o core em node_modules, não acha nada.
-  "core/build/live-files.ts: join(root, 'core', 'server', 'live', `auto-generated-",
+  "core/build/live-files.ts: join(root, 'core', 'server', 'live')",
 ]
 const allowed = (message: string) => ALLOWED.some((entry) => message.replace(/:\d+:/, ':').startsWith(entry))
 

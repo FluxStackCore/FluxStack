@@ -376,7 +376,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
 
   it('o que saiu na 1.27.0: script que chama make:component e plugin que registra texto são pendências, com arquivo e linha (#173)', async () => {
     const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'loja', scripts }, null, 2)
-    const live = { 'make:live': 'bun run core/cli/index.ts make:live' }
+    const live = { 'make:live': 'flux make:live' }
     const before = { ...live, 'make:component': 'bun run core/cli/index.ts make:component' }
     const templates = {
       createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'package.json': pkg(before) }),
