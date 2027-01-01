@@ -7,7 +7,7 @@ import { createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { createServer } from 'vite'
+import { createServer, type Plugin } from 'vite'
 import { viteListenPlugin } from '@core/dev/vite-listen'
 
 let root = ''
@@ -31,6 +31,27 @@ it('o Vite liga, e religa, com abas batendo na porta', () => {
   })
   expect(output.trim()).toBe(`LIGOU http://localhost:${port}/`)
 }, 40_000)
+
+it.each(['localhost', '127.0.0.1', '0.0.0.0', '::', true])(
+  'com host %s, os endereços são os que o Vite diria',
+  async (host) => {
+    const urls = async (plugins: Plugin[]) => {
+      const server = await createServer({
+        root,
+        base: '/loja/',
+        configFile: false,
+        logLevel: 'silent',
+        server: { port, host, strictPort: true },
+        plugins,
+      })
+      await server.listen()
+      const found = server.resolvedUrls
+      await server.close()
+      return { local: found?.local, network: found?.network }
+    }
+    expect(await urls([viteListenPlugin()])).toEqual(await urls([]))
+  },
+)
 
 it('porta ocupada continua sendo erro', async () => {
   const vite = () =>
