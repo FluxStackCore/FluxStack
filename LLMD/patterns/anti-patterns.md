@@ -26,7 +26,8 @@
 **Why**: the framework is the `fluxstack` package. The next `bun install` undoes the change, and nobody who clones the project gets it.
 
 **Last resort**: `bun patch fluxstack`, edit the files, `bun patch --commit node_modules/fluxstack`. The change goes to `patches/`, in Git, and
-`bun install` applies it again, also in the Docker image.
+`bun install` applies it again, also in the Docker image. Stop `bun run dev` first: `bun patch` replaces the folder, which stops it with
+`Module not found`, and it does not watch `node_modules`. Start it again to see each change.
 
 The patch is valid only for the version it was made for. While it exists, `bun update fluxstack` stays at that version, without the
 fixes of the next ones; and when `upgrade` takes the project to another version, Bun leaves the change out without a warning (the

@@ -45,6 +45,8 @@ O framework saiu de dentro do projeto: agora é o pacote `fluxstack`, em `node_m
 - Os scripts do projeto chamam `flux`, o executável do pacote: `bun run dev`, `build`, `start`, `cli` e `make:live` continuam com os mesmos nomes (#116). Saíram `create` (use `bunx create-fluxstack`) e `sync-version`, que só serviam ao repositório do framework.
 - O `Dockerfile` da raiz copia também a pasta `patches/`, se ela existir: sem isso, a imagem de um projeto que usa `bun patch` não instalava as dependências (#116).
 - `bun run check:project`, no repositório do framework, empacota o gerador e o framework, cria um projeto como o npm o criaria e o usa do dev à produção, também num navegador; e troca o pacote por um de número maior, conferindo que só `package.json` e `bun.lock` mudam, e por um de outro modelo. O CI o roda no Linux e no Windows, com páginas no servidor e no SPA.
+- O gerador aceita uma pasta que já existe e está vazia (`mkdir meu-app` e depois `bunx create-fluxstack meu-app`); antes dizia só "já existe". Pasta com qualquer arquivo continua recusada, e a mensagem diz como criar o projeto dentro dela.
+- O projeto pode ser um dos `workspaces` de um monorepo, também quando o Bun instala o framework só na `node_modules` da raiz: o `tsconfig.json` criado ou atualizado ali aponta para as duas, e os tipos, o build e os ícones do dev procuram os pacotes nas pastas de cima ([guia](./LLMD/patterns/project-structure.md#in-a-monorepo)). Nesse caso a 1.26.0 já respondia 500 na página inicial do dev e deixava `dist/package.json` sem dependências.
 
 ### Desenvolvimento
 

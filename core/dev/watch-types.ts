@@ -4,6 +4,7 @@ import chalk from 'chalk'
 import { existsSync } from 'fs'
 import { constants, setPriority } from 'os'
 import { join } from 'path'
+import { installedPackage } from '../utils/installed-package'
 
 /** As primeiras páginas têm preferência. */
 const WAIT_MS = 4000
@@ -46,11 +47,12 @@ export function typeReporter(write: (text: string) => void): (output: string) =>
 
 /** Devolve como parar. Sem o TypeScript instalado, não faz nada. */
 export function watchTypes(cwd = process.cwd()): () => void {
-  const tsc = join(cwd, 'node_modules', 'typescript', 'bin', 'tsc')
-  if (!existsSync(tsc) || !existsSync(join(cwd, 'tsconfig.json'))) return () => {}
+  const typescript = installedPackage('typescript', cwd)
+  if (!typescript || !existsSync(join(cwd, 'tsconfig.json'))) return () => {}
   let child: ChildProcess | undefined
   const timer = setTimeout(() => {
     const memory = join('node_modules', '.cache', 'fluxstack', 'dev.tsbuildinfo')
+    const tsc = join(typescript, 'bin', 'tsc')
     const args = [tsc, '--noEmit', '--watch', '--preserveWatchOutput', '--pretty', 'false', '--incremental']
     child = spawn(process.execPath, [...args, '--tsBuildInfoFile', memory], {
       cwd,

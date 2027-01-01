@@ -10,7 +10,7 @@ Vale o mesmo para os pacotes `@fluxstack/live*`: relate aqui ou no repositório 
 
 Ajuda muito se o relato tiver:
 
-- a versão do FluxStack (`core/utils/version.ts`) e a do Bun;
+- a versão do FluxStack (`bun pm ls` mostra a do pacote `fluxstack`; até a 1.26, `core/utils/version.ts`) e a do Bun;
 - o que um atacante consegue fazer;
 - os passos, ou um script curto, que mostram o problema.
 

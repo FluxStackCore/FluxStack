@@ -16,6 +16,7 @@ bun run dev
 
 - `--empty` deixa os exemplos de fora: ficam a página inicial, o login pela API e as rotas de saúde.
 - `--db sqlite` guarda contas e sessões num arquivo (`data/app.sqlite`). Sem ele, somem a cada reinício.
+- Se ele perguntar o modo de renderização, fique com SSR (RSC), o padrão: é o deste tutorial.
 
 Abra <http://localhost:3000>. A página que aparece é `app/client/src/pages/index.tsx`; a documentação da API está em
 `/swagger`. Deixe o `bun run dev` ligado: ele recarrega o que você salvar.
@@ -33,10 +34,10 @@ O framework é o pacote `fluxstack`, em `node_modules`: o que se importa de `@co
 
 ## 2. Uma tabela
 
-Toda mudança no banco é um arquivo `.sql` novo, aplicado quando o servidor liga:
+Toda mudança no banco é um arquivo `.sql` novo, aplicado quando o servidor liga. A 0001 e a 0002, das contas, vieram com o projeto:
 
 ```sql
--- app/server/db/migrations/0002_recados.sql
+-- app/server/db/migrations/0003_recados.sql
 CREATE TABLE recados (
   id INTEGER PRIMARY KEY,
   autor TEXT NOT NULL,
@@ -46,7 +47,7 @@ CREATE TABLE recados (
 ```
 
 Ao salvar o arquivo, o `bun run dev` religa o servidor e aplica a migração. O terminal mostra
-`Migração aplicada: app/0002_recados.sql`. Detalhes: [Banco de dados](../resources/database.md#migrações).
+`Migração aplicada: app/0003_recados.sql`. Detalhes: [Banco de dados](../resources/database.md#migrações).
 
 ## 3. Ler e gravar
 

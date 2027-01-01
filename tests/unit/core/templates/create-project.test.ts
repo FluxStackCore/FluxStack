@@ -254,6 +254,24 @@ describe('createProject', () => {
     expect(citing).toEqual([])
   })
 
+  it('num monorepo, o tsconfig.json acha o framework também na node_modules da raiz, e não fixa onde estão os tipos', async () => {
+    const root = join(tmpRoot, 'com-workspaces')
+    mkdirSync(join(root, 'apps'), { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['apps/*'] }))
+    const options = { mode: 'ssr', install: false, git: false } as const
+    const { projectPath } = await createProject({ projectName: 'loja', cwd: join(root, 'apps'), ...options })
+    const tsconfig = readFileSync(join(projectPath, 'tsconfig.json'), 'utf-8')
+    const both = '["./node_modules/fluxstack/*", "../../node_modules/fluxstack/*"]'
+    expect(tsconfig).toContain(`"@core/*": ${both}`)
+    expect(tsconfig).toContain(`"@/core/*": ${both}`)
+    // Sem `typeRoots`, o TypeScript procura @types/node também nas pastas de cima
+    expect(tsconfig).not.toContain('typeRoots')
+
+    // O `upgrade` gera o modelo numa pasta temporária, para comparar com o projeto
+    const { projectPath: copy } = await createProject({ projectName: 'copia', cwd: tmpRoot, home: projectPath, ...options })
+    expect(readFileSync(join(copy, 'tsconfig.json'), 'utf-8')).toBe(tsconfig)
+  })
+
   // `bunx shadcn add button` grava onde o Tailwind lê e mantém o 'use client' (FluxStackCore/FluxStack#160).
   it('traz o components.json do shadcn/ui apontando para pastas do projeto', async () => {
     const { projectPath: dir } = await createProject({
@@ -521,6 +539,28 @@ describe('createProject', () => {
     expect(status).toBe(0)
     expect(stdout).toContain('cd "minha loja"')
     expect(existsSync(join(outer, 'minha loja/.git'))).toBe(false)
+  }, 60_000)
+
+  it('aceita uma pasta que já existe e está vazia; com um arquivo dentro, recusa e não toca nele', () => {
+    const empty = join(tmpRoot, 'pasta-vazia')
+    mkdirSync(empty)
+    const created = create(tmpRoot, 'pasta-vazia', '--no-git')
+    expect(created.stdout).not.toContain('já existe')
+    expect(created.status).toBe(0)
+    expect(readFileSync(join(empty, 'package.json'), 'utf-8')).toContain('"name": "pasta-vazia"')
+
+    const used = join(tmpRoot, 'pasta-com-arquivo')
+    mkdirSync(used)
+    writeFileSync(join(used, '.nota'), 'minha')
+    const refused = create(tmpRoot, 'pasta-com-arquivo', '--no-git')
+    expect(refused.status).toBe(1)
+    expect(refused.stdout).toContain('A pasta pasta-com-arquivo já existe e não está vazia')
+    expect(readdirSync(used)).toEqual(['.nota'])
+
+    writeFileSync(join(tmpRoot, 'nome-de-arquivo'), '')
+    const file = create(tmpRoot, 'nome-de-arquivo', '--no-git')
+    expect(file.status).toBe(1)
+    expect(file.stdout).toContain('nome-de-arquivo já existe e é um arquivo')
   }, 60_000)
 
   it('recusa diretório existente', async () => {

@@ -120,3 +120,18 @@ it('pacote que não veio do npm continua vindo de onde veio, e os `overrides` va
   expect(existsSync(join(project, 'dist/vendor/local/index.js'))).toBe(true)
   expect(existsSync(join(project, 'dist/vendor/local/node_modules'))).toBe(false)
 }, 60_000)
+
+it('num monorepo, acha os pacotes na node_modules de cima', () => {
+  write('package.json', { workspaces: ['apps/*'] })
+  write('apps/loja/package.json', { dependencies: { leitor: '^2.0.0' } })
+  install('leitor', '2.1.0')
+  write('apps/loja/dist/index.js', 'import { a } from "leitor"; console.log(a)')
+
+  const module = JSON.stringify(join(process.cwd(), 'core/build/runtime-dependencies.ts'))
+  const script = `const { runtimeDependencies } = await import(${module})
+    console.log(JSON.stringify(runtimeDependencies(['dist'], [])))`
+  const cwd = join(project, 'apps/loja')
+  const run = spawnSync('bun', ['-e', script], { cwd, encoding: 'utf-8', timeout: 60_000 })
+  expect(run.status, run.stderr).toBe(0)
+  expect(JSON.parse(run.stdout)).toEqual({ leitor: '2.1.0' })
+}, 60_000)

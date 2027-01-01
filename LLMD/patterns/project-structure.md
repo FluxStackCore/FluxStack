@@ -184,7 +184,8 @@ app/shared/types/
 {
   "paths": {
     "@/*": ["./*"],                    // Project root
-    "@core/*": ["./core/*"],           // Framework code
+    "@/core/*": ["./node_modules/fluxstack/*"], // Framework code, with the two names
+    "@core/*": ["./node_modules/fluxstack/*"],
     "@app/*": ["./app/*"],             // Application root
     "@server/*": ["./app/server/*"],   // Server code
     "@client/*": ["./app/client/*"],   // Client code
@@ -234,6 +235,20 @@ import { logger } from '@core/utils/logger'
 // ✅ Good - Import app code if needed
 import type { User } from '@shared/types'
 ```
+
+### In a Monorepo
+
+The project can be one of the `workspaces` of a larger repository. Bun may then install the framework only in the `node_modules`
+of the root, and `paths` does not look in the folders above, as an import does. Created (or upgraded) inside the monorepo, the
+project already has the two addresses in `tsconfig.json`. For a project you moved there, write them in both lines:
+
+```json
+"@/core/*": ["./node_modules/fluxstack/*", "../../node_modules/fluxstack/*"],
+"@core/*": ["./node_modules/fluxstack/*", "../../node_modules/fluxstack/*"]
+```
+
+If the file has a `"typeRoots"` line, delete it. To publish, use the image of `dist/`: the `Dockerfile` in the root of the project
+does not see the other packages of the monorepo.
 
 ### Alias Rules
 

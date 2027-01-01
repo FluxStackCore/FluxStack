@@ -86,6 +86,8 @@ export interface TemplateRequest {
   db: ProjectDatabase | undefined
   /** Criado com `--empty`: base e novo também vêm sem os exemplos. */
   empty: boolean
+  /** A pasta do projeto de verdade: num monorepo, o tsconfig.json aponta também para a `node_modules` da raiz. */
+  home?: string
   /** O projeto já conferia os links? Se não, o código dele ganharia erros de tipo. */
   typedLinks?: boolean
 }
@@ -292,10 +294,11 @@ function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): 
   }
 }
 
-async function createFromThisVersion({ path, mode, db, empty, typedLinks = true }: TemplateRequest): Promise<void> {
+async function createFromThisVersion({ path, home, mode, db, empty, typedLinks = true }: TemplateRequest): Promise<void> {
   await createProject({
     projectName: basename(path),
     cwd: join(path, '..'),
+    ...(home && { home }),
     mode,
     db,
     empty,
@@ -983,7 +986,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
     await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
     if (!choices.typedLinks) turnOffTypedLinks(dirs.old)
-    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, ...choices })
+    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, home: projectPath, ...choices })
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)

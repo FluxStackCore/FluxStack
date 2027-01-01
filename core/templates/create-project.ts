@@ -19,8 +19,18 @@
  * `promptCreateOptions()` para os dois pontos de entrada usarem igual.
  */
 
-import { basename, join, resolve } from 'path'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
+import { basename, dirname, join, relative, resolve } from 'path'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs'
 import { fileURLToPath } from 'url'
 import { isJsonObject, type JsonObject } from '../utils/json'
 import { FLUXSTACK_VERSION } from '../utils/version'
@@ -50,6 +60,8 @@ export interface CreateProjectOptions {
   git?: boolean
   /** Diretório base para resolver `projectName` (padrão `process.cwd()`). */
   cwd?: string
+  /** Onde o projeto vai ficar, quando é gerado noutra pasta para comparar (o `upgrade`). Padrão: a pasta em que é criado. */
+  home?: string
   /** Raiz do framework a copiar (padrão: raiz deste repo). */
   frameworkRoot?: string
   reporter?: CreateProjectReporter
@@ -256,10 +268,15 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   const target = resolveProjectTarget(options.projectName, options.cwd)
   const { projectPath, isCurrentDir } = target
 
-  if (!isCurrentDir && existsSync(projectPath)) {
-    throw new CreateProjectError(`A pasta ${options.projectName} já existe`)
+  if (existsSync(projectPath) && !statSync(projectPath).isDirectory()) {
+    throw new CreateProjectError(`${options.projectName} já existe e é um arquivo`)
   }
   const existing = new Set(existsSync(projectPath) ? readdirSync(projectPath) : [])
+  if (!isCurrentDir && existing.size > 0) {
+    throw new CreateProjectError(
+      `A pasta ${options.projectName} já existe e não está vazia. Use outro nome ou, para criar o projeto dentro dela, entre na pasta e use "." como nome.`,
+    )
+  }
   const replaced = [...FILES_TO_COPY, 'tests', 'CLAUDE.md', '.env'].filter((name) => existing.has(name))
   if (replaced.length > 0) {
     throw new CreateProjectError(
@@ -334,7 +351,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       ...(options.empty && { empty: true }),
       ...(options.typedLinks !== false && { typedLinks: true }),
     })
-    customizeTsconfig(join(projectPath, 'tsconfig.json'))
+    customizeTsconfig(join(projectPath, 'tsconfig.json'), options.home ?? projectPath)
     writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -524,9 +541,27 @@ function isFluxStackProject(path: string): boolean {
   return existsSync(join(path, 'core')) || (isJsonObject(dependencies) && FRAMEWORK_PACKAGE in dependencies)
 }
 
-function customizeTsconfig(path: string): void {
+/** A raiz do monorepo (um package.json com `workspaces`) em que o projeto está, a partir da pasta dele: `../..`. */
+function monorepoRoot(projectPath: string): string | undefined {
+  for (let dir = dirname(projectPath); ; dir = dirname(dir)) {
+    if (readJson(join(dir, 'package.json')).workspaces) return relative(projectPath, dir).replaceAll('\\', '/')
+    if (dirname(dir) === dir) return undefined
+  }
+}
+
+/**
+ * Num monorepo o Bun pode instalar o framework só na `node_modules` da raiz, e `paths` não procura nas pastas de cima,
+ * como um import faz: as duas ficam escritas, e vale a que existir.
+ */
+function customizeTsconfig(path: string, home: string): void {
   if (!existsSync(path)) return
-  writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
+  const root = monorepoRoot(home)
+  const tsconfig = stripMonorepoPaths(readFileSync(path, 'utf-8'))
+  const inProject = `"./node_modules/${FRAMEWORK_PACKAGE}/*"`
+  writeFileSync(
+    path,
+    root ? tsconfig.replaceAll(`[${inProject}]`, `[${inProject}, "${root}/node_modules/${FRAMEWORK_PACKAGE}/*"]`) : tsconfig,
+  )
 }
 
 interface DatabaseWiring {
