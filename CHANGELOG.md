@@ -55,6 +55,7 @@ O framework começa a sair de dentro do projeto: o `core/` deixou de depender da
 - `swaggerPlugin.with({ intro, tags, securitySchemes })`: os textos da documentação são do projeto (`config/system/swagger.config.ts`) e entram no plugin por opção, em `app/server/index.ts` (#116).
 - O projeto novo guarda a escolha dos links conferidos em `"fluxstack": { "typedLinks": true }` no `package.json`; antes o gerador trocava um padrão em `config/system/build.config.ts` (#116). O `upgrade` de um projeto 1.26 escreve a linha, menos para quem os tinha desligados, que continua assim; e `TYPED_LINKS` no `.env` continua tendo preferência.
 - O `bun run build` lê a configuração do projeto (`config/index.ts`) antes de montar qualquer coisa, também com `--frontend-only` e `--backend-only`: um valor errado para o build na hora, com a variável, o arquivo e a linha, como no `dev` (#116). Uma configuração que não está em `config/index.ts` ainda pode falhar ao gerar as páginas, e a mensagem manda corrigir o `.env`, e não mais desligar a geração com `prerender = false`.
+- O erro de configuração esconde também o segredo com nome em português (`PAGAMENTO_SENHA`, `CHAVE_PIX`), com o `@fluxstack/config` seguinte ao 1.1.0 (#174); com o 1.1.0, só os nomes em inglês. Para outro nome, `sensitive: true` no campo ([guia](./LLMD/config/declarative-system.md#secrets-in-error-messages)).
 
 ### Segurança no navegador
 
