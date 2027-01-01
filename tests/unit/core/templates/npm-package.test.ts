@@ -1,13 +1,19 @@
 import { execFileSync } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { describe, expect, it, onTestFinished } from 'vitest'
 import { FILES_TO_COPY } from '@core/templates/create-project'
 
-const run = (command: string) =>
-  execFileSync(command, { encoding: 'utf-8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
+const run = (command: string, cwd?: string) =>
+  execFileSync(command, { cwd, encoding: 'utf-8', shell: true, stdio: ['ignore', 'pipe', 'ignore'] })
 
 describe('pacote create-fluxstack', () => {
-  const packed: { files: { path: string }[] }[] = Object.values(JSON.parse(run('npm pack --dry-run --json')))
-  const files = new Set(packed[0]?.files.map((file) => file.path))
+  const pack = (cwd?: string) => {
+    const packed: { files: { path: string }[] }[] = Object.values(JSON.parse(run('npm pack --dry-run --json', cwd)))
+    return new Set(packed[0]?.files.map((file) => file.path))
+  }
+  const files = pack()
 
   // Ficam fora: bun.lock e bunfig.toml (o projeto resolve as próprias versões) e .gitignore (o npm nunca o publica).
   it('leva tudo o que o gerador copia', () => {
@@ -20,12 +26,27 @@ describe('pacote create-fluxstack', () => {
 
   it('não leva segredos nem arquivos gerados', () => {
     const unwanted = [...files].filter(
-      (file) =>
-        /(^|\/)\.env($|\.(?!example))/.test(file) ||
-        /^(dist|tests|uploads|logs|\.fluxstack)\/|\.live-stubs\//.test(file) ||
-        // As listas do Live que o dev gera na máquina de quem publica: a 1.26.0 saiu com elas.
-        /auto-generated-(components|rooms)\.ts$/.test(file),
+      (file) => /(^|\/)\.env($|\.(?!example))/.test(file) || /^(dist|tests|uploads|logs)\/|\.live-stubs\//.test(file),
     )
     expect(unwanted).toEqual([])
+  })
+
+  // Numa pasta à parte, com os arquivos lá: num clone novo, como o do CI, eles não existem e nada seria conferido.
+  it('não leva as listas do Live que o dev gerou na máquina de quem publica, como a 1.26.0 levou', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fluxstack-pacote-'))
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    for (const file of ['package.json', '.npmignore']) copyFileSync(file, join(dir, file))
+    const generated = [
+      '.fluxstack/live-components.ts',
+      '.fluxstack/live-rooms.ts',
+      'app/server/live/auto-generated-components.ts',
+      'core/server/live/auto-generated-components.ts',
+      'core/server/live/auto-generated-rooms.ts',
+    ]
+    for (const file of ['core/server/live/registry.ts', ...generated]) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), '')
+    }
+    expect([...pack(dir)].sort()).toEqual(['core/server/live/registry.ts', 'package.json'])
   })
 })
