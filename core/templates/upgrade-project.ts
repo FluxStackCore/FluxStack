@@ -27,7 +27,13 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
-import { accountsPending, liveFieldsPending, SYSTEM_CONFIG, systemConfigPending } from './upgrade-pending'
+import {
+  accountsPending,
+  liveFieldsPending,
+  replacedConfigPending,
+  SYSTEM_CONFIG,
+  systemConfigPending,
+} from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
@@ -921,6 +927,7 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
     liveFieldsPending(path),
     tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
     systemConfigPending(path),
+    replacedConfigPending(path),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
     log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')

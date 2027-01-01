@@ -24,7 +24,7 @@ Uso para quem escreve plugins: `LLMD/core/plugin-system.md` e `LLMD/resources/pl
 ```ts
 // app/server/index.ts
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  .use(swaggerPlugin.with({ intro: swaggerIntro, tags: swaggerTags, securitySchemes: swaggerSecuritySchemes }))
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin) // plugin externo (npm)
   .use(staticFilesPlugin)
@@ -89,8 +89,9 @@ Os campos do framework moram em `core/config/system/` (#116): dentro de `core/` 
 `tests/unit/core/relative-imports.test.ts` impede a volta do `@config`. No projeto, `config/index.ts` (`@config`)
 reexporta essas partes e soma as dele, e cada `config/system/<parte>.config.ts` só aponta para o arquivo de `core/`:
 `@config/system/<parte>.config` continua valendo. O `upgrade` trata como conflito, com o que fazer, o arquivo de
-`config/system/` em que o dono tinha mudado um padrão (`conflictAdvice`, `systemConfigPending`). O que o gerador escolhe
-por projeto fica em `"fluxstack"` no `package.json` e é lido por `core/config/project.ts`: hoje, `typedLinks`.
+`config/system/` em que o dono tinha mudado um padrão (`conflictAdvice`, `systemConfigPending`), e avisa no fim
+quando o `config/index.ts` do dono troca uma parte do framework por outra (`replacedConfigPending`). O que o gerador
+escolhe por projeto fica em `"fluxstack"` no `package.json` e é lido por `core/config/project.ts`: hoje, `typedLinks`.
 
 Em `core/config/system/plugins.config.ts`, `allowedPlugins` (`PLUGINS_ALLOWED`) e a conferência da whitelist valem.
 

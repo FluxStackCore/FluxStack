@@ -514,6 +514,105 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(output.join('\n')).not.toContain('Falta você fazer')
     })
 
+    describe('parte do framework que o dono troca em config/index.ts', () => {
+      const index = 'config/index.ts'
+      const from = (plugins: string) =>
+        `export { serverConfig } from './system/server.config'\n// um\n// dois\nexport { pluginsConfig } from '${plugins}'\nexport { fluxStackConfig } from './fluxstack.config'\n`
+      const system = (name: string) => `export * from '../../core/config/system/${name}.config'\n`
+      const shared = {
+        [index]: from('./system/plugins.config'),
+        'config/plugins.config.ts': `export { pluginsConfig as default, pluginsConfig } from './system/plugins.config'\n`,
+        'config/fluxstack.config.ts': `export { fluxStackConfig } from './system/fluxstack.config'\n`,
+      }
+      const files = (edits: Record<string, string>) => ({
+        ...shared,
+        'config/system/plugins.config.ts': `export const pluginsConfig = {}\n`,
+        'config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
+        ...edits,
+      })
+      const upgraded = async (edits: Record<string, string>) => {
+        const dir = project(files(edits))
+        const { run, output } = upgrade(dir, {
+          createOld: ({ path }) => write(path, { ...OLD, ...files({}) }),
+          createNew: ({ path }) =>
+            write(path, {
+              ...NEXT,
+              ...shared,
+              'config/system/plugins.config.ts': system('plugins'),
+              'config/system/fluxstack.config.ts': system('fluxstack'),
+              // No projeto de verdade este também existe: não é o par de config/index.ts.
+              'core/config/index.ts': 'export {}\n',
+              'core/config/system/plugins.config.ts': `export const pluginsConfig = {}\n`,
+              'core/config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
+            }),
+        })
+        expect(await run()).toBe('done')
+        return output.join('\n')
+      }
+      const mine = `import { pluginsConfig as base } from './system/plugins.config'\n\nexport const pluginsConfig = { ...base, swaggerEnabled: false }\n`
+
+      it.each([
+        [
+          'num arquivo seu',
+          { [index]: from('./meus-plugins'), 'config/meus-plugins.ts': mine },
+          'config/meus-plugins.ts',
+        ],
+        [
+          'no arquivo que o modelo já tinha',
+          { [index]: from('./plugins.config'), 'config/plugins.config.ts': mine },
+          'config/plugins.config.ts',
+        ],
+        [
+          'no próprio config/index.ts',
+          {
+            [index]: `${mine.replace('export const', 'const')}export { pluginsConfig }\n${from('./system/plugins.config').replace(/^export \{ pluginsConfig.*\n/m, '')}`,
+          },
+          index,
+        ],
+        [
+          'importado e exportado depois, pelo default',
+          {
+            [index]: `import meus from '@config/meus'\nexport { meus as pluginsConfig }\n`,
+            'config/meus.ts': `${mine.replace('export const', 'const')}export default pluginsConfig\n`,
+          },
+          'config/meus.ts',
+        ],
+      ])('%s: avisa no fim que o framework não lê mais dali', async (_onde, edits, file) => {
+        const text = await upgraded(edits)
+        expect(text).toContain('Falta você fazer')
+        expect(text).toContain(`pluginsConfig, que vem de ${file}`)
+        expect(text).toContain('core/config/system/plugins.config.ts')
+        expect(text).not.toContain('serverConfig, que')
+        expect(text).not.toContain('fluxStackConfig, que')
+      })
+
+      it('também a configuração inteira, em config/fluxstack.config.ts', async () => {
+        const text = await upgraded({
+          'config/fluxstack.config.ts': `import { fluxStackConfig as base } from './system/fluxstack.config'\nexport const fluxStackConfig = { ...base }\n`,
+        })
+        expect(text).toContain('fluxStackConfig, que vem de config/fluxstack.config.ts')
+      })
+
+      it.each([
+        ['nada', {}],
+        ['só o caminho, por um arquivo que aponta para config/system', { [index]: from('./plugins.config') }],
+        [
+          'uma configuração do projeto a mais',
+          {
+            [index]: `${from('./system/plugins.config')}export { lojaConfig } from './loja.config'\n// export const pluginsConfig = {}\n`,
+            'config/loja.config.ts': 'export const lojaConfig = {}\n',
+          },
+        ],
+        [
+          // O framework nunca leu esta pelo @config; quem lê é o código de app/, e continua valendo.
+          'uma parte que só o app lê',
+          { [index]: `${from('./system/plugins.config')}export const databaseConfig = {}\n` },
+        ],
+      ])('não avisa quem mudou %s', async (_oque, edits) => {
+        expect(await upgraded(edits)).not.toContain('Falta você fazer')
+      })
+    })
+
     // Quem veio da 1.25 para a 1.26 pelo `upgrade` ficou com eles desligados; o modelo da 1.26 os traz ligados.
     it('links conferidos desligados na 1.26 continuam desligados, sem conflito num arquivo que o dono não mudou', async () => {
       const build = 'config/system/build.config.ts'
