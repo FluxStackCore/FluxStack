@@ -1,7 +1,8 @@
 /**
  * Atualiza um projeto já criado: `bunx create-fluxstack@latest upgrade` (e `bun run cli upgrade`, que chama o mesmo).
  *
- * O framework fica copiado no projeto, então atualizar é um merge de três lados:
+ * O projeto parte de um modelo (`app/`, `config/`, arquivos da raiz) que muda de uma versão para outra, e até a 1.26
+ * levava também uma cópia do framework, em `core/`. Atualizar é um merge de três lados:
  *   - base:   o projeto como o gerador da versão antiga o fez (criado de novo, a partir do npm);
  *   - próprio: o projeto como está;
  *   - novo:   o projeto como o gerador desta versão o faz.
@@ -12,7 +13,7 @@
  */
 
 import { spawnSync } from 'child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { basename, join, posix, relative, resolve } from 'path'
 import { isJsonObject } from '../utils/json'
@@ -28,14 +29,21 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { projectNotes } from './upgrade-notes'
+import { joinInserts } from './upgrade-join'
 import {
   accountsPending,
-  generatorNamePending,
+  CHANGE_FRAMEWORK,
+  corePathsPending,
+  corePending,
   liveFieldsPending,
   replacedConfigPending,
+  scriptsPending,
   SYSTEM_CONFIG,
   systemConfigPending,
   textCodePending,
+  USE_FILES,
+  usedIn,
+  usesPending,
 } from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
@@ -148,22 +156,34 @@ function projectGit(path: string): { objects: string; prefix: string } | undefin
   }
 }
 
-/** A partir da 1.27 o framework vem do pacote, e a versão do modelo fica no package.json. */
+/**
+ * A partir da 1.27 o framework vem do pacote `fluxstack`, e a versão do modelo fica no package.json. É dela que o merge
+ * parte, e não da do pacote, que um `bun update` muda sem mexer nos arquivos do projeto.
+ */
 function templateOf(packageJson: string): string | undefined {
   const pkg: unknown = packageJson ? JSON.parse(packageJson) : undefined
   const template = isJsonObject(pkg) && isJsonObject(pkg.fluxstack) ? pkg.fluxstack.template : undefined
   return typeof template === 'string' ? template : undefined
 }
 
+/** O pacote `fluxstack` do projeto: a versão instalada ou, sem `node_modules`, a que o package.json pede. */
+function packageVersion(path: string): string | undefined {
+  const { dependencies } = readJson(join(path, 'package.json'))
+  const range = isJsonObject(dependencies) ? dependencies.fluxstack : undefined
+  if (range === undefined) return undefined
+  const { version = String(range).replace(/^[\^~]/, '') } = readJson(join(path, 'node_modules/fluxstack/package.json'))
+  return isVersion(String(version)) ? String(version) : undefined
+}
+
 function readVersion(path: string): string {
   const template = templateOf(textOf(join(path, 'package.json')))
   if (template) return template
-  const file = join(path, VERSION_FILE)
-  const version = existsSync(file) && /FLUXSTACK_VERSION = '([^']+)'/.exec(readFileSync(file, 'utf-8'))?.[1]
+  const copied = /FLUXSTACK_VERSION = '([^']+)'/.exec(textOf(join(path, VERSION_FILE)))?.[1]
+  const version = copied ?? packageVersion(path)
   if (!version || !existsSync(join(path, 'package.json'))) {
     throw new UpgradeError(
-      `Aqui não há um projeto FluxStack (falta ${VERSION_FILE}). Rode dentro da pasta do projeto.\n` +
-        'Se esta é a pasta e só o arquivo falta, diga a versão em que o projeto foi criado: upgrade --from 1.23.2\n' +
+      `Aqui não há um projeto FluxStack (nem o pacote fluxstack no package.json, nem ${VERSION_FILE}). Rode dentro da pasta do projeto.\n` +
+        'Se esta é a pasta e só a versão falta, diga a versão em que o projeto foi criado: upgrade --from 1.23.2\n' +
         'Para criar um projeto chamado "upgrade": create-fluxstack ./upgrade',
     )
   }
@@ -303,29 +323,84 @@ const MOVED: Record<string, string> = {
 
 const textOf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf-8') : '')
 
+const inCore = (path: string) => path.startsWith('core/')
+
 /**
  * O que dizer a mais de um conflito, pelo arquivo.
  * @param root pasta em que a versão nova já foi aplicada, com as marcas do conflito
  */
 function conflictAdvice(root: string, path: string): string[] {
+  const text = textOf(join(root, path)).replaceAll('\r\n', '\n')
+  const sides = [...text.matchAll(/^<<<<<<< .*\n([\s\S]*?)^=======\r?\n([\s\S]*?)^>>>>>>> /gm)]
+  const mine = sides.map(([, text]) => text).join('')
+  const incoming = sides.map(([, , text]) => text).join('')
   // 1.27: os campos do framework saíram de `config/system`, e o que o dono mudou não tem mais onde ficar no arquivo.
-  if (SYSTEM_CONFIG.test(path) && existsSync(join(root, 'core', path))) {
+  if (SYSTEM_CONFIG.test(path) && incoming.includes('fluxstack/config/')) {
     return [
-      `os campos agora moram em core/${path}, que vem com o framework. Fique com o arquivo novo: git checkout --theirs -- ${path}`,
+      `os campos agora moram em node_modules/fluxstack/${path}. Fique com o arquivo novo: git checkout --theirs -- ${path}`,
       'e leve o que você mudou: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu',
     ]
   }
   // 1.27: os textos de /swagger chegam ao plugin por opção. Com a linha antiga nada falha, e eles somem da página.
-  if (path === 'app/server/index.ts') {
-    const incoming = [...textOf(join(root, path)).matchAll(/^=======\r?\n([\s\S]*?)^>>>>>>> /gm)]
-    if (incoming.some(([, text = '']) => /\bswagger(Plugin\.with|Intro)\b/.test(text))) {
-      return [
-        'no Swagger, fique com a linha nova, .use(swaggerPlugin.with({ ... })), e com o import de @config/system/swagger.config;',
-        'com .use(swaggerPlugin), /swagger abre sem a introdução e sem a explicação dos grupos',
-      ]
-    }
+  if (path === 'app/server/index.ts' && /\bswagger(Plugin\.with|Intro)\b/.test(incoming)) {
+    return [
+      'troque só a linha .use(swaggerPlugin) pela nova, .use(swaggerPlugin.with({ ... })), com o import de',
+      '@config/system/swagger.config, e mantenha os seus outros .use(...): sem a linha deles, o plugin sai do site calado.',
+      'Com .use(swaggerPlugin), /swagger abre sem a introdução e sem a explicação dos grupos',
+    ]
+  }
+  // 1.27: saiu o código que os plugins mandavam como texto.
+  if (path === 'app/server/routes/index.ts' && /plugin-?client-?hooks/i.test(mine)) {
+    return ['fique com o seu trecho e apague dele só o que cita pluginClientHooks, que saiu do FluxStack na 1.27.0']
+  }
+  if (path === 'config/system/swagger.config.ts' && /name: 'Plugins'/.test(mine)) {
+    return ["fique com o seu trecho e apague dele só o grupo 'Plugins': a rota dele saiu do FluxStack na 1.27.0"]
+  }
+  if (/fluxstack\//.test(incoming) && /\bcore\//.test(mine)) {
+    return [
+      'nas linhas que citam core/, fique com as novas: o framework vem do pacote fluxstack, e a pasta sai do projeto',
+    ]
   }
   return []
+}
+
+/**
+ * O que fazer com os arquivos do framework que o dono mudou, e que saem do projeto.
+ * @param seeChanges comando que mostra as mudanças dele, quando há um
+ */
+function coreAdvice(conflicts: Conflict[], seeChanges?: string): string[] {
+  const files = conflicts.map(({ path }) => path).filter(inCore)
+  if (files.length === 0) return []
+  return [
+    `Os de core/ (${files.length}): o framework não fica mais no projeto, vem do pacote fluxstack, e estes arquivos não são mais lidos.`,
+    ...(seeChanges ? ['  Veja e guarde o que você mudou neles:', `    ${seeChanges}`] : []),
+    '  Apague-os:',
+    `    git rm ${files.join(' ')}`,
+    `  ${CHANGE_FRAMEWORK}`,
+  ]
+}
+
+/**
+ * Conflito que não é escolha nenhuma: o dono só acrescentou linhas inteiras (um import, um `.use(...)`) ao lado de uma que
+ * a versão nova trocou ou tirou. Ficam as dele e a mudança.
+ */
+function joinConflict(root: string, path: string): boolean {
+  const [base, ours, theirs] = ['1', '2', '3'].map((stage) => tryGit(root, ['show', `:${stage}:${path}`]))
+  if (!base?.ok || !ours?.ok || !theirs?.ok) return false
+  const temp = mkdtempSync(join(tmpdir(), 'fluxstack-merge-'))
+  try {
+    const sides = { ours, base, theirs }
+    for (const [name, side] of Object.entries(sides))
+      writeFileSync(join(temp, name), side.stdout.replaceAll('\r\n', '\n'))
+    const joined = joinInserts(tryGit(temp, ['merge-file', '-p', '--diff3', 'ours', 'base', 'theirs']).stdout)
+    if (joined === undefined) return false
+    const file = join(root, path)
+    writeFileSync(file, textOf(file).includes('\r\n') ? joined.replaceAll('\n', '\r\n') : joined)
+    git(root, ['add', '-f', '--', path])
+    return true
+  } finally {
+    rmSync(temp, { recursive: true, force: true, maxRetries: 5 })
+  }
 }
 
 function pick(cwd: string, commit: string, prefix = ''): Picked {
@@ -358,6 +433,7 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
       picked.kept.push({ path, reason: 'os dois lados mudaram, e a página é sua' })
       continue
     }
+    if (mine && theirs && joinConflict(root, fullPath)) continue
     if (mine && theirs) {
       picked.conflicts.push({ path, reason: 'os dois lados mudaram as mesmas linhas' })
       continue
@@ -434,6 +510,18 @@ function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): st
 const USES_VITEST = /from\s+['"]vitest['"]|@vitest-environment/
 
 /**
+ * O `vitest.config.ts` do modelo antigo com `@core/` no pacote. `inline`: o Vitest entrega ao Node o que está em
+ * node_modules, e o Node recusa TypeScript de lá.
+ */
+const vitestFromPackage = (config: string) =>
+  config
+    .replace(
+      /^( *)'@core\/': folder\('core'\),/m,
+      "$1'@core/': folder('node_modules/fluxstack'),\n$1'@/core/': folder('node_modules/fluxstack'),",
+    )
+    .replace(/^( *)test: \{/m, '$1test: { server: { deps: { inline: [/node_modules[\\\\/]fluxstack/] } },')
+
+/**
  * O dono segue no Vitest: os testes do modelo antigo, que rodam nele, ficam como eram, e os que a versão nova traz
  * para o `bun test` não vêm. Juntos, os dois não rodam com um comando só.
  */
@@ -448,9 +536,18 @@ function keepVitestTests(dirs: { old: string; next: string }): void {
   }
   for (const path of old) {
     if (/^vitest\.config\.[cm]?[jt]s$/.test(path) && !existsSync(join(dirs.next, path))) {
-      writeFileSync(join(dirs.next, path), readFileSync(join(dirs.old, path)))
+      writeFileSync(join(dirs.next, path), vitestFromPackage(readFileSync(join(dirs.old, path), 'utf-8')))
     }
   }
+}
+
+/** O package.json sem a versão do modelo nem a do pacote. */
+function withoutVersions(packageJson: string): string {
+  const pkg: unknown = JSON.parse(packageJson)
+  if (!isJsonObject(pkg)) return packageJson
+  if (isJsonObject(pkg.fluxstack)) delete pkg.fluxstack.template
+  if (isJsonObject(pkg.dependencies)) delete pkg.dependencies.fluxstack
+  return JSON.stringify(pkg)
 }
 
 interface Rehearsal extends Picked {
@@ -472,6 +569,10 @@ interface Rehearsal extends Picked {
   ownLines: string
   /** Os comandos dos scripts do `package.json` já juntado. */
   scripts: string[]
+  /** O projeto tinha o framework copiado em `core/`, e passa a tê-lo do pacote. */
+  leavesCore: boolean
+  /** O modelo é o mesmo nas duas versões: só os números do package.json mudam. */
+  sameModel: boolean
 }
 
 function rehearse(
@@ -584,7 +685,26 @@ function rehearse(
           )
           .join('\n')
   const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)
-  return { ...picked, orphans, repo, commit, changes, joined, packageNotes, mine, deleted, ownLines, scripts }
+  const leavesCore = templateOf(ownText) === undefined && templateOf(mergedText) !== undefined
+  const sameModel =
+    !leavesCore &&
+    changes.every(([, path]) => path === 'package.json') &&
+    withoutVersions(ownText) === withoutVersions(mergedText)
+  return {
+    ...picked,
+    orphans,
+    repo,
+    commit,
+    changes,
+    joined,
+    packageNotes,
+    mine,
+    deleted,
+    ownLines,
+    scripts,
+    leavesCore,
+    sameModel,
+  }
 }
 
 // ─── Texto ───────────────────────────────────────────────────────────────────
@@ -607,11 +727,17 @@ function describePlan(
   const list = (title: string, items: string[]) => {
     if (items.length > 0) lines.push('', title, ...items.map((item) => `  ${item}`))
   }
-  if (dryRun)
-    list(
-      'Todos:',
-      plan.changes.map(([status, path]) => `${status} ${path}`),
+  const leaving = plan.changes.filter(([status, path]) => status === 'D' && inCore(path))
+  if (plan.leavesCore) {
+    lines.push(
+      'O framework sai da pasta core/ e passa a vir do pacote fluxstack, em node_modules. @core/... continua valendo.',
     )
+  }
+  if (dryRun)
+    list('Todos:', [
+      ...plan.changes.filter((change) => !leaving.includes(change)).map(([status, path]) => `${status} ${path}`),
+      ...(leaving.length > 0 ? [`D core/ (${leaving.length} arquivos)`] : []),
+    ])
   list('Você mudou e a versão nova também; o Git juntou os dois:', plan.joined)
   list('package.json:', plan.packageNotes)
   list(
@@ -640,6 +766,7 @@ function describePlan(
       ...(dryRun ? conflictAdvice(plan.repo, path).map((line) => `  ${line}`) : []),
     ]),
   )
+  if (dryRun && plan.conflicts.some(({ path }) => inCore(path))) lines.push('', ...coreAdvice(plan.conflicts))
   return lines
 }
 
@@ -648,7 +775,18 @@ const SPA_LINE =
 
 const cli = (version: string) => `bunx create-fluxstack@${version} upgrade`
 
-const undoLines = (origin: string, branch: string) => [
+/** Como o framework se atualiza dali em diante, a partir do projeto que já usa o pacote. */
+function nextUpdateLines(path: string): string[] {
+  const version = packageVersion(path)
+  if (!version) return []
+  const [major = 0, minor = 0] = version.split('.').map(Number)
+  return [
+    'O framework vem do pacote fluxstack: uma correção dele chega com bun update fluxstack, sem mudar arquivos seus.',
+    `O upgrade só é preciso quando o modelo (app/, config/) mudar: na ${major}.${minor + 1}, por exemplo.`,
+  ]
+}
+
+const undoLines = (path: string, origin: string, branch: string) => [
   'Para desistir e voltar a como estava:',
   `  git reset --hard`,
   `  git switch ${origin}`,
@@ -656,6 +794,7 @@ const undoLines = (origin: string, branch: string) => [
   // A lista que o `@fluxstack/live` escreve no dev, e que o .gitignore da versão antiga pode não conhecer. O resto do
   // que a versão nova gera fica em `.fluxstack/`, que se tira do Git sozinha.
   '  git clean -fq -- app/server/live/auto-generated-components.ts',
+  ...restoreLeftovers(path, branch).map((line) => `  ${line}`),
   '  bun install',
 ]
 
@@ -665,6 +804,10 @@ const originKey = (branch: string) => `branch.${branch}.fluxstackFrom`
 /** O dono tinha mudado `app/server/auth/index.ts`: no fim, confere se as contas dele não foram parar na memória. */
 const AUTH_FILE = 'app/server/auth/index.ts'
 const authChangedKey = (branch: string) => `branch.${branch}.fluxstackAuthChanged`
+/** `arquivo:nome` de cada `.use(...)` do dono: no fim, confere se algum não saiu ao resolver um conflito. */
+const usesKey = (branch: string) => `branch.${branch}.fluxstackUses`
+/** Árvore do Git com os arquivos que ele não guardava e que saíram com a pasta `core/`. */
+const leftoversKey = (branch: string) => `branch.${branch}.fluxstackLeftovers`
 /** Posta quando as conferências passam: sem ela, falta um --continue. */
 const checkedKey = (branch: string) => `branch.${branch}.fluxstackChecked`
 
@@ -688,7 +831,7 @@ function isApplied(path: string, branch: string): boolean {
 /** Interrompida enquanto o Git escrevia: há arquivos novos que ele ainda não conhece, e talvez a trava dele. */
 function interruptedLines(path: string, { branch, origin }: { branch: string; origin: string }): string[] {
   const lock = resolve(path, git(path, ['rev-parse', '--git-path', 'index.lock']))
-  const [title = '', reset = '', ...rest] = undoLines(origin, branch)
+  const [title = '', reset = '', ...rest] = undoLines(path, origin, branch)
   return [
     `A atualização parou enquanto escrevia os arquivos, no branch ${branch}. Não dá para continuar dali.`,
     title,
@@ -753,7 +896,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       [
         `Há uma atualização pela metade no branch ${branch}.`,
         `Para continuar: ${cli(branch.slice(BRANCH_PREFIX.length))} --continue`,
-        ...undoLines(origin, branch),
+        ...undoLines(projectPath, origin, branch),
       ].join('\n'),
     )
   }
@@ -767,6 +910,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
   }
   if (compareVersions(from, target) >= 0) {
     log(`O projeto já está na ${from}; esta é a ${target}. Nada a fazer. ${FROM_HELP}`)
+    for (const line of nextUpdateLines(projectPath)) log(line)
     return 'current'
   }
 
@@ -797,15 +941,23 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)
+    if (plan.sameModel) {
+      log(`Os arquivos do projeto são os mesmos na ${from} e na ${target}. Nada a fazer aqui.`)
+      for (const line of nextUpdateLines(projectPath)) log(line)
+      return 'current'
+    }
     log('')
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)
     const changelogFile = join(FRAMEWORK_ROOT, 'CHANGELOG.md')
     const changelog = options.changelog ?? (existsSync(changelogFile) ? readFileSync(changelogFile, 'utf-8') : '')
     // O ensaio já tem o projeto como vai ficar: o script que a versão nova tira do package.json não é pendência
+    const inConflict = new Set(plan.conflicts.map(({ path }) => path))
     const pending = [
       liveFieldsPending(projectPath),
-      generatorNamePending(plan.repo),
+      replacedConfigPending(plan.repo),
+      scriptsPending(plan.repo),
       textCodePending(plan.repo),
+      ...(plan.leavesCore ? oldFolderPending(plan.repo, inConflict) : []),
     ].filter((lines) => lines.length > 0)
     const notes = projectNotes(changelog, from, target, {
       mode,
@@ -853,10 +1005,16 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     git(projectPath, ['switch', '-q', '-c', branch])
     git(projectPath, ['config', originKey(branch), symbolic ? origin : `--detach ${origin}`])
     if (plan.mine.includes(AUTH_FILE)) git(projectPath, ['config', authChangedKey(branch), 'true'])
+    for (const file of USE_FILES) {
+      const ofModel = new Set(usedIn(textOf(join(dirs.old, file))))
+      for (const name of new Set(usedIn(textOf(join(projectPath, file))))) {
+        if (!ofModel.has(name)) git(projectPath, ['config', '--add', usesKey(branch), `${file}:${name}`])
+      }
+    }
     log(`\nAplicando no branch ${branch}...`)
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
     // Já: o .gitignore novo não as conhece, e o `git add` de quem resolve os conflitos as levaria.
-    removeStaleLists(projectPath)
+    removeLeftovers(projectPath, branch, plan.leavesCore, temp, log)
     if (conflicts.length > 0) {
       log(`\n${conflicts.length} arquivo(s) para você resolver:`)
       const before = symbolic || origin
@@ -864,7 +1022,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
         log(`  ${path} (${reason})`)
         const advice = conflictAdvice(projectPath, path)
         for (const line of advice) log(`    ${line}`)
-        const deleted = reason.startsWith('você mudou, a versão nova apagou')
+        const deleted = !inCore(path) && reason.startsWith('você mudou, a versão nova apagou')
         if (deleted) {
           const moved = MOVED[path]
           log(
@@ -876,14 +1034,17 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
           log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
         }
       }
+      const seeChanges = source?.prefix ? undefined : `git diff ${plan.commit.slice(0, 12)}^ ${before} -- core`
+      const ofCore = coreAdvice(conflicts, seeChanges)
       for (const line of [
+        ...(ofCore.length > 0 ? ['', ...ofCore] : []),
         '',
         'O resto já está no lugar. Em cada um, escolha entre o seu trecho (<<<<<<<) e o novo (>>>>>>>), ou apague o arquivo.',
         'Depois:',
         '  git add <arquivo>      (ou git rm <arquivo>)',
         `  ${cli(target)} --continue`,
         '',
-        ...undoLines(git(projectPath, ['config', originKey(branch)]), branch),
+        ...undoLines(projectPath, git(projectPath, ['config', originKey(branch)]), branch),
       ]) {
         log(line)
       }
@@ -919,22 +1080,78 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
   return finish(path, options, log)
 }
 
+const isTracked = (path: string, file: string) => tryGit(path, ['ls-files', '--error-unmatch', '--', file]).ok
+
 /**
- * As listas geradas pela versão antiga, que o Git ignora, ainda importam o Live Component que o dono apagou, e o
- * `tsc` as lê. As de core/ ninguém refaz: as da versão nova ficam em `.fluxstack/`.
+ * Tira do projeto o que a versão antiga deixou fora do Git: as listas geradas, que ainda importam o Live Component que o
+ * dono apagou (o `tsc` as lê, e as de core/ ninguém refaz), e, quando a pasta `core/` sai, o que mais houver nela. Ficam
+ * guardados num objeto do Git, e os comandos de desistir os trazem de volta.
  */
-function removeStaleLists(path: string): void {
-  for (const name of GENERATED_LISTS) {
-    if (!tryGit(path, ['ls-files', '--error-unmatch', '--', name]).ok) rmSync(join(path, name), { force: true })
+function removeLeftovers(
+  path: string,
+  branch: string,
+  leavesCore: boolean,
+  temp: string,
+  log: (line: string) => void,
+): void {
+  const inFolder = leavesCore ? nulList(git(path, ['ls-files', '--others', '-z', '--', 'core'])) : []
+  const lists = GENERATED_LISTS.filter((file) => existsSync(join(path, file)) && !isTracked(path, file))
+  const files = [...new Set([...lists, ...inFolder])].filter((file) => !file.includes('/node_modules/'))
+  if (files.length > 0) {
+    const names = join(temp, 'leftovers')
+    writeFileSync(names, files.join('\0'))
+    const env = { GIT_INDEX_FILE: join(temp, 'leftovers-index') }
+    const quiet = ['-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false']
+    git(
+      path,
+      [...quiet, '--literal-pathspecs', 'add', '-f', `--pathspec-from-file=${names}`, '--pathspec-file-nul'],
+      env,
+    )
+    git(path, ['config', leftoversKey(branch), git(path, ['write-tree'], env)])
+    for (const file of files) rmSync(join(path, file), { force: true })
   }
+  if (leavesCore) removeEmptyFolders(join(path, 'core'))
+  const yours = files.filter((file) => !GENERATED.test(file) && !/(^|\/)(\.DS_Store|Thumbs\.db)$/.test(file))
+  if (yours.length === 0) return
+  log(
+    `\nEstavam em core/, fora do Git, e saíram com a pasta: ${yours.slice(0, 10).join(', ')}${yours.length > 10 ? '...' : ''}`,
+  )
+  log(`Se precisar de algum: ${restoreLeftovers(path, branch).join('')}`)
+}
+
+/** O comando que traz de volta o que `removeLeftovers` tirou. `--overlay`: não apaga o que não está na árvore. */
+function restoreLeftovers(path: string, branch: string): string[] {
+  const tree = tryGit(path, ['config', leftoversKey(branch)]).stdout.trim()
+  return tree ? [`git restore --overlay --source=${tree} -- .`] : []
+}
+
+/** Apaga as pastas sem nenhum arquivo, `node_modules` à parte: ele só tem o que se instala de novo. */
+function removeEmptyFolders(dir: string): void {
+  if (!existsSync(dir)) return
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    if (entry.name === 'node_modules') rmSync(join(dir, entry.name), { recursive: true, force: true, maxRetries: 5 })
+    else removeEmptyFolders(join(dir, entry.name))
+  }
+  if (readdirSync(dir).length === 0) rmdirSync(dir)
+}
+
+/** O que ainda está em `core/`, e o que cita um arquivo dela pelo caminho, no projeto que passou para o pacote. */
+function oldFolderPending(root: string, except: Set<string> = new Set()): string[][] {
+  const files = nulList(git(root, ['ls-files', '-z'])).filter(
+    (file) => !except.has(file) && existsSync(join(root, file)),
+  )
+  return [corePending(files.filter(inCore)), corePathsPending(root, files)]
 }
 
 /** Dependências, tipos, testes e build, e como aceitar ou desistir. */
 function finish(path: string, options: UpgradeOptions, log: (line: string) => void): UpgradeStatus {
   const { branch, origin } = pendingUpgrade(path) ?? { branch: '', origin: '' }
+  const before = tryGit(path, ['show', `${origin.replace('--detach ', '')}:./package.json`]).stdout
+  const leavesCore = templateOf(before) === undefined && packageVersion(path) !== undefined
   // Sem o aviso de segurança: a saída daqui não aparece, e ele é uma vez por dia. CI: o Vitest não fica esperando.
   const missingLine = spaWithoutLine(path)
-  removeStaleLists(path)
+  if (leavesCore) removeEmptyFolders(join(path, 'core'))
   const env = { SECURITY_CHECK: 'false', CI: 'true', ...(missingLine ? { RSC_ENABLED: 'false' } : {}) }
   const failed: string[] = []
   const step = (title: string, args: string[]) => {
@@ -968,8 +1185,15 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
     tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
     systemConfigPending(path),
     replacedConfigPending(path),
-    generatorNamePending(path),
+    scriptsPending(path),
     textCodePending(path),
+    usesPending(
+      path,
+      tryGit(path, ['config', '--get-all', usesKey(branch)])
+        .stdout.split(/\r?\n/)
+        .filter(Boolean),
+    ),
+    ...(leavesCore ? oldFolderPending(path) : []),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
     log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')
@@ -985,7 +1209,10 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
       `\nOs arquivos já são da versão nova, no branch ${branch}. Faça o que falta acima, abra o site, confira e aceite:\n${accept}`,
     )
   } else log(`\nPronto no branch ${branch}. Abra o site, confira e aceite:\n${accept}`)
+  const next = nextUpdateLines(path)
+  if (next.length > 0) log('')
+  for (const line of next) log(line)
   log('')
-  for (const line of undoLines(origin, branch)) log(line)
+  for (const line of undoLines(path, origin, branch)) log(line)
   return failed.length > 0 ? 'checks-failed' : 'done'
 }

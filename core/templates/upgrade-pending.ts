@@ -153,53 +153,56 @@ export function liveFieldsPending(root: string): string[] {
   return lines
 }
 
-/** Os arquivos de `config/system` que até a 1.26 declaravam os campos do framework. O dos textos do Swagger é do projeto. */
-export const SYSTEM_CONFIG = /^config\/system\/(?!swagger\.)[^/]+\.config\.ts$/
+/** As partes da configuração que são do framework. Em `config/system` há também os textos do Swagger, que são do projeto. */
+export const SYSTEM_PARTS =
+  'app auth build cache client csrf database fluxstack jobs logger monitoring plugins security server session'.split(
+    ' ',
+  )
+
+/** Os arquivos de `config/system` que até a 1.26 declaravam os campos do framework, e agora só apontam para ele. */
+export const SYSTEM_CONFIG = new RegExp(`^config/system/(${SYSTEM_PARTS.join('|')})\\.config\\.ts$`)
 
 /**
  * O dono tinha mudado um padrão em `config/system` e, no conflito, ficou com o arquivo dele: tipos e testes passam, mas
- * o framework lê os campos de `core/config/system`, e o valor mudado só chega a quem importa aquele arquivo.
+ * o framework lê os campos do pacote, e o valor mudado só chega a quem importa aquele arquivo.
  */
 export function systemConfigPending(root: string): string[] {
   const kept = sourceFiles(root, 'config/system', /\.config\.ts$/).filter(
     (file) =>
       SYSTEM_CONFIG.test(file) &&
-      existsSync(join(root, 'core', file)) &&
-      !readFileSync(join(root, file), 'utf-8').includes('core/config/system/'),
+      !['fluxstack', '@core'].some((from) => readFileSync(join(root, file), 'utf-8').includes(`${from}/${stem(file)}`)),
   )
   if (kept.length === 0) return []
   return [
-    'Arquivos de config/system que ainda declaram os campos. O framework não lê mais deles: lê os de core/config/system,',
+    'Arquivos de config/system que ainda declaram os campos. O framework não lê mais deles: lê os do pacote fluxstack,',
     'e o valor que você mudou só vale para o código que importa o arquivo antigo. Deixe em cada um só as duas linhas:',
-    ...kept.flatMap((file) => {
-      const target = `'../../core/${file.replace(/\.ts$/, '')}'`
-      return [
-        `  ${file} ainda declara os campos`,
-        `    export * from ${target}`,
-        `    export { default } from ${target}`,
-      ]
-    }),
+    ...kept.flatMap((file) => [
+      `  ${file} ainda declara os campos`,
+      `    export * from 'fluxstack/${stem(file)}'`,
+      `    export { default } from 'fluxstack/${stem(file)}'`,
+    ]),
     '  E leve o que você tinha mudado: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu.',
   ]
 }
 
+const stem = (file: string) => file.replace(/\.ts$/, '')
+
 /** As partes que o framework lia de `@config` até a 1.26; as outras, só o código de `app/` lê de lá. */
 const READ_BY_FRAMEWORK = ['app', 'build', 'client', 'csrf', 'logger', 'plugins', 'security', 'server', 'session']
-  .map((part) => ({ name: `${part}Config`, file: `core/config/system/${part}.config.ts` }))
-  .concat({ name: 'fluxStackConfig', file: 'core/config/system/fluxstack.config.ts' })
+  .map((part) => ({ name: `${part}Config`, file: `config/system/${part}.config.ts` }))
+  .concat({ name: 'fluxStackConfig', file: 'config/system/fluxstack.config.ts' })
 
 /** O arquivo do dono em que `name`, exportado por `file`, é declarado; `undefined` se vem do framework ou não achei. */
 function declaredBy(root: string, file: string, name: string, seen = new Set<string>()): string | undefined {
   const key = `${file}:${name}`
-  const ofFramework = file.startsWith('core/') || (SYSTEM_CONFIG.test(file) && existsSync(join(root, 'core', file)))
-  if (ofFramework || seen.has(key) || !existsSync(join(root, file))) return undefined
+  if (SYSTEM_CONFIG.test(file) || seen.has(key) || !existsSync(join(root, file))) return undefined
   seen.add(key)
   const text = readFileSync(join(root, file), 'utf-8').replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, '')
 
   const follow = (source: string, wanted: string): string | undefined => {
     const path = source.startsWith('.')
       ? posix.join(posix.dirname(file), source)
-      : source.replace(/^@(config|core)(?=\/|$)/, '$1').replace(/^@(server|client|shared)\//, 'app/$1/')
+      : source.replace(/^@config(?=\/|$)/, 'config').replace(/^@(server|client|shared)\//, 'app/$1/')
     const base = path.replace(/\.[jt]s$/, '')
     const target = [`${base}.ts`, `${base}/index.ts`].find((candidate) => existsSync(join(root, candidate)))
     return target && declaredBy(root, target, wanted, seen)
@@ -244,21 +247,35 @@ function declaredBy(root: string, file: string, name: string, seen = new Set<str
  */
 export function replacedConfigPending(root: string): string[] {
   const replaced = READ_BY_FRAMEWORK.flatMap(({ name, file }) => {
-    const mine = existsSync(join(root, file)) && declaredBy(root, 'config/index.ts', name)
-    return mine ? [`  ${name}, que vem de ${mine} (as variáveis estão em ${file})`] : []
+    const mine = declaredBy(root, 'config/index.ts', name)
+    return mine ? [`  ${name}, que vem de ${mine} (as variáveis estão em node_modules/fluxstack/${file})`] : []
   })
   if (replaced.length === 0) return []
   return [
     'Partes da configuração do framework que o seu config/index.ts troca por outra. O framework não lê mais de @config:',
-    'lê de core/config/system, e o que você mudou só vale para o código que importa @config. Ponha o valor no .env:',
+    'lê do pacote fluxstack, e o que você mudou só vale para o código que importa @config. Ponha o valor no .env:',
     ...replaced,
   ]
 }
 
-const OLD_GENERATOR = /\bmake:component\b/g
+/** As pastas do framework que o projeto tinha em `core/`. */
+const CORE_PATH =
+  /(?<![\w@/.-])(?:\.\/)?core\/((?:build|cli|client|config|dev|framework|plugins|server|testing|types|utils)\b[\w./-]*)/g
 
-/** Scripts do `package.json` que ainda chamam o gerador pelo nome que saiu na 1.27.0: só o dono sabe que os usa. */
-export function generatorNamePending(root: string): string[] {
+/**
+ * O comando sem o que saiu na 1.27.0: o gerador pelo nome antigo, e os arquivos de `core/` pelo caminho. Uma pasta
+ * `core/` que o dono tenha criado depois é dele.
+ */
+function withoutOldCommands(root: string, command: string): string {
+  const gone = (rest: string) => !existsSync(join(root, 'core', rest))
+  return command
+    .replace(/\bmake:component\b/g, 'make:live')
+    .replace(/\bbun (?:run )?(?:\.\/)?core\/(cli\/index\.ts)\b/g, (all, rest: string) => (gone(rest) ? 'flux' : all))
+    .replace(CORE_PATH, (all, rest: string) => (gone(rest) ? `node_modules/fluxstack/${rest}` : all))
+}
+
+/** Scripts do `package.json` que chamam o que saiu na 1.27.0: só o dono sabe que os usa. */
+export function scriptsPending(root: string): string[] {
   const file = join(root, 'package.json')
   const text = existsSync(file) ? readFileSync(file, 'utf-8') : '{}'
   let scripts: unknown
@@ -271,20 +288,105 @@ export function generatorNamePending(root: string): string[] {
   const start = lines.findIndex((line) => /^\s*"scripts"\s*:/.test(line))
   const found: string[] = []
   for (const [name, command] of Object.entries(scripts && typeof scripts === 'object' ? scripts : {})) {
-    if (typeof command !== 'string' || !command.match(OLD_GENERATOR)) continue
+    if (typeof command !== 'string') continue
+    const fixed = withoutOldCommands(root, command)
+    if (fixed === command) continue
     const key = `${JSON.stringify(name)}:`
     const at = lines.findIndex((line, i) => i > start && line.trimStart().startsWith(key))
     // Arquivo numa linha só: fica a linha dos scripts
     const line = (at < 0 ? Math.max(start, 0) : at) + 1
-    found.push(
-      `  package.json:${line}  ${key} ${JSON.stringify(command)}`,
-      `    ${key} ${JSON.stringify(command.replace(OLD_GENERATOR, 'make:live'))}`,
-    )
+    found.push(`  package.json:${line}  ${key} ${JSON.stringify(command)}`, `    ${key} ${JSON.stringify(fixed)}`)
   }
   if (found.length === 0) return []
   return [
-    'O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:',
+    'Scripts seus que chamam o que saiu: make:component, ou um arquivo de core/ pelo caminho. Troque por:',
     ...found,
+  ]
+}
+
+const CODE_FILE = /\.[cm]?[jt]sx?$/
+const OTHER_FILE = /(^|\/)(Dockerfile[^/]*|[^/]+\.(ya?ml|sh|jsonc?|toml))$/
+const COMMENT_LINE = /^\s*(\/\/|\*|\/\*|#)/
+
+/**
+ * Linhas que citam um arquivo de `core/` pelo caminho, e não por `@core/...`. O `tsc` só acusa os imports do que ele
+ * confere: a imagem, o CI e os testes ficam de fora.
+ * @param files os que o Git do projeto conhece
+ */
+export function corePathsPending(root: string, files: string[]): string[] {
+  const found: string[] = []
+  const gone = (path: string) => !existsSync(join(root, path))
+  for (const file of files) {
+    const code = CODE_FILE.test(file)
+    // O Vite carrega o vite.config.ts e o que ele importa sem ler os apelidos do tsconfig.json
+    const outsideApp = !file.includes('/') || file.startsWith('config/')
+    if (file.startsWith('core/') || /(^|\/)package\.json$/.test(file) || !(code || OTHER_FILE.test(file))) continue
+    const text = readFileSync(join(root, file), 'utf-8')
+    if (!text.includes('core/') && !/\bcore\b.*\bcore\b/.test(text)) continue
+    for (const [i, line] of text.split(/\r?\n/).entries()) {
+      if (COMMENT_LINE.test(line)) continue
+      // '../core/x', a partir do arquivo; ou 'core/x', a partir da raiz
+      const relative = [...line.matchAll(/['"`]((?:\.{1,2}\/)+core\/([^'"`]+))['"`]/g)].find(([, path = '']) => {
+        const target = posix.join(posix.dirname(file), path)
+        return target.startsWith('core/') && ['', '.ts', '.tsx', '/index.ts'].every((end) => gone(target + end))
+      })
+      const fixed = relative
+        ? line.replace(relative[1] ?? '', `${outsideApp ? 'fluxstack' : '@core'}/${relative[2]}`)
+        : line.replace(CORE_PATH, (all, rest: string) =>
+            // './core/x', num arquivo de código, é a pasta ao lado dele
+            gone(`core/${rest}`) && !(code && all.startsWith('./')) ? `node_modules/fluxstack/${rest}` : all,
+          )
+      const copied = /^\s*(COPY|ADD)\b.*\s(\.\/)?core\/?\s/.test(line) && gone('core/utils')
+      if (fixed === line && !copied) continue
+      found.push(
+        `  ${file}:${i + 1}  ${line.trim()}`,
+        `    ${copied ? '(apague: a pasta não existe mais)' : fixed.trim()}`,
+      )
+    }
+  }
+  if (found.length === 0) return []
+  const shown = found.slice(0, 40)
+  return [
+    'Linhas que citam um arquivo de core/ pelo caminho. A pasta saiu do projeto; troque por:',
+    ...shown,
+    ...(found.length > shown.length ? [`  ... e mais ${(found.length - shown.length) / 2}`] : []),
+  ]
+}
+
+/** @param files os arquivos que o projeto ainda guarda em `core/`: criados pelo dono, ou mantidos num conflito */
+export function corePending(files: string[]): string[] {
+  if (files.length === 0) return []
+  return [
+    'A pasta core/ não faz mais parte do projeto: o framework vem do pacote fluxstack, e @core/... aponta para ele.',
+    'Estes arquivos ficaram nela e o framework não os lê:',
+    ...files.slice(0, 20).map((file) => `  ${file}`),
+    ...(files.length > 20 ? [`  ... e mais ${files.length - 20}`] : []),
+    '  O que você criou: leve para app/ ou plugins/ (git mv) e acerte quem o importa por @core/...',
+    `  O que era do framework: apague (git rm). ${CHANGE_FRAMEWORK}`,
+  ]
+}
+
+/** O que fazer com uma mudança que o dono tinha feito no framework. */
+export const CHANGE_FRAMEWORK =
+  'A mudança que ainda valer vai para um plugin, uma opção do .env ou, em último caso, bun patch fluxstack.'
+
+/** Os arquivos em que o servidor liga plugins e rotas. */
+export const USE_FILES = ['app/server/index.ts', 'app/server/routes/index.ts']
+
+/** O que um arquivo liga com `.use(x)`, pelo nome. Linha comentada não conta. */
+export const usedIn = (text: string) =>
+  [...text.replace(/^\s*(\/\/|\*).*$/gm, '').matchAll(/\.use\(\s*(?!new\b)([\w$]+)/g)].map(([, name = '']) => name)
+
+/** @param used `arquivo:nome` de cada `.use(...)` que era do dono: sem ele, o plugin ou a rota sai do site calado */
+export function usesPending(root: string, used: string[]): string[] {
+  const lost = used.filter((entry) => {
+    const [file = '', name = ''] = entry.split(':')
+    return existsSync(join(root, file)) && !usedIn(readFileSync(join(root, file), 'utf-8')).includes(name)
+  })
+  if (lost.length === 0) return []
+  return [
+    'Plugins e rotas seus que estavam ligados e não estão mais: saíram ao resolver o conflito, e o site fica sem eles.',
+    ...lost.map((entry) => `  ${entry.replace(':', ': .use(')})`),
   ]
 }
 
