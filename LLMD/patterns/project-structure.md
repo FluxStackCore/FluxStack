@@ -237,7 +237,7 @@ import type { User } from '@shared/types'
 
 ### Alias Rules
 
-1. **Always use aliases** for cross-directory imports
+1. **Always use aliases** for cross-directory imports in `app/`, `config/` and `plugins/`. Inside `core/` it is the opposite: relative paths only, because the framework is becoming a package that lives outside your project
 2. **Relative paths OK** for same-directory imports: `./utils`, `./types`
 3. **From `core/`, import only the public entry points**: `@/core/client`, `@core/server`, `@core/server/live`, `@core/types/types`, `@core/plugins/types`, `@core/config/define`, `@core/utils/*`
 4. **Use `@shared/*`** for code used by both client and server

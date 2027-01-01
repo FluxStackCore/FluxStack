@@ -137,6 +137,8 @@ import { api } from '@client/src/lib/eden-api'
 import type { User } from '@shared/types'
 ```
 
+This is for your code (`app/`, `config/`, `plugins/`). The framework's own files, inside `core/`, import each other by relative path.
+
 ### Never Import Server Code in a Client Component
 
 ```typescript

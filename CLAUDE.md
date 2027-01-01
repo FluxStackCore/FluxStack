@@ -75,8 +75,11 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
 ## Regras
 
 - Ambiente só por `config/`, com `config.string/number/boolean/array/enum`; não use `process.env` em `app/`.
-  Dentro de `core/` a configuração é importada por caminho relativo (`../config/system/...`), nunca por `@config`:
-  `tests/unit/core/relative-imports.test.ts` falha se voltar. Campo novo do framework entra em `core/config/system/`.
+  Campo novo do framework entra em `core/config/system/`.
+- Dentro de `core/`, um arquivo importa outro por caminho relativo, nunca por apelido (`@core`, `@config`, `@server`...),
+  e não importa arquivo do projeto: o core vai virar um pacote, fora da pasta do projeto (#116). Os apelidos são para
+  `app/`, `config/` e `plugins/`. `tests/unit/core/relative-imports.test.ts` e `own-location.test.ts` falham se voltar;
+  as regras estão em `specs/00-overview.md`.
 - Toda rota declara `body`/`params`, `response` por status e `detail` com `summary`, `description` e
   `tags`. `tests/integration/api/documentation.test.ts` falha se faltar. Os textos dos grupos ficam em
   `config/system/swagger.config.ts`.
