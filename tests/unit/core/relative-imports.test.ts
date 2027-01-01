@@ -18,7 +18,7 @@ function files(dir: string): string[] {
   })
 }
 
-/** Todo lugar em que o arquivo nomeia outro módulo: import, export, `import()`, `typeof import()` e `require()`. */
+/** Todo lugar em que o arquivo nomeia outro módulo: import, export, `import()`, `typeof import()` e as formas de `require()`. */
 function specifiers(file: string): string[] {
   const source = ts.createSourceFile(file, readFileSync(file, 'utf-8'), ts.ScriptTarget.Latest, true)
   const found: string[] = []
@@ -32,7 +32,9 @@ function specifiers(file: string): string[] {
           ? node.arguments[0]
           : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
             ? node.argument.literal
-            : undefined
+            : ts.isExternalModuleReference(node)
+              ? node.expression
+              : undefined
     if (named && ts.isStringLiteralLike(named)) found.push(named.text)
     ts.forEachChild(node, visit)
   }

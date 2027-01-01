@@ -46,9 +46,21 @@ const isImportMeta = (node: ts.Node): node is ts.PropertyAccessExpression =>
   ts.isMetaProperty(node.expression) &&
   node.expression.keywordToken === ts.SyntaxKind.ImportKeyword
 
+const OWN_PLACE = ['dirname', 'dir', 'filename', 'path', 'file', 'url']
+
+/** `const { dirname } = import.meta` ou `import.meta['dirname']`: daí em diante ninguém confere o uso. */
+function isWholeMeta(node: ts.Node): boolean {
+  if (!ts.isMetaProperty(node) || node.keywordToken !== ts.SyntaxKind.ImportKeyword || isImportMeta(node.parent))
+    return false
+  // `(import.meta as { hot?: unknown }).hot` só lê um campo, e não é o lugar do arquivo.
+  let user = node.parent
+  while (ts.isAsExpression(user) || ts.isParenthesizedExpression(user)) user = user.parent
+  return !(ts.isPropertyAccessExpression(user) && !OWN_PLACE.includes(user.name.text))
+}
+
 /** O lugar do próprio arquivo, em qualquer das formas que o Bun aceita. */
 const isOwnPlace = (node: ts.Node) =>
-  (isImportMeta(node) && ['dirname', 'dir', 'filename', 'path', 'file', 'url'].includes(node.name.text)) ||
+  (isImportMeta(node) && OWN_PLACE.includes(node.name.text)) ||
   (ts.isIdentifier(node) &&
     ['__dirname', '__filename'].includes(node.text) &&
     !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node))
@@ -76,6 +88,7 @@ it('o lugar do próprio arquivo só serve para achar outro arquivo do core', () 
   const wrong: string[] = []
   for (const { name, file, source } of sources) {
     each(source, (node) => {
+      if (isWholeMeta(node)) wrong.push(`${at(name, node)}: use import.meta.<campo>, direto: ${node.parent.getText()}`)
       if (!isOwnPlace(node)) return
       // Guardado numa variável, ninguém confere para onde o caminho vai.
       const path = isImportMeta(node) ? pathFrom(node) : null
