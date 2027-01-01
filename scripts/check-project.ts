@@ -326,6 +326,7 @@ function localPackages(): Record<string, string> {
 interface Manifest {
   dependencies?: Record<string, string>
   devDependencies?: Record<string, string>
+  peerDependencies?: Record<string, string>
   overrides?: Record<string, string>
 }
 
@@ -377,7 +378,10 @@ async function usePackage(): Promise<void> {
   await run(join(ROOT, 'core'), ['bun', 'pm', 'pack', '--destination', project])
   const packed = readdirSync(project).find((name) => /^fluxstack-.*\.tgz$/.test(name))
   expect(packed, 'bun pm pack não gerou o pacote de core/')
-  rmSync(join(project, 'core'), { recursive: true })
+  const copied = join(work, 'core-copiado')
+  renameSync(join(project, 'core'), copied)
+  dropFrameworkDependencies(copied)
+  rmSync(copied, { recursive: true })
 
   replaceIn('package.json', 'bun run core/cli/index.ts', 'flux')
   replaceIn('package.json', '"dependencies": {', `"dependencies": {\n    "fluxstack": "file:./${packed}",`)
@@ -389,23 +393,33 @@ async function usePackage(): Promise<void> {
   for (const name of readdirSync(join(project, 'config', 'system'))) {
     if (name !== 'swagger.config.ts') replaceIn(`config/system/${name}`, "'../../core/", "'fluxstack/")
   }
-  dropFrameworkDependencies()
 }
 
 /**
- * As bibliotecas que só o framework usa chegam com o pacote. Se o projeto as declarasse também, o ensaio passaria mesmo
- * com uma faltando em core/package.json. Ficam as que um arquivo do projeto cita.
+ * As bibliotecas que só o framework usa chegam com o pacote: saem do package.json do projeto, que esconderia uma
+ * faltando em core/package.json. Por isso a lista vem do código do core, e não do que ele declara. Uma que também chega
+ * por outra biblioteca (`chalk`, pelo `ora`) o ensaio não vê faltar: quem confere é framework-package.test.ts.
  */
-function dropFrameworkDependencies(): void {
-  const code = [...new Bun.Glob('**/*.{ts,tsx,js,mjs}').scanSync({ cwd: project, dot: true })]
-    .map((file) => readFileSync(join(project, file), 'utf-8'))
-    .join('\n')
-  const { dependencies = {} } = JSON.parse(readFileSync(join(ROOT, 'core', 'package.json'), 'utf-8')) as Manifest
-  const unused = Object.keys(dependencies).filter((name) => !new RegExp(`['"]${name}['"/]`).test(code))
-  expect(unused.length > 0, 'nenhuma biblioteca do framework saiu do package.json do projeto')
+function dropFrameworkDependencies(framework: string): void {
+  const cites = (dir: string, pattern: (name: string) => string) => {
+    const code = [...new Bun.Glob('**/*.{ts,tsx,js,mjs}').scanSync({ cwd: dir, dot: true })]
+      .map((file) => readFileSync(join(dir, file), 'utf-8'))
+      .join('\n')
+    return (name: string) => new RegExp(pattern(name)).test(code)
+  }
+  const inFramework = cites(
+    framework,
+    (name) => `(from|import|import\\(|require\\(|resolve(Sync)?\\() ?['"]${name}['"/]`,
+  )
+  const inProject = cites(project, (name) => `['"]${name}['"/]`)
+  const { peerDependencies = {} } = JSON.parse(readFileSync(join(ROOT, 'core', 'package.json'), 'utf-8')) as Manifest
   const manifest = join(project, 'package.json')
   const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  for (const name of unused) {
+  const dropped = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
+    (name) => !(name in peerDependencies) && inFramework(name) && !inProject(name),
+  )
+  expect(dropped.length > 0, 'nenhuma biblioteca do framework saiu do package.json do projeto')
+  for (const name of dropped) {
     delete pkg.dependencies?.[name]
     delete pkg.devDependencies?.[name]
   }

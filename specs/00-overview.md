@@ -126,7 +126,8 @@ bun run check:project --package --db sqlite --docker    # e as duas imagens Dock
 O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina. `usePackage()`,
 em `scripts/check-project.ts`, tem as trocas que o gerador e o `upgrade` farão quando o pacote passar a valer: nenhuma
 em `app/`. Uma delas tira do `package.json` do projeto as bibliotecas que só o framework usa (`winston`, `commander`...): elas
-chegam com o pacote, e se faltar uma em `core/package.json` o ensaio para.
+chegam com o pacote. Que nenhuma falte em `core/package.json`, quem garante é o teste: no ensaio, uma que também chega por
+outra biblioteca não faz falta.
 
 ## Onde olhar para cada coisa
 
