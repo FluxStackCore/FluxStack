@@ -8,7 +8,18 @@ try {
   if (process.argv[2] === 'start' && process.argv.length === 3) {
     const { startProduction } = await import('./commands/start')
     await startProduction()
-  } else await import('./main')
+  } else {
+    // Antes de carregar o resto, que já pode falhar por causa disso.
+    if (['dev', 'build'].includes(process.argv[2] ?? '')) {
+      const { templateProblem } = await import('./template-check')
+      const problem = templateProblem()
+      if (problem) {
+        console.error(problem)
+        process.exit(1)
+      }
+    }
+    await import('./main')
+  }
 } catch (error) {
   const { startErrorText } = await import('../dev/boot-error')
   console.error(startErrorText(error, `bun run ${process.argv[2] ?? 'cli'}`))
