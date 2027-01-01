@@ -60,6 +60,12 @@ const LOAD_HINT =
   'O arquivo falhou ao ser importado, antes de montar a página. Se ele precisa de algo que não existe no build (banco, ' +
   'variável de ambiente), leia isso dentro da função da página, ou rode o build com RSC_PRERENDER=false.'
 
+// Desligar a geração só adiaria o erro: o servidor publicado não ligaria. Quem chega aqui não está em config/index.ts, que
+// o comando de build lê antes de começar.
+const CONFIG_HINT =
+  'Corrija o valor no arquivo .env. Exporte essa configuração em config/index.ts, e o build a confere antes de começar.'
+const BAD_CONFIG = /^(?:Configuration validation failed|Configuração inválida)/m
+
 const NOT_LOADED = 'não puderam ser carregadas'
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -68,6 +74,7 @@ const onlyInBrowser = (error: unknown) => BROWSER_ONLY.test(messageOf(error))
 /** O que fazer com a falha ao gerar as páginas. Numa lista, cada linha é `  página: mensagem`. */
 export function failureHint(message: string): string {
   if (message.split('\n').some((line) => onlyInBrowser(line.replace(/^ {2}.*?: /, '')))) return USE_CLIENT_HINT
+  if (BAD_CONFIG.test(message)) return CONFIG_HINT
   return message.includes(NOT_LOADED) ? LOAD_HINT : HINT
 }
 

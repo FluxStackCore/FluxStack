@@ -175,6 +175,18 @@ compares codes, which only the newer package has: the error carries `code: 'CONF
 | `VALIDATION_FAILED` | refused by the field's `validate` |
 | `TRANSFORM_FAILED` | the field's `transform` threw |
 
+### Secrets in Error Messages
+
+The error repeats the value it refused, on the terminal and on the dev error page. A value whose variable name contains `SECRET`, `TOKEN`, `KEY`, `PASSWORD`, `PASS`, `PRIVATE` or `CREDENTIAL` is hidden, and so is the password inside a URL. Portuguese names (`SENHA`, `CHAVE`, `SEGREDO`, `CREDENCIAL`, `PRIVADO`) count from the `@fluxstack/config` after 1.1.0. For any other name, mark the field:
+
+```typescript
+{
+  type: 'string',
+  env: 'PAGAMENTO_ASSINATURA',
+  sensitive: true
+}
+```
+
 ## ReactiveConfig (Runtime Reload)
 
 For configs that need runtime updates:

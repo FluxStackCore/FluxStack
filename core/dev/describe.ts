@@ -1,7 +1,8 @@
 /** Transforma qualquer coisa lançada num `DevError`: mensagem limpa, lugar no arquivo original e o que fazer. */
 import { readFileSync } from 'fs'
-import { resolve } from 'path'
+import { isAbsolute, resolve } from 'path'
 import { stripVTControlCharacters } from 'util'
+import { brokenImport, importerPlace } from './find-place'
 import { hintFor, NEXT_ONLY } from './hints'
 import { codeAround, isProjectFile, parseStack, relativePath } from './stack'
 import type { DevError, Frame, Place } from './types'
@@ -36,18 +37,6 @@ const readSource = (root: string, file: string): string => {
   }
 }
 
-function placeOf(source: string, index: number, file: string): Place {
-  const before = source.slice(0, index).split('\n')
-  return { file, line: before.length, column: (before.at(-1)?.length ?? 0) + 1 }
-}
-
-/** Onde `file` importa `specifier`. */
-function importPlace(root: string, file: string, specifier: string): Place {
-  const source = readSource(root, file)
-  const index = [`'${specifier}'`, `"${specifier}"`].map((quoted) => source.indexOf(quoted)).find((at) => at >= 0)
-  return placeOf(source, index ?? 0, file)
-}
-
 interface Known {
   message: string
   place?: Place | undefined
@@ -60,13 +49,13 @@ function missingImport(message: string, root: string): Known | null {
   const [, name, importer] =
     /^Cannot find (?:module|package) '(.+?)' (?:imported )?from '?(.+?)'?$/m.exec(message) ?? []
   const [, source, from] = /^Failed to resolve import "(.+?)" from "(.+?)"/.exec(message) ?? []
-  const specifier = url ?? name ?? source
+  const wanted = url ?? name ?? source
   const file = urlImporter ?? importer ?? (from && resolve(root, 'app/client', from))
-  if (!specifier || !file) return null
+  if (!wanted || !file) return null
 
   const path = relativePath(root, file)
-  const place = importPlace(root, path, specifier)
-  const isPackage = !/^(?:[./]|@(?:\/|app|server|client|core|config|shared)\b)/.test(specifier)
+  const { specifier, place } = brokenImport(root, path, wanted)
+  const isPackage = !/^(?:[./]|@(?:\/|app|server|client|core|config|shared|plugins)\b)/.test(specifier)
   const packageName = specifier
     .split('/')
     .slice(0, specifier.startsWith('@') ? 2 : 1)
@@ -84,15 +73,21 @@ function missingImport(message: string, root: string): Known | null {
       }
 }
 
-/** `Export named 'x' not found in module 'y'` (Bun). O arquivo que importa só aparece se for achado pelo nome. */
+/**
+ * `Export named 'x' not found in module 'y'` (Bun), ou `export 'x' not found in 'y'` para quem o reexporta, com `y` como
+ * está escrito. Quem importa não está na mensagem: é procurado no projeto.
+ */
 function missingExport(message: string, root: string): Known | null {
-  const [, name, module] = /Export named '(.+?)' not found in module '(.+?)'/.exec(message) ?? []
+  const [, name, module] = /^(?:Export named|export) '(.+?)' not found in (?:module )?'(.+?)'/.exec(message) ?? []
   if (!name || !module) return null
-  const file = relativePath(root, module)
+  const file = isAbsolute(module) ? relativePath(root, module) : module
+  const importer = importerPlace(root, name, module)
   return {
     message: `${file} não exporta '${name}'`,
-    place: { file, line: 1, column: 1 },
-    hint: `confira o nome no \`export\` de ${file} e em quem o importa.`,
+    place: importer ?? (isAbsolute(module) ? { file, line: 1, column: 1 } : undefined),
+    hint: importer
+      ? `confira o nome neste import e no \`export\` de ${file}. Se for um tipo, importe com \`import type\`.`
+      : `confira o nome no \`export\` de ${file} e em quem o importa.`,
   }
 }
 

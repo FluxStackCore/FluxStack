@@ -1,5 +1,5 @@
 import { spawn } from 'bun'
-import { existsSync, mkdirSync } from 'fs'
+import { existsSync, mkdirSync, rmSync } from 'fs'
 import { join } from 'path'
 import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
@@ -207,6 +207,9 @@ export class Bundler {
    */
   writeLiveLists(): number {
     this.liveComponents ??= writeLiveFiles()
+    // O @fluxstack/live escreve esta no dev, e ninguém a lê. Com um componente apagado depois, a conferência de tipos
+    // acusava um arquivo que a pessoa não escreveu.
+    rmSync(join('app', 'server', 'live', 'auto-generated-components.ts'), { force: true })
     return this.liveComponents
   }
 

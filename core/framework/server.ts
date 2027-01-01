@@ -40,6 +40,7 @@ import { currentScope } from '../utils/request-scope'
 import { serverLog } from '../utils/server-log'
 import { afterTasks } from '../server/after'
 import { jobs } from '../server/jobs/index'
+import { checkPackages } from '../server/missing-packages'
 import { errorsSent, observeRequest, reportError } from '../server/monitoring/index'
 import type { Plugin } from '../plugins/index'
 
@@ -1095,6 +1096,7 @@ export class FluxStackFramework {
       for (const notice of removedVariableNotices()) logger.warn(notice)
     }
     for (const warning of deploySecretWarnings()) logger.warn(warning)
+    if (this.context.isProduction) checkPackages()
 
     const port = this.cfg.server.port
 

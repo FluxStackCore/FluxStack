@@ -11,6 +11,7 @@ import type { CLICommand } from '../command-registry'
 import { buildConfig, serverConfig, clientConfig, pluginsConfig } from '../../config/system/index'
 import { buildLogger } from '../../utils/build-logger'
 import { isProduction } from '../../utils/helpers'
+import { projectRoot } from '../../utils/project'
 import { missingPagesNotice } from '../../build/app-routes'
 import { watchRouteTypes } from '../../build/route-types'
 import { watchTypes } from '../../dev/watch-types'
@@ -95,7 +96,7 @@ export const devCommand: CLICommand = {
 
     const devProcess = spawn('bun', ['--watch', entryPoint], {
       stdio: ['inherit', 'inherit', 'pipe'],
-      cwd: process.cwd(),
+      cwd: projectRoot(),
       env: {
         ...process.env,
         ...devEnv(options),

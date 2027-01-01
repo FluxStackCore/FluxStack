@@ -14,6 +14,10 @@ const FIELDS = 'core/config/system/auth.config.ts'
 const FILES = {
   [PAGE]: `import { Cartao } from '../components/Cartao'\nimport _ from 'lodash'\n\nexport default async function Post() {\n  const post = buscar(1)\n  return <h1>{post.titulo.toUpperCase()}</h1>\n}\n`,
   'app/client/src/live/Busca.tsx': `'use client'\nimport { listar } from '@server/artigos'\n`,
+  'app/server/rota.ts': `// carrinho: './nada'\nimport type { frete } from '@config'\nimport { lojaConfig } from '@config/system/loja.config'\nimport {\n  appConfig,\n  frete as valor,\n} from '@config'\nimport { x } from '@config/system/naoexiste.config'\n`,
+  'app/server/outra.ts': `import { frete } from './frete'\n`,
+  'app/server/repassa.ts': `import { tarifa as minha } from '@config'\nexport { tarifa } from '@config'\n`,
+  'config/index.ts': 'export const appConfig = {}\n',
   '.env': 'SENHA=123\n',
   [FIELDS]: `import { defineConfig, integerBetween } from '../define'\nexport const authConfig = defineConfig({\n  rounds: integerBetween('AUTH_BCRYPT_ROUNDS', 10, 4, 31),\n})\n`,
 }
@@ -23,6 +27,7 @@ beforeAll(() => {
     writeFileSync(join(root, file), code)
   }
 })
+afterEach(() => void vi.unstubAllGlobals())
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 const thrown = (message: string, ...stack: string[]) =>
@@ -53,6 +58,50 @@ describe('import que não existe', () => {
   it('pacote com escopo e subcaminho instala pelo nome do pacote', () => {
     const error = about(new Error(`Cannot find module '@tanstack/query/core' imported from '${root}/${PAGE}'`))
     expect(error.hint).toBe('rode: bun add @tanstack/query')
+  })
+
+  /** O que o Bun responde ao seguir um import do projeto de teste. */
+  const bunFinds = (files: Record<string, string>) =>
+    vi.stubGlobal('Bun', {
+      resolveSync(specifier: string) {
+        const file = files[specifier]
+        if (!file) throw new Error('não achei')
+        return join(root, file)
+      },
+    })
+
+  it('apelido que o Bun corta como se fosse pacote: o nome inteiro, na linha do import que não leva a nada', () => {
+    bunFinds({ '@config': 'config/index.ts', '@config/system/loja.config': 'config/system/loja.config.ts' })
+    const error = about(new Error(`Cannot find package '@config/system' from '${root}/app/server/rota.ts'`))
+    expect(error).toMatchObject({
+      message: "O arquivo '@config/system/naoexiste.config' não existe",
+      place: { file: 'app/server/rota.ts', line: 8 },
+    })
+  })
+
+  it('nome que o arquivo não exporta: a linha de quem o importa, e não o começo do arquivo importado', () => {
+    bunFinds({ '@config': 'config/index.ts', './frete': 'app/server/frete.ts' })
+    const error = about(new Error(`Export named 'frete' not found in module '${join(root, 'config/index.ts')}'.`))
+    expect(error).toMatchObject({
+      message: "config/index.ts não exporta 'frete'",
+      place: { file: 'app/server/rota.ts', line: 6, column: 3 },
+    })
+    expect(error.hint).toContain('neste import')
+  })
+
+  it('nome reexportado que não existe, que o Bun diz com outra frase: a linha de quem o reexporta', () => {
+    bunFinds({ '@config': 'config/index.ts' })
+    expect(about(new SyntaxError("export 'tarifa' not found in '@config'"))).toMatchObject({
+      message: "@config não exporta 'tarifa'",
+      place: { file: 'app/server/repassa.ts', line: 2, column: 10 },
+    })
+    expect(about(new SyntaxError("export 'ninguem' not found in '@config'")).place).toBeUndefined()
+  })
+
+  it('sem achar quem importa, mostra o arquivo que devia exportar', () => {
+    bunFinds({})
+    const error = about(new Error(`Export named 'frete' not found in module '${join(root, 'config/index.ts')}'.`))
+    expect(error).toMatchObject({ place: { file: 'config/index.ts', line: 1 } })
   })
 })
 
@@ -125,7 +174,12 @@ describe('erro ao rodar', () => {
   it.each(['core', 'node_modules/fluxstack', '../../node_modules/fluxstack'])(
     'com o framework em %s, os campos da configuração contam e o resto dele não',
     (folder) => {
-      const files = ['config/system/server.config.ts', 'config/define.ts', 'framework/server.ts', 'node_modules/x/config/system/a.js']
+      const files = [
+        'config/system/server.config.ts',
+        'config/define.ts',
+        'framework/server.ts',
+        'node_modules/x/config/system/a.js',
+      ]
       const error = about(thrown('x', ...files.map((file) => at(`${folder}/${file}`, 1))))
       expect(error.stack.map(({ file }) => file)).toEqual([`${folder}/config/system/server.config.ts`])
     },

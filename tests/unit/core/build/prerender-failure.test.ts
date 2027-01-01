@@ -58,6 +58,16 @@ it("biblioteca de tela numa página do servidor: o build manda pôr 'use client'
   expect(failureHint('/blog: banco fora do ar')).toContain('RSC_PRERENDER=false')
 })
 
+it.each(['Configuration validation failed:', 'Configuração inválida:'])(
+  'valor errado na configuração do projeto: o build manda corrigir o .env, e não desligar a geração (%s)',
+  (title) => {
+    const hint = failureHint(`${title}\n  - Field 'limite' (from MEU_LIMITE): expected a number`)
+    expect(hint).toContain('.env')
+    expect(hint).not.toContain('prerender')
+    expect(hint).not.toContain('RSC_PRERENDER')
+  },
+)
+
 describe('página cujo arquivo não carrega', () => {
   const CHART = new TypeError('W.createContext is not a function')
   const bundle = (brokenPages: Record<string, unknown>): RscBundle => ({

@@ -118,7 +118,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 **Build Process**:
 
-1. Validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
+1. Validate the configuration, the project's `config/index.ts` included, and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles.
    Vite runs in Bun (`bun x --bun vite build`), also on a machine that has Node.js: Node refuses TypeScript files that come from `node_modules`
    Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
@@ -449,8 +449,19 @@ docker compose up -d
 ### Direct Deployment
 
 ```bash
-bun run start   # from the project root; on a server without core/, bun dist/index.js does the same
+bun run start   # from the project root
 ```
+
+On a server that gets only the `dist/` folder, install the few packages that stay out of the bundle first:
+
+```bash
+cd dist
+bun install --production
+bun index.js
+```
+
+Without the install some pages (`/entrar`, for one) may answer 500. The server says so when it starts, with the names, and
+`/api/ready` answers 503. The Docker image already does this step.
 
 ## Performance Tips
 
