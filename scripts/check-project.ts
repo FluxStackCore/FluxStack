@@ -325,6 +325,7 @@ function localPackages(): Record<string, string> {
 
 interface Manifest {
   dependencies?: Record<string, string>
+  devDependencies?: Record<string, string>
   overrides?: Record<string, string>
 }
 
@@ -388,6 +389,27 @@ async function usePackage(): Promise<void> {
   for (const name of readdirSync(join(project, 'config', 'system'))) {
     if (name !== 'swagger.config.ts') replaceIn(`config/system/${name}`, "'../../core/", "'fluxstack/")
   }
+  dropFrameworkDependencies()
+}
+
+/**
+ * As bibliotecas que só o framework usa chegam com o pacote. Se o projeto as declarasse também, o ensaio passaria mesmo
+ * com uma faltando em core/package.json. Ficam as que um arquivo do projeto cita.
+ */
+function dropFrameworkDependencies(): void {
+  const code = [...new Bun.Glob('**/*.{ts,tsx,js,mjs}').scanSync({ cwd: project, dot: true })]
+    .map((file) => readFileSync(join(project, file), 'utf-8'))
+    .join('\n')
+  const { dependencies = {} } = JSON.parse(readFileSync(join(ROOT, 'core', 'package.json'), 'utf-8')) as Manifest
+  const unused = Object.keys(dependencies).filter((name) => !new RegExp(`['"]${name}['"/]`).test(code))
+  expect(unused.length > 0, 'nenhuma biblioteca do framework saiu do package.json do projeto')
+  const manifest = join(project, 'package.json')
+  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
+  for (const name of unused) {
+    delete pkg.dependencies?.[name]
+    delete pkg.devDependencies?.[name]
+  }
+  writeFileSync(manifest, `${JSON.stringify(pkg, null, 2)}\n`)
 }
 
 /** Duas cópias de uma destas quebram calado: hooks do React, tipos do Elysia, salas do Live. */
