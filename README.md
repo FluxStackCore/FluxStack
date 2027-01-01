@@ -275,7 +275,8 @@ It works from version 1.20 on, with or without the original Git history. In proj
 Those files are yours, so bringing the new ones is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
 
 - **Yours stays:** your files, your changes, your dependencies, your `bun.lock`, and the demos you deleted. `.env` is never touched: the command lists the variables that are new in `.env.example`.
-- **You decide:** lines that both sides changed, and `core/` or `config/` files that one side deleted. It stops, lists them, and `--continue` goes on after you solve them.
+- **You decide:** lines that both sides changed, and framework files you had changed. It stops, lists them, and `--continue` goes on after you solve them.
+- **From 1.26 or older, `core/` leaves the project:** the framework becomes the `fluxstack` package, and `@core/...` keeps working. If you had changed a file there, the command shows your change and where it can go: a plugin, a `.env` option or, as a last resort, `bun patch fluxstack`. Giving up brings the folder back. [Details](./LLMD/reference/cli-commands.md#upgrade).
 - **Read the list it prints:** the changes between the two versions that may ask something of you, from the [changelog](./CHANGELOG.md).
 
 ## Security notices

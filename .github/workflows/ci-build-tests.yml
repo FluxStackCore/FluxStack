@@ -137,6 +137,25 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun scripts/check-project.ts --mode ${{ matrix.mode }} ${{ matrix.flags }} ${{ steps.imagem.outputs.flag }}
 
+  # Um projeto criado com a versão que está no npm, com mudanças do dono, atualizado para este commit.
+  upgrade:
+    name: Projeto atualizado (${{ matrix.flags }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        flags:
+          - --edit-core --db sqlite
+          - --edit-core --mode spa
+          - --from 1.23.2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: bun install --frozen-lockfile
+      - run: bun scripts/check-upgrade.ts ${{ matrix.flags }}
+
   docker:
     name: Imagem Docker
     runs-on: ubuntu-latest

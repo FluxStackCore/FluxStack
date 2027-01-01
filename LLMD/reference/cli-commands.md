@@ -269,20 +269,35 @@ How it works (`core/templates/upgrade-project.ts`, in the framework repository):
 4. Applies it as one commit in a new branch, then runs `bun install`, `tsc`, the `test` script and the build
 
 `package.json` is merged key by key: your additions stay, and when both sides changed a dependency the newer range wins and is
-reported. `bun.lock` is always yours, completed by `bun install`. Outside `core/` and `config/`, a file you deleted stays
-deleted and a file you changed stays even if the new version dropped it. Everything else that both sides changed is a
-normal Git conflict: solve it, `git add`, and run the `bunx ... --continue` it prints (with `core/` in conflict, `bun run cli`
-does not start).
+reported. `bun.lock` is always yours, completed by `bun install`. Outside `config/`, a file you deleted stays deleted and a file
+you changed stays even if the new version dropped it. A whole line of yours (an import, a `.use(...)`, a list item) next to one
+that the new version changed or removed is joined. Everything else that both sides changed is a normal Git conflict: solve it,
+`git add`, and run the `bunx ... --continue` it prints (`bun run cli` may not start before that).
 
-Coming from 1.26 or older, a file of `config/system/` in which you changed a default or added a field is one of those
-conflicts: the fields moved to `@core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in
-`config/<name>.config.ts`; the upgrade prints the command that lists what you had changed, and warns at the end if you kept
-the old file. It also warns when your `config/index.ts` exports one of the framework's parts (`pluginsConfig`, for example) from
-a file of yours: the framework no longer reads `@config`, so that value has to go to `.env`.
+**Coming from 1.26 or older, `core/` leaves the project.** The framework comes from the `fluxstack` package, `@core/...` keeps
+working in your code, and no file you wrote in `app/` is touched.
 
-At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`, in the framework repository): Live
-Components without `static updatableFields`, scripts in `package.json` that still call `make:component` (removed in 1.27), and
-calls to `clientHooks.register` in `plugins/`, `app/` and `config/` (it sends nothing since 1.27).
+- A file of `core/` you changed is a conflict. The upgrade prints the command that shows what you had changed and the `git rm`
+  that deletes the files. To keep the change, use a plugin, a `.env` option, `pages/_layout.tsx` or `pages/_error.tsx`; as a last
+  resort, `bun patch fluxstack`, which keeps it in `patches/` and applies it at each install.
+- A file you created in `core/` stays there and is listed at the end: move it to `app/` or `plugins/`.
+- What Git did not track in `core/` (generated lists, a `.log`) leaves too. The commands to give up bring it back.
+- A file of `config/system/` in which you changed a default or added a field is a conflict: the fields moved to
+  `@core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in `config/<name>.config.ts`; it warns
+  at the end if you kept the old file. It also warns when your `config/index.ts` exports one of the framework's parts
+  (`pluginsConfig`, for example) from a file of yours: the framework no longer reads `@config`, so that value has to go to `.env`.
+
+**After that, a fix is `bun update fluxstack`.** `upgrade` starts from the version in `"fluxstack": { "template" }` of `package.json`
+(without it, from the installed package), and when the template is the same in both versions it says so and does nothing.
+
+**To give up**, run the commands it prints, in order: they go back to your branch, delete the upgrade branch, bring `core/` back
+with what Git did not track there, and run `bun install`. They work with the conflicts half solved too.
+
+At the end it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`, in the framework repository):
+Live Components without `static updatableFields`; scripts in `package.json` that call `make:component` (removed in 1.27) or a file
+of `core/`; lines that name a file of `core/` by its path, in code, CI or a Dockerfile; files left in `core/`; a `.use(...)` of yours
+that is gone; and calls to `clientHooks.register` in `plugins/`, `app/` and `config/` (it sends nothing since 1.27). `--dry-run`
+shows the same list, except what depends on how you solve the conflicts.
 
 Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
 
@@ -380,6 +395,7 @@ bun run lint             # Biome
 bun run format           # Biome, writes the formatting
 bun run check:any        # Fails if a new `any` appears (framework repository)
 bun run check:strict     # Stricter types in core/ and tests/unit (framework repository)
+bun run check:upgrade    # Creates a project with the version on npm and upgrades it to this code (framework repository)
 bun run check:project    # Packs this code, creates a project and uses it, dev to production (framework repository)
 bun run check:speed      # Pages and build against the last npm release, side by side (framework repository)
 

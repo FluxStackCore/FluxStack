@@ -1217,6 +1217,21 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(git(dir, 'status', '--porcelain')).toBe('')
     })
 
+    it('o que um arquivo de core/ mudado importa não é usado pelo dono: a dependência sai do package.json', async () => {
+      const deps = (dependencies: object) => JSON.stringify({ name: 'loja', dependencies })
+      const before = { 'package.json': deps({ winston: '^3.0.0', chalk: '^5.0.0' }) }
+      const dir = project({
+        ...before,
+        '.gitignore': ignore,
+        'core/server.ts': lines("import 'winston'"),
+        'app/meu.ts': "import 'chalk'\n",
+      })
+      const { run, output } = leave(dir, { createOld: ({ path }) => write(path, { ...old, ...before }) })
+      expect(await run()).toBe('conflicts')
+      expect(JSON.parse(read(dir, 'package.json')).dependencies).toEqual({ chalk: '^5.0.0', fluxstack: '~1.27.0' })
+      expect(output.join('\n')).not.toContain('winston')
+    })
+
     it('arquivo que o dono criou em core/, ou que manteve, é pendência; e o import pelo caminho também', async () => {
       const dir = project({
         '.gitignore': ignore,

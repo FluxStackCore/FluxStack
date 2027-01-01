@@ -9,7 +9,7 @@
 //   bun run check:upgrade --db sqlite                  # a conta e a migração do dono continuam no banco
 //   bun run check:upgrade --db postgres                # liga o Postgres do docker-compose.dev.yml do projeto
 //   bun run check:upgrade --empty --port 4610
-//   bun run check:upgrade --from 1.23.2                # de outra versão (--db existe desde a 1.24; --empty, da 1.26)
+//   bun run check:upgrade --from 1.23.2                # de outra versão (--db e --empty: só da 1.26; até a 1.21, --mode spa)
 //   bun run check:upgrade --show                       # mostra a tela do upgrade
 //   bun run check:upgrade --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
@@ -132,14 +132,14 @@ const env = {
   APP_SESSION_SECRET: crypto.randomUUID() + crypto.randomUUID(),
 } as Record<string, string>
 
-async function attempt(cwd: string, cmd: string[]): Promise<{ code: number; output: string }> {
+async function attempt(cwd: string, cmd: string[]): Promise<{ code: number; stdout: string; output: string }> {
   const child = Bun.spawn(cmd, { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
   const [stdout, stderr, code] = await Promise.all([
     new Response(child.stdout).text(),
     new Response(child.stderr).text(),
     child.exited,
   ])
-  return { code, output: (stdout + stderr).replaceAll('\r\n', '\n') }
+  return { code, stdout, output: (stdout + stderr).replaceAll('\r\n', '\n') }
 }
 
 async function run(cwd: string, cmd: string[]): Promise<string> {
@@ -147,7 +147,12 @@ async function run(cwd: string, cmd: string[]): Promise<string> {
   if (code !== 0) throw new Error(`${cmd.join(' ')} saiu com código ${code}\n${output.slice(-6000)}`)
   return output
 }
-const git = async (...args: string[]) => (await run(project, ['git', '-c', 'core.quotePath=false', ...args])).trim()
+/** Só o que o Git responde: os avisos dele sobre fim de linha vão para a saída de erro. */
+async function git(...args: string[]): Promise<string> {
+  const { code, stdout, output } = await attempt(project, ['git', '-c', 'core.quotePath=false', ...args])
+  expect(code === 0, `git ${args.join(' ')} saiu com código ${code}\n${output}`)
+  return stdout.trim()
+}
 
 /** Liga um comando do projeto, usa enquanto ele roda e o desliga, com os processos que ele abriu. */
 async function whileRunning(cmd: string[], use: () => Promise<void>): Promise<string> {
@@ -325,7 +330,7 @@ async function useTheProject(): Promise<void> {
   const [pluginImport = '', pluginUse = ''] = OWN_LINES['app/server/index.ts'] ?? []
   change(
     'app/server/index.ts',
-    ["import { initAuth } from '@server/auth'\n", `import { initAuth } from '@server/auth'\n${pluginImport}\n`],
+    [/^import .* from .*\n(?!import .*initAuth)/m, `$&${pluginImport}\n`],
     ['  .use(swaggerPlugin)\n', `${pluginUse}\n  .use(swaggerPlugin)\n`],
   )
   if (existsSync(join(project, 'config/system/swagger.config.ts'))) {
@@ -508,8 +513,7 @@ try {
   })
   await step(`cria o projeto com bunx create-fluxstack@${options.from}`, async () => {
     const flags = [
-      '--mode',
-      options.mode,
+      ...(compareVersions(options.from, '1.22.0') < 0 ? [] : ['--mode', options.mode]),
       ...(options.db ? ['--db', options.db] : []),
       ...(options.empty ? ['--empty'] : []),
     ]

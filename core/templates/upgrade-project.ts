@@ -636,9 +636,11 @@ function rehearse(
   const base = commitOf(treeOf(dirs.old))
 
   const mine = nulList(git(repo, ['diff', '--name-only', '--no-renames', '--diff-filter=AM', '-z', base, own]))
-  const myCode = mine
-    .filter((path) => /\.[cm]?[jt]sx?$/.test(path))
-    .map((path) => readFileSync(join(repo, path), 'utf-8'))
+  // O arquivo do framework que o dono mudou, e que sai do projeto, não diz nada do código dele
+  const leaves = (path: string) =>
+    inCore(path) && existsSync(join(dirs.old, path)) && !existsSync(join(dirs.next, path))
+  const code = mine.filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !leaves(path))
+  const myCode = code.map((path) => readFileSync(join(repo, path), 'utf-8'))
   const isUsed = (name: string) =>
     myCode.some((code) => [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`].some((text) => code.includes(text)))
   const keepVitest = myCode.some((code) => USES_VITEST.test(code))
@@ -670,7 +672,6 @@ function rehearse(
   const joined = changes
     .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
     .map(([, path]) => path)
-  const code = mine.filter((path) => /\.[cm]?[jt]sx?$/.test(path))
   const ownLines =
     code.length === 0
       ? ''

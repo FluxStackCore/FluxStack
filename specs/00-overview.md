@@ -119,6 +119,16 @@ A raiz do pacote é a própria pasta `core/` (`core/package.json`): TypeScript p
 - Um caminho pode ser `core/x` ou `node_modules/fluxstack/x`: `frameworkPath()`, de `core/utils/framework-path.ts`,
   reconhece os dois. Sem isso a fronteira do build deixaria a configuração do servidor chegar ao navegador.
 
+Um projeto da 1.26 ou de antes, com a cópia em `core/`, passa para o pacote pelo `upgrade`
+([o que ele faz](../LLMD/reference/cli-commands.md#upgrade)). O ensaio dele cria um projeto com a versão que está no npm,
+desiste de uma atualização, atualiza e usa o site, com os dois pacotes vindos de um npm local:
+
+```bash
+bun run check:upgrade --edit-core             # da 1.26.0, com core/ e config/system mudados pelo dono
+bun run check:upgrade --from 1.23.2 --mode spa --port 4610
+bun run check:upgrade --db postgres           # a conta e a migração continuam no banco
+```
+
 `tests/unit/core/framework-package.test.ts` confere essas regras. O ensaio prova o resto: empacota os dois, cria um projeto e
 o usa, no dev, no build e em produção, também num navegador; troca o pacote por um de número maior e por um de outro modelo.
 

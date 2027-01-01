@@ -37,6 +37,7 @@ bunx vitest run          # testes unitários e de integração
 bun run test:e2e         # Playwright
 bunx tsc --noEmit        # tipos
 bun run check:strict     # tipos com regras mais rígidas em core/ e tests/unit
+bun run check:upgrade    # cria um projeto com a versão do npm e o atualiza para este código; desiste, aceita e usa o site (--edit-core, --from 1.23.2)
 bun run check:project    # empacota este código, cria um projeto e o usa: tipos, testes, dev, build e produção (--db sqlite --docker, --mode spa)
 bun run check:speed      # páginas e build contra a última versão do npm, lado a lado: ficou mais lento?
 bun run check:any        # falha se surgir um `any` novo (teto: 0)
