@@ -3,11 +3,30 @@
  * Build the application for production
  */
 
+import { existsSync } from 'fs'
 import type { CLICommand } from '../command-registry'
 import { FluxStackBuilder } from '../../build/index'
 import { buildConfig, fluxStackConfig } from '../../config/system/index'
 import { buildLogger } from '../../utils/build-logger'
+import { importFromProject, projectRoot } from '../../utils/project'
 import { securityCheckEnabled, startSecurityCheck } from '../security-notice'
+
+const PROJECT_CONFIG = 'config/index.ts'
+
+/**
+ * Lê a configuração do projeto antes de montar: o framework não a importa, e um valor errado só apareceria ao gerar as
+ * páginas ou, no SPA, com o servidor pronto já publicado. Devolve o erro para mostrar, ou null.
+ */
+async function projectConfigError(): Promise<string | null> {
+  if (!existsSync(PROJECT_CONFIG)) return null
+  try {
+    await importFromProject(PROJECT_CONFIG)
+    return null
+  } catch (error) {
+    const { startErrorText } = await import('../../dev/boot-error')
+    return startErrorText(error, 'O build não começou', projectRoot())
+  }
+}
 
 export const buildCommand: CLICommand = {
   name: 'build',
@@ -41,6 +60,13 @@ export const buildCommand: CLICommand = {
     // Hooks de build de plugins não rodam aqui: os plugins só são registrados em app/server/index.ts,
     // e importá-lo inicia o servidor. Ver "Build Hooks" em
     // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/core/build-system.md
+    const configError = await projectConfigError()
+    if (configError) {
+      console.error(configError)
+      process.exitCode = 1
+      return
+    }
+
     const security = startSecurityCheck({ enabled: securityCheckEnabled(buildConfig.build.securityCheck) })
     const builder = new FluxStackBuilder(fluxStackConfig)
 

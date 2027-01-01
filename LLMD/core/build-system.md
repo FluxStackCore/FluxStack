@@ -118,7 +118,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 **Build Process**:
 
-1. Validate the configuration and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
+1. Validate the configuration, the project's `config/index.ts` included, and delete the previous `dist/` (`BUILD_CLEAN=false` keeps it; a folder outside the project or with source code is never deleted)
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles.
    Vite runs in Bun (`bun x --bun vite build`), also on a machine that has Node.js: Node refuses TypeScript files that come from `node_modules`
    Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
