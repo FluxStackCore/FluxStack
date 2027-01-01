@@ -855,6 +855,8 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     if (plan.mine.includes(AUTH_FILE)) git(projectPath, ['config', authChangedKey(branch), 'true'])
     log(`\nAplicando no branch ${branch}...`)
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
+    // Já: o .gitignore novo não as conhece, e o `git add` de quem resolve os conflitos as levaria.
+    removeStaleLists(projectPath)
     if (conflicts.length > 0) {
       log(`\n${conflicts.length} arquivo(s) para você resolver:`)
       const before = symbolic || origin

@@ -1052,6 +1052,21 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(text.slice(text.indexOf('Aplicando'))).toContain('RSC_ENABLED=false no .env')
   })
 
+  it('a lista gerada que o .gitignore antigo escondia não aparece para quem resolve os conflitos (#116)', async () => {
+    const list = 'core/server/live/auto-generated-rooms.ts'
+    const ignore = { '.gitignore': `node_modules/\n.env\n${list}\n` }
+    const dir = project({ ...ignore, 'core/server.ts': lines('ajuste meu') })
+    write(dir, { [list]: 'gerada\n' })
+    const next = Object.fromEntries(Object.entries(NEXT).filter(([path]) => !path.startsWith('core/')))
+    const { run } = upgrade(dir, {
+      createOld: ({ path }) => write(path, { ...OLD, ...ignore }),
+      createNew: ({ path }) => write(path, { ...next, 'package.json': JSON.stringify({ name: 'loja' }) }),
+    })
+    expect(await run()).toBe('conflicts')
+    expect(git(dir, 'status', '--porcelain', '--', 'core').split('\n')).toContain('UD core/server.ts')
+    expect(git(dir, 'status', '--porcelain')).not.toContain('??')
+  })
+
   it('do core/ copiado para o pacote fluxstack, e do pacote para a versão seguinte: a versão vem do package.json (#116)', async () => {
     const pkg = (template: string) =>
       JSON.stringify({ name: 'loja', dependencies: { fluxstack: `~${template}` }, fluxstack: { template } })
