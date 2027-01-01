@@ -34,7 +34,7 @@ export const relativePath = (root: string, file: string) => relative(root, clean
 export function isProjectFile(file: string): boolean {
   const own = frameworkPath(file)
   if (own !== undefined) return own.startsWith('config/system/')
-  return !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^app\/client\/(?:src\/framework|\.live-stubs)\//.test(file)
+  return !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^app\/client\/\.live-stubs\//.test(file)
 }
 
 /**

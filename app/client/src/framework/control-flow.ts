@@ -1,2 +1,2 @@
-// notFound() e redirect(). O código fica em core/ porque o cache também precisa reconhecê-los.
-export * from '@core/utils/control-flow'
+// O código mora no framework e é atualizado com ele; aqui fica o endereço que as suas páginas importam.
+export * from '@core/client/framework/control-flow'

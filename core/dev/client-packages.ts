@@ -10,9 +10,11 @@
  */
 import { closeSync, existsSync, globSync, openSync, readdirSync, readFileSync, readSync } from 'fs'
 import { createRequire } from 'module'
-import { join } from 'path'
+import { join, relative } from 'path'
 import type { DevEnvironment, Plugin, RunnableDevEnvironment } from 'vite'
 import { hasDirective } from '../build/boundary-plugin'
+import { frameworkFile } from '../build/framework-files'
+import { frameworkPath } from '../utils/framework-path'
 
 /** Como o @vitejs/plugin-rsc chama, no navegador, um arquivo 'use client' de dentro de um pacote. */
 const PROXY = 'virtual:vite-rsc/client-in-server-package-proxy/'
@@ -96,6 +98,8 @@ export function clientPackagesPlugin(root: string): Plugin {
   /** Módulo de um pacote importado por um arquivo do projeto, no servidor → como ele foi escrito no import. */
   const specifiers = new Map<string, string>()
   const base = root.replace(/\\/g, '/')
+  /** As telas do framework vão como são: ele fica fora da montagem (core/build/framework-files.ts). */
+  const isFramework = (file: string) => frameworkPath(relative(root, file).replace(/\\/g, '/')) !== undefined
   let client: DevEnvironment | undefined
   let rsc: RunnableDevEnvironment | undefined
 
@@ -142,6 +146,9 @@ export function clientPackagesPlugin(root: string): Plugin {
               // A tela importa a Server Action, e atrás dela viria o servidor inteiro.
               name: 'fluxstack:stop-at-actions',
               async resolveId(id, importer) {
+                // Para o Vite, `@core/...` em node_modules é uma biblioteca, e o que ela importa ficaria para a visita.
+                const framework = frameworkFile(id)
+                if (framework) return this.resolve(framework, importer, { skipSelf: true })
                 if (!importer || importer.includes('node_modules') || !/^[.@]/.test(id)) return null
                 const found = await this.resolve(id, importer, { skipSelf: true })
                 if (!found || found.external || !/\.[jt]sx?$/.test(found.id)) return found
@@ -159,7 +166,7 @@ export function clientPackagesPlugin(root: string): Plugin {
     async resolveId(source, importer, options) {
       const environment = this.environment.name
       if (environment === 'client' && source.startsWith(WHOLE)) return `\0${source}`
-      if (environment === 'client' && importer && source === fileOf(importer)) {
+      if (environment === 'client' && importer && source === fileOf(importer) && !isFramework(source)) {
         const optimizer = client?.depsOptimizer
         return optimizer ? optimizer.getOptimizedDepId(optimizer.registerMissingImport(source, source)) : null
       }
@@ -172,7 +179,7 @@ export function clientPackagesPlugin(root: string): Plugin {
     },
     load(id) {
       const file = this.environment.name === 'client' ? fileOf(id) : undefined
-      if (!file) return null
+      if (!file || isFramework(file)) return null
       if (id.startsWith(`\0${WHOLE}`)) return `import * as all from ${JSON.stringify(file)}\nexport default all`
       const name = packageOf(file.slice(file.lastIndexOf('/node_modules/') + '/node_modules/'.length))
       return client?.depsOptimizer?.options.exclude?.includes(name) ? null : fromBundle(file)

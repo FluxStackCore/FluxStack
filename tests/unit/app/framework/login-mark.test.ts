@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // A marca do login é comparada com a que o servidor leu do mesmo cookie: um login próprio pode gravar outro formato.
 import { afterEach, expect, it } from 'vitest'
-import { LOGIN_COOKIE } from '@app/shared/login-cookie'
-import { loginMark } from '@client/src/lib/login-cookie'
+import { LOGIN_COOKIE } from '@core/utils/login-cookie'
+import { loginMark } from '@core/client/login-cookie'
 import { actionRequest, openAction } from '@core/plugins/built-in/rsc/action-context'
 
 afterEach(() => {

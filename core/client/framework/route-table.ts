@@ -9,8 +9,8 @@ import {
   isGroup,
   isPageFile,
   pageParts,
-} from '@core/utils/page-files'
-import { canonicalPath, encodeSegment, pagePath } from '@core/utils/page-route'
+} from '../../utils/page-files'
+import { canonicalPath, encodeSegment, pagePath } from '../../utils/page-route'
 
 /** `'blog/[slug]'` → `'slug'`; `'docs/[...resto]'` → `'...resto'`. */
 type ParamNames<Path extends string> = Path extends `${string}[${infer Name}]${infer Rest}`
@@ -98,9 +98,9 @@ export interface RouteEntry {
   /** path estilo express, codificado como na URL (ex: /blog/:slug, /docs/*, /pre%C3%A7os) */
   path: string
   Component: ComponentType<PageProps>
-  title?: PageText
-  description?: PageText
-  metadata?: PageMetadata
+  title?: PageText | undefined
+  description?: PageText | undefined
+  metadata?: PageMetadata | undefined
   inNav: boolean
   navLabel: string | (() => string)
   /** regex que casa o pathname; os grupos seguem a ordem de paramNames */
@@ -109,7 +109,7 @@ export interface RouteEntry {
   /** true se a rota tem segmentos dinâmicos */
   dynamic: boolean
   /** Override de cache declarado pela página (undefined = comportamento padrão). */
-  cache?: PageCacheDirective
+  cache?: PageCacheDirective | undefined
   staticParams?: StaticParams | undefined
   prerender?: false | undefined
   /** Pastas com telas especiais no caminho da página, da raiz até ela. */

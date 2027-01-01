@@ -12,23 +12,23 @@ beforeEach(() => {
 
 describe('versão', () => {
   it('em dev, e com servidor que não informa o build, nada é desatualizado', async () => {
-    const { isOutdated } = await import('@client/src/framework/version')
+    const { isOutdated } = await import('@core/client/framework/version')
     expect(isOutdated(from('/assets/index-2.js'))).toBe(false)
   })
 
   it('em produção compara com o arquivo desta aba', async () => {
     vi.stubEnv('DEV', false)
-    const { isOutdated } = await import('@client/src/framework/version')
+    const { isOutdated } = await import('@core/client/framework/version')
     expect(isOutdated(from('/assets/index-2.js'))).toBe(true)
     expect(isOutdated(from())).toBe(false)
     vi.unstubAllEnvs()
   })
 
   it('recarrega uma vez por endereço e troca de versão, mesmo depois da recarga', async () => {
-    const { mayReload } = await import('@client/src/framework/version')
+    const { mayReload } = await import('@core/client/framework/version')
     expect(mayReload('/a.rsc', from('/2.js'))).toBe(true)
     vi.resetModules()
-    const again = (await import('@client/src/framework/version')).mayReload
+    const again = (await import('@core/client/framework/version')).mayReload
     expect(again('/a.rsc', from('/2.js'))).toBe(false)
     expect(again('/b.rsc', from('/2.js'))).toBe(true)
     expect(again('/a.rsc', from('/3.js'))).toBe(true)
@@ -44,7 +44,7 @@ describe('versão', () => {
     )
     const answers: Array<() => Promise<Response>> = []
     vi.stubGlobal('fetch', () => answers.shift()!())
-    const { reloadWhenOutdated } = await import('@client/src/framework/version')
+    const { reloadWhenOutdated } = await import('@core/client/framework/version')
     reloadWhenOutdated()
     const failed = listen.mock.calls.find(([name]) => name === 'vite:preloadError')![1] as () => void
     const reloadsWith = async (answer: () => Promise<Response>) => {

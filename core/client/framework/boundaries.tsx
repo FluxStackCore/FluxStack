@@ -5,15 +5,16 @@
 // tratam o que acontece DEPOIS: erro dentro de um <Suspense> que já foi enviado,
 // ou no próprio navegador.
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
-import type { Href } from '@core/utils/href'
+import type { Href } from '../../utils/href'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
+import { screen } from './default-screen'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
 
 /** Erro já tratado no servidor, em forma serializável. */
 export interface ServerError {
   message: string
-  digest?: string
+  digest?: string | undefined
 }
 
 interface CatchProps {
@@ -72,7 +73,7 @@ export function ErrorBoundary({
 }: {
   ErrorPage: ComponentType<ErrorPageProps>
   lang?: string | undefined
-  serverError?: ServerError
+  serverError?: ServerError | undefined
   children?: ReactNode
 }) {
   return (
@@ -132,13 +133,26 @@ export function PartBoundary({ fallback, children }: { fallback?: ReactNode; chi
 /** Tela de erro usada quando nenhum `_error.tsx` cobre a página. */
 export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
   return (
-    <div className="flex min-h-[calc(100vh-57px)] flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-4xl font-black text-white">Algo deu errado</h1>
-      <p className="text-gray-400">{error.message}</p>
-      {error.digest && <p className="text-xs text-gray-400">Código: {error.digest}</p>}
-      <button type="button" onClick={reset} className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">
+    <div style={screen.box}>
+      <h1 style={screen.title}>Algo deu errado</h1>
+      <p style={screen.text}>{error.message}</p>
+      {error.digest && <p style={screen.small}>Código: {error.digest}</p>}
+      <button type="button" onClick={reset} style={screen.button}>
         Tentar de novo
       </button>
+    </div>
+  )
+}
+
+/** Sem um `_not-found.tsx`. Daqui, do navegador: vai em toda página, e como server component iria inteira no HTML de cada uma. */
+export function DefaultNotFound() {
+  return (
+    <div style={screen.box}>
+      <h1 style={{ ...screen.title, fontSize: '3.75rem', lineHeight: 1 }}>404</h1>
+      <p style={screen.text}>Esta página não existe.</p>
+      <a href="/" style={screen.button}>
+        Voltar ao início
+      </a>
     </div>
   )
 }

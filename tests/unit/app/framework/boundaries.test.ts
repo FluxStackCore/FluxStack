@@ -3,9 +3,9 @@
 import { createElement as h, type ReactNode } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ErrorBoundary, NotFoundBoundary, RedirectBoundary } from '@client/src/framework/boundaries'
-import { notFoundError, redirect } from '@client/src/framework/control-flow'
-import type { ErrorPageProps } from '@client/src/framework/route-table'
+import { ErrorBoundary, NotFoundBoundary, RedirectBoundary } from '@core/client/framework/boundaries'
+import { notFoundError, redirect } from '@core/client/framework/control-flow'
+import type { ErrorPageProps } from '@core/client/framework/route-table'
 
 const ErrorPage = ({ error }: ErrorPageProps) => h('p', null, `erro: ${error.message} ${error.digest ?? ''}`)
 const Throw = ({ error }: { error: () => unknown }): ReactNode => {

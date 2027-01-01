@@ -57,6 +57,7 @@
     "@fluxstack/live-elysia": "^0.13.0",
     "@fluxstack/live-react": "^0.13.0",
     "@sinclair/typebox": "^0.34.41",
+    "@vitejs/plugin-rsc": "0.5.41",
     "elysia": "^1.4.34",
     "react": "19.3.1",
     "react-dom": "19.3.1",

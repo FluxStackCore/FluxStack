@@ -1,7 +1,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it } from 'vitest'
-import { Image, type ImageProps } from '@client/src/framework/Image'
+import { Image, type ImageProps } from '@core/client/framework/Image'
 
 const html = (props: ImageProps) => renderToStaticMarkup(createElement(Image, props))
 const capa = { src: '/a-1920.webp', srcSet: '/a-640.webp 640w, /a-1920.webp 1920w', width: 1920, height: 960 }

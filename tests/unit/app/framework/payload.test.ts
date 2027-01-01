@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // O payload RSC dentro do HTML: junção no servidor e leitura no navegador.
 import { afterEach, describe, expect, it } from 'vitest'
-import { embedPayload, readEmbeddedPayload } from '@client/src/framework/payload'
+import { embedPayload, readEmbeddedPayload } from '@core/client/framework/payload'
 
 const encoder = new TextEncoder()
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))

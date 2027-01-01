@@ -3,11 +3,11 @@
 // está no navegador deixa de ser a pessoa para quem ela foi montada.
 import { startTransition, Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { PartBoundary } from './boundaries'
-import { loginMark } from '../lib/login-cookie'
+import { loginMark } from '../login-cookie'
 
 interface Shown {
   node: ReactNode
-  /** O login para quem o servidor a montou (lib/login-cookie.ts). */
+  /** O login para quem o servidor a montou (core/client/login-cookie.ts). */
   login: string
 }
 

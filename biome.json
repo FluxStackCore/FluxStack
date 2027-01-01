@@ -113,7 +113,7 @@
       }
     },
     {
-      "includes": ["app/client/src/framework/**", "app/client/src/pages/**"],
+      "includes": ["app/client/src/framework/**", "app/client/src/pages/**", "core/client/framework/**"],
       "linter": {
         "rules": {
           "style": {

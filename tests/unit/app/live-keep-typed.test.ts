@@ -5,7 +5,7 @@ import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { act } from '@testing-library/react'
 import { expect, it } from 'vitest'
-import { KeepTyped } from '@client/src/framework/KeepTyped'
+import { KeepTyped } from '@core/client/framework/KeepTyped'
 
 function Form() {
   const [name, setName] = useState('')

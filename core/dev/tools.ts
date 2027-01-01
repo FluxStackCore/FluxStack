@@ -6,6 +6,7 @@
  */
 import chalk from 'chalk'
 import { networkInterfaces } from 'os'
+import { join } from 'path'
 import { existsSync, readFileSync, writeFileSync } from 'fs'
 import type { ViteDevServer } from 'vite'
 import type { LiveRefusal } from '@fluxstack/live'
@@ -210,8 +211,8 @@ export function createDevTools(root = process.cwd()): DevTools {
     const { rsc, ssr } = vite.environments
     if (!rsc || !isRunnableDevEnvironment(rsc) || !isRunnableDevEnvironment(ssr)) return
     try {
-      await rsc.runner.import('/src/framework/entry.rsc.tsx')
-      await ssr.runner.import('/src/framework/entry.ssr.tsx')
+      await rsc.runner.import(join(import.meta.dirname, '../client/framework/entry.rsc.tsx').replaceAll('\\', '/'))
+      await ssr.runner.import(join(import.meta.dirname, '../client/framework/entry.ssr.tsx').replaceAll('\\', '/'))
     } catch {
       // quem abrir a página recebe o erro inteiro
     }

@@ -9,7 +9,8 @@ Como funciona por dentro: [`../../specs/02-frontend-rsc.md`](../../specs/02-fron
 FluxStack usa **roteamento file-based** dirigido por **React Server Components**
 (`@vitejs/plugin-rsc`). RSC é o modo padrão; só `RSC_ENABLED=false` o desliga.
 
-- Descoberta: `app/client/src/framework/routes.ts` lê `pages/**/*.tsx` via `import.meta.glob`.
+- Descoberta: `core/client/framework/routes.ts` lê `pages/**/*.tsx` via `import.meta.glob`. Os arquivos de
+  `app/client/src/framework/` (`RscLink`, `address`, `navigation`...) só apontam para os do framework: importe deles, e não os edite.
 - Convenção de nomes:
   - `index.tsx` → `/`
   - `about.tsx` → `/about`

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isControlFlow, isNotFound, notFound, parseRedirect, redirect } from '@client/src/framework/control-flow'
+import { isControlFlow, isNotFound, notFound, parseRedirect, redirect } from '@core/client/framework/control-flow'
 
 const thrown = (fn: () => never): unknown => {
   try {

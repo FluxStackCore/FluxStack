@@ -17,6 +17,7 @@ import { checkExportsPlugin } from '../dev/check-exports'
 import { clientPackagesPlugin } from '../dev/client-packages'
 import { lightIconsPlugin } from '../dev/light-icons'
 import { devErrorsPlugin } from '../dev/vite-plugin'
+import { frameworkFilesPlugin } from './framework-files'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
 import { projectRoot } from '../utils/project'
@@ -58,15 +59,15 @@ function pagesDirPlugin(dir: string): Plugin {
       if (!file.endsWith('/framework/routes.ts')) return null
       const from = relative(dirname(file), resolve(dir)).replace(/\\/g, '/')
       const replaced = code
-        .replace("'../pages/**", `'${from}/**`)
-        .replace("'../messages/", `'${from.replace(/pages$/, 'messages')}/`)
+        .replace("'/src/pages/**", `'${from}/**`)
+        .replace("'/src/messages/", `'${from.replace(/pages$/, 'messages')}/`)
       return { code: replaced, map: null }
     },
   }
 }
 
 /**
- * Dá a cada página do servidor um `PageStyles` com o CSS dela, que `framework/routes.ts` desenha junto. O plugin de RSC faz
+ * Dá a cada página do servidor um `PageStyles` com o CSS dela, que `core/client/framework/routes.ts` desenha junto. O plugin de RSC faz
  * isso sozinho só para componente com nome num arquivo que importa CSS direto: `export default () => ...` ficava sem.
  */
 function pageStylesPlugin(): Plugin {
@@ -132,6 +133,7 @@ export function fluxstackVitePlugins(projectDir?: string): PluginOption[] {
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
     rightProjectPlugin(root),
+    frameworkFilesPlugin(env.get('RSC_ENABLED', 'true') !== 'false'),
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageStylesPlugin(),
     pageFilesPlugin(),

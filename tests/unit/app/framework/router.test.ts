@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Roteador do navegador: ordem das respostas, URL, histórico, rolagem e recarga.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRouter, NoAnswer, type ActionReply, type Loaded } from '@client/src/framework/router'
-import { browserLoad, navigate, prefetch, refresh, toPartsUrl, toRscUrl } from '@client/src/framework/navigation'
+import { createRouter, NoAnswer, type ActionReply, type Loaded } from '@core/client/framework/router'
+import { browserLoad, navigate, prefetch, refresh, toPartsUrl, toRscUrl } from '@core/client/framework/navigation'
 
 const onOutdated = vi.fn()
 const onForget = vi.fn()

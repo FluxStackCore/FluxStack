@@ -3,9 +3,9 @@
 import { createElement as h, type ComponentProps } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { PrefetchCache } from '@client/src/framework/prefetch'
-import { RscLink } from '@client/src/framework/RscLink'
-import type { Loaded } from '@client/src/framework/router'
+import { PrefetchCache } from '@core/client/framework/prefetch'
+import { RscLink } from '@core/client/framework/RscLink'
+import type { Loaded } from '@core/client/framework/router'
 
 const page = (name: string): Loaded => ({ payload: { root: name } })
 

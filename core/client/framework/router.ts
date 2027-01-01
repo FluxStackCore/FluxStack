@@ -5,7 +5,7 @@ import type { PageParts, RscPayload } from './payload'
 import { NearbyPages, type OpenPage } from './nearby'
 import { PrefetchCache } from './prefetch'
 import { createScrollMemory } from './scroll'
-import { loginMark } from '../lib/login-cookie'
+import { loginMark } from '../login-cookie'
 
 /** O que o servidor respondeu a uma navegação. */
 export type Loaded = { payload: RscPayload } | { redirect: string }

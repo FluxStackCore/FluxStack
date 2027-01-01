@@ -1,7 +1,7 @@
 // Server Actions no navegador: o React chama `callAction` quando um client component
 // (ou um <form action>) usa uma função 'use server'.
 import { createFromFetch, createTemporaryReferenceSet, encodeReply } from '@vitejs/plugin-rsc/browser'
-import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '../../utils/rsc-action'
 import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
 import { showNotice } from './notice'

@@ -4,12 +4,12 @@
 //  2. Ligar o roteador (./router.ts): busca o .rsc da rota e re-renderiza só o
 //     conteúdo, mantendo o processo client vivo.
 // A conexão Live não passa por aqui: só as páginas que a usam a carregam (./LiveConnection.tsx).
-import '@core/client/csrf-fetch' // primeiro: ver o arquivo
+import '../csrf-fetch' // primeiro: ver o arquivo
 import { createFromFetch, createFromReadableStream, setServerCallback } from '@vitejs/plugin-rsc/browser'
 import { hydrateRoot } from 'react-dom/client'
 import { startTransition, useLayoutEffect, useState } from 'react'
-import { NEARBY_HEADER, PARTS_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
-import { API_WRITE_EVENT } from '@core/utils/api-write-event'
+import { NEARBY_HEADER, PARTS_HEADER, REDIRECT_HEADER } from '../../utils/rsc-action'
+import { API_WRITE_EVENT } from '../../utils/api-write-event'
 import { SearchContext } from './address'
 import { callAction, dataChanged, offerReload, pageCacheMode } from './call-action'
 import type { OpenPage } from './nearby'
@@ -18,7 +18,7 @@ import { showNotice } from './notice'
 import { createRouter, NoAnswer, type Loaded, type PageParts } from './router'
 import { UPDATED } from './new-version'
 import { isOutdated, mayReload, reloadWhenOutdated } from './version'
-import { onLoginChange } from '../lib/login-cookie'
+import { onLoginChange } from '../login-cookie'
 
 interface View {
   payload: RscPayload
@@ -35,7 +35,8 @@ let navigated = false
 /** Leitor de tela: diz o título da página nova, como faria num carregamento comum. */
 const announcer = document.createElement('div')
 announcer.setAttribute('aria-live', 'polite')
-announcer.className = 'sr-only'
+announcer.style.cssText =
+  'position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0'
 let announced = window.location.pathname
 
 function announcePage(): void {
@@ -67,7 +68,7 @@ function Screen({ initial }: { initial: RscPayload }) {
 
 /** Busca uma página no servidor. Rejeita se a resposta não for uma. */
 async function load(rscUrl: string, signal?: AbortSignal): Promise<Loaded> {
-  const response = await fetch(rscUrl, { signal, cache: pageCacheMode() }).catch((cause: unknown) => {
+  const response = await fetch(rscUrl, { signal: signal ?? null, cache: pageCacheMode() }).catch((cause: unknown) => {
     throw new NoAnswer('Sem resposta do servidor', { cause })
   })
   return readPage(rscUrl, response)

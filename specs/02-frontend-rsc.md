@@ -12,7 +12,8 @@ O `vite.config.ts` liga o RSC sempre que `RSC_ENABLED !== 'false'`, e `app/serve
 
 ### 1.1 Pipeline RSC (3 ambientes)
 
-`@vitejs/plugin-rsc` adiciona 3 ambientes ao Vite, com 3 entries:
+`@vitejs/plugin-rsc` adiciona 3 ambientes ao Vite, com 3 entries. Neste documento, `framework/` é `core/client/framework/`
+(a pasta `app/client/src/framework/`, do projeto, [só aponta para ela](./00-overview.md#o-pacote-fluxstack)):
 
 | Entry       | Papel                                            | Arquivo                       |
 | ----------- | ------------------------------------------------ | ----------------------------- |
@@ -311,6 +312,6 @@ Unidade: `tests/unit/app/framework/`, `tests/unit/core/rsc/` (`rsc-action-bundle
 
 ## 5. Arquivos-chave
 
-`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscLink,LivePage,LiveShell,KeepTyped,ClientOnly}.tsx` ·
+`framework/entry.{rsc,ssr,browser}.tsx` · `framework/{RscRoot,RscLink,LiveArea,KeepTyped,ClientOnly}.tsx` · `app/client/src/framework/{LivePage,LiveShell}.tsx` ·
 `framework/{routes,route-table,control-flow,navigation,router,version,notice,prefetch,scroll,payload,call-action}.ts` · `framework/{render-route,run-action,boundaries,params}.tsx` · `lib/eden-api.ts` ·
 `live/*.tsx` · `vite.config.ts` · `App.tsx`/`main.tsx` (modo SPA).

@@ -1,6 +1,6 @@
 // Endereços conhecidos: os que o `bun run build` gera (ver core/build/prerender.ts) e os do sitemap.xml.
-import { localPath, onPage } from '@core/utils/page-language'
-import { staticPath } from '@core/plugins/built-in/rsc/static-path'
+import { localPath, onPage } from '../../utils/page-language'
+import { staticPath } from '../../plugins/built-in/rsc/static-path'
 import { isControlFlow } from './control-flow'
 import { existsIn, readMetadata } from './metadata'
 import type { RouteEntry, RouteParams } from './route-table'

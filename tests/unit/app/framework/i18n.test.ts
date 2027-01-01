@@ -1,7 +1,7 @@
 // Textos por idioma: chaves, plural, números e o que falta traduzir.
 import { afterAll, describe, expect, expectTypeOf, it } from 'vitest'
-import { createI18n } from '@client/src/framework/i18n'
-import { createT } from '@client/src/framework/translate'
+import { createI18n } from '@core/client/framework/i18n'
+import { createT } from '@core/client/framework/translate'
 import { onPage, setLanguages } from '@core/utils/page-language'
 
 const ptBR = {
