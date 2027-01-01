@@ -4,8 +4,8 @@
 
 ## Quick Facts
 
-- CLI entry: `bun run cli <command>` or directly via npm scripts
-- Commands are modular, each in `core/cli/commands/`
+- CLI entry: `bun run cli <command>` or directly via npm scripts. They call `flux`, the executable of the `fluxstack` package
+- Commands are modular, each in `@core/cli/commands/`
 - Commands exported by plugins in `plugins/` (`commands: [...]`) appear in the CLI as `<plugin>:<command>`
 - Options accept `--name value` and `--name=value`; `--flag=false` turns a flag off
 - An unknown command or option, an invalid value or a failure exits with code 1
@@ -172,7 +172,7 @@ bun run cli plugin:remove my-plugin --keep-installed
 | `--skip-confirmation` | Skip confirmation prompt                 |
 | `--keep-installed`    | Only remove from whitelist, keep package |
 
-Delete the imports and the `.use()` first: while a file in `app/`, `config/`, `core/` or `plugins/` still imports the
+Delete the imports and the `.use()` first: while a file in `app/`, `config/` or `plugins/` still imports the
 package, the command lists it and changes nothing.
 
 ### plugin:list
@@ -219,7 +219,7 @@ bun run cli plugin:deps check             # Check for conflicts
 
 ### create
 
-Create new FluxStack project (used by create-fluxstack).
+Create new FluxStack project. The generator is the `create-fluxstack` package: the CLI of a project only says so.
 
 ```bash
 bunx create-fluxstack my-app
@@ -243,7 +243,8 @@ bun run cli make:admin ana@example.com --yes   # For scripts; the e-mail must be
 
 ### upgrade
 
-Update an existing project to a newer FluxStack.
+Update an existing project to a newer FluxStack. A fix (1.27.1) does not need it: `bun update fluxstack` is enough, and no file of
+the project changes. `upgrade` is for a new version (1.28), which may also change the template (`app/`, `config/`, `vite.config.ts`).
 
 ```bash
 bun run cli upgrade --dry-run             # What would change; writes nothing
@@ -260,7 +261,7 @@ bunx create-fluxstack@latest upgrade      # Same, for projects older than 1.25 (
 | `--no-checks` |       | Skip install, types, tests and build at the end                         |
 | `--yes`       | `-y`  | Do not ask before applying (without a terminal it never asks)           |
 
-How it works (`core/templates/upgrade-project.ts`):
+How it works (`core/templates/upgrade-project.ts`, in the framework repository):
 
 1. Requires a clean Git tree. A project without Git gets one, with a commit of how it was
 2. Creates the old version again from npm (the merge base) and the new one, with the same name, render mode and database
@@ -274,12 +275,12 @@ normal Git conflict: solve it, `git add`, and run the `bunx ... --continue` it p
 does not start).
 
 Coming from 1.26 or older, a file of `config/system/` in which you changed a default or added a field is one of those
-conflicts: the fields moved to `core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in
+conflicts: the fields moved to `@core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in
 `config/<name>.config.ts`; the upgrade prints the command that lists what you had changed, and warns at the end if you kept
 the old file. It also warns when your `config/index.ts` exports one of the framework's parts (`pluginsConfig`, for example) from
 a file of yours: the framework no longer reads `@config`, so that value has to go to `.env`.
 
-At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`): Live
+At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`, in the framework repository): Live
 Components without `static updatableFields`, scripts in `package.json` that still call `make:component` (removed in 1.27), and
 calls to `clientHooks.register` in `plugins/`, `app/` and `config/` (it sends nothing since 1.27).
 
@@ -379,15 +380,14 @@ bun run lint             # Biome
 bun run format           # Biome, writes the formatting
 bun run check:any        # Fails if a new `any` appears (framework repository)
 bun run check:strict     # Stricter types in core/ and tests/unit (framework repository)
-bun run check:project    # Creates a project from the package and uses it, dev to production (framework repository)
-bun run check:project --package  # The same, with the framework in node_modules/fluxstack instead of core/
+bun run check:project    # Packs this code, creates a project and uses it, dev to production (framework repository)
 bun run check:speed      # Pages and build against the last npm release, side by side (framework repository)
 
 # Generators & Utilities
 bun run make:live        # Create a Live Component
-bun run sync-version     # Writes version.ts from package.json (framework repository; does nothing in a project)
+bun run sync-version     # Writes version.ts from package.json (framework repository)
 bun run cli              # Direct access to FluxStack CLI
-bun run create           # Create new FluxStack project
+bun run create           # Create new FluxStack project (framework repository)
 ```
 
 ## Environment Variables for CLI

@@ -8,10 +8,10 @@
 - Type-safe config with full TypeScript inference
 - Environment variable mapping with type casting
 - Runtime reload support via `ReactiveConfig`
-- The framework's fields live in `core/config/system/*.config.ts`; you change a value in `.env`, never in those files
+- The framework's fields live in `@core/config/system/*.config.ts`; you change a value in `.env`, never in those files
 - Your project's own configs live in `config/*.config.ts`, exported from `config/index.ts`
-- The files in `config/system/` only point to `core/config/system/`, so `@config/system/auth.config` keeps working; `config/system/swagger.config.ts` is yours
-- Core implementation: `core/config/define.ts` (typed wrapper over the `@fluxstack/config` package)
+- The files in `config/system/` only point to `@core/config/system/`, so `@config/system/auth.config` keeps working; `config/system/swagger.config.ts` is yours
+- Core implementation: `@core/config/define.ts` (typed wrapper over the `@fluxstack/config` package)
 - A field with a default value is never `undefined` in the inferred type, and an invalid value in the environment variable (`PORT=abc`, `DEBUG=maybe`, broken JSON) stops the boot with the variable name
 - An empty variable (`PORT=`) counts as not set
 
@@ -254,7 +254,7 @@ Apply custom logic to the raw value, before casting and validation:
 
 ## Configuration Files
 
-The framework's configs, in `core/config/system/` (import them from `@config` or `@config/system/<name>.config`):
+The framework's configs, in `@core/config/system/` (import them from `@config` or `@config/system/<name>.config`):
 
 - `app.config.ts` - Application metadata
 - `server.config.ts` - Server and CORS settings

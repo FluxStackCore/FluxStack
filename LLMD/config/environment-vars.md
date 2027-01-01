@@ -8,7 +8,7 @@
 - An empty variable (`PORT=`) counts as not set
 - Type casting automatic (strings → numbers/booleans)
 - Validation on startup: an invalid number, boolean, JSON or enum value stops the boot
-- Defined in `core/config/system/*.config.ts` (the framework's) and in your `config/*.config.ts`
+- Defined in `@core/config/system/*.config.ts` (the framework's) and in your `config/*.config.ts`
 
 ## Application
 
@@ -255,7 +255,7 @@ Plugins are registered with `.use()` in `app/server/index.ts`. There is no auto-
 | `CSRF_SIGNED`        | boolean | `false`                                                                    | Sign the token             |
 | `CSRF_SECRET`        | string  | `''`                                                                       | Signing secret             |
 
-Pages and `GET /api/__csrf` write the same cookie (`core/utils/csrf-cookie.ts`). Behind a TLS proxy, set
+Pages and `GET /api/__csrf` write the same cookie (`@core/utils/csrf-cookie.ts`). Behind a TLS proxy, set
 `TRUST_PROXY=true`: `X-Forwarded-Proto: https` then turns `Secure` on. The signed mode needs nothing else in the app.
 
 ## Swagger

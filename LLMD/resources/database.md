@@ -38,9 +38,8 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | `sessions.ts` | `SqliteSessionStore`: sessões; apaga as vencidas a cada minuto              |
 | `jobs.ts`     | `SqliteJobStore`: a fila das [tarefas em segundo plano](./background-jobs.md) |
 
-Num projeto que já existe, copie essa pasta do repositório do FluxStack, com `core/server/db/migrate.ts`,
-`core/utils/process-singleton.ts` e a linha `sqliteFile` de `core/config/system/database.config.ts`, troque o `initAuth()` e ponha
-`jobs.use(new SqliteJobStore())` depois dele.
+Num projeto que já existe, copie essa pasta do repositório do FluxStack, troque o `initAuth()` e ponha
+`jobs.use(new SqliteJobStore())` depois dele. O resto (`migrate()`, `SQLITE_FILE`) já vem no pacote `fluxstack`.
 
 ```tsx
 // Em rotas, Live Components, Server Actions e páginas:
@@ -394,7 +393,7 @@ migrações das suas tabelas com ele e as do framework com a pasta `migrations/`
 ## Outro banco
 
 MySQL, MongoDB ou um serviço de contas: `provider` implementa `UserProvider` e `sessionStore` implementa `CacheDriver`
-(`app/server/auth/contracts.ts` e `core/types/cache.ts`). Parta de `app/server/db/accounts.ts`; o que não pode faltar:
+(`app/server/auth/contracts.ts` e `@core/types/cache.ts`). Parta de `app/server/db/accounts.ts`; o que não pode faltar:
 
 - `createUser` recusa e-mail repetido com `AuthValidationError`, conferido pelo banco (índice único), porque dois cadastros podem
   chegar juntos;

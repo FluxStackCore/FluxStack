@@ -34,12 +34,13 @@ Não há recompensa em dinheiro.
 
 Só a **versão mais recente**. Veja [VERSIONS.md](./VERSIONS.md).
 
-Um projeto criado com o FluxStack tem uma cópia do framework na pasta `core/`. Atualizar o pacote
-`create-fluxstack` não corrige o projeto: rode `bunx create-fluxstack@latest upgrade` dentro dele.
+Num projeto criado a partir da 1.27, o framework é o pacote `fluxstack`: `bun update fluxstack` traz a correção, e
+`bunx create-fluxstack@latest upgrade`, a versão mais recente. Os mais antigos têm uma cópia do framework na pasta
+`core/`, e só o `upgrade` os corrige.
 
 ## O que conta como falha do framework
 
-- Conta: o que está em `core/`, no gerador de projetos e no código de exemplo que vai para os projetos novos
+- Conta: o que está em `core/` (o pacote `fluxstack`), no gerador de projetos e no código de exemplo que vai para os projetos novos
   (`app/`, `config/`), porque um exemplo inseguro vira código inseguro em todos eles.
 - Não conta: configuração do seu servidor, segredos fracos no seu `.env`, e falhas em dependências que ainda não
   têm versão corrigida (relate a elas; aqui, abra uma issue comum pedindo a atualização).

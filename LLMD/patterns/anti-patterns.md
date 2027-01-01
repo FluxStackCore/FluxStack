@@ -6,25 +6,27 @@
 
 - FluxStack has strict rules to maintain type safety and stability
 - Violations break type inference, cause runtime errors, or introduce security issues
-- Most issues stem from ignoring the separation between `core/` and `app/`
+- Most issues stem from ignoring the separation between the framework (`@core/*`) and `app/`
 
-## Core Directory Violations
+## Framework Violations
 
-### Never Modify `core/`
+### Never Modify the Framework in `node_modules`
 
 ```typescript
 // ❌ NEVER do this
-// Editing core/server/index.ts
-// Editing core/plugins/types.ts
-// Editing core/config/define.ts
+// Editing node_modules/fluxstack/server/index.ts
 
 // ✅ Use extension points instead
 // Create plugins in plugins/
 // Change settings in .env and config/
+// Change the look and the error screens in pages/_layout.tsx and pages/_error.tsx
 // Add business logic in app/
 ```
 
-**Why**: `core/` is framework code. Changes break on updates and can't be merged upstream.
+**Why**: the framework is the `fluxstack` package. The next `bun install` undoes the change, and nobody who clones the project gets it.
+
+**Last resort**: `bun patch fluxstack`, edit the files, `bun patch --commit node_modules/fluxstack`. The change goes to `patches/`, in Git, and
+`bun install` applies it again, also in the Docker image. Check it at every new version of the package.
 
 ## Eden Treaty Anti-Patterns
 
@@ -137,7 +139,7 @@ import { api } from '@client/src/lib/eden-api'
 import type { User } from '@shared/types'
 ```
 
-This is for your code (`app/`, `config/`, `plugins/`). The framework's own files, inside `core/`, import each other by relative path.
+This is for your code (`app/`, `config/`, `plugins/`). In the framework repository, the files of `core/` import each other by relative path.
 
 ### Never Import Server Code in a Client Component
 
@@ -389,7 +391,7 @@ const ext = filename.split('.').pop() // Returns 'jpg' for 'malware.exe.jpg'
 
 | Anti-Pattern                    | Impact                | Solution                        |
 | ------------------------------- | --------------------- | ------------------------------- |
-| Modifying `core/`               | Update conflicts      | Use plugins/app                 |
+| Modifying `node_modules`        | Undone by the install | Use plugins/app                 |
 | Wrapping Eden Treaty            | Lost type inference   | Use directly                    |
 | Missing response schemas        | Unchecked responses   | Always define schemas           |
 | Direct process.env              | No validation         | Use config system               |

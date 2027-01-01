@@ -8,7 +8,7 @@
 - Reads the process environment again when you call `reload()`; it does not watch variables nor read the `.env` file again
 - Notifies listeners on reload
 - For feature flags, rate limits, maintenance mode that **your code** checks
-- Implementation: `core/config/define.ts`; the app does not use it by default
+- Implementation: `@core/config/define.ts`; the app does not use it by default
 
 ## ReactiveConfig Class
 

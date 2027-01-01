@@ -37,7 +37,6 @@ Sempre priorize type safety, separação de responsabilidades e as convenções 
 
 ```
 FluxStack/
-├── core/           # FRAMEWORK (SOMENTE LEITURA - nunca modificar)
 ├── app/            # CÓDIGO DA APLICAÇÃO (área de trabalho principal)
 │   ├── server/     #   Backend: routes, controllers, live components
 │   ├── client/     #   Frontend: páginas (rotas por arquivo), components, hooks
@@ -47,13 +46,14 @@ FluxStack/
 │   └── *.config.ts #   Re-exports e as suas configs
 ├── plugins/        # PLUGINS DO PROJETO (registro manual via .use())
 ├── tests/          # TESTES (bun test)
-└── LLMD/           # DOCUMENTAÇÃO para LLM (só no repositório do framework)
+├── LLMD/           # DOCUMENTAÇÃO para LLM (só no repositório do framework)
+└── node_modules/fluxstack/  # FRAMEWORK, um pacote: @core/... aponta para cá (no repositório do framework, é core/)
 ```
 
 ### Regra Fundamental
 
 ```
-core/    = READ-ONLY (framework)
+@core/*  = READ-ONLY (framework, em node_modules/fluxstack)
 app/     = READ-WRITE (seu código)
 config/  = READ-WRITE (suas configurações)
 plugins/ = READ-WRITE (seus plugins)
@@ -676,7 +676,7 @@ Sempre use aliases em vez de caminhos relativos profundos:
 
 ```typescript
 // Aliases disponíveis (tsconfig.json)
-import { ... } from '@core/...'      // core/*
+import { ... } from '@core/...'      // node_modules/fluxstack/*
 import { ... } from '@app/...'       // app/*
 import { ... } from '@server/...'    // app/server/*
 import { ... } from '@client/...'    // app/client/*
@@ -725,7 +725,7 @@ bun run cli plugin:remove nome-plugin # Remover plugin
 
 ### NUNCA faca
 
-1. **Modificar `core/`** - Framework é read-only. Use plugins, app ou config
+1. **Modificar o framework** (`node_modules/fluxstack/`) - A próxima instalação desfaz. Use plugin, opção, app ou config; em último caso, `bun patch fluxstack`
 2. **Envolver Eden Treaty em wrappers** - Quebra type inference
 3. **Omitir `response` ou `detail`** - A resposta não é validada nem documentada
 4. **Usar `process.env` diretamente** - Use o sistema de config declarativo
@@ -860,7 +860,7 @@ Antes de finalizar qualquer implementação, verificar:
 - [ ] Todas as rotas têm `response` por status e `detail`
 - [ ] Controllers retornam `{ success: true/false, ... }`
 - [ ] Tipos usam `as const` onde necessário
-- [ ] Nenhum arquivo em `core/` foi modificado
+- [ ] Nenhum arquivo em `node_modules/fluxstack/` foi modificado
 - [ ] Path aliases usados (sem `../../../`)
 - [ ] Live Components têm `static componentName`, `static defaultState`, `publicActions` e `updatableFields`
 - [ ] Erros tratados com classes de erro do framework

@@ -10,7 +10,7 @@
 - Support declarative configuration system
 - Can add CLI commands, routes, and middleware
 - **Registration is always via `.use()` in `app/server/index.ts`**: there is no auto-discovery
-- Plugin types come from **`@fluxstack/plugin-kit`**; `core/plugins/types.ts` re-exports them with specialized generics
+- Plugin types come from **`@fluxstack/plugin-kit`**; `@core/plugins/types.ts` re-exports them with specialized generics
 - `bun run cli make:plugin <name>` creates the basic files
 
 ## Plugin Structure
@@ -316,7 +316,7 @@ To move a plugin, turn the text into a function exported from its `./client` and
 `eden` was the API client: import `api` from `@client/src/lib/eden-api` in the project and pass it to the plugin. `upgrade` lists
 every call it finds in `plugins/` and `app/server/`, with file and line.
 
-The CSRF token needs none of this: every `fetch` that writes to this site already carries it (`core/client/csrf-fetch.ts`).
+The CSRF token needs none of this: every `fetch` that writes to this site already carries it (`@core/client/csrf-fetch.ts`).
 
 ## Adding CLI Commands
 
@@ -559,7 +559,7 @@ describe('MyPlugin', () => {
 
 ## Real Examples
 
-- [`core/plugins/built-in/swagger`](../../core/plugins/built-in/swagger): mounts routes from `setup`
+- [`@core/plugins/built-in/swagger`](../../core/plugins/built-in/swagger): mounts routes from `setup`
 - `@fluxstack/plugin-csrf-protection`: request validation and cookie
 - `@fluxstack/plugin-crypto-auth`: login with Ed25519 signatures. Optional: `bun run cli plugin:add @fluxstack/plugin-crypto-auth`
 

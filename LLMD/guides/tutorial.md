@@ -27,8 +27,9 @@ app/client/src/pages/   uma página por arquivo
 app/client/src/live/    a parte de tela dos Live Components (crie a pasta no passo 7)
 app/server/             rotas, banco, login, Live Components
 config/                 configuração lida do .env
-core/                   o framework: leia, não edite
 ```
+
+O framework é o pacote `fluxstack`, em `node_modules`: o que se importa de `@core/...` vem dele.
 
 ## 2. Uma tabela
 

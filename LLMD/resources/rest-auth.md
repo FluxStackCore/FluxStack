@@ -355,8 +355,8 @@ Arquivos `.http` prontos para testar com a extensão REST Client do VSCode. Não
 | `app/server/auth/AuthManager.ts`                | Factory de guards e providers                    |
 | `app/server/auth/providers/InMemoryProvider.ts` | Provider in-memory                               |
 | `app/server/auth/RateLimiter.ts`                | Rate limiting de login                           |
-| `core/config/system/auth.config.ts`             | Schema de configuração auth                      |
-| `core/config/system/session.config.ts`          | Schema de configuração session                   |
+| `@core/config/system/auth.config.ts`             | Schema de configuração auth                      |
+| `@core/config/system/session.config.ts`          | Schema de configuração session                   |
 
 ## Critical Rules
 

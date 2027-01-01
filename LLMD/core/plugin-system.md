@@ -5,9 +5,9 @@
 ## Quick Facts
 
 - Plugin types/runtime: `@fluxstack/plugin-kit` (v0.5.0) — canonical source
-- Local shim: `core/plugins/types.ts` re-exports with `FluxStackConfig` specialization
+- Local shim: `@core/plugins/types.ts` re-exports with `FluxStackConfig` specialization
 - Registry: `PluginRegistry` manages all plugins
-- Hooks of plugins registered with `.use()` are run by `FluxStackFramework` (`core/framework/server.ts`)
+- Hooks of plugins registered with `.use()` are run by `FluxStackFramework` (`@core/framework/server.ts`)
 - Registration: **Manual only** via `.use(plugin)` — no auto-discovery
 - Dependencies: Automatic resolution with topological sort
 
@@ -15,7 +15,7 @@
 
 All plugin types and runtime classes now live in the `@fluxstack/plugin-kit`
 package . The local file
-`core/plugins/types.ts` is a thin re-export shim that specializes the generic
+`@core/plugins/types.ts` is a thin re-export shim that specializes the generic
 `Plugin<TConfig>` against `FluxStackConfig`, so existing imports from
 `@core/plugins/types` keep working.
 

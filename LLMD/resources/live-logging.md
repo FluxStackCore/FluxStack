@@ -101,7 +101,7 @@ liveLog('lifecycle', null, 'Cache warmed up')
 | ------------------------------------------------------------------- | --------------------------------------- |
 | `packages/core/src/debug/LiveLogger.ts` (fluxstack-live)            | Logger, registry and category check     |
 | `packages/core/src/component/ComponentRegistry.ts` (fluxstack-live) | Reads `static logging` on mount/unmount |
-| `core/server/live/index.ts`                                         | Re-exports `liveLog` and `liveWarn`     |
+| `@core/server/live/index.ts`                                         | Re-exports `liveLog` and `liveWarn`     |
 
 ## Critical Rules
 

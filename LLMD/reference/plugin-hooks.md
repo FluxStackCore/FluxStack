@@ -5,7 +5,7 @@
 ## Quick Facts
 
 - Canonical type definitions live in **`@fluxstack/plugin-kit`** (external package)
-- `core/plugins/types.ts` is a **thin shim** that re-exports from `@fluxstack/plugin-kit` with `FluxStackConfig` specialized into the generics — existing `import ... from '@core/plugins/types'` call sites keep working unchanged
+- `@core/plugins/types.ts` is a **thin shim** that re-exports from `@fluxstack/plugin-kit` with `FluxStackConfig` specialized into the generics — existing `import ... from '@core/plugins/types'` call sites keep working unchanged
 - Execution order follows plugin priority (highest → lowest)
 - All hooks receive typed contexts
 - Hooks can be async (return Promise)

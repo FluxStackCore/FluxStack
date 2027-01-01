@@ -37,8 +37,7 @@ bunx vitest run          # testes unitários e de integração
 bun run test:e2e         # Playwright
 bunx tsc --noEmit        # tipos
 bun run check:strict     # tipos com regras mais rígidas em core/ e tests/unit
-bun run check:project    # cria um projeto do pacote e o usa: tipos, testes, dev, build e produção (--db sqlite --docker, --mode spa)
-                         # --package: com o framework em node_modules/fluxstack, e sem core/ (specs/00-overview.md)
+bun run check:project    # empacota este código, cria um projeto e o usa: tipos, testes, dev, build e produção (--db sqlite --docker, --mode spa)
 bun run check:speed      # páginas e build contra a última versão do npm, lado a lado: ficou mais lento?
 bun run check:any        # falha se surgir um `any` novo (teto: 0)
 bun run lint             # Biome
@@ -57,8 +56,9 @@ core/config/system/  campos e padrões da configuração do framework, lidos do 
 tests/           unit/, integration/, e2e/
 ```
 
-`app/`, `config/` e `core/` são copiados para os projetos novos: um exemplo ruim aqui vira código
-ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos criados, não.
+`app/` e `config/` são copiados para os projetos novos: um exemplo ruim aqui vira código ruim em todos eles.
+`core/` é publicado como o pacote `fluxstack` e chega aos projetos em `node_modules`; `@core/*` aponta para ele lá, e para
+`core/` aqui. Uma correção (1.27.1) chega só pelo pacote: não pode depender de mudança em `app/` ou `config/`.
 
 ## Como as partes se ligam
 
@@ -79,7 +79,7 @@ ruim em todos eles. Neste repositório `core/` pode ser editado; em projetos cri
 - Ambiente só por `config/`, com `config.string/number/boolean/array/enum`; não use `process.env` em `app/`.
   Campo novo do framework entra em `core/config/system/`.
 - Dentro de `core/`, um arquivo importa outro por caminho relativo, nunca por apelido (`@core`, `@config`, `@server`...),
-  e não importa arquivo do projeto: o core vai virar um pacote, fora da pasta do projeto (#116). Os apelidos são para
+  e não importa arquivo do projeto: o core é um pacote, fora da pasta do projeto (#116). Os apelidos são para
   `app/`, `config/` e `plugins/`. `tests/unit/core/relative-imports.test.ts` e `own-location.test.ts` falham se voltar;
   as regras estão em `specs/00-overview.md`.
 - Toda rota declara `body`/`params`, `response` por status e `detail` com `summary`, `description` e

@@ -4,7 +4,7 @@
 
 ## Quick Facts
 
-- Framework class: `FluxStackFramework` in `core/framework/server.ts`
+- Framework class: `FluxStackFramework` in `@core/framework/server.ts`
 - Initialization: Constructor → Manual Plugin Registration (.use()) → Setup Hooks → Server Start
 - Request flow: 7 hooks from request to response, plus `onError`
 - Shutdown: Graceful with reverse-order plugin cleanup
@@ -213,8 +213,8 @@ A HEAD answers what the GET would, without the body: same status and headers, wi
 
 ### Request Timing
 
-- The framework wraps every request (`observeRequest` in `core/server/monitoring`): it creates the request scope with the id and the
-  start time (`core/utils/request-scope.ts`), counts the request by route pattern and runs the `after()` tasks when the response is out
+- The framework wraps every request (`observeRequest` in `@core/server/monitoring`): it creates the request scope with the id and the
+  start time (`@core/utils/request-scope.ts`), counts the request by route pattern and runs the `after()` tasks when the response is out
 - This also covers pages, refusals and errors, which skip the response hooks
 
 ## Shutdown Sequence

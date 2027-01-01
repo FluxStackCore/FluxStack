@@ -1081,7 +1081,7 @@ async sendMessage(payload: { text: string }) {
 | `app/server/live/rooms/DirectoryRoom.ts` | Shared room directory for discovery      |
 | `app/server/live/LiveRoomChat.ts`        | Chat component using typed rooms         |
 | `app/client/src/live/RoomChatDemo.tsx`   | Frontend React component                 |
-| `core/server/live/websocket-plugin.ts`   | Room auto-discovery and LiveServer setup |
+| `@core/server/live/websocket-plugin.ts`   | Room auto-discovery and LiveServer setup |
 
 ### @fluxstack/live Package Files
 

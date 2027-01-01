@@ -4,6 +4,8 @@
 
 Internals, checked in the code: [`../specs/`](../specs/README.md) (app and framework) and [`../../fluxstack-live/specs/`](../../fluxstack-live/specs/README.md) (Live Components).
 
+`@core/...` in the guides is the framework: `node_modules/fluxstack/...` in a project, `core/...` in the framework repository.
+
 ## Quick Navigation
 
 **AI Agent?** → [agent.md](agent.md) - Guia completo para agentes de IA
@@ -92,7 +94,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 
 **NEVER:**
 
-- Modify files in `core/` of a created project (the framework is read-only there)
+- Modify files in `node_modules/fluxstack/` (the next install undoes it). Use a plugin or an option; as a last resort, `bun patch fluxstack`
 - Wrap Eden Treaty in custom functions
 - Omit `response` or `detail` in routes
 - Put data of the logged-in user in the HTML of a cached page (it is shared). The screen asks for it afterwards (`useSessionUser`);

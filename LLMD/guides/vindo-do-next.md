@@ -23,7 +23,7 @@ Antes de migrar, confira se você depende de algo desta lista.
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Roda em Node.js, em Edge e sem servidor        | **Só Bun, e um servidor que fica ligado.** Não cabe em hospedagem sem servidor (Vercel, Lambda) |
 | Várias instâncias atrás de um balanceador      | **Um servidor é o que tem suporte.** Vários, com Redis, é experimental, e as salas não cruzam instâncias |
-| Framework em `node_modules`, atualizado com `npm update` | **O framework é copiado para o projeto**, em `core/`. Atualizar é um merge, feito por `bun run cli upgrade`; o que você mudou em `core/` vira conflito |
+| Versão nova com `npm install next@latest`     | Correção (1.27.1) vem com `bun update fluxstack`. Versão nova (1.28) pode mudar também os arquivos do modelo (`app/`, `config/`), e quem os junta aos seus é o `bun run cli upgrade`, num branch |
 | Rotas paralelas (`@modal`) e interceptadas     | Não há. Um client component para o modal                                                     |
 | Imagem convertida na hora do pedido            | Conversão no build, só das imagens do repositório. As enviadas por alguém vão como estão     |
 | `next/font`                                    | A fonte servida pelo site, com `@fontsource`: [Fontes](../reference/routing.md#fontes)       |

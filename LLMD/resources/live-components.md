@@ -1128,7 +1128,7 @@ export const liveComponentClasses = [
 ]
 ```
 
-The `live-components` plugin (`core/server/live/websocket-plugin.ts`) writes this file and passes it to `LiveServer`. In development it also scans the folder (`componentsPath`); in production only this list is used.
+The `live-components` plugin (`@core/server/live/websocket-plugin.ts`) writes this file and passes it to `LiveServer`. In development it also scans the folder (`componentsPath`); in production only this list is used.
 
 ## Connection Handling
 
