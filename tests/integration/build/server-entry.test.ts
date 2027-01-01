@@ -1,6 +1,6 @@
 // O pacote do servidor leva os Live Components e as salas. Em produção ninguém gera as listas nem as lê do disco:
 // elas entram pela entrada que o build escreve em `.fluxstack/` (FluxStackCore/FluxStack#116).
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -68,4 +68,26 @@ it('o servidor montado tem os componentes e as salas, numa pasta sem app/ nem .f
 
 it('projeto sem app/server/live também monta e liga, sem nenhum', () => {
   expect(buildAndRun(project({ 'app/server/index.ts': SERVER }))).toEqual({ components: [], rooms: [] })
+}, 120_000)
+
+// As listas do disco importam outra cópia do @fluxstack/live, a de node_modules: o servidor ligava, dizia que tinha os
+// componentes, e nenhum montava.
+it('montado sem a entrada gerada, o servidor para ao ligar e diz o que fazer, mesmo com as listas no disco', () => {
+  const dir = project({
+    'app/server/index.ts': SERVER,
+    'app/server/live/Contador.ts': 'class LiveComponent {}\nexport class Contador extends LiveComponent {}\n',
+  })
+  bun(dir, '-e', `(await import(${core('build/live-files.ts')})).writeLiveFiles()`)
+  // Sem empacotar, as listas do disco valem.
+  expect(JSON.parse(bun(dir, 'app/server/index.ts'))).toEqual({ components: ['Contador'], rooms: [] })
+
+  bun(dir, 'build', 'app/server/index.ts', '--target', 'bun', '--outdir', 'meu')
+  const { status, stdout, stderr } = spawnSync('bun', ['meu/index.js'], {
+    cwd: dir,
+    encoding: 'utf-8',
+    timeout: 60_000,
+  })
+  expect({ status, stdout }).toEqual({ status: 1, stdout: '' })
+  expect(stderr).toContain('montado sem os Live Components')
+  expect(stderr).toContain('bun run build')
 }, 120_000)

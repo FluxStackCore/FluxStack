@@ -83,7 +83,8 @@ o projeto pelo lugar em que ele próprio está (#116). Em **dev**, o `setup()` a
 (`core/dev/watch-live.ts` regrava a lista). No **build**, o pacote do servidor entra por `.fluxstack/index.ts`, que
 importa `.fluxstack/live.ts` (entrega as listas ao registro, com `setLiveLists`) e depois `app/server/index.ts`: em
 produção nada é gerado nem lido do disco. Rodando do código com `NODE_ENV=production`, sem build, valem as listas que
-o último dev ou build deixou; sem elas, o servidor não liga e diz o que falta.
+o último dev ou build deixou; sem elas, o servidor não liga e diz o que falta. Um pacote montado sem essa entrada
+(`bun build app/server/index.ts`) também não liga: ali as listas do disco trariam outra cópia do `@fluxstack/live`.
 
 ### 1.6 Config declarativa — `config/` + `config/system/`
 

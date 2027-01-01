@@ -29,6 +29,12 @@ export function setLiveLists(load: () => Promise<LiveLists>): void {
   delivered.load = load
 }
 
+/**
+ * Este código está dentro de um pacote montado, e não no próprio arquivo? Ali as listas do disco não servem: elas
+ * importam o @fluxstack/live de node_modules, e o servidor usa a cópia que veio no pacote. Nenhum componente montaria.
+ */
+const isBundled = !new URL(import.meta.url).pathname.endsWith('/registry.ts')
+
 async function fromDisk(root: string, file: string): Promise<Record<string, unknown>> {
   const path = join(root, GENERATED_DIR, file)
   if (!existsSync(path)) {
@@ -45,6 +51,12 @@ const listOf = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]
 /** As listas entregues pelo build ou, sem ele, as que estão em `.fluxstack/`. */
 export async function loadLiveLists(root = process.cwd()): Promise<LiveLists> {
   if (delivered.load) return delivered.load()
+  if (isBundled) {
+    throw new Error(
+      'Este servidor foi montado sem os Live Components e as salas do projeto. Monte com `bun run build`, ou use ' +
+        `${GENERATED_DIR}/index.ts, que ele escreve, como entrada do seu \`bun build\`.`,
+    )
+  }
   const { liveComponentClasses } = await fromDisk(root, LIVE_LISTS.components)
   const { liveRoomModules } = await fromDisk(root, LIVE_LISTS.rooms)
   return { components: listOf(liveComponentClasses), rooms: listOf(liveRoomModules) }
