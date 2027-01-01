@@ -186,6 +186,7 @@ The error repeats the value it refused, on the terminal and on the dev error pag
   sensitive: true
 }
 ```
+
 ## ReactiveConfig (Runtime Reload)
 
 For configs that need runtime updates:

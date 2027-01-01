@@ -48,7 +48,7 @@ O framework começa a sair de dentro do projeto: o `core/` deixou de depender da
 - `bun run check:speed` (neste repositório): cria um projeto com este código e outro com a última versão do npm e mede os dois lado a lado, build e páginas, para uma versão não ficar mais lenta sem ninguém ver (#175).
 - Com uma página aberta, o `bun run dev` às vezes não voltava depois de uma mudança no servidor: o site parava de responder, sem nada no terminal, até você salvar outro arquivo. Já era assim na 1.26.0. Para saber se a porta está livre, o Vite liga nela um servidor de teste e espera ele fechar; o navegador, que tenta voltar sem parar, conectava nele e o prendia. Agora o FluxStack abre a porta do Vite direto.
 - Projeto aberto por uma junção do Windows: o `bun run dev` vê arquivo criado e alterado no servidor. Antes (também na 1.26.0) ligava e nunca religava, sem aviso.
-- Erro de import ao ligar o servidor mostra a linha certa. Nome que o arquivo não exporta aponta o `import` que o pede, e não a primeira linha do arquivo importado; e `@config/system/loja.config`, que não existe, aparece inteiro, e não como `@config/system`. Já era assim na 1.26.0.
+- Erro de import ao ligar o servidor mostra a linha certa. Nome que o arquivo não exporta aponta o `import` que o pede, e não a primeira linha do arquivo importado; e `@config/system/loja.config`, que não existe, aparece inteiro, e não como `@config/system`. Nome reexportado que não existe (`export { x } from '@config'`) também ganha a linha: antes o erro não dizia nem o arquivo. Já era assim na 1.26.0.
 
 ### Configuração
 

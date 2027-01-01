@@ -36,7 +36,7 @@ export function brokenImport(root: string, file: string, specifier: string): { s
 const CODE_FOLDERS = ['app/server', 'config', 'plugins', 'app']
 const NAMED_IMPORT = /\b(?:import|export)\s+(?!type\b)[^'";{]*\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g
 
-/** Quem importa `name` do arquivo `module`: o Bun só diz de onde o nome não saiu. */
+/** Quem importa `name` de `module` (o arquivo, ou o que está escrito no import): o Bun só diz de onde o nome não saiu. */
 export function importerPlace(root: string, name: string, module: string): Place | undefined {
   const isName = new RegExp(`(?:^|[,\\s])(?<!\\btype\\s+)${name.replace(/\$/g, '\\$')}(?=[\\s,]|$)`)
   for (const folder of CODE_FOLDERS) {
@@ -48,7 +48,9 @@ export function importerPlace(root: string, name: string, module: string): Place
       if (!code.includes(name)) continue
       for (const { 0: text, 1: names = '', 2: specifier = '', index } of code.matchAll(NAMED_IMPORT)) {
         const at = isName.exec(names)
-        const target = at && importTarget(specifier, path)
+        if (!at) continue
+        // Só o erro de quem reexporta traz o nome do módulo como está escrito.
+        const target = specifier === module && text.startsWith('export') ? module : importTarget(specifier, path)
         if (!target || relative(target, module) !== '') continue
         const start = index + text.indexOf('{') + 1 + at.index + at[0].indexOf(name)
         return placeAt(code, start, `${folder}/${entry.replace(/\\/g, '/')}`)

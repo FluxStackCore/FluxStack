@@ -45,7 +45,7 @@ it.each([
     expect(output).toContain('O build não começou')
     expect(output).toContain('LOJA_FRETE')
     expect(output).toContain('config/loja.config.ts:2')
-    expect(output).toContain('.env')
+    expect(output).toContain('.env e rode o build de novo')
     expect(output).not.toContain('prerender')
     expect(existsSync(join(dir, 'dist'))).toBe(false)
   },

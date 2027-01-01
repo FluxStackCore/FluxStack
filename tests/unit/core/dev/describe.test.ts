@@ -16,6 +16,7 @@ const FILES = {
   'app/client/src/live/Busca.tsx': `'use client'\nimport { listar } from '@server/artigos'\n`,
   'app/server/rota.ts': `// carrinho: './nada'\nimport type { frete } from '@config'\nimport { lojaConfig } from '@config/system/loja.config'\nimport {\n  appConfig,\n  frete as valor,\n} from '@config'\nimport { x } from '@config/system/naoexiste.config'\n`,
   'app/server/outra.ts': `import { frete } from './frete'\n`,
+  'app/server/repassa.ts': `import { tarifa as minha } from '@config'\nexport { tarifa } from '@config'\n`,
   'config/index.ts': 'export const appConfig = {}\n',
   '.env': 'SENHA=123\n',
   [FIELDS]: `import { defineConfig, integerBetween } from '../define'\nexport const authConfig = defineConfig({\n  rounds: integerBetween('AUTH_BCRYPT_ROUNDS', 10, 4, 31),\n})\n`,
@@ -86,6 +87,15 @@ describe('import que não existe', () => {
       place: { file: 'app/server/rota.ts', line: 6, column: 3 },
     })
     expect(error.hint).toContain('neste import')
+  })
+
+  it('nome reexportado que não existe, que o Bun diz com outra frase: a linha de quem o reexporta', () => {
+    bunFinds({ '@config': 'config/index.ts' })
+    expect(about(new SyntaxError("export 'tarifa' not found in '@config'"))).toMatchObject({
+      message: "@config não exporta 'tarifa'",
+      place: { file: 'app/server/repassa.ts', line: 2, column: 10 },
+    })
+    expect(about(new SyntaxError("export 'ninguem' not found in '@config'")).place).toBeUndefined()
   })
 
   it('sem achar quem importa, mostra o arquivo que devia exportar', () => {

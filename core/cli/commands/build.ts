@@ -24,7 +24,8 @@ async function projectConfigError(): Promise<string | null> {
     return null
   } catch (error) {
     const { startErrorText } = await import('../../dev/boot-error')
-    return startErrorText(error, 'O build não começou', projectRoot())
+    const text = startErrorText(error, 'O build não começou', projectRoot())
+    return text.replace('.env e ligue de novo', '.env e rode o build de novo')
   }
 }
 

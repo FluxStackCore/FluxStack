@@ -1,6 +1,6 @@
 /** Transforma qualquer coisa lançada num `DevError`: mensagem limpa, lugar no arquivo original e o que fazer. */
 import { readFileSync } from 'fs'
-import { resolve } from 'path'
+import { isAbsolute, resolve } from 'path'
 import { stripVTControlCharacters } from 'util'
 import { brokenImport, importerPlace } from './find-place'
 import { hintFor, NEXT_ONLY } from './hints'
@@ -73,15 +73,18 @@ function missingImport(message: string, root: string): Known | null {
       }
 }
 
-/** `Export named 'x' not found in module 'y'` (Bun). Quem importa não está na mensagem: é procurado no projeto. */
+/**
+ * `Export named 'x' not found in module 'y'` (Bun), ou `export 'x' not found in 'y'` para quem o reexporta, com `y` como
+ * está escrito. Quem importa não está na mensagem: é procurado no projeto.
+ */
 function missingExport(message: string, root: string): Known | null {
-  const [, name, module] = /Export named '(.+?)' not found in module '(.+?)'/.exec(message) ?? []
+  const [, name, module] = /^(?:Export named|export) '(.+?)' not found in (?:module )?'(.+?)'/.exec(message) ?? []
   if (!name || !module) return null
-  const file = relativePath(root, module)
+  const file = isAbsolute(module) ? relativePath(root, module) : module
   const importer = importerPlace(root, name, module)
   return {
     message: `${file} não exporta '${name}'`,
-    place: importer ?? { file, line: 1, column: 1 },
+    place: importer ?? (isAbsolute(module) ? { file, line: 1, column: 1 } : undefined),
     hint: importer
       ? `confira o nome neste import e no \`export\` de ${file}. Se for um tipo, importe com \`import type\`.`
       : `confira o nome no \`export\` de ${file} e em quem o importa.`,
