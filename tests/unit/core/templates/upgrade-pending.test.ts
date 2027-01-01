@@ -132,6 +132,43 @@ describe('textCodePending: plugins que mandam código para o navegador como text
     ])
   })
 
+  const listed = (files: Record<string, string>) =>
+    textCodePending(project(files)).filter((line) => /^ {2}\S+:\d+ {2}/.test(line))
+
+  it.each([
+    ['desestruturado com outro nome', 'setup({ clientHooks: hooks }: any) {'],
+    ['desestruturado até o register', 'const { clientHooks: { register } } = context'],
+    ['entre colchetes', "context['clientHooks'].register(a, b)"],
+    ['entre colchetes, para outro nome', "const hooks = context?.['clientHooks']"],
+    ['depois de um comentário', '/* avisa */ context.clientHooks.register(a, b)'],
+    ['depois de um texto com barras', "const url = '//cdn.x/a.js'; context.clientHooks.register(a, url)"],
+    ['depois de uma expressão regular com aspas', 'const ok = /[\'"`/*]/.test(x); context.clientHooks.register(a, b)'],
+    ['depois de uma divisão', "const meio = total / 2; context.clientHooks.register(a, '/')"],
+    ['dentro de um texto com crase', '`a ${ { b: `}` }.b } ${context.clientHooks.register(a, b)} c`'],
+    ['depois de um texto com crase', 'const t = `a ${b} // c`; context.clientHooks.register(a, b)'],
+  ])('acha a chamada %s', (_, line) => {
+    expect(listed({ 'plugins/p.ts': `/*\n aspas ' soltas\n*/\n${line}\n` })).toEqual([`  plugins/p.ts:4  ${line}`])
+  })
+
+  it.each([
+    ['comentário de bloco sem asterisco', "/*\n antes: c.clientHooks.register('onEdenInit', 'x()')\n*/\n"],
+    ['texto', "console.log('clientHooks.register saiu', `use ${nome}, e não clientHooks.register`)\n"],
+    ['tipo', "type A = { clientHooks: any }\ntype B = PluginContext['clientHooks']\n"],
+    ['lista de nomes', "const campos = ['clientHooks']\n"],
+  ])('não acusa quem só cita: %s', (_, code) => {
+    expect(listed({ 'plugins/p.ts': code })).toEqual([])
+  })
+
+  it('procura também no resto de app/ e em config/, mas não nas telas', () => {
+    const call = 'context.clientHooks.register(a, b)\n'
+    expect(
+      listed({ 'app/plugins/a.ts': call, 'config/b.ts': call, 'app/client/src/pages/index.tsx': `<p>${call}</p>` }),
+    ).toEqual([
+      '  app/plugins/a.ts:1  context.clientHooks.register(a, b)',
+      '  config/b.ts:1  context.clientHooks.register(a, b)',
+    ])
+  })
+
   it('linha comprida sai cortada; projeto sem plugin que registre texto não tem pendência', () => {
     const long = `context.clientHooks.register('onEdenInit', '${'x'.repeat(200)}')`
     const [, , line = ''] = textCodePending(project({ 'plugins/grande/index.ts': long }))

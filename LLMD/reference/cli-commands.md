@@ -275,7 +275,7 @@ does not start).
 
 At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`): Live
 Components without `static updatableFields`, scripts in `package.json` that still call `make:component` (removed in 1.27), and
-calls to `clientHooks.register` in `plugins/` and `app/server/` (it sends nothing since 1.27).
+calls to `clientHooks.register` in `plugins/`, `app/` and `config/` (it sends nothing since 1.27).
 
 Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
 

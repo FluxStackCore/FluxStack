@@ -509,9 +509,12 @@ function rehearse(
       ? ''
       : git(repo, ['diff', '-U0', '--no-renames', base, own, '--', ...code])
           .split('\n')
-          // Comentário não usa nada: o gerador de plugins da 1.19 à 1.23 citava `clientHooks.register` num
+          // Linha que é só comentário não usa nada
           .filter(
-            (line) => line.startsWith('+') && !line.startsWith('+++') && !/^\+\s*(\/\/|\/\*|\*(\s|\/|$))/.test(line),
+            (line) =>
+              line.startsWith('+') &&
+              !line.startsWith('+++') &&
+              !/^\+\s*(\/\/|\/\*|\*(\s|\/|$))/.test(line),
           )
           .join('\n')
   const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)
@@ -725,6 +728,12 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const line of describePlan(plan, dirs, mode, options.dryRun === true)) log(line)
     const changelogFile = join(FRAMEWORK_ROOT, 'CHANGELOG.md')
     const changelog = options.changelog ?? (existsSync(changelogFile) ? readFileSync(changelogFile, 'utf-8') : '')
+    // O ensaio já tem o projeto como vai ficar: o script que a versão nova tira do package.json não é pendência
+    const pending = [
+      liveFieldsPending(projectPath),
+      generatorNamePending(plan.repo),
+      textCodePending(plan.repo),
+    ].filter((lines) => lines.length > 0)
     const notes = projectNotes(changelog, from, target, {
       mode,
       db: choices.db,
@@ -732,6 +741,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       changed: [...plan.mine, ...plan.deleted],
       code: plan.ownLines,
       scripts: plan.scripts,
+      pending: pending.flat(),
       env: envValues(projectPath),
       exists: (path) => existsSync(join(projectPath, path)),
     })
@@ -755,12 +765,6 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     if (mode === 'spa' && rscEnabled(projectPath, '.env') === undefined) log(`\n${SPA_LINE}`)
 
     if (options.dryRun) {
-      // O ensaio já tem o projeto como vai ficar: o script que a versão nova tira do package.json não é pendência
-      const pending = [
-        liveFieldsPending(projectPath),
-        generatorNamePending(plan.repo),
-        textCodePending(plan.repo),
-      ].filter((lines) => lines.length > 0)
       if (pending.length > 0) log('\nDepois de atualizar, vai faltar você fazer:')
       for (const lines of pending) for (const [i, line] of lines.entries()) log(i === 0 ? `\n${line}` : line)
       log('\n--dry-run: nada foi escrito no projeto.')

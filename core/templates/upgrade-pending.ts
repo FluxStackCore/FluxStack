@@ -186,24 +186,87 @@ export function generatorNamePending(root: string): string[] {
   ]
 }
 
-const TEXT_CODE = /\bclientHooks\s*[!?]?\.\s*register\b/g
-/** Sem a chamada direta, quem pega `clientHooks` do contexto para usar com outro nome: `const hooks = context.clientHooks`. */
-const TEXT_CODE_ALIAS = /\.clientHooks\b|=\s*clientHooks\b|\bclientHooks\s*[,}]/g
+/** Comentário, texto, expressão regular ou o que abre e fecha um trecho de código dentro de um texto com crase. */
+const TOKEN =
+  /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/|[`{}]/g
+const TEMPLATE_TEXT = /(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(?:`|\$\{|$)/y
+/** O que vem antes de uma expressão regular. Depois de um nome, de `)` ou de `}`, a barra é divisão ou tag. */
+const BEFORE_REGEX =
+  /(?:^|[(,=:[!&|?{;+\-*%~^]|=>|\b(?:return|typeof|case|in|of|void|delete|do|else|throw|await|yield))$/
 
+/**
+ * O código com espaços no lugar de comentários e textos, sem mudar posições nem linhas. Fica o nome entre colchetes de
+ * `contexto['campo']`.
+ */
+function codeOnly(text: string): string {
+  const out = text.split('')
+  const blank = (from: number, to: number) => {
+    for (let i = from; i < to; i++) if (out[i] !== '\n' && out[i] !== '\r') out[i] = ' '
+  }
+  const before = (index: number) => {
+    let end = index
+    while (end > 0 && /\s/.test(out[end - 1] ?? '')) end--
+    return out.slice(Math.max(0, end - 12), end).join('')
+  }
+  const open: string[] = []
+  let at = 0
+  const template = () => {
+    TEMPLATE_TEXT.lastIndex = at
+    const found = TEMPLATE_TEXT.exec(text)?.[0] ?? ''
+    blank(at, at + found.length)
+    at += found.length
+    if (found.endsWith('${')) open.push('${')
+  }
+  while (at < text.length) {
+    TOKEN.lastIndex = at
+    const match = TOKEN.exec(text)
+    if (!match) break
+    const [token] = match
+    at = match.index + token.length
+    if (token === '{') open.push(token)
+    else if (token === '`') template()
+    else if (token === '}') {
+      if (open.pop() === '${') template()
+    } else if (/^\/(?![/*])/.test(token) && !BEFORE_REGEX.test(before(match.index))) at = match.index + 1
+    else if (!/^(['"])\w+\1$/.test(token) || !before(match.index).endsWith('[')) blank(match.index, at)
+  }
+  return out.join('')
+}
+
+const TEXT_CODE = /\bclientHooks(?:['"]\s*\])?\s*[!?]?\.\s*register\b/g
+/**
+ * Sem a chamada direta, quem pega `clientHooks` do contexto para usar de outro jeito: `const hooks = context.clientHooks`,
+ * `{ clientHooks: hooks }`, `{ clientHooks: { register } }`. Só o tipo não conta: `clientHooks: PluginClientHooksAPI`,
+ * `PluginContext['clientHooks']`.
+ */
+const TEXT_CODE_ALIAS = new RegExp(
+  [
+    /\.\s*clientHooks\b/,
+    /(?<=[\w$)\]]\s*|\?\.\s*)(?<!\b[A-Z]\w*[a-z]\w*)\[\s*['"]clientHooks['"]\s*\]/,
+    /=\s*clientHooks\b/,
+    /\bclientHooks\s*[,}]/,
+    /\bclientHooks\s*:\s*(?!(?:any|unknown|object|never|undefined|null)\b)[a-z_$][\w$]*\s*[,}=]/,
+    /\bclientHooks\s*:\s*\{\s*register\s*(?::\s*[a-z_$][\w$]*\s*)?[,}]/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+)
 /**
  * Chamadas de `clientHooks.register` nos plugins do projeto: a função continua aceita, então tipos e build passam, e o
  * que o texto fazia na página para sem erro na tela.
  */
 export function textCodePending(root: string): string[] {
   const found: string[] = []
-  const files = ['app/server', 'plugins'].flatMap((dir) => sourceFiles(root, dir, /(?<!\.d)\.[cm]?[jt]sx?$/))
-  for (const file of files.filter((path) => !path.includes('/dist/')).sort()) {
+  const files = ['app', 'config', 'plugins']
+    .flatMap((dir) => sourceFiles(root, dir, /(?<!\.d)\.[cm]?[jt]sx?$/))
+    .filter((path) => !path.includes('/dist/') && !path.startsWith('app/client/'))
+  for (const file of files.sort()) {
     const text = readFileSync(join(root, file), 'utf-8')
-    // O gerador de plugins antigo citava a chamada num comentário. `://` é endereço, e não comentário
-    const inCode = ({ index }: { index: number }) =>
-      !/^\s*(\*|\/\*)|(?<!:)\/\//.test(text.slice(text.lastIndexOf('\n', index) + 1, index))
-    const calls = [...text.matchAll(TEXT_CODE)].filter(inCode)
-    for (const match of calls.length > 0 ? calls : [...text.matchAll(TEXT_CODE_ALIAS)].filter(inCode)) {
+    if (!text.includes('clientHooks')) continue
+    const code = codeOnly(text)
+    const calls = [...code.matchAll(TEXT_CODE)]
+    for (const match of calls.length > 0 ? calls : code.matchAll(TEXT_CODE_ALIAS)) {
       const lineStart = text.lastIndexOf('\n', match.index) + 1
       const lineEnd = text.indexOf('\n', match.index)
       const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim()

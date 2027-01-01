@@ -422,11 +422,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await silent.run()).toBe('planned')
     for (const note of notes) expect(silent.output.join('\n')).not.toContain(note)
 
-    // Com um apelido no meio, a linha do CHANGELOG aparece do mesmo jeito
-    const alias = project({ 'package.json': pkg(before), 'plugins/x/index.ts': 'const hooks = context.clientHooks\n' })
-    const aliased = upgrade(alias, { dryRun: true, ...templates, ...real })
-    expect(await aliased.run()).toBe('planned')
-    expect(aliased.output.join('\n')).toContain(notes[1])
+    // A nota do CHANGELOG e a lista com arquivo e linha aparecem juntas, ou nenhuma das duas
+    const both = async (code: string) => {
+      const dir = project({ 'package.json': pkg(before), 'plugins/x/index.ts': code })
+      const { run, output } = upgrade(dir, { dryRun: true, ...templates, ...real })
+      expect(await run()).toBe('planned')
+      const text = output.join('\n')
+      return [text.includes(notes[1] ?? ''), text.includes('  plugins/x/index.ts:')]
+    }
+    expect(await both('const hooks = context.clientHooks\n')).toEqual([true, true])
+    expect(await both('/* avisa */ context.clientHooks.register(a, b)\n')).toEqual([true, true])
+    expect(await both("/*\n antes: context.clientHooks.register('a', 'b')\n*/\n")).toEqual([false, false])
 
     const clean = upgrade(untouched, templates)
     expect(await clean.run()).toBe('done')
