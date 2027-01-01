@@ -1069,12 +1069,10 @@ dist/
 /build
 /out/
 
-# Environment variables
+# Environment variables: every .env file may hold secrets (.env.production included). Only the example goes to Git.
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # Logs
 logs/

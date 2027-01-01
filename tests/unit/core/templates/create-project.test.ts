@@ -35,6 +35,21 @@ describe('.gitignore do projeto', () => {
     writeFileSync(join(repo, '.gitignore'), GITIGNORE)
     expect(() => execFileSync('git', ['check-ignore', '-q', path], { cwd: repo })).not.toThrow()
   })
+
+  // Os guias de publicação mandam pôr os segredos em `.env.production`.
+  it.each(['.env', '.env.production', '.env.staging', '.env.local'])('%s, que tem segredo, não vai para o Git', (path) => {
+    const repo = mkdtempSync(join(tmpRoot, 'git-'))
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    writeFileSync(join(repo, '.gitignore'), GITIGNORE)
+    expect(() => execFileSync('git', ['check-ignore', '-q', path], { cwd: repo })).not.toThrow()
+  })
+
+  it('.env.example vai para o Git', () => {
+    const repo = mkdtempSync(join(tmpRoot, 'git-'))
+    execFileSync('git', ['init', '-q'], { cwd: repo })
+    writeFileSync(join(repo, '.gitignore'), GITIGNORE)
+    expect(() => execFileSync('git', ['check-ignore', '-q', '.env.example'], { cwd: repo })).toThrow()
+  })
 })
 
 describe('create-project helpers', () => {
