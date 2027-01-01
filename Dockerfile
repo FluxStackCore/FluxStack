@@ -11,6 +11,8 @@ WORKDIR /app
 
 # Só muda quando uma dependência muda: as próximas montagens aproveitam a instalação.
 COPY package.json bun.lock* bunfig.toml* ./
+# O que o `bun patch` guarda, se você o usa
+COPY patches* ./patches/
 RUN if [ -f bun.lock ]; then bun install --frozen-lockfile; else bun install; fi
 
 COPY . .

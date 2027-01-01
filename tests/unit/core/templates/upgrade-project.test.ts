@@ -1052,6 +1052,42 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(text.slice(text.indexOf('Aplicando'))).toContain('RSC_ENABLED=false no .env')
   })
 
+  it('do core/ copiado para o pacote fluxstack, e do pacote para a versão seguinte: a versão vem do package.json (#116)', async () => {
+    const pkg = (template: string) =>
+      JSON.stringify({ name: 'loja', dependencies: { fluxstack: `~${template}` }, fluxstack: { template } })
+    const model = (template: string, last: string): Files => ({
+      ...Object.fromEntries(Object.entries(NEXT).filter(([path]) => !path.startsWith('core/'))),
+      'package.json': pkg(template),
+      'app/tela.tsx': lines(last),
+    })
+    const dir = project({ 'app/minha.tsx': 'só minha\n' })
+    const first = upgrade(dir, {
+      createNew: ({ path }) => write(path, model('1.27.0', 'da 1.27')),
+      targetVersion: '1.27.0',
+    })
+    expect(await first.run()).toBe('done')
+    expect(existsSync(join(dir, 'core'))).toBe(false)
+    expect(JSON.parse(read(dir, 'package.json'))).toMatchObject(JSON.parse(pkg('1.27.0')))
+    // Já aplicada: retomar só confere de novo
+    expect(continueUpgrade(first.options)).toBe('done')
+    git(dir, 'switch', '-q', 'main')
+    git(dir, 'merge', '-q', 'fluxstack-upgrade-1.27.0')
+
+    let from = ''
+    const second = upgrade(dir, {
+      createOld: ({ version, path }) => {
+        from = version
+        write(path, model('1.27.0', 'da 1.27'))
+      },
+      createNew: ({ path }) => write(path, model('1.28.0', 'da 1.28')),
+      targetVersion: '1.28.0',
+    })
+    expect(await second.run()).toBe('done')
+    expect(from).toBe('1.27.0')
+    expect(read(dir, 'app/tela.tsx')).toBe(lines('da 1.28'))
+    expect(JSON.parse(read(dir, 'package.json'))).toMatchObject(JSON.parse(pkg('1.28.0')))
+  })
+
   it('pasta que não é projeto, versão antiga demais e versão mais nova', async () => {
     const empty = join(tmpRoot, 'vazia')
     mkdirSync(empty)

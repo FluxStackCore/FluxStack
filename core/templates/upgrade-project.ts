@@ -148,7 +148,16 @@ function projectGit(path: string): { objects: string; prefix: string } | undefin
   }
 }
 
+/** A partir da 1.27 o framework vem do pacote, e a versão do modelo fica no package.json. */
+function templateOf(packageJson: string): string | undefined {
+  const pkg: unknown = packageJson ? JSON.parse(packageJson) : undefined
+  const template = isJsonObject(pkg) && isJsonObject(pkg.fluxstack) ? pkg.fluxstack.template : undefined
+  return typeof template === 'string' ? template : undefined
+}
+
 function readVersion(path: string): string {
+  const template = templateOf(textOf(join(path, 'package.json')))
+  if (template) return template
   const file = join(path, VERSION_FILE)
   const version = existsSync(file) && /FLUXSTACK_VERSION = '([^']+)'/.exec(readFileSync(file, 'utf-8'))?.[1]
   if (!version || !existsSync(join(path, 'package.json'))) {
@@ -668,8 +677,13 @@ function pendingUpgrade(path: string): { branch: string; origin: string } | unde
 }
 
 /** O commit da versão nova já está no branch. Os arquivos da pasta não respondem: podem ter parado no meio. */
-const isApplied = (path: string, branch: string) =>
-  tryGit(path, ['show', `HEAD:./${VERSION_FILE}`]).stdout.includes(`'${branch.slice(BRANCH_PREFIX.length)}'`)
+function isApplied(path: string, branch: string): boolean {
+  const version = branch.slice(BRANCH_PREFIX.length)
+  return (
+    templateOf(tryGit(path, ['show', 'HEAD:./package.json']).stdout) === version ||
+    tryGit(path, ['show', `HEAD:./${VERSION_FILE}`]).stdout.includes(`'${version}'`)
+  )
+}
 
 /** Interrompida enquanto o Git escrevia: há arquivos novos que ele ainda não conhece, e talvez a trava dele. */
 function interruptedLines(path: string, { branch, origin }: { branch: string; origin: string }): string[] {

@@ -5,7 +5,7 @@
  * - full-stack: Backend + Vite + LiveComponents (padrão)
  * - backend-only: Backend + LiveComponents (sem Vite)
  *
- * Frontend-only roda direto do core (core/client/standalone-entry.ts)
+ * Frontend-only roda direto do framework (@core/client/standalone-entry)
  *
  * Docs (backend, plugins, páginas): https://github.com/FluxStackCore/FluxStack/tree/main/specs
  */

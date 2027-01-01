@@ -5,10 +5,11 @@
  *   - `create-fluxstack.ts` (bin do pacote npm: `bunx create-fluxstack my-app`)
  *   - `core/cli/commands/create.ts` (`flux create my-app` / `bun run create`)
  *
- * Modelo atual: "framework-in-template" — o código do framework (`core/`) é
- * copiado para o projeto novo junto com `app/`, `config/`, `package.json`,
- * `bun.lock`, `tsconfig.json`, `vite.config.ts` e `bunfig.toml` REAIS do repo
- * (versões testadas), em vez de gerar um package.json sintético.
+ * O projeto recebe o modelo: `app/`, `config/`, `package.json`, `bun.lock`,
+ * `tsconfig.json`, `vite.config.ts` e `bunfig.toml` REAIS do repo (versões
+ * testadas), em vez de um package.json sintético. O framework (`core/`) não é
+ * copiado: vem do pacote `fluxstack`, da mesma versão, e o que no repo aponta
+ * para `core/` passa a apontar para ele (`pointToPackage()`).
  *
  * O que NÃO é copiado: `CLAUDE.md` e `LLMD/` do repo (falam deste
  * repositório). O projeto novo recebe um `CLAUDE.md` curto gerado aqui.
@@ -18,11 +19,12 @@
  * `promptCreateOptions()` para os dois pontos de entrada usarem igual.
  */
 
-import { basename, join, relative, resolve } from 'path'
+import { basename, join, resolve } from 'path'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { isJsonObject, type JsonObject } from '../utils/json'
 import { FLUXSTACK_VERSION } from '../utils/version'
+import { editFile, type Edit } from './edit-file'
 import { removeExamples, withoutExampleLinks } from './empty-project'
 
 /** Modo de renderização do projeto criado. */
@@ -92,7 +94,6 @@ export const FRAMEWORK_ROOT = fileURLToPath(new URL('../..', import.meta.url))
 
 /** Itens copiados do repo para o projeto novo. CLAUDE.md/LLMD ficam de fora de propósito. */
 export const FILES_TO_COPY = [
-  'core',
   'app',
   'config',
   'plugins',
@@ -113,14 +114,20 @@ export const FILES_TO_COPY = [
 /** Diretórios nunca copiados (em qualquer nível). */
 const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
 
-/** Listas que o dev gera, ou gerava até a 1.26, na pasta de quem cria o projeto a partir do repositório. */
-const GENERATED_LIST = /^auto-generated-(components|rooms)\.ts$/
+/** Lista que o dev gera na pasta de quem cria o projeto a partir do repositório. */
+const GENERATED_LIST = /^auto-generated-components\.ts$/
 
-/** `core/` também é o pacote `fluxstack` (#116): no projeto, que o recebe copiado, estes arquivos não dizem nada. */
-const PACKAGE_FILES = ['package.json', 'README.md', 'LICENSE'].map((name) => join('core', name))
+/** O pacote com o framework. O número dele é o do `create-fluxstack`. */
+const FRAMEWORK_PACKAGE = 'fluxstack'
 
-/** Scripts do package.json do repo que dependem de arquivos não copiados. */
-const SCRIPTS_TO_DROP = /^(typecheck:api|test:|check:)/
+/** Scripts do package.json do repo que dependem de arquivos não copiados, ou que só servem ao framework. */
+const SCRIPTS_TO_DROP = /^(typecheck:api|test:|check:|create$|sync-version$)/
+
+/** Só o gerador usa. */
+const GENERATOR_DEPENDENCIES = ['ora', '@types/prompts']
+
+/** Vem com o framework, mas quem escreve um plugin também o importa: o projeto continua a declará-lo. */
+const PLUGIN_DEPENDENCY = '@fluxstack/plugin-kit'
 
 /** Os testes do repo rodam no Vitest; os do projeto, no `bun test`, que abre `bun:sqlite`. */
 const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.+|@playwright\/test)$/
@@ -257,7 +264,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   if (replaced.length > 0) {
     throw new CreateProjectError(
       `A pasta ${projectPath} já tem ${replaced.join(', ')}, que o projeto novo substituiria. Nada foi escrito: use outra pasta.` +
-        (existing.has('core') ? '\nPara atualizar um projeto FluxStack: bunx create-fluxstack@latest upgrade' : ''),
+        (isFluxStackProject(projectPath)
+          ? '\nPara atualizar um projeto FluxStack: bunx create-fluxstack@latest upgrade'
+          : ''),
     )
   }
   if (isCurrentDir && existing.size > 0) {
@@ -285,10 +294,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       if (!existsSync(sourcePath)) continue
       cpSync(sourcePath, join(projectPath, file), {
         recursive: true,
-        filter: (src) =>
-          !COPY_EXCLUDES.has(basename(src)) &&
-          !GENERATED_LIST.test(basename(src)) &&
-          !PACKAGE_FILES.includes(relative(frameworkRoot, src)),
+        filter: (src) => !COPY_EXCLUDES.has(basename(src)) && !GENERATED_LIST.test(basename(src)),
       })
     }
 
@@ -322,7 +328,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
-    customizePackageJson(join(projectPath, 'package.json'), packageName, options.db, {
+    pointToPackage(projectPath)
+    customizePackageJson(join(projectPath, 'package.json'), packageName, options.db, frameworkRoot, {
+      template: FLUXSTACK_VERSION,
       ...(options.empty && { empty: true }),
       ...(options.typedLinks !== false && { typedLinks: true }),
     })
@@ -407,15 +415,17 @@ function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
 }
 
 /**
- * @param choices o que foi escolhido ao criar, em `"fluxstack"`. `empty`: para o `upgrade` não trazer os exemplos de
- *   volta. `typedLinks`: liga os links conferidos (core/config/system/build.config.ts); no package.json, e não no
+ * @param choices em `"fluxstack"`. `template`: a versão do modelo, que o pacote confere ao ligar
+ *   (core/cli/template-check.ts) e de que o `upgrade` parte. O resto foi escolhido ao criar. `empty`: para o `upgrade`
+ *   não trazer os exemplos de volta. `typedLinks`: liga os links conferidos (core/config/system/build.config.ts); no package.json, e não no
  *   `.env`, para valer também no CI, na imagem e para quem clona o projeto.
  */
 function customizePackageJson(
   path: string,
   packageName: string,
   db: ProjectDatabase | undefined,
-  choices: { empty?: boolean; typedLinks?: boolean },
+  frameworkRoot: string,
+  choices: { template: string; empty?: boolean; typedLinks?: boolean },
 ): void {
   if (!existsSync(path)) return
   const pkg = readJson(path)
@@ -427,10 +437,11 @@ function customizePackageJson(
   delete pkg.bin
   delete pkg.homepage
   delete pkg.repository
-  if (Object.keys(choices).length > 0) pkg.fluxstack = choices
+  pkg.fluxstack = choices
   if (isJsonObject(pkg.scripts)) {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
+      else pkg.scripts[script] = String(pkg.scripts[script]).replace('bun run core/cli/index.ts', 'flux')
     }
     pkg.scripts.test = 'bun test'
     if (db === 'postgres') pkg.scripts['db:up'] = 'docker compose -f docker-compose.dev.yml up -d --wait'
@@ -440,6 +451,17 @@ function customizePackageJson(
       if (DEV_DEPENDENCIES_TO_DROP.test(name)) delete pkg.devDependencies[name]
     }
   }
+  // As que só o framework usa chegam com ele. As que não podem ter duas cópias (react, elysia...) são peerDependencies
+  // dele, e ficam.
+  const framework = readJson(join(frameworkRoot, 'core', 'package.json'))
+  const withFramework = Object.keys(isJsonObject(framework.dependencies) ? framework.dependencies : {})
+  const dropped = new Set([...withFramework, ...GENERATOR_DEPENDENCIES].filter((name) => name !== PLUGIN_DEPENDENCY))
+  const own = (group: unknown) =>
+    Object.entries(isJsonObject(group) ? group : {}).filter(([name]) => !dropped.has(name))
+  // `~`, e não `^`: uma 1.28 pode pedir outro modelo, e quem o traz é o `upgrade`.
+  const dependencies = [...own(pkg.dependencies), [FRAMEWORK_PACKAGE, `~${FLUXSTACK_VERSION}`] as const]
+  pkg.dependencies = Object.fromEntries(dependencies.sort(([a], [b]) => (a < b ? -1 : 1)))
+  if (pkg.devDependencies) pkg.devDependencies = Object.fromEntries(own(pkg.devDependencies))
   writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n')
 }
 
@@ -454,6 +476,50 @@ export function stripMonorepoPaths(tsconfig: string): string {
     .filter((line) => !line.includes('../fluxstack-live/'))
     .join('\n')
     .replace(/,(\s*\n\s*\})/g, '$1')
+}
+
+/** No repo o framework é a pasta `core/`; no projeto, o pacote. `@core/...` vale nos dois. */
+const PACKAGE_EDITS: Record<string, Edit[]> = {
+  'tsconfig.json': [
+    // `@/core/client` cairia em `@/*`
+    [/^( *)"@\/\*": \["\.\/\*"\]/m, '$1"@/core/*": ["./node_modules/fluxstack/*"],\n$&'],
+    [/"\.\/core\/\*"/, '"./node_modules/fluxstack/*"'],
+    [/\(core\/build\/route-types\.ts\)/, '(node_modules/fluxstack/build/route-types.ts)'],
+  ],
+  // Pelo nome do pacote: quem carrega o vite.config.ts é o Vite, que ignora o tsconfig.json.
+  'vite.config.ts': [
+    [/'\.\/core\//g, "'fluxstack/"],
+    [/\(core\//, '(node_modules/fluxstack/'],
+  ],
+  'biome.json': [
+    [/^ *"!core\/utils\/version\.ts",\n/m, ''],
+    [/,\n {4}\{\n {6}"includes": \["core\/server\/\*\*"\],[\s\S]*?\n {4}\}/, ''],
+  ],
+}
+
+function pointToPackage(projectPath: string): void {
+  for (const [file, edits] of Object.entries(PACKAGE_EDITS)) {
+    const path = join(projectPath, file)
+    if (existsSync(path)) editFile(path, edits, 'o framework como pacote')
+  }
+  // Os arquivos de config/system só apontam para os do framework. O vite.config.ts importa um deles.
+  const config = join(projectPath, 'config')
+  const files = existsSync(config) ? readdirSync(config, { recursive: true, encoding: 'utf-8' }) : []
+  for (const path of files.filter((file) => file.endsWith('.ts')).map((file) => join(config, file))) {
+    const text = readFileSync(path, 'utf-8')
+    writeFileSync(
+      path,
+      text
+        .replaceAll("'../../core/", "'fluxstack/")
+        .replaceAll(/(?<![\w@/.])core\/config\//g, 'node_modules/fluxstack/config/'),
+    )
+  }
+}
+
+/** Com o framework do pacote ou, até a 1.26, copiado em `core/`. */
+function isFluxStackProject(path: string): boolean {
+  const { dependencies } = readJson(join(path, 'package.json'))
+  return existsSync(join(path, 'core')) || (isJsonObject(dependencies) && FRAMEWORK_PACKAGE in dependencies)
 }
 
 function customizeTsconfig(path: string): void {
@@ -748,9 +814,9 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 | "Esqueci a senha" e confirmar e-mail | \`app/server/auth/mail.ts\`: escreva o \`mailer\` e defina \`APP_URL\`; em dev o link sai no terminal. Funções em \`@server/auth/action\`: \`requestPasswordReset\`, \`resetPassword\`, \`requestEmailVerification\`, \`verifyEmail\`, \`changeOwnPassword\`, \`checkPassword\`. Cadastro fechado: \`AUTH_REGISTRATION=closed\`; exemplo em \`pages/entrar/\` |
 ${DATABASE_ROWS[input.db ?? 'memory']}
-| Configuração do framework | muda pelo \`.env\` (variáveis no \`.env.example\`); os campos e os padrões moram em \`core/config/system/\`, e os arquivos de \`config/system/\` só apontam para lá. Leia com \`import { serverConfig } from '@config'\` |
+| Configuração do framework | muda pelo \`.env\` (variáveis no \`.env.example\`); os campos e os padrões vêm no pacote (\`node_modules/fluxstack/config/system/\`), e os arquivos de \`config/system/\` só apontam para lá. Leia com \`import { serverConfig } from '@config'\` |
 | Configuração do projeto | \`config/<nome>.config.ts\` com \`defineConfig\` de \`@core/config/define\`, exportada em \`config/index.ts\`. Os textos de \`/swagger\` ficam em \`config/system/swagger.config.ts\` |
-| Framework (não edite) | \`core/\` |
+| Framework | pacote \`fluxstack\`, em \`node_modules/fluxstack/\`: leia à vontade, não edite (a próxima instalação desfaz). \`@core/...\` aponta para lá. Para mudar o que ele faz: plugin, opção (\`.env\`, \`initAuth()\`, \`.with()\` dos plugins), \`_layout.tsx\`/\`_error.tsx\`; em último caso, \`bun patch fluxstack\`, que guarda a mudança em \`patches/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
 
 \`App.tsx\`/\`main.tsx\` (React Router) só valem no modo SPA; com RSC ligado as rotas vêm de \`pages/\`.
@@ -816,12 +882,14 @@ export class Counter extends LiveComponent<{ count: number }> {
 - CSRF (double-submit) via \`@fluxstack/plugin-csrf-protection\`. Atrás de um proxy seu, com HTTPS, use \`TRUST_PROXY=true\`.
 
 ## Atualizar o FluxStack
-O framework está copiado aqui, e atualizar é um merge. Com tudo commitado:
+- **Correção** (só muda o terceiro número): \`bun update fluxstack\`. Nenhum arquivo do projeto muda, além do \`package.json\` e do \`bun.lock\`.
+- **Versão nova** (muda o segundo número): ela pode mudar também o modelo (\`app/\`, \`config/\`, \`vite.config.ts\`), e quem junta isso ao seu código é o \`upgrade\`. Com tudo commitado:
 \`\`\`bash
 bun run cli upgrade --dry-run    # mostra o que mudaria; não escreve nada
 bun run cli upgrade              # atualiza num branch novo e roda tipos, testes e build
 \`\`\`
-- Conflito: resolva, \`git add\` e rode o \`--continue\` que ele mostra (pelo \`bunx\`: com \`core/\` em conflito, a CLI do projeto não abre).
+- \`"fluxstack": { "template" }\` no \`package.json\` é a versão desse modelo: não mude à mão. Se ela e a do pacote não combinam, \`dev\` e \`build\` param e dizem o comando.
+- Conflito: resolva, \`git add\` e rode o \`--continue\` que ele mostra.
 - O \`.env\` não muda: leia as variáveis novas e as mudanças que pedem atenção, que ele lista.
 - \`dev\` e \`build\` avisam, uma vez por dia, de falha de segurança conhecida nas dependências. Só nome e versão do que veio do npm público saem da máquina; \`SECURITY_CHECK=false\` desliga.
 
@@ -865,10 +933,13 @@ ${packageName}/
 │   ├── server/            # Elysia API, auth, Live Components (server/live)
 │   └── shared/            # Shared types
 ├── config/                # Declarative configuration (reads .env)
-├── core/                  # FluxStack framework (don't modify)
 ├── plugins/               # Your local plugins
 └── package.json
 \`\`\`
+
+The framework is the \`fluxstack\` package, in \`node_modules\`: \`bun update fluxstack\` brings its fixes, and
+\`bun run cli upgrade\` takes the project to a new version. To change what it does, use a plugin or an option; as a
+last resort, \`bun patch fluxstack\`.
 
 ## 🔥 Features
 
@@ -1106,9 +1177,6 @@ coverage/
 .fluxstack/
 app/server/live/auto-generated-components.ts
 app/client/.live-stubs/
-# Where the lists of Live Components and rooms were generated before 1.27.0
-core/server/live/auto-generated-components.ts
-core/server/live/auto-generated-rooms.ts
 
 # Temporary folders
 tmp/

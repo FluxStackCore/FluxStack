@@ -1,8 +1,10 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { execFileSync, spawnSync } from 'child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { builtinModules } from 'module'
 import { tmpdir } from 'os'
 import { join, relative } from 'path'
+import ts from 'typescript'
 import {
   createProject,
   GITIGNORE,
@@ -12,6 +14,7 @@ import {
   stripMonorepoPaths,
   toPackageName,
 } from '@core/templates/create-project'
+import { FLUXSTACK_VERSION } from '@core/utils/version'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-create-'))
 afterAll(() => rmSync(tmpRoot, { recursive: true, force: true }))
@@ -26,9 +29,6 @@ describe('.gitignore do projeto', () => {
     '.fluxstack/live-rooms.ts',
     '.fluxstack/index.ts',
     'app/server/live/auto-generated-components.ts',
-    // Sobras de um projeto que veio da 1.26 ou de antes
-    'core/server/live/auto-generated-components.ts',
-    'core/server/live/auto-generated-rooms.ts',
   ])('ignora %s, gerado pelo dev ou pelo build', (path) => {
     const repo = mkdtempSync(join(tmpRoot, 'git-'))
     execFileSync('git', ['init', '-q'], { cwd: repo })
@@ -37,12 +37,15 @@ describe('.gitignore do projeto', () => {
   })
 
   // Os guias de publicação mandam pôr os segredos em `.env.production`.
-  it.each(['.env', '.env.production', '.env.staging', '.env.local'])('%s, que tem segredo, não vai para o Git', (path) => {
-    const repo = mkdtempSync(join(tmpRoot, 'git-'))
-    execFileSync('git', ['init', '-q'], { cwd: repo })
-    writeFileSync(join(repo, '.gitignore'), GITIGNORE)
-    expect(() => execFileSync('git', ['check-ignore', '-q', path], { cwd: repo })).not.toThrow()
-  })
+  it.each(['.env', '.env.production', '.env.staging', '.env.local'])(
+    '%s, que tem segredo, não vai para o Git',
+    (path) => {
+      const repo = mkdtempSync(join(tmpRoot, 'git-'))
+      execFileSync('git', ['init', '-q'], { cwd: repo })
+      writeFileSync(join(repo, '.gitignore'), GITIGNORE)
+      expect(() => execFileSync('git', ['check-ignore', '-q', path], { cwd: repo })).not.toThrow()
+    },
+  )
 
   it('.env.example vai para o Git', () => {
     const repo = mkdtempSync(join(tmpRoot, 'git-'))
@@ -109,7 +112,6 @@ describe('createProject', () => {
 
     expect(result.packageName).toBe('app-teste')
     for (const f of [
-      'core',
       'app',
       'config',
       'package.json',
@@ -127,8 +129,6 @@ describe('createProject', () => {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
     expect(existsSync(join(dir, 'LLMD'))).toBe(false)
-    // O que faz de core/ um pacote não diz nada num projeto que o recebe copiado (#116).
-    for (const f of ['package.json', 'README.md', 'LICENSE']) expect(existsSync(join(dir, 'core', f)), f).toBe(false)
     expect(existsSync(join(dir, 'tests/blog.test.ts'))).toBe(false) // Server Action só existe com páginas no servidor
     expect(existsSync(join(dir, 'node_modules'))).toBe(false)
 
@@ -151,12 +151,8 @@ describe('createProject', () => {
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
-    // No package.json, para valer também no CI e na imagem, que não têm o .env (#141). Não num arquivo de core/: o
-    // projeto não o edita (#116).
-    expect(pkg.fluxstack).toEqual({ typedLinks: true })
-    expect(readFileSync(join(dir, 'core/config/system/build.config.ts'), 'utf-8')).toContain(
-      "projectChoice('typedLinks')",
-    )
+    // No package.json, para valer também no CI e na imagem, que não têm o .env (#141).
+    expect(pkg.fluxstack).toEqual({ template: FLUXSTACK_VERSION, typedLinks: true })
     expect(pkg.name).toBe('app-teste')
     expect(pkg.version).toBe('1.0.0')
     expect(pkg.bin).toBeUndefined()
@@ -190,6 +186,73 @@ describe('createProject', () => {
     const serverIndex = readFileSync(join(dir, 'app/server/index.ts'), 'utf-8')
     expect(serverIndex).toMatch(/if \(shouldEnableDevAuth\(\)\) \{\s*registerAuthProvider\(new DevAuthProvider\(\)\)/)
   }, 60_000)
+
+  // Uma correção do framework chega com `bun update fluxstack`, sem mexer em nenhum arquivo do projeto (#116).
+  it('nasce sem a pasta core/: o framework vem do pacote fluxstack, e tudo aponta para ele', async () => {
+    const { projectPath: dir } = await createProject({
+      projectName: 'app-pacote',
+      cwd: tmpRoot,
+      install: false,
+      git: false,
+    })
+    const read = (file: string) => readFileSync(join(dir, file), 'utf-8')
+    expect(existsSync(join(dir, 'core'))).toBe(false)
+
+    const pkg = JSON.parse(read('package.json'))
+    // `~`: a 1.28 pode pedir outro modelo, e `bun update` não pode trazê-la sozinha.
+    expect(pkg.dependencies.fluxstack).toBe(`~${FLUXSTACK_VERSION}`)
+    const framework = JSON.parse(readFileSync('core/package.json', 'utf-8'))
+    // As versões, quem compara é framework-package.test.ts.
+    expect(Object.keys(pkg.dependencies)).toEqual(expect.arrayContaining(Object.keys(framework.peerDependencies)))
+    // O que só o framework usa chega com ele; o plugin-kit também é de quem escreve um plugin.
+    const declared = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })
+    const repeated = Object.keys(framework.dependencies).filter((name) => declared.includes(name))
+    expect(repeated).toEqual(['@fluxstack/plugin-kit'])
+
+    expect(pkg.scripts).toMatchObject({
+      dev: 'flux dev',
+      build: 'cross-env NODE_ENV=production flux build',
+      start: 'cross-env NODE_ENV=production flux start',
+      cli: 'flux',
+      'make:live': 'flux make:live',
+    })
+    expect(Object.keys(framework.bin)).toEqual(['flux'])
+    expect(Object.keys(pkg.scripts).filter((name) => /^(create|sync-version|check:.*)$/.test(name))).toEqual([])
+
+    const tsconfig = read('tsconfig.json')
+    expect(tsconfig).toContain('"@core/*": ["./node_modules/fluxstack/*"]')
+    expect(tsconfig).toContain('"@/core/*": ["./node_modules/fluxstack/*"]')
+    expect(read('vite.config.ts')).toContain("from 'fluxstack/build/vite-plugins'")
+    expect(read('config/system/server.config.ts')).toContain("export * from 'fluxstack/config/system/server.config'")
+    expect(read('biome.json')).not.toContain('core/')
+    expect(JSON.parse(read('biome.json')).overrides).toHaveLength(3)
+
+    const files = readdirSync(dir, { recursive: true, encoding: 'utf-8' }).filter((file) =>
+      /\.(tsx?|json|md|css|example)$|^(Dockerfile|\.dockerignore|\.gitignore)$/.test(file),
+    )
+    const code = files.filter((file) => /\.tsx?$/.test(file)).map(read)
+    // Nenhum import de uma biblioteca que o projeto não declara
+    const undeclared = code
+      .flatMap((text) => ts.preProcessFile(text).importedFiles)
+      .map(({ fileName }) => /^(?:@[\w-]+\/)?[^/]+/.exec(fileName)?.[0] ?? '')
+      .filter((name) => !name.startsWith('.'))
+      .filter(
+        (name) =>
+          !/^(bun|node:.+|bun:.+|virtual:.+|(@|@(server|client|core|config|app|shared|plugins))(\/.*)?)$/.test(name),
+      )
+      .filter((name) => !declared.includes(name) && !builtinModules.includes(name))
+    expect([...new Set(undeclared)]).toEqual([])
+    // O framework de app/client vai para o pacote noutra etapa; até lá, os comentários dele citam core/.
+    const citing = files
+      .filter((file) => !file.replaceAll('\\', '/').startsWith('app/client/src/framework/'))
+      .flatMap((file) =>
+        read(file)
+          .split('\n')
+          .filter((line) => /(?<![\w/@.-])core\//.test(line) && !line.includes('liveMonorepoRoot'))
+          .map((line) => `${file}: ${line.trim()}`),
+      )
+    expect(citing).toEqual([])
+  })
 
   // `bunx shadcn add button` grava onde o Tailwind lê e mantém o 'use client' (FluxStackCore/FluxStack#160).
   it('traz o components.json do shadcn/ui apontando para pastas do projeto', async () => {
@@ -298,13 +361,8 @@ describe('createProject', () => {
 
   it('as listas que o dev gera na pasta de quem cria a partir do repositório não vão para o projeto', async () => {
     const framework = mkdtempSync(join(tmpRoot, 'repositorio-'))
-    const generated = [
-      'app/server/live/auto-generated-components.ts',
-      // Onde ficavam até a 1.26: ainda estão na pasta de quem tinha o repositório antes.
-      'core/server/live/auto-generated-components.ts',
-      'core/server/live/auto-generated-rooms.ts',
-    ]
-    const kept = ['core/server/live/index.ts', 'app/server/live/LiveCounter.ts']
+    const generated = ['app/server/live/auto-generated-components.ts', '.fluxstack/live-components.ts']
+    const kept = ['app/server/live/LiveCounter.ts']
     for (const file of [...generated, ...kept]) {
       mkdirSync(join(framework, file, '..'), { recursive: true })
       writeFileSync(join(framework, file), 'export {}\n')
@@ -370,14 +428,17 @@ describe('createProject', () => {
     ])
     expect(files('app/shared')).toEqual(['login-cookie.ts'])
     expect(files('tests')).toEqual(['api.test.ts', 'setup.ts'])
-    expect(files('core').filter((file) => /auto-generated-\w+\.ts$/.test(file))).toEqual([])
 
     const read = (file: string) => readFileSync(join(dir, file), 'utf-8')
     expect(read('config/system/swagger.config.ts')).not.toMatch(/'(Users|Rooms)'/)
     expect(read('app/client/src/components/SiteHeader.tsx')).not.toContain('entrar')
     expect(read('CLAUDE.md')).not.toMatch(/exemplos? em|pages\/(blog|entrar)|blog\.test/i)
     // O `upgrade` cria a base e a versão nova do mesmo jeito.
-    expect(JSON.parse(read('package.json')).fluxstack).toEqual({ empty: true, typedLinks: true })
+    expect(JSON.parse(read('package.json')).fluxstack).toEqual({
+      template: FLUXSTACK_VERSION,
+      empty: true,
+      typedLinks: true,
+    })
   })
 
   it.each([
