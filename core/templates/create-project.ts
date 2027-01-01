@@ -728,7 +728,7 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Cabeçalho, rodapé, atributos do \`<html>\` | \`app/client/src/pages/_layout.tsx\` (\`export const document\`) e \`components/SiteHeader.tsx\`; não edite \`framework/\` para isso |
 | Telas especiais por pasta | \`_layout.tsx\`, \`_loading.tsx\`, \`_error.tsx\` (client), \`_not-found.tsx\`; \`notFound()\`/\`redirect()\` em \`framework/control-flow\` |
 | Título e SEO da página | \`export const metadata: Metadata = { title, description, canonical, openGraph, robots }\`, ou função dos params; tipo em \`framework/routes\`. O que é do site todo (\`title: { template: '%s | Site', default }\`, \`openGraph\`, \`icons\`, \`manifest\`, \`themeColor\`) vai na \`metadata\` de \`pages/_layout.tsx\`. \`/sitemap.xml\` e \`/robots.txt\` são automáticos; defina \`APP_URL\` |
-| Site em vários idiomas | \`app/client/src/messages/index.ts\` com \`createI18n\` de \`framework/i18n\`: \`/sobre\` e \`/en/sobre\`, \`getT('grupo')('chave')\`, links com \`href('/sobre')\`; tela client recebe \`t.texts\` por prop e usa \`createT\`. Exemplo no topo de \`framework/i18n.tsx\` |
+| Site em vários idiomas | \`app/client/src/messages/index.ts\` com \`createI18n\` de \`framework/i18n\`: \`/sobre\` e \`/en/sobre\`, \`getT('grupo')('chave')\`, links com \`href('/sobre')\`; tela client recebe \`t.texts\` por prop e usa \`createT\`. Exemplo no topo de \`@core/client/framework/i18n.tsx\` |
 | Página para quem está logado | \`export const cache = false\` e \`currentUser()\`/\`pageRequest()\` de \`@server/page\`; sem a linha, a página é igual para todos e \`currentUser()\` lança |
 | Parte de cada pessoa numa página guardada | \`const Cart = personal('cart', async (props) => ...)\` de \`framework/personal\`, usada como \`<Cart fallback={<a href="/carrinho">Carrinho</a>} />\`: só ali dentro \`currentUser()\` e \`pageRequest()\` funcionam; a página continua igual para todos e em cache. Props só de dados simples; o \`fallback\` é o que aparece sem JavaScript |
 | Cache de página | \`export const cache = { tags: ['posts'] }\` (ou \`{ revalidate: 60 }\`): a cópia serve a todos, inclusive a quem está logado; ao gravar o dado, \`await revalidateTag('posts')\` de \`@server/cache\`. Um Live Component ouve a mesma tag com \`onRevalidate\`. Exemplo em \`pages/blog/\` |
@@ -737,7 +737,7 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Server Actions | arquivo \`actions.ts\` com \`'use server'\` ao lado da página; exemplos em \`pages/blog/\` e \`pages/entrar/\` |
 | Links e endereço | \`RscLink\` (\`replace\`, \`scroll={false}\`) de \`framework/RscLink\`; em tela client, \`usePathname()\`, \`useParams()\`, \`useSearchParams()\`, \`useNavigating()\` e \`useLinkStatus()\` de \`framework/address\`, \`navigate()\` de \`framework/navigation\`. Link para página que não existe é erro de tipo; o que só se conhece ao rodar: \`endereco as Href\`, de \`@core/utils/href\` |
 | Redirecionar, levar ao login, cabeçalhos | \`app/server/proxy.ts\` com \`defineProxy\` de \`@core/server/proxy\`, e \`.use(proxy)\` em \`app/server/index.ts\`. Não é a permissão: ela se confere na página, na Server Action, na rota e no Live Component |
-| Infra de RSC (entries, rotas, navegação) | \`app/client/src/framework/\` |
+| Infra de RSC (entries, rotas, navegação) | \`@core/client/framework/\`, do framework; \`app/client/src/framework/\` só aponta para lá, menos \`LivePage.tsx\` e \`LiveShell.tsx\`, que são seus |
 | Componentes client de Live | \`app/client/src/live/\` (\`'use client'\`, usam \`Live.use()\`) |
 | Live Components (server) | \`app/server/live/\` — salas tipadas em \`app/server/live/rooms/\` |
 | Rotas REST (Elysia) | \`app/server/routes/\`; entrada do server em \`app/server/index.ts\` |
@@ -803,7 +803,7 @@ export class Counter extends LiveComponent<{ count: number }> {
 - Teste sem navegador: \`testLive({ components: [Counter] })\`, de \`@fluxstack/live-client/testing\`, liga um servidor de verdade na memória (\`live.connect()\`, \`client.mount(Counter)\`, \`await counter.call('increment')\`).
 
 ## Transporte do Live
-- \`VITE_LIVE_TRANSPORT\` (client), definido em \`app/client/src/framework/liveTransport.ts\`:
+- \`VITE_LIVE_TRANSPORT\` (client), lido em \`@core/client/framework/liveTransport.ts\`:
   - \`sse\` (padrão): SSE, e cai para HTTP puro se não conectar. Serve para a maioria dos apps.
   - \`websocket\`: latência mínima (jogos, cursor ao vivo, muitas actions/s); cai para SSE e depois HTTP.
   - \`http\`: só long-polling + POST.
