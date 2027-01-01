@@ -22,6 +22,7 @@ const SERVER_FILES = {
   'app/server/acao.ts': `'use server'\nexport const salvar = async () => 'x'\n`,
   'app/server/live/LiveX.ts': `import { listar } from '../artigos'\nimport { LiveComponent } from '@fluxstack/live'\nexport class LiveX extends LiveComponent {\n  static componentName = 'LiveX'\n  static defaultState = { n: 0 }\n  ler() { return listar() }\n}\n`,
   'config/banco.ts': `export const url = 'SENHA'\n`,
+  '.env': 'DATABASE_URL=SENHA\n',
   'core/config/system/session.config.ts': `export const sessionConfig = { secret: process.env.SEGREDO }\n`,
   'core/utils/cookie.ts': `import { sessionConfig } from '../config/system/session.config'\nexport const cookie = () => sessionConfig.secret\n`,
   // O framework como pacote (#116).
@@ -52,7 +53,10 @@ function project(files: Record<string, string>, extra: Plugin[] = []): InlineCon
 async function bundle(files: Record<string, string>, extra?: Plugin[]): Promise<string> {
   const result = await build(project(files, extra))
   const outputs = Array.isArray(result) ? result : 'output' in result ? [result] : []
-  return outputs.flatMap(({ output }) => output.map((file) => (file.type === 'chunk' ? file.code : ''))).join('\n')
+  const written = outputs.flatMap(({ output }) =>
+    output.map((file) => (file.type === 'chunk' ? file.code : file.source)),
+  )
+  return written.map(String).join('\n')
 }
 
 describe('o que chega ao navegador', () => {
@@ -85,6 +89,17 @@ describe('o que chega ao navegador', () => {
       'new URL com o nome montado na hora',
       `console.log((n: string) => new URL(\`../../server/\${n}.ts\`, import.meta.url).href)`,
     ],
+    ['new URL com `as`', `console.log(new URL('../../server/artigos.ts', import.meta.url as string).href)`],
+    ['new URL com `!`', `console.log(new URL('../../server/artigos.ts', import.meta.url!).href)`],
+    [
+      'new URL com o arquivo entre parênteses',
+      `console.log(new URL(('../../server/artigos.ts'), import.meta.url).href)`,
+    ],
+    [
+      'new URL com `satisfies`',
+      `console.log(new URL('../../server/artigos.ts' satisfies string, import.meta.url).href)`,
+    ],
+    ['new URL do .env', `console.log(new URL('../../../.env', import.meta.url).href)`],
     ['web worker que é um arquivo do servidor', `new Worker(new URL('../../server/artigos.ts', import.meta.url))`],
     ['módulo do Bun', `import { Database } from 'bun:sqlite'\nconsole.log(Database)`],
     ['módulo do Node', `import { readFileSync } from 'fs'\nconsole.log(readFileSync)`],
@@ -117,6 +132,74 @@ describe('o que chega ao navegador', () => {
       'app/client/src/nota.txt': 'nota',
     })
     expect(code).toContain('data:text/plain')
+  })
+
+  it('new URL: caminho vazio ou com nome de módulo do Node é endereço, e o build passa', async () => {
+    const main = `console.log(new URL('', import.meta.url).href, new URL('events', import.meta.url).href)`
+    await expect(bundle({ 'app/client/src/main.ts': main })).resolves.toContain('events')
+  })
+
+  /** O site como o SPA o monta, a partir do index.html. */
+  const bundleHtml = (html: string, files: Record<string, string> = {}) => {
+    const config = project({ 'app/client/index.html': html, 'app/client/src/main.ts': 'console.log(1)', ...files })
+    return build({ ...config, build: { write: false } })
+  }
+
+  it.each([
+    ['script', `<script type="module">console.log(new URL('../server/artigos.ts', import.meta.url).href)</script>`],
+    ['imagem', `<img src="../server/artigos.ts"><script type="module" src="/src/main.ts"></script>`],
+    ['estilo', `<style>a { background: url(../server/artigos.ts) }</style>`],
+  ])('recusa o arquivo do servidor que o index.html aponta: %s', async (_caso, html) => {
+    await expect(bundleHtml(html)).rejects.toThrow(/Código do servidor no navegador: .*app\/server\/artigos\.ts/)
+  })
+
+  it.each([
+    ['direto', { 'a.css': `a { background: url('../../server/artigos.ts') }` }],
+    ['pedindo para embutir', { 'a.css': `a { background: url(../../server/artigos.ts?inline) }` }],
+    ['com apelido', { 'a.css': `a { background: url("@server/artigos.ts") }` }],
+    ['da configuração', { 'a.css': `a { background: url(../../../config/banco.ts) }` }],
+    [
+      'num CSS importado por outro',
+      { 'a.css': `@import './b.css';`, 'b.css': `a { background: url(../../server/artigos.ts) }` },
+    ],
+  ])('recusa o url() de um CSS que leva a um arquivo do servidor: %s', async (_caso, styles) => {
+    const files = Object.fromEntries(Object.entries(styles).map(([name, css]) => [`app/client/src/${name}`, css]))
+    await expect(bundle({ ...files, 'app/client/src/main.ts': `import './a.css'` })).rejects.toThrow(
+      /Código do servidor no navegador: .*(?:artigos|banco)\.ts/,
+    )
+  })
+
+  it('CSS: diz a linha; comentário, imagem do servidor e arquivo de tela passam', async () => {
+    const main = { 'app/client/src/main.ts': `import './a.css'` }
+    const wrong = { ...main, 'app/client/src/a.css': `a {\n  background: url('../../server/artigos.ts');\n}` }
+    await expect(bundle(wrong)).rejects.toThrow('em app/client/src/a.css:2:1')
+    const code = await bundle({
+      ...main,
+      'app/server/logo.png': 'imagem',
+      'app/client/src/nota.txt': 'nota',
+      'app/client/src/a.css': `/* url(../../server/artigos.ts) */\na { background: url(../../server/logo.png); mask: url(nota.txt) }`,
+    })
+    expect(code).toContain('data:image/png')
+    expect(code).toContain('data:text/plain')
+  })
+
+  it('o limite que o projeto escolhe para embutir arquivos continua valendo', async () => {
+    const files = {
+      'app/client/src/main.ts': `console.log(new URL('./nota.txt', import.meta.url).href)`,
+      'app/client/src/nota.txt': 'x'.repeat(5000),
+    }
+    const withLimit = async (assetsInlineLimit?: number | (() => boolean)) => {
+      const config = project(files)
+      const result = await build({
+        ...config,
+        build: { ...config.build, ...(assetsInlineLimit === undefined ? {} : { assetsInlineLimit }) },
+      })
+      return JSON.stringify(result).includes('data:text/plain')
+    }
+    expect(await withLimit()).toBe(false)
+    expect(await withLimit(0)).toBe(false)
+    expect(await withLimit(6000)).toBe(true)
+    expect(await withLimit(() => true)).toBe(true)
   })
 
   it('recusa módulo do Node também no build de produção, em que o Vite usa outro nome para o módulo vazio', async () => {

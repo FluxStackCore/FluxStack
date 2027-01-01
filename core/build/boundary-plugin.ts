@@ -3,14 +3,14 @@
  *
  * - Navegador: importar um valor de `app/server/`, `config/` (a do projeto e a do framework) ou de
  *   um módulo do Bun/Node levaria o código junto, com SQL e segredos. Live Components chegam aqui já trocados por um
- *   stub, e um arquivo `'use server'` vira só a chamada da ação. Vale também para o que não é `import`: um web worker e
- *   `new URL('arquivo', import.meta.url)`.
+ *   stub, e um arquivo `'use server'` vira só a chamada da ação. Vale também para o que não é `import`: um web worker,
+ *   `new URL('arquivo', import.meta.url)`, `url(arquivo)` no CSS e o que o index.html aponta.
  * - Server component: usar um hook sem `'use client'`.
  */
 import { existsSync, readFileSync, realpathSync } from 'fs'
 import { isBuiltin } from 'module'
 import { dirname, join, relative } from 'path'
-import { parseSync, Visitor, type Plugin, type Rollup } from 'vite'
+import { parseSync, Visitor, type BuildOptions, type Plugin, type Rollup } from 'vite'
 import { frameworkPath } from '../utils/framework-path'
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -46,11 +46,11 @@ export function findClientOnly(code: string): { name: string; line: number } | n
 const FILE_URL = /\bnew\s+URL\s*\([\s\S]*?\bimport\.meta\.url\b/
 
 /** Os arquivos de `new URL('arquivo', import.meta.url)`: o Vite põe o conteúdo deles no site, sem passar pelo `load`. */
-function fileUrls(file: string, code: string): { url: string; line: number }[] {
+function fileUrls(code: string): string[] {
   if (!FILE_URL.test(code)) return []
-  const found: { url: string; line: number }[] = []
+  const found: string[] = []
   new Visitor({
-    NewExpression({ callee, arguments: [target, base], start }) {
+    NewExpression({ callee, arguments: [target, base] }) {
       if (callee.type !== 'Identifier' || callee.name !== 'URL' || !target || !base) return
       if (code.slice(base.start, base.end) !== 'import.meta.url') return
       // Com `${...}` o Vite faz dele um import.meta.glob, que passa pelo `load`.
@@ -60,18 +60,30 @@ function fileUrls(file: string, code: string): { url: string; line: number }[] {
           : target.type === 'TemplateLiteral' && target.expressions.length === 0
             ? target.quasis[0]?.value.cooked
             : null
-      if (typeof url === 'string') found.push({ url, line: lineAt(code, start) })
+      if (typeof url === 'string') found.push(url)
     },
-  }).visit(parseSync(file, code).program)
+  }).visit(parseSync('tela.jsx', code).program)
   return found
 }
 
-export function boundaryPlugin(projectDir: string): Plugin {
+/** Também o `<style>` do index.html, que o Vite separa num id terminado em .css. */
+const STYLE = /\.(?:css|less|s[ac]ss|styl|stylus|p(?:ost)?css)(?:$|\?)/
+
+const cssUrls = (code: string) =>
+  [...code.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/\burl\(\s*(?:'([^']+)'|"([^"]+)"|([^'")\s]+))\s*\)/g)].map(
+    ([, single, double, bare]) => single ?? double ?? bare ?? '',
+  )
+
+/** Abaixo disto o Vite decide sozinho se embute o arquivo no site: é o padrão dele para `assetsInlineLimit`. */
+const VITE_INLINE_LIMIT = 4096
+
+export function boundaryPlugin(projectDir: string): Plugin[] {
   const root = realpathSync.native(projectDir)
   /** Por ambiente: o que cada arquivo nosso importa, como está escrito. */
   const imports = new Map<string, Map<string, Set<string>>>()
   let hasActions = false
   let viteRoot = root
+  let isMedia = (_path: string) => false
 
   const realPaths = new Map<string, string>()
   /** Como está no disco: o Windows abre `SERVER/artigos` e `server/artigos`, e o Vite passa o que o import escreveu. */
@@ -119,7 +131,7 @@ export function boundaryPlugin(projectDir: string): Plugin {
   }
 
   const inServerFolder = (path: string) =>
-    /^(?:app\/server|config)\//.test(path) || frameworkPath(path)?.startsWith('config/') === true
+    /^(?:(?:app\/server|config)\/|\.env(?:\.|$))/.test(path) || frameworkPath(path)?.startsWith('config/') === true
 
   function isServerFile(path: string, id: string): boolean {
     if (!inServerFolder(path)) return false
@@ -128,12 +140,15 @@ export function boundaryPlugin(projectDir: string): Plugin {
     return !(hasActions && SCRIPT.test(path) && hasDirective(readFileSync(id.split('?')[0] ?? id, 'utf8'), 'server'))
   }
 
-  /** O arquivo do servidor que `new URL(url, import.meta.url)` levaria ao navegador, achado como o Vite o acha. */
+  /** O arquivo do servidor a que `url`, escrito em `importer`, leva, achado como o Vite o acha. */
   async function serverFileAt(context: Rollup.PluginContext, url: string, importer: string) {
+    const plain = url.split(/[?#]/)[0]
+    if (!plain) return undefined
     const from = dirname(importer.split('?')[0] ?? importer)
     const sources = /^[./]/.test(url) ? [url] : [url, `./${url}`]
-    const resolved = await Promise.all(sources.map((source) => context.resolve(source, importer, { skipSelf: true })))
-    const plain = url.split(/[?#]/)[0] ?? url
+    // `new URL('events', ...)`: aqui é um arquivo, e procurado como import seria recusado por ser módulo do Node.
+    const find = (source: string) => context.resolve(source, importer, { skipSelf: true }).catch(() => null)
+    const resolved = await Promise.all(sources.map(find))
     const files = [...resolved.map((found) => found?.id ?? ''), join(from, plain), join(viteRoot, plain)]
     return files
       .filter((file) => file && existsSync(file.split('?')[0] ?? file))
@@ -141,12 +156,51 @@ export function boundaryPlugin(projectDir: string): Plugin {
       .find(inServerFolder)
   }
 
-  return {
+  /** Recusa o primeiro de `urls` que leva a um arquivo do servidor. */
+  async function refuse(
+    context: Rollup.PluginContext,
+    urls: string[],
+    importer: string,
+    allowed = (_: string) => false,
+  ) {
+    for (const url of urls) {
+      const file = await serverFileAt(context, url, importer)
+      if (!file || allowed(file)) continue
+      const from = pathOf(importer)
+      const source = readFileSync(importer.split('?')[0] ?? importer, 'utf8')
+      context.error(await leak(context, file, from, lineAt(source, Math.max(0, source.indexOf(url)))))
+    }
+  }
+
+  /**
+   * O Vite pergunta por aqui antes de pôr um arquivo no site, também os que nenhum plugin vê: o `url()` de um CSS que outro
+   * importa com `@import`, a imagem do index.html. Imagem, fonte e mídia passam.
+   */
+  function guardAssets(build: { assetsInlineLimit: BuildOptions['assetsInlineLimit'] }): void {
+    const limit = build.assetsInlineLimit ?? VITE_INLINE_LIMIT
+    build.assetsInlineLimit = (file, content) => {
+      const path = pathOf(file)
+      if (inServerFolder(path) && !isMedia(path)) {
+        throw new Error(
+          `Código do servidor no navegador: o conteúdo de ${path} iria para o site como arquivo.\n` +
+            'O que fazer: tire o endereço dele do CSS (`url(...)`) ou do index.html.',
+        )
+      }
+      if (typeof limit === 'function') return limit(file, content)
+      if (content.length >= limit) return false
+      return content.length < VITE_INLINE_LIMIT ? undefined : true
+    }
+  }
+
+  const boundary: Plugin = {
     name: 'fluxstack:boundary',
     enforce: 'pre',
 
-    configResolved({ plugins, root: siteRoot }) {
+    configResolved({ plugins, root: siteRoot, assetsInclude, command, environments }) {
       viteRoot = siteRoot
+      isMedia = assetsInclude
+      // Todos: o CSS de uma página do servidor é montado no ambiente `rsc`, e vai para o site.
+      if (command === 'build') for (const { build } of Object.values(environments)) guardAssets(build)
       // Sem o plugin do RSC (modo SPA), um arquivo 'use server' iria inteiro para o navegador.
       hasActions = plugins.some(({ name }) => name === 'rsc:use-client')
     },
@@ -181,11 +235,8 @@ export function boundaryPlugin(projectDir: string): Plugin {
 
     async transform(code, id) {
       const path = pathOf(id)
-      if (this.environment.name === 'client' && isOurs(path) && SCRIPT.test(path)) {
-        for (const { url, line } of fileUrls(path, code)) {
-          const file = await serverFileAt(this, url, id)
-          if (file) this.error(await leak(this, file, path, line))
-        }
+      if (STYLE.test(id) && isOurs(path)) {
+        await refuse(this, cssUrls(code), id, isMedia)
         return null
       }
       if (this.environment.name !== 'rsc' || !isOurs(path) || !SCRIPT.test(path) || hasDirective(code, 'client'))
@@ -201,4 +252,17 @@ export function boundaryPlugin(projectDir: string): Plugin {
       )
     },
   }
+
+  // Sem `enforce`: roda depois de o TypeScript sair e antes de o Vite procurar os `new URL`. No código como foi escrito,
+  // `import.meta.url as string` ou um parêntese a mais escondiam o arquivo daqui, e não do Vite.
+  const fileUrl: Plugin = {
+    name: 'fluxstack:boundary-url',
+    applyToEnvironment: (environment) => environment.name === 'client',
+    async transform(code, id) {
+      if (!STYLE.test(id) && isOurs(pathOf(id))) await refuse(this, fileUrls(code), id)
+      return null
+    },
+  }
+
+  return [boundary, fileUrl]
 }
