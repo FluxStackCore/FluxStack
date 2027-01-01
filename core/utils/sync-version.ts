@@ -31,8 +31,7 @@ function getPackageName(): unknown {
 /**
  * Update version.ts with the version from package.json
  */
-function updateVersionFile(version: string, silent = false): void {
-  const versionPath = join(import.meta.dirname, 'version.ts')
+function updateVersionFile(version: string, silent: boolean, versionPath: string): void {
   const versionContent = `/**
  * FluxStack Framework Version
  * Single source of truth for version number
@@ -50,13 +49,15 @@ export const FLUXSTACK_VERSION = '${version}'
 
 /**
  * Main sync function
+ *
+ * @param versionPath outro arquivo para gravar: os testes, que não podem regravar o do framework
  */
-function syncVersion(silent = false): void {
+function syncVersion(silent = false, versionPath = join(import.meta.dirname, 'version.ts')): void {
   try {
     // Num projeto criado, o package.json tem a versão do app, não a do framework.
     if (getPackageName() !== 'create-fluxstack') return
     const packageVersion = getPackageVersion()
-    updateVersionFile(packageVersion, silent)
+    updateVersionFile(packageVersion, silent, versionPath)
     if (!silent) {
       buildLogger.info(`🔄 Versão sincronizada: v${packageVersion}`)
     }
