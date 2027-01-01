@@ -1,6 +1,6 @@
 # Live Components
 
-**Version:** @fluxstack/live 0.13.0 | **Updated:** 2026-12-27
+**Version:** @fluxstack/live 0.14.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
