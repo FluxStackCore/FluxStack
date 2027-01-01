@@ -4,7 +4,7 @@ Um mural de recados: quem tem conta escreve, todos leem, e quem está com a pág
 caminho passam banco, página, formulário, login, API, tempo real, teste e publicação, cada um do jeito que os outros guias
 detalham. Leva cerca de uma hora.
 
-Você precisa do [Bun](https://bun.sh/docs/installation) 1.2 ou mais novo. Para o último passo, do Docker.
+Você precisa do [Bun](https://bun.sh/docs/installation) 1.4 ou mais novo. Para o último passo, do Docker.
 
 ## 1. Criar o projeto
 

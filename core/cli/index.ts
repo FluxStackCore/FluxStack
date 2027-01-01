@@ -11,8 +11,9 @@ try {
   } else {
     // Antes de carregar o resto, que já pode falhar por causa disso.
     if (['dev', 'build'].includes(process.argv[2] ?? '')) {
+      const { bunProblem } = await import('./bun-version')
       const { templateProblem } = await import('./template-check')
-      const problem = templateProblem()
+      const problem = bunProblem() ?? templateProblem()
       if (problem) {
         console.error(problem)
         process.exit(1)

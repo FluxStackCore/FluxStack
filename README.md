@@ -17,7 +17,7 @@ It all lives in one project, on one port, with types that travel from the server
 
 ## Start
 
-You need [Bun](https://bun.sh/docs/installation) 1.2 or newer.
+You need [Bun](https://bun.sh/docs/installation) 1.4 or newer.
 
 ```bash
 bunx create-fluxstack my-app
@@ -358,7 +358,11 @@ Up to you:
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
-## New in 1.26
+## New in 1.27
+
+- **The framework left your project.** It is the `fluxstack` package, in `node_modules`: a fix arrives with `bun update fluxstack`, without touching any of your files. New projects have no `core/` folder, and [`upgrade`](./LLMD/reference/cli-commands.md#upgrade) moves the ones you already have.
+- **Faster builds:** about half the time of 1.26 with Bun 1.4.
+- **Real time:** an action that changes many things sends one message, and two people editing the same field always end with the same value.
 
 Since 1.23:
 

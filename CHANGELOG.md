@@ -8,6 +8,7 @@ O framework saiu de dentro do projeto: agora é o pacote `fluxstack`, em `node_m
 
 ### Mudanças que pedem atenção ao atualizar
 
+- Use o Bun 1.4 ou mais novo (`bun upgrade`), também no servidor e no CI. Os guias diziam 1.2, mas o `bun run build` já falhava antes do 1.4, na 1.26.0 também, com um erro que culpava a página. Agora `dev` e `build` dizem isso ao começar. <!-- upgrade: saber -->
 - Se o seu `.env.production` está no Git, tire-o de lá (`git rm --cached .env.production`) e troque os segredos que ele tinha: os guias de publicação mandam guardar os segredos nesse arquivo, e o `.gitignore` do projeto só ignorava o `.env` e os `.env.*.local`. Agora ignora todo `.env.*`, menos o `.env.example`. <!-- upgrade: precisa; tem=.env.production -->
 - Se o seu código importa `core/server/live/auto-generated-components` ou `auto-generated-rooms`, troque por `loadLiveLists()`, de `@core/server/live/registry`: os dois arquivos saíram de `core/` (#116). O `bunx tsc` acusa o import. <!-- upgrade: precisa; usa=auto-generated-components,auto-generated-rooms -->
 - Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor não liga: para com uma mensagem que diz isso. <!-- upgrade: saber; usa=Bun.build(,bun build -->

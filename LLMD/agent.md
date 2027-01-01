@@ -21,7 +21,7 @@ Sempre priorize type safety, separação de responsabilidades e as convenções 
 
 | Camada        | Tecnologia   | Versão   |
 | ------------- | ------------ | -------- |
-| Runtime       | Bun          | >= 1.2.0 |
+| Runtime       | Bun          | >= 1.4.0 |
 | Backend       | Elysia.js    | 1.4      |
 | Frontend      | React (RSC)  | 19       |
 | Bundler       | Vite         | 8        |

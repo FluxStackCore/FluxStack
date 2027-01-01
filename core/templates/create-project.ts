@@ -806,7 +806,7 @@ export function renderClaudeMd(input: ClaudeMdInput): string {
 Projeto criado com FluxStack ${line}. Modo de renderização: ${modeLine}
 
 ## Stack
-- **Runtime:** Bun (>= 1.2)
+- **Runtime:** Bun (>= 1.4)
 - **Backend:** Elysia (HTTP + WebSocket), Swagger em \`/swagger\`
 - **Frontend:** React 19 + Vite + Tailwind CSS 4; RSC via \`@vitejs/plugin-rsc\`
 - **Type safety:** Eden Treaty (tipos do server inferidos no client)
