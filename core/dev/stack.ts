@@ -29,12 +29,12 @@ export const relativePath = (root: string, file: string) => relative(root, clean
 
 /**
  * O código da pessoa: nem biblioteca, nem o framework que veio no projeto. Os campos da configuração do framework
- * contam: é neles que um valor errado do `.env` aparece.
+ * contam: é neles que um valor errado do `.env` aparece. Módulo que o Vite inventa começa com `\0` e não é arquivo.
  */
 export function isProjectFile(file: string): boolean {
   const own = frameworkPath(file)
   if (own !== undefined) return own.startsWith('config/system/')
-  return !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^app\/client\/\.live-stubs\//.test(file)
+  return !/^(?:\.\.|\/|\0|[A-Za-z]:)|(?:^|\/)node_modules\/|^app\/client\/\.live-stubs\//.test(file)
 }
 
 /**
