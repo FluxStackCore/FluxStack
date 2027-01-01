@@ -93,12 +93,39 @@ já vale, com um teste para cada regra:
 | Um arquivo do framework é vizinho do módulo, e não filho de `core/` no projeto | `join(import.meta.dirname, '../dev/start.ts')`, com `import.meta.dirname` direto na chamada | idem |
 | O `vite build` roda no Bun: o Node.js recusa TypeScript vindo de `node_modules` | `viteBuildCommand()`, em `core/build/bundler.ts` | `tests/integration/build/vite-runtime.test.ts` |
 
-Ficam de fora, por enquanto: o apelido `@config` (os esquemas de `config/system` ainda são do projeto), as listas do
-Live geradas em `core/server/live/`, e `core/templates/`, que é o gerador e sai em `create-fluxstack`.
+Fica de fora `core/templates/`, que é o gerador e o `upgrade` e sai em `create-fluxstack`: nenhum outro arquivo do core o
+importa ao carregar.
 
 Dois comportamentos mudam com o lugar, e o código já conta com isso: o `bun --watch` não vigia nenhum arquivo de
 `node_modules` (por isso o `dev` religa regravando `.fluxstack/restart.ts`, do projeto), e quem diz de qual arquivo
 veio uma linha do log pula as bibliotecas de `node_modules`, menos os arquivos do próprio framework.
+
+## O pacote `fluxstack`
+
+A raiz do pacote é a própria pasta `core/` (`core/package.json`): TypeScript puro, sem build, só para Bun. **Ninguém o usa
+ainda e ele não está no npm:** o gerador e o `upgrade` continuam copiando `core/`, sem os arquivos que só valem para o pacote
+(`package.json`, `README.md` e `LICENSE`).
+
+- A versão é a do `create-fluxstack`: mudou uma, mude a outra.
+- O que o core importa está declarado ali, com a mesma versão do `package.json` da raiz. `elysia`, `react`, `react-dom`,
+  `vite`, `@sinclair/typebox` e os `@fluxstack/live*` são `peerDependencies`: o projeto os declara, e há uma cópia só.
+- O `tsc` do projeto confere os arquivos do pacote com as regras do projeto, e um erro ali a pessoa não corrige. Por isso o
+  `bun run check:strict` é mais rígido que o `tsconfig.json` do modelo.
+- Um caminho pode ser `core/x` ou `node_modules/fluxstack/x`: `frameworkPath()`, de `core/utils/framework-path.ts`,
+  reconhece os dois. Sem isso a fronteira do build deixaria a configuração do servidor chegar ao navegador.
+
+`tests/unit/core/framework-package.test.ts` confere essas regras. O ensaio prova o resto: cria um projeto, troca a pasta
+`core/` pelo pacote e o usa, no dev, no build e em produção, também num navegador.
+
+```bash
+bun run check:project --package                         # páginas no servidor
+bun run check:project --package --mode spa --port 4610
+bun run check:project --package --db sqlite --docker    # e as duas imagens Docker
+```
+
+O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina. `usePackage()`,
+em `scripts/check-project.ts`, tem as trocas que o gerador e o `upgrade` farão quando o pacote passar a valer: nenhuma
+em `app/`.
 
 ## Onde olhar para cada coisa
 
