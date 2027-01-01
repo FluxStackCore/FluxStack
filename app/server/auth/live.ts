@@ -16,6 +16,9 @@ import { getAuthManager, getLiveTickets, getSessionManager } from './index'
 
 const TICKET_SECONDS = 30
 
+/** As permissões de cada papel. Uma conta com `getPermissions()` diz as suas, e esta lista não vale para ela. */
+const ROLE_PERMISSIONS = new Map([['admin', ['users.delete', 'chat.admin']]])
+
 /** Troca uma sessão que vale por um bilhete para a conexão Live. */
 export async function issueLiveTicket(sessionId: string): Promise<string> {
   const ticket = crypto.randomUUID()
@@ -80,11 +83,12 @@ export class SessionLiveAuth implements LiveAuthProvider {
     const user = provider && (await sessionUser(getSessionManager(), provider, sessionId, usedAt))
     // Saiu enquanto a conta era lida: o aviso do logout já passou, e esta conexão ainda não tinha login.
     if (!user || !(await getSessionManager().read(sessionId))) return null
+    const roles = user.getRoles?.() ?? []
     const context = new AuthenticatedContext({
       ...user.toJSON(),
       id: String(user.getAuthId()),
-      roles: user.getRoles?.() ?? [],
-      permissions: user.getPermissions?.() ?? [],
+      roles,
+      permissions: user.getPermissions?.() ?? roles.flatMap((role) => ROLE_PERMISSIONS.get(role) ?? []),
     })
     this.sessions.set(context, sessionId)
     return context

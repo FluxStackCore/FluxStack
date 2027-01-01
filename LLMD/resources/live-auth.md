@@ -30,6 +30,8 @@ export class TaskBoard extends LiveComponent<State> {
 
 - **Roles and permissions** come from `getRoles()` and `getPermissions()` of the account (`Authenticatable`). With `--db sqlite`,
   the role is the `role` column and `setRole(userId, 'admin')` changes it.
+  Without `getPermissions()`, the permissions are the ones of the role: `ROLE_PERMISSIONS` in `app/server/auth/live.ts`, where `admin` has
+  `users.delete` and `chat.admin`, the ones the examples ask for. Add yours there. Accounts kept in memory (no `--db`) have no role.
 - **What happens to the session reaches the open screens**, in all tabs: signing out, `endAll(userId)` and a new password unmount what
   needs a login. After changing a role, name or password in your own code, call `await accountChanged(userId)`
   (`@server/auth/live`). Without the call, and when a session expires, it takes up to `AUTH_LIVE_CHECK_SECONDS` (60).
@@ -332,8 +334,10 @@ function LoginForm() {
   const { authenticated, authenticate, $auth } = useLiveComponents()
 
   const handleLogin = async () => {
-    const success = await authenticate({ token })
-    // Components with AUTH_DENIED auto re-mount
+    const accepted = await authenticate({ token })
+    // Accepted: components with AUTH_DENIED auto re-mount.
+    // Refused: `false`, and the connection is now anonymous. Tell the user.
+    if (!accepted) setError('Token recusado')
   }
 
   // Session data from the server
@@ -442,6 +446,8 @@ await authenticate({ token: 'mod-token' }) // moderator
 ```
 
 > **WARNING:** DevAuthProvider is for development only. In production the only login is the one of the site, unless you register another provider.
+
+**The `/auth` demo** (`app/client/src/live/AuthDemo.tsx`) offers these tokens only in the development build (`import.meta.env.DEV`), and shows a message when the server refuses one. In the production build it shows the login of the site in their place: the link the page passes in `siteLogin` (`pages/auth.tsx` passes `/entrar`), or the API route (`POST /api/auth/login`) in SPA mode, which has no login page. The choice comes from the build and not from the request, so the HTML is the same for every visitor and can stay in the shared page cache.
 
 ### Creating a Custom Provider
 
@@ -687,7 +693,7 @@ export class LiveAdminPanel extends LiveComponent<AdminPanelState> {
 
 ### Testing Auth with DevAuthProvider
 
-To test these components in the browser:
+To test these components in the browser, in development (`bun run dev`):
 
 ```tsx
 // 1. Authenticate as admin (has all permissions)
@@ -705,6 +711,11 @@ await authenticate({ token: 'mod-token' })
 // LiveProtectedChat: mount allowed, deleteMessage denied (no 'chat.admin'), clearMessages denied (no 'admin' role)
 // LiveAdminPanel: mount DENIED (no 'admin' role)
 ```
+
+### In production
+
+The dev tokens are never accepted. Whoever signs in to the site with the `admin` role mounts `LiveAdminPanel` and can delete. The role comes
+from `bun run cli make:admin <email>`, in a project with `--db`: see [Account e-mails](./account-emails.md).
 
 ## Related
 

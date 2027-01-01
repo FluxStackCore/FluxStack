@@ -1,10 +1,16 @@
 'use client'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Live, useLiveComponents } from '@/core/client'
 import { LiveCounter } from '@server/live/LiveCounter'
 import { LiveAdminPanel } from '@server/live/LiveAdminPanel'
 import { FaKey, FaLock, FaShieldHalved, FaUserPlus, FaUsers } from 'react-icons/fa6'
 import { liveErrorOf, liveErrorText } from '../lib/live-errors'
+
+/**
+ * Os tokens do DevAuthProvider. O servidor só os aceita fora de produção (app/server/auth/DevAuthProvider.ts), e a
+ * tela segue o build, igual para todos: a do `bun run dev` os oferece, a do `bun run build` mostra o login do site.
+ */
+const DEV_TOKENS = ['admin-token', 'user-token', 'mod-token']
 
 function PublicCounter() {
   const counter = Live.use(LiveCounter, {
@@ -74,7 +80,17 @@ function AdminPanel() {
         </div>
         <p className="text-sm leading-6 text-red-100/80">{liveErrorText(panel.$errorCode, panel.$error)}</p>
         <p className="mt-2 text-xs text-gray-400">
-          Use <code className="text-red-100">admin-token</code> para montar este componente protegido.
+          {import.meta.env.DEV ? (
+            <>
+              Use <code className="text-red-100">admin-token</code> para montar este componente protegido.
+            </>
+          ) : (
+            <>
+              Entre no site com uma conta de papel <code className="text-red-100">admin</code> para montar este
+              componente protegido. Quem dá o papel é <code className="text-red-100">bun run cli make:admin</code>, que
+              precisa de um projeto com banco: uma conta guardada na memória do servidor não o recebe.
+            </>
+          )}
         </p>
       </section>
     )
@@ -215,56 +231,47 @@ function AdminPanel() {
   )
 }
 
-function AuthControls() {
+function TokenLogin() {
   const { authenticated, authenticate } = useLiveComponents()
   const [token, setToken] = useState('')
   const [isLoggingIn, setIsLoggingIn] = useState(false)
+  const [refused, setRefused] = useState(false)
+  const [wasAuthenticated, setWasAuthenticated] = useState(authenticated)
+
+  // Quem entrou, por aqui ou pelo site em outra aba, já resolveu: o aviso não volta quando sair.
+  if (authenticated !== wasAuthenticated) {
+    setWasAuthenticated(authenticated)
+    if (authenticated) setRefused(false)
+  }
+
+  const changeToken = (value: string) => {
+    setToken(value)
+    setRefused(false)
+  }
 
   const handleLogin = async () => {
     if (!token.trim()) return
     setIsLoggingIn(true)
-    await authenticate({ token: token.trim() })
+    setRefused(false)
+    // `false`: o servidor não aceitou, e a conexão ficou sem login nenhum.
+    setRefused(!(await authenticate({ token: token.trim() })))
     setIsLoggingIn(false)
   }
 
   const handleLogout = () => {
-    setToken('')
+    changeToken('')
     // Credenciais vazias = logout. Reconectar não serve: a conexão entra de novo com o último token aceito.
     void authenticate({})
   }
 
   return (
-    <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-theme-active bg-theme-muted px-3 py-1 text-xs text-theme">
-            <FaKey className="h-3 w-3" />
-            Login na conexão
-          </div>
-          <h2 className="text-2xl font-semibold tracking-tight text-white">Autentique a conexão Live</h2>
-          <p className="mt-2 text-sm leading-6 text-gray-400">
-            Escolha um token de desenvolvimento: os componentes protegidos montam de novo com o novo login.
-          </p>
-        </div>
-        <span
-          role="status"
-          className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
-            authenticated
-              ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
-              : 'border-white/10 bg-white/[0.03] text-gray-400'
-          }`}
-        >
-          <span className={`h-1.5 w-1.5 rounded-full ${authenticated ? 'bg-emerald-300' : 'bg-gray-500'}`} />
-          {authenticated ? 'Autenticado' : 'Anônimo'}
-        </span>
-      </div>
-
+    <>
       <div className="flex flex-col gap-3 sm:flex-row">
         <input
           value={token}
-          onChange={(e) => setToken(e.target.value)}
+          onChange={(e) => changeToken(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleLogin()}
-          placeholder="admin-token, user-token, mod-token"
+          placeholder={DEV_TOKENS.join(', ')}
           aria-label="Token"
           className="min-w-0 flex-1 input-theme"
         />
@@ -285,25 +292,83 @@ function AuthControls() {
         )}
       </div>
 
+      {refused && !authenticated && (
+        <p
+          role="alert"
+          className="mt-3 rounded-lg border border-red-400/20 bg-red-400/10 px-3 py-2 text-sm leading-6 text-red-200"
+        >
+          Token recusado: a conexão ficou anônima. Valem {DEV_TOKENS.join(', ')}; com{' '}
+          <code className="text-red-100">DEV_AUTH_ENABLED=false</code>, nenhum.
+        </p>
+      )}
+
       <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        {['admin-token', 'user-token', 'mod-token'].map((value) => (
+        {DEV_TOKENS.map((value) => (
           <button
             key={value}
-            onClick={() => setToken(value)}
+            onClick={() => changeToken(value)}
             className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-gray-300 transition hover:bg-white/[0.06]"
           >
             {value}
           </button>
         ))}
       </div>
+    </>
+  )
+}
+
+function AuthControls({ siteLogin }: { siteLogin?: ReactNode }) {
+  const { authenticated } = useLiveComponents()
+
+  return (
+    <section className="rounded-lg border border-white/10 bg-[#07070b]/85 p-5 shadow-2xl shadow-black/20">
+      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-theme-active bg-theme-muted px-3 py-1 text-xs text-theme">
+            <FaKey className="h-3 w-3" />
+            Login na conexão
+          </div>
+          <h2 className="text-2xl font-semibold tracking-tight text-white">Autentique a conexão Live</h2>
+          <p className="mt-2 text-sm leading-6 text-gray-400">
+            {import.meta.env.DEV
+              ? 'Escolha um token de desenvolvimento: os componentes protegidos montam de novo com o novo login.'
+              : 'A conexão entra com a conta de quem entrou no site: os componentes protegidos montam de novo a cada login.'}
+          </p>
+        </div>
+        <span
+          role="status"
+          className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1 text-xs ${
+            authenticated
+              ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-200'
+              : 'border-white/10 bg-white/[0.03] text-gray-400'
+          }`}
+        >
+          <span className={`h-1.5 w-1.5 rounded-full ${authenticated ? 'bg-emerald-300' : 'bg-gray-500'}`} />
+          {authenticated ? 'Autenticado' : 'Anônimo'}
+        </span>
+      </div>
+
+      {import.meta.env.DEV && <TokenLogin />}
+
+      <p className="mt-4 rounded-lg border border-white/10 bg-white/[0.025] px-3 py-2 text-xs leading-5 text-gray-400 [&_a]:font-semibold [&_a]:text-white [&_a]:underline">
+        {import.meta.env.DEV
+          ? 'Em produção estes tokens não valem: lá a conexão entra com a conta de quem entrou no site.'
+          : 'Os tokens de demonstração só valem em desenvolvimento.'}{' '}
+        {siteLogin ?? (
+          <>
+            Para entrar no site: <code className="text-theme">POST /api/auth/login</code>.
+          </>
+        )}
+      </p>
     </section>
   )
 }
 
-export function AuthDemo() {
+/** `siteLogin`: o link para a tela de login do site, onde há uma (no modelo, a página /entrar). */
+export function AuthDemo({ siteLogin }: { siteLogin?: ReactNode }) {
   return (
     <div className="w-full max-w-5xl space-y-4">
-      <AuthControls />
+      <AuthControls siteLogin={siteLogin} />
 
       <div className="grid gap-4 lg:grid-cols-[0.82fr_1.18fr]">
         <PublicCounter />

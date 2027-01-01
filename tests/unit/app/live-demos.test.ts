@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Demos do modelo contra um LiveServer real em memória: vão para os projetos criados.
 import { createElement, type ComponentType } from 'react'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveServer } from '@fluxstack/live'
 import { LiveComponentsProvider, useLiveComponents } from '@fluxstack/live-react'
@@ -38,6 +38,7 @@ beforeEach(async () => {
   server.useAuth(new DevAuthProvider())
 })
 afterEach(async () => {
+  vi.unstubAllEnvs()
   cleanup()
   await sleep(80)
   await ctx.server.shutdown()
@@ -88,4 +89,60 @@ it('autenticação: Logout desloga, também depois de uma reconexão', async () 
   await until(() => connection.connected, 'voltar')
   await sleep(200)
   expect(connection.authenticated).toBe(false)
+})
+
+it('autenticação: token recusado mostra o motivo, e o aviso some ao entrar', async () => {
+  show(AuthDemo)
+  await until(() => connection?.connected, 'conectar')
+  fireEvent.change(screen.getByLabelText('Token'), { target: { value: 'token-errado' } })
+  fireEvent.click(button('Entrar'))
+  expect((await screen.findByRole('alert')).textContent).toContain('Token recusado')
+  expect(connection.authenticated).toBe(false)
+
+  fireEvent.click(button('admin-token'))
+  fireEvent.click(button('Entrar'))
+  await until(() => connection.authenticated, 'login')
+  expect(screen.queryByRole('alert')).toBeNull()
+  await screen.findByText('Alice')
+})
+
+it('autenticação: o aviso de token recusado não volta depois de entrar e sair, e some ao mudar o texto', async () => {
+  show(AuthDemo)
+  await until(() => connection?.connected, 'conectar')
+  const field = screen.getByLabelText('Token')
+  const refuse = async () => {
+    fireEvent.change(field, { target: { value: 'token-errado' } })
+    fireEvent.click(button('Entrar'))
+    await screen.findByRole('alert')
+  }
+  await refuse()
+  // Entra e sai por fora da tela, como o login do site em outra aba.
+  await act(() => connection.authenticate({ token: 'admin-token' }))
+  await screen.findByText('Alice')
+  await act(() => connection.authenticate({}))
+  await screen.findByText('Painel de admin trancado')
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  await refuse()
+  fireEvent.change(field, { target: { value: 'outro' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+
+  // Quem já está dentro e erra o token cai para anônimo, e precisa ver por quê.
+  await act(() => connection.authenticate({ token: 'admin-token' }))
+  await refuse()
+  expect(connection.authenticated).toBe(false)
+})
+
+// O servidor de produção não registra o DevAuthProvider: a tela não pode oferecer os tokens dele (#176).
+it('autenticação: em produção, o login do site no lugar dos tokens', async () => {
+  vi.stubEnv('DEV', false)
+  const siteLogin = createElement('a', { href: '/entrar' }, 'Entrar no site')
+  show(() => createElement(AuthDemo, { siteLogin }))
+  await screen.findByText('Painel de admin trancado')
+  expect(screen.queryByLabelText('Token')).toBeNull()
+  expect(document.body.textContent).not.toContain('-token')
+  expect(document.body.textContent).toContain('só valem em desenvolvimento')
+  expect(screen.getByRole('link', { name: 'Entrar no site' }).getAttribute('href')).toBe('/entrar')
+  // Diz de onde vem o papel que o painel pede: sem banco, conta nenhuma o tem.
+  expect(document.body.textContent).toContain('bun run cli make:admin')
 })

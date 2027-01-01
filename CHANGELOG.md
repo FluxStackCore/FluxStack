@@ -16,6 +16,7 @@ All notable changes to FluxStack will be documented in this file.
 - Teste seu que troca `@config` por um dublê (`mock.module('@config', ...)` ou `vi.mock`) para mudar o que o framework lê: troque `@core/config/system/index`, que é de onde ele lê agora; e o dublê de `@config/system/<parte>.config` vira o de `@core/config/system/<parte>.config` (#116). Para o seu código, o dublê de `@config` continua valendo. <!-- upgrade: precisa; usa=mock.module('@config,mock.module("@config,vi.mock('@config,vi.mock("@config -->
 - Troque `make:component` por `make:live` nos seus scripts: o nome antigo saiu, como a 1.26.0 avisava, e quem o chama recebe "make:component saiu na 1.27.0: use make:live" (#173). O script `make:component` sai do `package.json` do projeto; os seus, que o chamam, continuam lá, e o `upgrade` lista cada um no fim, com a linha e como ele fica. <!-- upgrade: precisa; script=make:component; usa=make:component -->
 - Plugin que manda código para o navegador como texto (`context.clientHooks.register`) deixou de funcionar, como a 1.26.0 avisava: o código não chega mais ao navegador, e o servidor diz ao ligar qual plugin é (#173). Passe esse código para um módulo do plugin, importado pelo projeto ([guia](./LLMD/resources/plugins-external.md#browser-code)). O servidor liga do mesmo jeito: a chamada continua aceita, só não manda nada, e o `upgrade` lista no fim cada uma que achar em `plugins/`, `app/` e `config/`, com o arquivo e a linha. Saíram junto a rota `/api/__plugins/client-hooks`, `app/client/src/lib/plugin-hooks.ts` e o `pluginClientHooks` de `core/server`: se o seu código importa um deles, o `bunx tsc` acusa. `@fluxstack/plugin-csrf-protection` e `@fluxstack/plugin-crypto-auth` seguem funcionando, em todas as versões publicadas: o de CSRF ainda registra o texto dele, para os frameworks antigos, e aqui é ignorado sem aviso. <!-- upgrade: precisa; frases=2; lista=clientHooks.register; usa=pluginClientHooks,plugin-hooks,__plugins/client-hooks -->
+- Confira os Live Components seus que pedem a permissão `users.delete` ou `chat.admin`: as contas de papel `admin` que entram pelo site passam a tê-las, e antes eram recusadas (#176). Para mudar, edite `ROLE_PERMISSIONS` em `app/server/auth/live.ts`, ou declare `getPermissions()` na conta. <!-- upgrade: saber; usa=users.delete,chat.admin -->
 
 ### Framework
 
@@ -47,6 +48,16 @@ All notable changes to FluxStack will be documented in this file.
 
 - No fim (e no `--dry-run`), o `upgrade` lista o que saiu nesta versão e o projeto ainda usa, com o arquivo e a linha: os scripts do `package.json` que chamam `make:component`, já com o comando trocado, e as chamadas de `clientHooks.register` em `plugins/`, `app/` e `config/` (#173). Com algum na lista, ele não diz "Pronto": nos dois casos tipos, testes e build passam.
 - As marcas das notas ganharam `script=texto`: a linha só aparece para quem tem, no `package.json` já atualizado, um script com o texto (#173). `lista=texto` vale para quem tem o texto na lista do fim: a nota e a lista aparecem juntas. E `usa=texto` não conta mais a linha que é só comentário.
+
+### Live Components
+
+- Em produção, a demonstração `/auth` mostra o login do site no lugar dos tokens `admin-token`, `user-token` e `mod-token`, que o servidor só aceita em desenvolvimento (#176). Antes o campo e os botões continuavam na tela, e "Entrar" não fazia nada. Com as páginas no servidor é o link para `/entrar`, que a página passa na prop nova `siteLogin` de `AuthDemo`; no SPA, a rota `POST /api/auth/login`. Quem escolhe é o build (`import.meta.env.DEV`), e não o pedido: o HTML continua igual para todos.
+- Em desenvolvimento, um token recusado em `/auth` mostra o motivo; antes a tela ficava como estava (#176). O aviso some ao mudar o token e ao entrar, também pelo site em outra aba.
+- Quem entra no site com uma conta de papel `admin` consegue apagar no painel de `/auth`: o papel traz as permissões que os exemplos pedem, `users.delete` e `chat.admin` (#176). Antes nenhuma conta do site tinha permissão alguma, e o servidor recusava sempre. A lista é a `ROLE_PERMISSIONS` de `app/server/auth/live.ts`; uma conta com `getPermissions()` continua dizendo as suas. O painel trancado passa a dizer que o papel vem de `bun run cli make:admin`, em projeto com banco.
+
+### Testes
+
+- O teste de `/auth` no navegador entra com `admin-token` e confere que o painel protegido montou e que a ação com permissão roda; o anterior só achava um rótulo da própria tela (#176). A tela de produção é conferida num Chrome, com páginas no servidor e no SPA, em `tests/integration/live/auth-demo-production.test.ts`; o CI instala o Chromium do Playwright, e sem ele esse teste falha em vez de ser pulado.
 
 ## [1.26.0]
 

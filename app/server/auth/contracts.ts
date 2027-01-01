@@ -52,7 +52,10 @@ export interface Authenticatable {
   /** Define o token de "remember me" */
   setRememberToken(token: string | null): void
 
-  /** Papéis e permissões da conta: valem em `static auth = { roles: ['admin'] }` dos Live Components */
+  /**
+   * Papéis e permissões da conta: valem em `static auth = { roles: ['admin'] }` dos Live Components. Sem
+   * `getPermissions()`, as permissões são as do papel (`ROLE_PERMISSIONS`, em auth/live.ts).
+   */
   getRoles?(): string[]
   getPermissions?(): string[]
 
