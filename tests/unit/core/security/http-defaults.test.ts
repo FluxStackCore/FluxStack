@@ -109,6 +109,29 @@ describe('Swagger', () => {
     }
   })
 
+  it('os textos do projeto chegam por opção; sem eles, sai só o que as rotas declaram (#116)', async () => {
+    Object.assign(pluginsConfig, { swaggerEnabled: true, swaggerAuthEnabled: false })
+    const document = async (plugin: Parameters<FluxStackFramework['use']>[0]) =>
+      (await (await boot(plugin))('/swagger/json')).json()
+
+    const described = await document(
+      swaggerPlugin.with({
+        intro: 'Leia antes de usar.',
+        tags: [{ name: 'Loja', description: 'Produtos e pedidos' }],
+        securitySchemes: { chave: { type: 'apiKey', in: 'header', name: 'x-chave' } },
+      }),
+    )
+    expect(described.tags).toEqual([{ name: 'Loja', description: 'Produtos e pedidos' }])
+    expect(described.info.description).toContain('Leia antes de usar.')
+    expect(described.components.securitySchemes).toEqual({ chave: { type: 'apiKey', in: 'header', name: 'x-chave' } })
+
+    const plain = await document(swaggerPlugin)
+    expect(plain.paths).toHaveProperty('/api/oi')
+    expect(plain.tags ?? []).toEqual([])
+    expect(plain.info.description).toBe('API do app')
+    expect(plain.components?.securitySchemes).toBeUndefined()
+  })
+
   it('em produção só aparece se for pedido', async () => {
     const enabled = async (env: Record<string, string>) => {
       vi.resetModules()

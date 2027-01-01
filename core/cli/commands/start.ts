@@ -6,7 +6,7 @@ import type { CLICommand } from '../command-registry'
 
 export async function startProduction(): Promise<void> {
   process.env.NODE_ENV = 'production'
-  const { buildConfig } = await import('@config/system/build.config')
+  const { buildConfig } = await import('../../config/system/build.config')
   const entry = join(buildConfig.build.outDir, 'index.js')
   if (!existsSync(entry)) {
     console.error(`Não há build: falta ${entry}. Rode \`bun run build\` antes de \`bun run start\`.`)

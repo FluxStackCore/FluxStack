@@ -1,5 +1,5 @@
 /** Acompanhar o site em produção. Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/monitoring.md */
-import { monitoringConfig } from '@config/system/monitoring.config'
+import { monitoringConfig } from '../../config/system/monitoring.config'
 import { isTrustProxyEnabled } from '../../utils/client-ip'
 import { closeScope, currentScope, newScope, runInScope, type RequestScope } from '../../utils/request-scope'
 import { serverLog } from '../../utils/server-log'

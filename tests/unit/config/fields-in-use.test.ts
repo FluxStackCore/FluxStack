@@ -44,6 +44,8 @@ const sources = ['core', 'app']
       .filter((file) => /\.tsx?$/.test(file))
       .map((file) => join(dir, file)),
   )
+  // Onde os campos são declarados e repassados de uma parte para outra: não é uso.
+  .filter((file) => !file.replaceAll('\\', '/').startsWith('core/config/system/'))
   // O gerenciador de plugins, que recebe `pluginsConfig` como `settings`.
   .concat('vite.config.ts', 'node_modules/@fluxstack/plugin-kit/dist/index.js')
   .map((file) => readFileSync(file, 'utf-8'))

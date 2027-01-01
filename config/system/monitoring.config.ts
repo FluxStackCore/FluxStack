@@ -1,12 +1,4 @@
-/** Acompanhamento em produção: `/api/metrics`, tarefas que falharam e aviso de lentidão. */
-import { config, defineConfig, integerBetween } from '../../core/config/define'
-
-export const monitoringConfig = defineConfig({
-  // `Authorization: Bearer <token>` de /api/metrics e /api/jobs. Sem ele, abertas em desenvolvimento e fechadas em produção
-  token: config.string('MONITORING_TOKEN', ''),
-  // Rota, página ou action que passar disso vai para o log. 0 desliga
-  slowRequestMs: integerBetween('SLOW_REQUEST_MS', process.env.NODE_ENV === 'production' ? 1000 : 0, 0),
-})
-
-export type MonitoringConfig = typeof monitoringConfig
-export default monitoringConfig
+// Os campos desta parte da configuração moram em core/config/system/monitoring.config.ts, que vem com o framework.
+// Para mudar um valor, use o .env. Campo seu vai num arquivo seu, config/<nome>.config.ts: veja config/index.ts.
+export * from '../../core/config/system/monitoring.config'
+export { default } from '../../core/config/system/monitoring.config'

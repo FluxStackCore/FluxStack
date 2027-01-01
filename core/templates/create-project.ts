@@ -315,9 +315,11 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
     if (!existing.has('bunfig.toml')) writeFileSync(join(projectPath, 'bunfig.toml'), BUNFIG)
     if (mode === 'ssr' && !options.empty) writeFileSync(join(projectPath, 'tests', 'blog.test.ts'), ACTION_TEST)
 
-    customizePackageJson(join(projectPath, 'package.json'), packageName, options.empty === true, options.db)
+    customizePackageJson(join(projectPath, 'package.json'), packageName, options.db, {
+      ...(options.empty && { empty: true }),
+      ...(options.typedLinks !== false && { typedLinks: true }),
+    })
     customizeTsconfig(join(projectPath, 'tsconfig.json'))
-    if (options.typedLinks !== false) turnOnTypedLinks(join(projectPath, 'config/system/build.config.ts'))
     writeEnvFiles(projectPath, packageName, mode, options.db)
     if (mode === 'spa') setDockerfileToSpa(join(projectPath, 'Dockerfile'))
 
@@ -403,7 +405,17 @@ function dependencyVersion(pkg: JsonObject, name: string): string | undefined {
   return typeof version === 'string' ? version : undefined
 }
 
-function customizePackageJson(path: string, packageName: string, empty: boolean, db?: ProjectDatabase): void {
+/**
+ * @param choices o que foi escolhido ao criar, em `"fluxstack"`. `empty`: para o `upgrade` não trazer os exemplos de
+ *   volta. `typedLinks`: liga os links conferidos (core/config/system/build.config.ts); no package.json, e não no
+ *   `.env`, para valer também no CI, na imagem e para quem clona o projeto.
+ */
+function customizePackageJson(
+  path: string,
+  packageName: string,
+  db: ProjectDatabase | undefined,
+  choices: { empty?: boolean; typedLinks?: boolean },
+): void {
   if (!existsSync(path)) return
   const pkg = readJson(path)
   pkg.name = packageName
@@ -414,8 +426,7 @@ function customizePackageJson(path: string, packageName: string, empty: boolean,
   delete pkg.bin
   delete pkg.homepage
   delete pkg.repository
-  // Para o `upgrade` não trazer os exemplos de volta.
-  if (empty) pkg.fluxstack = { empty }
+  if (Object.keys(choices).length > 0) pkg.fluxstack = choices
   if (isJsonObject(pkg.scripts)) {
     for (const script of Object.keys(pkg.scripts)) {
       if (SCRIPTS_TO_DROP.test(script)) delete pkg.scripts[script]
@@ -447,13 +458,6 @@ export function stripMonorepoPaths(tsconfig: string): string {
 function customizeTsconfig(path: string): void {
   if (!existsSync(path)) return
   writeFileSync(path, stripMonorepoPaths(readFileSync(path, 'utf-8')))
-}
-
-/** No código, e não no `.env`: vale também no CI, na imagem e para quem clona o projeto. */
-function turnOnTypedLinks(path: string): void {
-  if (!existsSync(path)) return
-  const source = readFileSync(path, 'utf-8')
-  writeFileSync(path, source.replace("config.boolean('TYPED_LINKS', false)", "config.boolean('TYPED_LINKS', true)"))
 }
 
 interface DatabaseWiring {
@@ -743,7 +747,8 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 | Auth (Guard + Provider) | \`app/server/auth/\` |
 | "Esqueci a senha" e confirmar e-mail | \`app/server/auth/mail.ts\`: escreva o \`mailer\` e defina \`APP_URL\`; em dev o link sai no terminal. Funções em \`@server/auth/action\`: \`requestPasswordReset\`, \`resetPassword\`, \`requestEmailVerification\`, \`verifyEmail\`, \`changeOwnPassword\`, \`checkPassword\`. Cadastro fechado: \`AUTH_REGISTRATION=closed\`; exemplo em \`pages/entrar/\` |
 ${DATABASE_ROWS[input.db ?? 'memory']}
-| Configuração declarativa | \`config/\` (+ \`config/system/\`) lida do \`.env\` |
+| Configuração do framework | muda pelo \`.env\` (variáveis no \`.env.example\`); os campos e os padrões moram em \`core/config/system/\`, e os arquivos de \`config/system/\` só apontam para lá. Leia com \`import { serverConfig } from '@config'\` |
+| Configuração do projeto | \`config/<nome>.config.ts\` com \`defineConfig\` de \`@core/config/define\`, exportada em \`config/index.ts\`. Os textos de \`/swagger\` ficam em \`config/system/swagger.config.ts\` |
 | Framework (não edite) | \`core/\` |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
 
@@ -923,11 +928,10 @@ imported and passed to \`framework.use()\` in \`app/server/index.ts\`:
 \`\`\`typescript
 // app/server/index.ts
 import { FluxStackFramework } from "@core/server"
-import { swaggerPlugin } from "@core/plugins/built-in/swagger"
 import { myPlugin } from "../../plugins/my-plugin"
 
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  // ...the plugins already there
   .use(myPlugin)
 \`\`\`
 

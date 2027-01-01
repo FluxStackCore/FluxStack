@@ -1,4 +1,4 @@
-import { appConfig, pluginsConfig } from '@config'
+import { appConfig, pluginsConfig } from '../../config/system/index'
 import { hasServiceToken } from '../http/service-token'
 
 /** Quem pode falar com as salas por HTTP e ver as estatísticas. Regras em `liveApiToken`. */

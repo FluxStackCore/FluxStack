@@ -1,5 +1,5 @@
 import type { PluginContext } from '../../types'
-import { clientConfig } from '@config'
+import { clientConfig } from '../../../config/system/index'
 import { devTools } from '../../../utils/dev-tools'
 import type { AddressInfo } from 'net'
 import type { LogLevel } from 'vite'

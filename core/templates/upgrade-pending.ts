@@ -3,7 +3,7 @@
  * muda de comportamento. Cada pendência sai no fim, com o arquivo e a linha a escrever.
  */
 import { existsSync, readdirSync, readFileSync } from 'fs'
-import { join } from 'path'
+import { join, posix } from 'path'
 
 const sourceFiles = (root: string, dir: string, pattern: RegExp): string[] =>
   existsSync(join(root, dir))
@@ -151,6 +151,108 @@ export function liveFieldsPending(root: string): string[] {
   }
   lines.push("  Para deixar como era antes, com todos os campos abertos: static updatableFields = '*'")
   return lines
+}
+
+/** Os arquivos de `config/system` que até a 1.26 declaravam os campos do framework. O dos textos do Swagger é do projeto. */
+export const SYSTEM_CONFIG = /^config\/system\/(?!swagger\.)[^/]+\.config\.ts$/
+
+/**
+ * O dono tinha mudado um padrão em `config/system` e, no conflito, ficou com o arquivo dele: tipos e testes passam, mas
+ * o framework lê os campos de `core/config/system`, e o valor mudado só chega a quem importa aquele arquivo.
+ */
+export function systemConfigPending(root: string): string[] {
+  const kept = sourceFiles(root, 'config/system', /\.config\.ts$/).filter(
+    (file) =>
+      SYSTEM_CONFIG.test(file) &&
+      existsSync(join(root, 'core', file)) &&
+      !readFileSync(join(root, file), 'utf-8').includes('core/config/system/'),
+  )
+  if (kept.length === 0) return []
+  return [
+    'Arquivos de config/system que ainda declaram os campos. O framework não lê mais deles: lê os de core/config/system,',
+    'e o valor que você mudou só vale para o código que importa o arquivo antigo. Deixe em cada um só as duas linhas:',
+    ...kept.flatMap((file) => {
+      const target = `'../../core/${file.replace(/\.ts$/, '')}'`
+      return [
+        `  ${file} ainda declara os campos`,
+        `    export * from ${target}`,
+        `    export { default } from ${target}`,
+      ]
+    }),
+    '  E leve o que você tinha mudado: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu.',
+  ]
+}
+
+/** As partes que o framework lia de `@config` até a 1.26; as outras, só o código de `app/` lê de lá. */
+const READ_BY_FRAMEWORK = ['app', 'build', 'client', 'csrf', 'logger', 'plugins', 'security', 'server', 'session']
+  .map((part) => ({ name: `${part}Config`, file: `core/config/system/${part}.config.ts` }))
+  .concat({ name: 'fluxStackConfig', file: 'core/config/system/fluxstack.config.ts' })
+
+/** O arquivo do dono em que `name`, exportado por `file`, é declarado; `undefined` se vem do framework ou não achei. */
+function declaredBy(root: string, file: string, name: string, seen = new Set<string>()): string | undefined {
+  const key = `${file}:${name}`
+  const ofFramework = file.startsWith('core/') || (SYSTEM_CONFIG.test(file) && existsSync(join(root, 'core', file)))
+  if (ofFramework || seen.has(key) || !existsSync(join(root, file))) return undefined
+  seen.add(key)
+  const text = readFileSync(join(root, file), 'utf-8').replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, '')
+
+  const follow = (source: string, wanted: string): string | undefined => {
+    const path = source.startsWith('.')
+      ? posix.join(posix.dirname(file), source)
+      : source.replace(/^@(config|core)(?=\/|$)/, '$1').replace(/^@(server|client|shared)\//, 'app/$1/')
+    const base = path.replace(/\.[jt]s$/, '')
+    const target = [`${base}.ts`, `${base}/index.ts`].find((candidate) => existsSync(join(root, candidate)))
+    return target && declaredBy(root, target, wanted, seen)
+  }
+  /** `{ a, b as c }` de cada `import` ou `export`, com o arquivo de que vem. */
+  const clauses = (keyword: string) =>
+    [
+      ...text.matchAll(
+        new RegExp(`^\\s*${keyword}\\s+(?:\\w+\\s*,\\s*)?\\{([^}]*)\\}(?:\\s*from\\s*['"]([^'"]+)['"])?`, 'gm'),
+      ),
+    ].flatMap(([, items = '', source]) =>
+      items.split(',').map((item) => {
+        const [original = '', renamed = original] = item.trim().split(/\s+as\s+/)
+        return { original, renamed, source }
+      }),
+    )
+  const ofLocal = (local: string): string | undefined => {
+    if (new RegExp(`^\\s*(?:export\\s+)?(?:const|let|var)\\s+${local}\\b`, 'm').test(text)) return file
+    const imported = clauses('import').find(({ renamed }) => renamed === local)
+    if (imported?.source) return follow(imported.source, imported.original)
+    const [, source] = new RegExp(`^\\s*import\\s+${local}\\b[^'"]*from\\s*['"]([^'"]+)['"]`, 'm').exec(text) ?? []
+    return source && follow(source, 'default')
+  }
+
+  const exported = clauses('export').find(({ renamed }) => renamed === name)
+  if (exported) return exported.source ? follow(exported.source, exported.original) : ofLocal(exported.original)
+  if (name === 'default') {
+    const [, local] = /^\s*export\s+default\s+(\w+)\s*;?\s*$/m.exec(text) ?? []
+    return local ? ofLocal(local) : /^\s*export\s+default\b/m.test(text) ? file : undefined
+  }
+  if (new RegExp(`^\\s*export\\s+(?:const|let|var)\\s+${name}\\b`, 'm').test(text)) return file
+  for (const [, source = ''] of text.matchAll(/^\s*export\s*\*\s*from\s*['"]([^'"]+)['"]/gm)) {
+    const found = follow(source, name)
+    if (found) return found
+  }
+  return undefined
+}
+
+/**
+ * O dono trocava uma parte da configuração do framework em `config/index.ts`. Até a 1.26 o framework lia de `@config` e
+ * a troca valia para ele; agora só vale para quem importa `@config`, e nada falha.
+ */
+export function replacedConfigPending(root: string): string[] {
+  const replaced = READ_BY_FRAMEWORK.flatMap(({ name, file }) => {
+    const mine = existsSync(join(root, file)) && declaredBy(root, 'config/index.ts', name)
+    return mine ? [`  ${name}, que vem de ${mine} (as variáveis estão em ${file})`] : []
+  })
+  if (replaced.length === 0) return []
+  return [
+    'Partes da configuração do framework que o seu config/index.ts troca por outra. O framework não lê mais de @config:',
+    'lê de core/config/system, e o que você mudou só vale para o código que importa @config. Ponha o valor no .env:',
+    ...replaced,
+  ]
 }
 
 /** Os que vêm no modelo; só o primeiro existe em todo projeto. */

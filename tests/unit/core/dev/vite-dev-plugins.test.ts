@@ -66,6 +66,42 @@ describe('nome importado que não existe', () => {
     expect(await transform(files, '/src/a.tsx')).not.toBeNull()
   })
 
+  it('nome que nem o arquivo nem quem ele repassa com export * tem', async () => {
+    const files = {
+      ...CARD,
+      'app/client/src/todos.ts': `export * from './mais'\nexport const Outro = 1\n`,
+      'app/client/src/mais.ts': `export * from './Card'\nexport * from './todos'\n`,
+    }
+    const wrong = { ...files, 'app/client/src/a.tsx': `import { Cartao } from './todos'\nconsole.log(Cartao)\n` }
+    const error = await transform(wrong, '/src/a.tsx').catch((e: Error) => e)
+    expect(String(error)).toContain('app/client/src/todos.ts não exporta `Cartao`')
+    expect(String(error)).toContain('`Outro`, `Props`, `Card`')
+  })
+
+  it('export * não repassa o default', async () => {
+    const files = {
+      'app/client/src/b.ts': 'export default 1\n',
+      'app/client/src/todos.ts': `export * from './b'\n`,
+      'app/client/src/a.tsx': `import b from './todos'\nconsole.log(b)\n`,
+    }
+    await expect(transform(files, '/src/a.tsx')).rejects.toThrow('não exporta um `default`')
+  })
+
+  it('export * de um pacote: não dá para saber os nomes, e não reclama', async () => {
+    const files = {
+      'node_modules/lib/package.json': '{"name":"lib","type":"module","exports":"./index.js"}',
+      'node_modules/lib/index.js': 'export const Lib = 1\n',
+      'app/client/src/todos.ts': `export * from 'lib'\n`,
+      'app/client/src/a.tsx': `import { Lib } from './todos'\nconsole.log(Lib)\n`,
+    }
+    expect(await transform(files, '/src/a.tsx')).not.toBeNull()
+  })
+
+  it('página com export default e export * é aceita', async () => {
+    const page = `export * from '../Card'\nexport default function Sobre() {\n  return null\n}\n`
+    expect(await transform({ ...CARD, 'app/client/src/pages/sobre.tsx': page }, '/src/pages/sobre.tsx')).not.toBeNull()
+  })
+
   it('página sem export default', async () => {
     const files = { 'app/client/src/pages/sobre.tsx': 'export function Sobre() {\n  return null\n}\n' }
     await expect(transform(files, '/src/pages/sobre.tsx')).rejects.toThrow('não tem `export default`')

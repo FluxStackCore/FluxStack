@@ -440,6 +440,271 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, ...command.split(' '))).toContain('+minha marca')
   })
 
+  describe('config/system foi para core/config/system (#116)', () => {
+    const file = 'config/system/server.config.ts'
+    const fields = (port: number, define = '../../core/config/define') =>
+      `import { config, defineConfig } from '${define}'\n\nexport const serverConfig = defineConfig({\n  port: config.number('PORT', ${port}),\n  host: config.string('HOST', 'localhost'),\n})\n\nexport default serverConfig\n`
+    const pointer = `// Os campos moram em core/${file}.\nexport * from '../../core/${file.replace(/\.ts$/, '')}'\nexport { default } from '../../core/${file.replace(/\.ts$/, '')}'\n`
+    const templates = {
+      createOld: ({ path }: { path: string }) => write(path, { ...OLD, [file]: fields(3000) }),
+      createNew: ({ path }: { path: string }) =>
+        write(path, { ...NEXT, [file]: pointer, [`core/${file}`]: fields(3000, '../define') }),
+    }
+
+    it('quem não mudou nada ali atualiza sem conflito', async () => {
+      const dir = project({ [file]: fields(3000) })
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('done')
+      expect(read(dir, file)).toBe(pointer)
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    it('padrão mudado é conflito, e não vai calado para core/: diz para onde o valor vai e mostra a mudança', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      const text = output.join('\n')
+      expect(text).toContain(`${file} (os dois lados mudaram as mesmas linhas)`)
+      expect(text).toContain(`os campos agora moram em core/${file}`)
+      expect(text).toContain(`git checkout --theirs -- ${file}`)
+      expect(text).toMatch(/valor padrão vai para o \.env/)
+      expect(text).toContain('config/<nome>.config.ts')
+      const [, command = ''] = /a sua mudança: git (diff \S+ main -- \S+)/.exec(text) ?? []
+      expect(git(dir, ...command.split(' '))).toContain("+  port: config.number('PORT', 4000),")
+      expect(read(dir, `core/${file}`)).toContain("'PORT', 3000")
+
+      git(dir, 'checkout', '--theirs', '--', file)
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      expect(read(dir, file)).toBe(pointer)
+      expect(output.join('\n')).toContain('Pronto no branch')
+    })
+
+    it('o --dry-run já diz o que fazer com o conflito', async () => {
+      const { run, output } = upgrade(project({ [file]: fields(4000) }), { ...templates, dryRun: true })
+      expect(await run()).toBe('planned')
+      expect(output.join('\n')).toMatch(
+        /Conflitos, que você resolve:\n {2}config\/system\/server\.config\.ts \(.*\)\n {4}os campos agora moram em core\//,
+      )
+    })
+
+    it('quem fica com o arquivo antigo é avisado no fim: o framework não lê mais dali', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      git(dir, 'checkout', '--ours', '--', file)
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      const text = output.join('\n')
+      expect(text).toContain('Falta você fazer')
+      expect(text).toContain(`${file} ainda declara os campos`)
+      // As duas linhas que o arquivo deve ter, prontas para colar
+      for (const line of pointer.trim().split('\n').slice(1)) expect(text).toContain(`    ${line}`)
+      expect(text).toContain('valor padrão vai para o .env')
+      expect(text).not.toContain('Pronto no branch')
+    })
+
+    it('quem deixa o arquivo novo e põe nele um campo seu não é avisado: ele já aponta para core/', async () => {
+      const dir = project({ [file]: fields(4000) })
+      const { run, output, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      write(dir, {
+        [file]: `import { config, defineConfig } from '../../core/config/define'\n${pointer}export const loja = defineConfig({ frete: config.number('FRETE', 20) })\n`,
+      })
+      git(dir, 'add', file)
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    describe('parte do framework que o dono troca em config/index.ts', () => {
+      const index = 'config/index.ts'
+      const from = (plugins: string) =>
+        `export { serverConfig } from './system/server.config'\n// um\n// dois\nexport { pluginsConfig } from '${plugins}'\nexport { fluxStackConfig } from './fluxstack.config'\n`
+      const system = (name: string) => `export * from '../../core/config/system/${name}.config'\n`
+      const shared = {
+        [index]: from('./system/plugins.config'),
+        'config/plugins.config.ts': `export { pluginsConfig as default, pluginsConfig } from './system/plugins.config'\n`,
+        'config/fluxstack.config.ts': `export { fluxStackConfig } from './system/fluxstack.config'\n`,
+      }
+      const files = (edits: Record<string, string>) => ({
+        ...shared,
+        'config/system/plugins.config.ts': `export const pluginsConfig = {}\n`,
+        'config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
+        ...edits,
+      })
+      const upgraded = async (edits: Record<string, string>) => {
+        const dir = project(files(edits))
+        const { run, output } = upgrade(dir, {
+          createOld: ({ path }) => write(path, { ...OLD, ...files({}) }),
+          createNew: ({ path }) =>
+            write(path, {
+              ...NEXT,
+              ...shared,
+              'config/system/plugins.config.ts': system('plugins'),
+              'config/system/fluxstack.config.ts': system('fluxstack'),
+              // No projeto de verdade este também existe: não é o par de config/index.ts.
+              'core/config/index.ts': 'export {}\n',
+              'core/config/system/plugins.config.ts': `export const pluginsConfig = {}\n`,
+              'core/config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
+            }),
+        })
+        expect(await run()).toBe('done')
+        return output.join('\n')
+      }
+      const mine = `import { pluginsConfig as base } from './system/plugins.config'\n\nexport const pluginsConfig = { ...base, swaggerEnabled: false }\n`
+
+      it.each([
+        [
+          'num arquivo seu',
+          { [index]: from('./meus-plugins'), 'config/meus-plugins.ts': mine },
+          'config/meus-plugins.ts',
+        ],
+        [
+          'no arquivo que o modelo já tinha',
+          { [index]: from('./plugins.config'), 'config/plugins.config.ts': mine },
+          'config/plugins.config.ts',
+        ],
+        [
+          'no próprio config/index.ts',
+          {
+            [index]: `${mine.replace('export const', 'const')}export { pluginsConfig }\n${from('./system/plugins.config').replace(/^export \{ pluginsConfig.*\n/m, '')}`,
+          },
+          index,
+        ],
+        [
+          'importado e exportado depois, pelo default',
+          {
+            [index]: `import meus from '@config/meus'\nexport { meus as pluginsConfig }\n`,
+            'config/meus.ts': `${mine.replace('export const', 'const')}export default pluginsConfig\n`,
+          },
+          'config/meus.ts',
+        ],
+      ])('%s: avisa no fim que o framework não lê mais dali', async (_onde, edits, file) => {
+        const text = await upgraded(edits)
+        expect(text).toContain('Falta você fazer')
+        expect(text).toContain(`pluginsConfig, que vem de ${file}`)
+        expect(text).toContain('core/config/system/plugins.config.ts')
+        expect(text).not.toContain('serverConfig, que')
+        expect(text).not.toContain('fluxStackConfig, que')
+      })
+
+      it('também a configuração inteira, em config/fluxstack.config.ts', async () => {
+        const text = await upgraded({
+          'config/fluxstack.config.ts': `import { fluxStackConfig as base } from './system/fluxstack.config'\nexport const fluxStackConfig = { ...base }\n`,
+        })
+        expect(text).toContain('fluxStackConfig, que vem de config/fluxstack.config.ts')
+      })
+
+      it.each([
+        ['nada', {}],
+        ['só o caminho, por um arquivo que aponta para config/system', { [index]: from('./plugins.config') }],
+        [
+          'uma configuração do projeto a mais',
+          {
+            [index]: `${from('./system/plugins.config')}export { lojaConfig } from './loja.config'\n// export const pluginsConfig = {}\n`,
+            'config/loja.config.ts': 'export const lojaConfig = {}\n',
+          },
+        ],
+        [
+          // O framework nunca leu esta pelo @config; quem lê é o código de app/, e continua valendo.
+          'uma parte que só o app lê',
+          { [index]: `${from('./system/plugins.config')}export const databaseConfig = {}\n` },
+        ],
+      ])('não avisa quem mudou %s', async (_oque, edits) => {
+        expect(await upgraded(edits)).not.toContain('Falta você fazer')
+      })
+    })
+
+    // Quem veio da 1.25 para a 1.26 pelo `upgrade` ficou com eles desligados; o modelo da 1.26 os traz ligados.
+    it('links conferidos desligados na 1.26 continuam desligados, sem conflito num arquivo que o dono não mudou', async () => {
+      const build = 'config/system/build.config.ts'
+      const links = (on: boolean) => `export const build = {\n  typedLinks: config.boolean('TYPED_LINKS', ${on}),\n}\n`
+      const moved = `export * from '../../core/config/system/build.config'\n`
+      const asked: (boolean | undefined)[] = []
+      const run = (dir: string) =>
+        upgrade(dir, {
+          from: '1.26.0',
+          targetVersion: '1.27.0',
+          createOld: ({ path }) => write(path, { ...OLD, [build]: links(true) }),
+          createNew: ({ path, typedLinks }) => {
+            asked.push(typedLinks)
+            write(path, { ...NEXT, [build]: moved, [`core/${build}`]: links(false) })
+          },
+        }).run()
+
+      const upgraded = project({ [build]: links(false) })
+      expect(await run(upgraded)).toBe('done')
+      expect(read(upgraded, build)).toBe(moved)
+      expect(await run(project({ [build]: links(true) }))).toBe('done')
+      expect(asked).toEqual([false, true])
+    })
+
+    it('o arquivo dos textos do Swagger é do projeto: mudado, não é conflito nem pendência', async () => {
+      const swagger = 'config/system/swagger.config.ts'
+      const texts = (...groups: string[]) =>
+        `export const swaggerTags = [\n${groups.map((name) => `  { name: '${name}' },\n`).join('')}]\n`
+      const dir = project({ [file]: fields(3000), [swagger]: texts('Health', 'Produtos') })
+      const { run, output } = upgrade(dir, {
+        createOld: ({ path }) => write(path, { ...OLD, [file]: fields(3000), [swagger]: texts('Health') }),
+        createNew: ({ path }) =>
+          write(path, {
+            ...NEXT,
+            [file]: pointer,
+            [`core/${file}`]: fields(3000, '../define'),
+            [swagger]: texts('Health'),
+          }),
+      })
+      expect(await run()).toBe('done')
+      expect(read(dir, swagger)).toContain('Produtos')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    describe('os textos do Swagger chegam por opção, numa linha de app/server/index.ts', () => {
+      const entry = 'app/server/index.ts'
+      const server = (auth: string, ...plugins: string[]) =>
+        `${auth}\n\n// um\n// dois\n// três\n\nconst framework = new FluxStackFramework()\n${plugins.map((plugin) => `  .use(${plugin})\n`).join('')}\nawait framework.listen()\n`
+      const withTexts = 'swaggerPlugin.with({ intro: swaggerIntro })'
+      const entries = {
+        createOld: ({ path }: { path: string }) =>
+          write(path, { ...OLD, [entry]: server('initAuth()', 'swaggerPlugin', 'livePlugin') }),
+        createNew: ({ path }: { path: string }) =>
+          write(path, { ...NEXT, [entry]: server('initAuth()', withTexts, 'livePlugin') }),
+      }
+
+      it('plugin do dono longe dessa linha: o Git junta os dois', async () => {
+        const dir = project({ [entry]: server('initAuth()', 'swaggerPlugin', 'livePlugin', 'lojaPlugin') })
+        expect(await upgrade(dir, entries).run()).toBe('done')
+        expect(read(dir, entry)).toBe(server('initAuth()', withTexts, 'livePlugin', 'lojaPlugin'))
+      })
+
+      it('plugin do dono colado nela é conflito, e o upgrade diz com qual linha ficar', async () => {
+        const dir = project({ [entry]: server('initAuth()', 'swaggerPlugin', 'lojaPlugin', 'livePlugin') })
+        const { run, output } = upgrade(dir, entries)
+        expect(await run()).toBe('conflicts')
+        const text = output.join('\n')
+        expect(text).toContain(`${entry} (os dois lados mudaram as mesmas linhas)`)
+        expect(text).toContain('fique com a linha nova, .use(swaggerPlugin.with({ ... }))')
+        expect(text).toContain('sem a introdução e sem a explicação dos grupos')
+      })
+
+      it('conflito em outro trecho do arquivo não fala do Swagger', async () => {
+        const dir = project({ [entry]: server('initAuth({ provider: meu })', 'swaggerPlugin', 'livePlugin') })
+        const { run, output } = upgrade(dir, {
+          ...entries,
+          createNew: ({ path }) =>
+            write(path, { ...NEXT, [entry]: server('initAuth({ sessionStore: novo })', withTexts, 'livePlugin') }),
+        })
+        expect(await run()).toBe('conflicts')
+        expect(output.join('\n')).toContain(`${entry} (os dois lados mudaram as mesmas linhas)`)
+        expect(output.join('\n')).not.toContain('swaggerPlugin.with')
+        expect(read(dir, entry)).toContain(`  .use(${withTexts})`)
+      })
+    })
+  })
+
   it('arquivo do framework que virou arquivo do projeto leva junto o que o dono mudou nele', async () => {
     const [before, after] = ['app/client/src/framework/Topo.tsx', 'app/client/src/components/Topo.tsx']
     const files = (path: string, brand: string) => ({ [path]: lines(brand, 'sete', 'oito') })

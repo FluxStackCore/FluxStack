@@ -3,7 +3,7 @@
  * Provides client-side utilities and integrations
  */
 
-import type { FluxStackConfig } from '@config'
+import type { FluxStackConfig } from '../config/system/index'
 
 export interface ClientFrameworkOptions {
   config: FluxStackConfig

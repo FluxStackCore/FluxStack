@@ -105,12 +105,13 @@ import { swaggerPlugin } from '@core/plugins/built-in/swagger'
 import { rscPlugin } from '@core/plugins/built-in/rsc'
 import { liveComponentsPlugin } from '@core/server/live'
 import { staticFilesPlugin } from '@core/server'
+import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
 
 // External / NPM plugins — import + .use() explicitly
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
 
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  .use(swaggerPlugin.with({ intro: swaggerIntro, tags: swaggerTags, securitySchemes: swaggerSecuritySchemes }))
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
   .use(staticFilesPlugin)

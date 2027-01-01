@@ -1,22 +1,7 @@
 /**
- * FluxStack Configuration - Main Entry Point
- * Re-exports the complete FluxStack configuration from system/
- *
- * 100% modular configuration using defineConfig
- * No composer needed - direct config composition
- * All configs are type-safe with automatic validation
- *
- * To customize configuration, edit the individual config files:
- * - system/app.config.ts - Application metadata
- * - system/server.config.ts - Server and CORS settings
- * - system/client.config.ts - Vite, proxy, and client build
- * - system/build.config.ts - Server build and optimization
- * - system/logger.config.ts - Logging configuration
- * - system/plugins.config.ts - Plugin management
- * - system/monitoring.config.ts - Monitoring and metrics
- * - database.config.ts - Database connection (optional)
+ * A configuração do framework numa peça só, como os plugins a recebem em `context.config`.
+ * Os campos moram em core/config/system/ e mudam pelo `.env`.
  */
-
 export {
   fluxStackConfig,
   fluxStackConfig as config,

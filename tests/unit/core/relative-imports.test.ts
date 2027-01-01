@@ -51,19 +51,13 @@ it('dentro de core/, nenhum import usa o apelido @core', () => {
   expect(byAlias).toEqual([])
 })
 
-/** Sai quando `config/system` for para dentro do core (#116, etapa 2). */
-const STILL_FROM_THE_PROJECT = ['@config', '@config/*']
-
 /** Os apelidos do tsconfig.json que levam a arquivos do projeto. Os de `../fluxstack-live` são pacotes do npm. */
 function projectAliases(): string[] {
   const { config } = ts.readConfigFile(join(ROOT, 'tsconfig.json'), ts.sys.readFile) as {
     config: { compilerOptions: { paths: Record<string, string[]> } }
   }
   return Object.entries(config.compilerOptions.paths)
-    .filter(
-      ([alias, targets]) =>
-        targets.some((target) => target.startsWith('./')) && !STILL_FROM_THE_PROJECT.includes(alias),
-    )
+    .filter(([, targets]) => targets.some((target) => target.startsWith('./') && !target.startsWith('./core/')))
     .map(([alias]) => alias)
 }
 
@@ -82,7 +76,7 @@ const imports = (wrong: (name: string, file: string) => boolean) =>
 
 it('o core não importa arquivo do projeto por apelido', () => {
   const aliases = projectAliases()
-  expect(aliases).toEqual(expect.arrayContaining(['@/*', '@server/*', '@client/*', '@app/*', '@shared/*']))
+  expect(aliases).toEqual(expect.arrayContaining(['@/*', '@server/*', '@client/*', '@app/*', '@shared/*', '@config', '@config/*']))
   expect(imports((name) => aliases.some((alias) => uses(alias, name)))).toEqual([])
 })
 

@@ -209,7 +209,7 @@ describe('Bug 6: CORS configuration uses env vars', () => {
     // The defaults are localhost for dev, and CORS_ORIGINS env var overrides for production.
     // This is already properly handled by the config system - not a bug.
     const { readFileSync } = await import('fs')
-    const source = readFileSync('config/system/server.config.ts', 'utf-8')
+    const source = readFileSync('core/config/system/server.config.ts', 'utf-8')
 
     // Verify it reads from env var
     expect(source).toContain("config.array('CORS_ORIGINS'")

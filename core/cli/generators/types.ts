@@ -1,4 +1,4 @@
-import type { FluxStackConfig } from '@config'
+import type { FluxStackConfig } from '../../config/system/index'
 import type { Logger } from '../../utils/logger/index'
 import type { PluginUtils } from '../../plugins/types'
 

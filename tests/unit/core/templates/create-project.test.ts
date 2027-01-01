@@ -133,10 +133,13 @@ describe('createProject', () => {
     expect(envExample).toMatch(/^APP_NAME=app-teste$/m) // o que GET /api mostra
     expect(readFileSync(join(dir, '.env'), 'utf-8')).toMatch(/^NODE_ENV=development$/m)
 
-    // No código, para valer também no CI e na imagem, que não têm o .env (#141)
-    expect(readFileSync(join(dir, 'config/system/build.config.ts'), 'utf-8')).toContain("'TYPED_LINKS', true")
-
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf-8'))
+    // No package.json, para valer também no CI e na imagem, que não têm o .env (#141). Não num arquivo de core/: o
+    // projeto não o edita (#116).
+    expect(pkg.fluxstack).toEqual({ typedLinks: true })
+    expect(readFileSync(join(dir, 'core/config/system/build.config.ts'), 'utf-8')).toContain(
+      "projectChoice('typedLinks')",
+    )
     expect(pkg.name).toBe('app-teste')
     expect(pkg.version).toBe('1.0.0')
     expect(pkg.bin).toBeUndefined()
@@ -358,7 +361,7 @@ describe('createProject', () => {
     expect(read('app/client/src/components/SiteHeader.tsx')).not.toContain('entrar')
     expect(read('CLAUDE.md')).not.toMatch(/exemplos? em|pages\/(blog|entrar)|blog\.test/i)
     // O `upgrade` cria a base e a versão nova do mesmo jeito.
-    expect(JSON.parse(read('package.json')).fluxstack).toEqual({ empty: true })
+    expect(JSON.parse(read('package.json')).fluxstack).toEqual({ empty: true, typedLinks: true })
   })
 
   it.each([

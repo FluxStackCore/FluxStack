@@ -28,7 +28,7 @@ Bootstrap (`app/server/index.ts`):
 
 ```ts
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  .use(swaggerPlugin.with({ intro: swaggerIntro, tags: swaggerTags, securitySchemes: swaggerSecuritySchemes }))
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
   .use(staticFilesPlugin) // /api/static/* e /api/uploads/*
@@ -76,7 +76,7 @@ FluxStack/
 │   ├── server/monitoring/   # id do pedido, métricas, onError
 │   ├── build/               # bundler, prerender, vite-plugins
 │   └── cli/                 # comandos + generators + comandos de plugins/
-├── config/                  # configs declarativas (+ config/system/)
+├── config/                  # a configuração do projeto e os textos de /swagger; reexporta a de core/config/system/
 └── LLMD/                    # guias de uso (não vão para os projetos criados)
 ```
 

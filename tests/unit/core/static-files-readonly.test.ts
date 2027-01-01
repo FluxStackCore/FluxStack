@@ -9,7 +9,7 @@ const dir = mkdtempSync(join(tmpdir(), 'fluxstack-readonly-'))
 writeFileSync(join(dir, 'app'), '')
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
 
-vi.mock('@config', () => ({
+vi.mock('@core/config/system/index', () => ({
   pluginsConfig: {
     staticFilesEnabled: true,
     staticPublicDir: join(dir, 'app/public'),

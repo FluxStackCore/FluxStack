@@ -26,9 +26,12 @@ export const cleanPath = (file: string) =>
 /** Caminho a partir da raiz do projeto, como o terminal e o editor abrem. */
 export const relativePath = (root: string, file: string) => relative(root, cleanPath(file)).replace(/\\/g, '/')
 
-/** O código da pessoa: nem biblioteca, nem o framework que veio no projeto. */
+/**
+ * O código da pessoa: nem biblioteca, nem o framework que veio no projeto. Os campos da configuração do framework
+ * contam: é neles que um valor errado do `.env` aparece.
+ */
 export const isProjectFile = (file: string) =>
-  !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^core\/|^app\/client\/src\/framework\/|^app\/client\/\.live-stubs\//.test(
+  !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^core\/(?!config\/system\/)|^app\/client\/src\/framework\/|^app\/client\/\.live-stubs\//.test(
     file,
   )
 

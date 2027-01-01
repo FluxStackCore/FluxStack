@@ -1,5 +1,5 @@
-/** A Content-Security-Policy das páginas, em produção (SECURITY_CSP, em config/system/security.config.ts). */
-import { pluginsConfig, securityConfig } from '@config'
+/** A Content-Security-Policy das páginas, em produção (SECURITY_CSP, em core/config/system/security.config.ts). */
+import { pluginsConfig, securityConfig } from '../../config/system/index'
 import { changeHeaders } from './change-headers'
 
 /** A de `SECURITY_CSP=padrao`: só o próprio site, mais o que o framework usa. */

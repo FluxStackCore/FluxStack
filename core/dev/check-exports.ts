@@ -9,26 +9,49 @@ import { isProjectFile, relativePath } from './stack'
 
 const SCRIPT = /\.[jt]sx?$/
 
-/** Os nomes que o arquivo exporta; null se ele repassa os de outro (`export *`). */
-function exportedNames(file: string, code: string): Set<string> | null {
-  const names = new Set<string>()
+interface Exports {
+  names: Set<string>
+  /** De onde vêm os que ele repassa com `export *`. */
+  from: string[]
+}
+
+function exportsOf(file: string, code: string): Exports {
+  const found: Exports = { names: new Set(), from: [] }
   const { staticExports } = parseSync(file, code).module
-  for (const { importName, exportName } of staticExports.flatMap(({ entries }) => entries)) {
-    if (exportName.kind === 'None' && importName.kind !== 'None') return null
-    names.add(exportName.kind === 'Default' ? 'default' : (exportName.name ?? ''))
+  for (const { exportName, moduleRequest } of staticExports.flatMap(({ entries }) => entries)) {
+    if (exportName.kind === 'None' && moduleRequest) found.from.push(moduleRequest.value)
+    else found.names.add(exportName.kind === 'Default' ? 'default' : (exportName.name ?? ''))
   }
-  return names
+  return found
 }
 
 export function checkExportsPlugin(root: string): Plugin {
-  const known = new Map<string, { changedAt: number; names: Set<string> | null }>()
+  const known = new Map<string, Exports & { changedAt: number }>()
 
-  function namesOf(file: string): Set<string> | null {
+  function ownExports(file: string): Exports {
     const changedAt = statSync(file).mtimeMs
     const last = known.get(file)
-    if (last?.changedAt === changedAt) return last.names
-    const names = exportedNames(file, readFileSync(file, 'utf8'))
-    known.set(file, { changedAt, names })
+    if (last?.changedAt === changedAt) return last
+    const found = { ...exportsOf(file, readFileSync(file, 'utf8')), changedAt }
+    known.set(file, found)
+    return found
+  }
+
+  type Resolve = (source: string, importer: string) => Promise<{ id: string } | null>
+
+  /** Os nomes que o arquivo exporta, com os que repassa por `export *`; null se um deles vem de fora do projeto. */
+  async function namesOf(file: string, resolve: Resolve, seen = new Set<string>()): Promise<Set<string> | null> {
+    seen.add(file)
+    const own = ownExports(file)
+    const names = new Set(own.names)
+    for (const source of own.from) {
+      const target = await resolve(source, file)
+      if (!target || !SCRIPT.test(target.id) || !isProjectFile(relativePath(root, target.id))) return null
+      if (seen.has(target.id)) continue
+      const passed = await namesOf(target.id, resolve, seen)
+      if (!passed) return null
+      for (const name of passed) if (name !== 'default') names.add(name)
+    }
     return names
   }
 
@@ -49,7 +72,7 @@ export function checkExportsPlugin(root: string): Plugin {
       }
 
       const [, page] = /^app\/client\/src\/(pages\/.+\.tsx)$/.exec(path) ?? []
-      if (page && isPageFile(fileParts(page)) && !exportedNames(id, code)?.has('default')) {
+      if (page && isPageFile(fileParts(page)) && !exportsOf(id, code).names.has('default')) {
         fail(
           `${path} é uma página e não tem \`export default\`.`,
           0,
@@ -64,8 +87,8 @@ export function checkExportsPlugin(root: string): Plugin {
         if (!target || !SCRIPT.test(target.id) || !isProjectFile(relativePath(root, target.id))) continue
         const file = relativePath(root, target.id)
         // Código do servidor numa tela é outro erro, e mais sério: quem conta é o boundary-plugin.
-        if (this.environment.name !== 'rsc' && /^(?:app\/server|config)\//.test(file)) continue
-        const names = namesOf(target.id)
+        if (this.environment.name !== 'rsc' && /^(?:app\/server|config|core\/config)\//.test(file)) continue
+        const names = await namesOf(target.id, (source, importer) => this.resolve(source, importer))
         const missing =
           names &&
           wanted.find(({ importName: { kind, name } }) => !names.has(kind === 'Default' ? 'default' : (name ?? '')))

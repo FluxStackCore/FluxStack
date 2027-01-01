@@ -3,7 +3,7 @@
  * `/api/__csrf` recebe os mesmos atributos. O token vem do plugin csrf-protection, que sabe assinar
  * (CSRF_SIGNED). No build não há plugin nem visitante: o HTML gerado não leva cookie.
  */
-import { csrfConfig } from '@config/system/csrf.config'
+import { csrfConfig } from '../config/system/csrf.config'
 import { isHttps } from './is-https'
 
 interface CsrfTokens {

@@ -367,8 +367,9 @@ Link para página que não existe é erro de tipo: no editor, no terminal do `de
 - Num site com idiomas, escreva o endereço sem o idioma: `href('/sobre')`, ou `href('/sobre', 'en')`. `"/en/sobre"` à mão é erro.
 - Os endereços ficam em `.fluxstack/routes.d.ts`, que o `dev` refaz a cada página criada ou apagada, e o `build`, antes de conferir os
   tipos. A pasta não vai para o Git. Num clone novo, um `bunx tsc` sozinho ainda não confere os links: no CI, use `bun run build`.
-- Ligado nos projetos novos, por `typedLinks` em `config/system/build.config.ts`. Num projeto atualizado, ponha `TYPED_LINKS=true` no
-  `.env`, ou troque o padrão nesse arquivo, para valer também no CI e na imagem. Só com páginas no servidor.
+- Ligado nos projetos novos, por `"fluxstack": { "typedLinks": true }` no `package.json`. Num projeto atualizado de antes da 1.26,
+  escreva essa linha, para valer também no CI e na imagem, ou ponha `TYPED_LINKS=true` no `.env`. A variável, quando existe, tem
+  preferência: `TYPED_LINKS=false` desliga. Só com páginas no servidor.
 
 `RscLink` aceita os atributos de `<a>`, e mais:
 

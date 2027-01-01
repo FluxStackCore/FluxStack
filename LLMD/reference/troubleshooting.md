@@ -151,7 +151,7 @@ bun run dev
 curl http://localhost:3000/api/health
 ```
 
-**If CORS config needed** (read by `config/system/server.config.ts`):
+**If CORS config needed** (read by `core/config/system/server.config.ts`):
 
 ```bash
 # .env

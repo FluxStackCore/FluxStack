@@ -23,7 +23,7 @@ import { isTrustProxyEnabled, resolveClientIP, trustedProxyHops } from '../../..
 import { devTools } from '../../../utils/dev-tools'
 import { isLocalVisitor } from '../../../utils/local-visitor'
 import { getElysiaApp } from '../../host-app'
-import { appConfig, clientConfig, pluginsConfig, serverConfig, sessionConfig } from '@config'
+import { appConfig, clientConfig, pluginsConfig, serverConfig, sessionConfig } from '../../../config/system/index'
 import { createAssetServer, type AssetServer } from '../../../server/http/assets'
 import { compressResponse, withPlainEtag } from '../../../server/http/compression'
 import type { ViteDevServer } from 'vite'

@@ -27,12 +27,20 @@ import {
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
 import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
-import { accountsPending, liveFieldsPending } from './upgrade-pending'
+import {
+  accountsPending,
+  liveFieldsPending,
+  replacedConfigPending,
+  SYSTEM_CONFIG,
+  systemConfigPending,
+} from './upgrade-pending'
 
 const BRANCH_PREFIX = 'fluxstack-upgrade-'
 const VERSION_FILE = 'core/utils/version.ts'
 const OLDEST_SUPPORTED = '1.20.0'
 const TYPED_LINKS_SINCE = '1.26.0'
+/** Na 1.26 a escolha dos links conferidos era o padrão deste arquivo; depois dela, uma linha do package.json. */
+const TYPED_LINKS_FILE = 'config/system/build.config.ts'
 
 /**
  * Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. As listas do Live
@@ -64,7 +72,7 @@ export interface TemplateRequest {
   db: ProjectDatabase | undefined
   /** Criado com `--empty`: base e novo também vêm sem os exemplos. */
   empty: boolean
-  /** A versão de que o projeto partiu já conferia os links? Se não, o código dele ganharia erros de tipo. */
+  /** O projeto já conferia os links? Se não, o código dele ganharia erros de tipo. */
   typedLinks?: boolean
 }
 
@@ -204,7 +212,23 @@ function creationChoices(path: string, version: string): { name: string } & Omit
     mode: rendering === 'false' || onlySpa(version) ? 'spa' : 'ssr',
     db: databaseOf(existsSync(entry) ? readFileSync(entry, 'utf-8') : ''),
     empty: isJsonObject(pkg.fluxstack) && pkg.fluxstack.empty === true,
+    typedLinks: hasTypedLinks(path, version),
   }
+}
+
+/** Quem chegou à 1.26 pelo `upgrade` ficou com os links conferidos desligados, e o modelo dela os traz ligados. */
+function hasTypedLinks(path: string, version: string): boolean {
+  if (compareVersions(version, TYPED_LINKS_SINCE) < 0) return false
+  const file = join(path, TYPED_LINKS_FILE)
+  return !existsSync(file) || !readFileSync(file, 'utf-8').includes("config.boolean('TYPED_LINKS', false)")
+}
+
+/** Deixa o modelo da 1.26 como o projeto que os tem desligados: essa linha não é uma mudança do dono. */
+function turnOffTypedLinks(path: string): void {
+  const file = join(path, TYPED_LINKS_FILE)
+  if (!existsSync(file)) return
+  const source = readFileSync(file, 'utf-8')
+  writeFileSync(file, source.replace("config.boolean('TYPED_LINKS', true)", "config.boolean('TYPED_LINKS', false)"))
 }
 
 function databaseOf(entry: string): ProjectDatabase | undefined {
@@ -263,6 +287,33 @@ const PAGE = /^app\/client\/src\/pages\/(.+\/)?[^_/][^/]*$/
 /** Arquivos do framework que viraram outro, do projeto, e que o Git não reconhece como o mesmo. */
 const MOVED: Record<string, string> = {
   'app/client/src/framework/RscNav.tsx': 'app/client/src/components/SiteHeader.tsx',
+}
+
+const textOf = (file: string) => (existsSync(file) ? readFileSync(file, 'utf-8') : '')
+
+/**
+ * O que dizer a mais de um conflito, pelo arquivo.
+ * @param root pasta em que a versão nova já foi aplicada, com as marcas do conflito
+ */
+function conflictAdvice(root: string, path: string): string[] {
+  // 1.27: os campos do framework saíram de `config/system`, e o que o dono mudou não tem mais onde ficar no arquivo.
+  if (SYSTEM_CONFIG.test(path) && existsSync(join(root, 'core', path))) {
+    return [
+      `os campos agora moram em core/${path}, que vem com o framework. Fique com o arquivo novo: git checkout --theirs -- ${path}`,
+      'e leve o que você mudou: valor padrão vai para o .env; campo seu vai para um config/<nome>.config.ts seu',
+    ]
+  }
+  // 1.27: os textos de /swagger chegam ao plugin por opção. Com a linha antiga nada falha, e eles somem da página.
+  if (path === 'app/server/index.ts') {
+    const incoming = [...textOf(join(root, path)).matchAll(/^=======\r?\n([\s\S]*?)^>>>>>>> /gm)]
+    if (incoming.some(([, text = '']) => /\bswagger(Plugin\.with|Intro)\b/.test(text))) {
+      return [
+        'no Swagger, fique com a linha nova, .use(swaggerPlugin.with({ ... })), e com o import de @config/system/swagger.config;',
+        'com .use(swaggerPlugin), /swagger abre sem a introdução e sem a explicação dos grupos',
+      ]
+    }
+  }
+  return []
 }
 
 function pick(cwd: string, commit: string, prefix = ''): Picked {
@@ -523,18 +574,19 @@ const envNames = (dir: string) => {
   return new Set([...text.matchAll(/^#? ?([A-Z][A-Z0-9_]+)=/gm)].map((match) => match[1] ?? ''))
 }
 
+/** @param dryRun lista todos os arquivos e já diz o que fazer em cada conflito: nada vai ser aplicado depois */
 function describePlan(
   plan: Rehearsal,
   dirs: { old: string; next: string },
   mode: RenderMode,
-  everyFile: boolean,
+  dryRun: boolean,
 ): string[] {
   const count = (status: string) => plan.changes.filter(([found]) => found === status).length
   const lines = [`Arquivos: ${count('M')} mudam, ${count('A')} novos, ${count('D')} saem.`]
   const list = (title: string, items: string[]) => {
     if (items.length > 0) lines.push('', title, ...items.map((item) => `  ${item}`))
   }
-  if (everyFile)
+  if (dryRun)
     list(
       'Todos:',
       plan.changes.map(([status, path]) => `${status} ${path}`),
@@ -562,7 +614,10 @@ function describePlan(
   ])
   list(
     'Conflitos, que você resolve:',
-    plan.conflicts.map(({ path, reason }) => `${path} (${reason})`),
+    plan.conflicts.flatMap(({ path, reason }) => [
+      `${path} (${reason})`,
+      ...(dryRun ? conflictAdvice(plan.repo, path).map((line) => `  ${line}`) : []),
+    ]),
   )
   return lines
 }
@@ -711,12 +766,8 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     for (const dir of Object.values(dirs)) mkdirSync(join(dir, '..'), { recursive: true })
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
     await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
-    await (options.createNew ?? createFromThisVersion)({
-      version: target,
-      path: dirs.next,
-      ...choices,
-      typedLinks: compareVersions(from, TYPED_LINKS_SINCE) >= 0,
-    })
+    if (!choices.typedLinks) turnOffTypedLinks(dirs.old)
+    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, ...choices })
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)
@@ -776,13 +827,19 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       const before = symbolic || origin
       for (const { path, reason } of conflicts) {
         log(`  ${path} (${reason})`)
-        if (!reason.startsWith('você mudou, a versão nova apagou')) continue
-        const moved = MOVED[path]
-        log(
-          `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
-        )
+        const advice = conflictAdvice(projectPath, path)
+        for (const line of advice) log(`    ${line}`)
+        const deleted = reason.startsWith('você mudou, a versão nova apagou')
+        if (deleted) {
+          const moved = MOVED[path]
+          log(
+            `    ${moved ? `agora é ${moved}: refaça lá o que você tinha mudado` : 'se a sua mudança ainda vale, refaça-a no arquivo que ficou no lugar'}`,
+          )
+        }
         // Numa subpasta de um repositório maior, os caminhos do modelo e os do projeto não batem
-        if (!source?.prefix) log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+        if ((deleted || advice.length > 0) && !source?.prefix) {
+          log(`    a sua mudança: git diff ${plan.commit.slice(0, 12)}^ ${before} -- ${path}`)
+        }
       }
       for (const line of [
         '',
@@ -874,6 +931,8 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
   const pending = [
     liveFieldsPending(path),
     tryGit(path, ['config', authChangedKey(branch)]).ok ? accountsPending(path) : [],
+    systemConfigPending(path),
+    replacedConfigPending(path),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
     log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')

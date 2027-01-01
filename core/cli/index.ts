@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * Entrada da linha de comando. Os comandos leem config/ ao carregar: uma variável que falta no .env impediria até de
+ * Entrada da linha de comando. Os comandos leem a configuração ao carregar: uma variável que falta no .env impediria até de
  * dizer qual é, se eles fossem importados aqui em cima.
  */
 try {

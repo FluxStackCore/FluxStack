@@ -1,14 +1,10 @@
 /**
- * FluxStack Core Config
- * Re-exports configuration from @config for backward compatibility
- *
- * All configs now live in /config (modular and type-safe)
- * No more composer or schema - configs use defineConfig directly
- * DEPRECATED: Use @config directly instead of @core/config
+ * Tipos e funções antigas de `@core/config`, mantidos para o código que ainda os importa. Use `@config`.
+ * Os campos moram em `./system`.
  */
 
-import type { FluxStackConfig } from '@config'
-import { fluxStackConfig } from '@config'
+import type { FluxStackConfig } from './system/index'
+import { fluxStackConfig } from './system/index'
 import { env } from '@fluxstack/config'
 
 const nodeEnv = (): string => env.get('NODE_ENV', 'development')
@@ -38,14 +34,14 @@ export type {
   LoggerConfig,
   PluginsConfig,
   MonitoringConfig,
-} from '@config'
+} from './system/index'
 
 // Legacy type aliases
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 export type BuildTarget = 'bun' | 'node' | 'docker'
 export type LogFormat = 'json' | 'pretty'
-export type LoggingConfig = import('@config').LoggerConfig
-export type PluginConfig = import('@config').PluginsConfig
+export type LoggingConfig = import('./system/index').LoggerConfig
+export type PluginConfig = import('./system/index').PluginsConfig
 
 // ============================================================================
 // CONFIG LOADING FUNCTIONS (for backward compatibility)

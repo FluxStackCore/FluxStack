@@ -6,7 +6,7 @@ import { resolve, extname, basename, join, sep } from 'path'
 import type { Plugin, PluginContext } from '../../plugins/types'
 import { isExactPath } from '../http/exact-path'
 import { decodePath } from '../http/path'
-import { pluginsConfig } from '@config'
+import { pluginsConfig } from '../../config/system/index'
 
 /** MIME types that should force a download instead of rendering inline */
 const DANGEROUS_MIME_TYPES = new Set([

@@ -2,13 +2,23 @@ import { swagger } from '@elysiajs/swagger'
 import { Elysia } from 'elysia'
 import type { FluxStack, PluginContext } from '../../types'
 import { getElysiaApp } from '../../host-app'
-import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '@config'
-import { swaggerIntro, swaggerSecuritySchemes, swaggerTags } from '@config/system/swagger.config'
+import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '../../../config/system/index'
 import { pluginClientHooks } from '../../../server/plugin-client-hooks'
 import { completeDocument, type OpenApiDocument } from './document'
 import { screenFiles, screenHtml, screenStart } from './screen'
 
 type Plugin = FluxStack.Plugin
+type Documentation = NonNullable<NonNullable<Parameters<typeof swagger>[0]>['documentation']>
+
+/** Os textos de `/swagger` que são do projeto. Ficam em `config/system/swagger.config.ts` e chegam por `swaggerPlugin.with()`. */
+export interface SwaggerTexts {
+  /** Markdown, mostrado depois da descrição da API. */
+  intro?: string
+  /** Um por grupo de rotas: o nome é o de `detail.tags`. */
+  tags?: Documentation['tags']
+  /** As formas de dizer quem está logado, com os nomes que as rotas citam em `detail.security`. */
+  securitySchemes?: NonNullable<Documentation['components']>['securitySchemes']
+}
 
 /** Parse servers from config string format: "url1|desc1,url2|desc2" */
 function parseServers(str: string): Array<{ url: string; description: string }> {
@@ -61,7 +71,7 @@ export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>
   return app
 }
 
-export const swaggerPlugin: Plugin = {
+const withTexts = ({ intro, tags, securitySchemes }: SwaggerTexts): Plugin => ({
   name: 'swagger',
   version: '1.0.0',
   description: 'Documentação da API em /swagger',
@@ -100,8 +110,8 @@ export const swaggerPlugin: Plugin = {
           description: pluginsConfig.swaggerDescription || 'API do app',
         },
         servers,
-        tags: swaggerTags,
-        components: { securitySchemes: swaggerSecuritySchemes },
+        ...(tags && { tags }),
+        ...(securitySchemes && { components: { securitySchemes } }),
       },
       exclude: (pluginsConfig.swaggerExcludePaths as string[]) ?? [],
       swaggerOptions: {
@@ -139,7 +149,7 @@ export const swaggerPlugin: Plugin = {
       context.logger.debug(`Swagger com senha (usuário: ${pluginsConfig.swaggerAuthUsername})`)
     }
 
-    getElysiaApp(context).use(documentation(config, swaggerIntro))
+    getElysiaApp(context).use(documentation(config, intro))
     context.logger.debug(`Swagger ligado em ${pluginsConfig.swaggerPath}`)
   },
 
@@ -149,6 +159,14 @@ export const swaggerPlugin: Plugin = {
     const url = `http://${serverConfig.server.host}:${serverConfig.server.port}${pluginsConfig.swaggerPath}`
     context.logger.debug(`Swagger em ${url}`)
   },
-}
+})
+
+/**
+ * `.use(swaggerPlugin.with({ intro, tags, securitySchemes }))` mostra os textos do projeto. Sem eles (`.use(swaggerPlugin)`)
+ * a documentação sai só com o que as rotas declaram: os grupos ficam sem explicação.
+ */
+export const swaggerPlugin: Plugin & { with(texts: SwaggerTexts): Plugin } = Object.assign(withTexts({}), {
+  with: withTexts,
+})
 
 export default swaggerPlugin

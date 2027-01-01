@@ -273,8 +273,8 @@ Uso: `LLMD/resources/server-actions.md`. Caminho de um envio:
 
 Uso: `LLMD/reference/routing.md`. O arquivo gerado preenche a interface global `FluxStackPages`; `Href` a lê e, vazia, é `string`. Por
 isso projeto sem o arquivo não muda. O `tsconfig.json` precisa citar `.fluxstack/*.d.ts`: `**/*` não entra em pasta com ponto. O `dev`
-vigia `pages/` no processo da CLI, que não religa. O gerador de projetos troca o padrão de `TYPED_LINKS` para `true`; o `upgrade` de
-uma versão anterior à 1.26, não. Neste repositório fica desligado: as páginas de `tests/fixtures` têm outros endereços.
+vigia `pages/` no processo da CLI, que não religa. O gerador de projetos escreve `"fluxstack": { "typedLinks": true }` no `package.json`, que
+é o padrão de `TYPED_LINKS` (`core/config/project.ts`); o `upgrade` de uma versão anterior à 1.26, não. Neste repositório fica desligado: as páginas de `tests/fixtures` têm outros endereços.
 
 ### 1.13 Regras de pedido — `core/server/proxy.ts`
 

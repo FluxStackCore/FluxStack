@@ -1,5 +1,5 @@
 import type { CliCommand, CliContext, PluginConfigSchema } from '../plugins/types'
-import { fluxStackConfig } from '@config'
+import { fluxStackConfig } from '../config/system/index'
 import { logger } from '../utils/logger/index'
 import { buildLogger } from '../utils/build-logger'
 import { wordDistance } from '../utils/word-distance'
