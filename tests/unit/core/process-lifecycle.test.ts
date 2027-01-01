@@ -2,6 +2,7 @@
 import { spawn, type ChildProcess } from 'child_process'
 import { join } from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { freePort } from '../../fixtures/free-port'
 
 const ROOT = join(__dirname, '../../..')
 let child: ChildProcess | undefined
@@ -9,7 +10,7 @@ let output = ''
 let port = 0
 
 async function start(env: Record<string, string> = {}) {
-  port = 20_000 + Math.floor(Math.random() * 20_000)
+  port = await freePort()
   output = ''
   const server = spawn('bun', ['tests/fixtures/lifecycle-server.ts'], {
     cwd: ROOT,

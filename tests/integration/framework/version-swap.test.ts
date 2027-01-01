@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { freePort } from '../../fixtures/free-port'
 
 let dir = ''
 let running: ChildProcess[] = []
@@ -20,9 +21,9 @@ const stop = (server: ChildProcess, signal: NodeJS.Signals) =>
     server.once('exit', resolve)
     server.kill(signal)
   })
-const anyPort = () => 20_000 + Math.floor(Math.random() * 20_000)
 
-async function start(name: string, port = anyPort(), env: Record<string, string> = {}) {
+async function start(name: string, chosen?: number, env: Record<string, string> = {}) {
+  const port = chosen ?? (await freePort())
   const server = spawn('bun', ['tests/fixtures/two-servers.ts'], {
     env: {
       ...process.env,
@@ -81,7 +82,7 @@ it('juntos, com o mesmo SQLite e a mesma pasta de cache: login, cache e tarefa a
 it.runIf(process.platform === 'linux')(
   'SERVER_REUSE_PORT: um dá lugar ao outro sem o site sair do ar',
   async () => {
-    const port = anyPort()
+    const port = await freePort()
     // Em desenvolvimento, uma porta ocupada é recusada antes de ligar.
     const reuse = {
       SERVER_REUSE_PORT: 'true',

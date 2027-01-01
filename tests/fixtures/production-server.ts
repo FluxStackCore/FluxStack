@@ -5,6 +5,7 @@ import { randomBytes } from 'crypto'
 import { mkdtempSync, rmSync } from 'fs'
 import { join, resolve } from 'path'
 import { writeLiveFiles } from '@core/build/live-files'
+import { freePort } from './free-port'
 
 const ROOT = resolve(__dirname, '../..')
 
@@ -34,7 +35,7 @@ export async function startProductionServer(
   // O servidor liga numa pasta vazia: o build fica onde ele o procura, e nada do repositório (.env, dist) entra.
   // Em node_modules, para o build achar os pacotes: fora do repositório, o Bun os baixaria.
   const dir = mkdtempSync(join(ROOT, 'node_modules', '.producao-'))
-  const port = 20_000 + Math.floor(Math.random() * 20_000)
+  const port = await freePort()
   const base = `http://127.0.0.1:${port}`
   const key = randomBytes(32)
   const env = {

@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { freePort } from '../../fixtures/free-port'
 
 let dir = ''
 beforeEach(() => {
@@ -14,7 +15,7 @@ afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retr
 const notes = () => readFileSync(join(dir, 'notas'), 'utf8').trim().split('\n')
 
 async function start(env: Record<string, string> = {}) {
-  const port = 20_000 + Math.floor(Math.random() * 20_000)
+  const port = await freePort()
   const server = spawn('bun', ['tests/fixtures/background-server.ts'], {
     env: {
       ...process.env,
