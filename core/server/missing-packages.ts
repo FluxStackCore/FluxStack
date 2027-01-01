@@ -5,21 +5,16 @@
  */
 import { existsSync, readFileSync } from 'fs'
 import { dirname, join } from 'path'
+import { installedPackage } from '../utils/installed-package'
 import { serverLog } from '../utils/server-log'
 import { ready } from './ready'
-
-function isInstalled(name: string, from: string): boolean {
-  if (existsSync(join(from, 'node_modules', name, 'package.json'))) return true
-  const parent = dirname(from)
-  return parent !== from && isInstalled(name, parent)
-}
 
 /** @param dir a pasta do servidor pronto; sem o package.json que o build escreve nela, não há o que conferir */
 export function missingPackages(dir: string): string[] {
   const manifest = join(dir, 'package.json')
   if (!existsSync(manifest)) return []
   const { dependencies = {} } = JSON.parse(readFileSync(manifest, 'utf-8')) as { dependencies?: Record<string, string> }
-  return Object.keys(dependencies).filter((name) => !isInstalled(name, dir))
+  return Object.keys(dependencies).filter((name) => !installedPackage(name, dir))
 }
 
 /** Em produção, ao ligar: diz no log o que falta e como instalar, e `/api/ready` passa a responder que não está pronto. */

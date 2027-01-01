@@ -7,6 +7,7 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'fs'
 import { builtinModules } from 'module'
 import { join, relative, sep } from 'path'
+import { installedPackage } from '../utils/installed-package'
 
 interface Manifest {
   name?: string
@@ -18,6 +19,12 @@ interface Manifest {
 
 const readManifest = (path: string): Manifest | null =>
   existsSync(path) ? (JSON.parse(readFileSync(path, 'utf-8')) as Manifest) : null
+
+/** O package.json de um pacote instalado. */
+const readInstalled = (name: string): Manifest | null => {
+  const dir = installedPackage(name)
+  return dir ? readManifest(join(dir, 'package.json')) : null
+}
 
 const scripts = (dir: string): string[] =>
   existsSync(dir)
@@ -52,7 +59,7 @@ export function runtimeDependencies(dirs: string[], devOnly: string[]): Record<s
   const versions: Record<string, string> = {}
   // O Set cresce durante o laço: um peer pode pedir outro.
   for (const name of names) {
-    const manifest = readManifest(join('node_modules', name, 'package.json'))
+    const manifest = readInstalled(name)
     if (!manifest?.version) continue
     versions[name] = manifest.version
     for (const peer of Object.keys(manifest.peerDependencies ?? {})) {
@@ -82,7 +89,7 @@ export function runtimeManifest(distDir: string, dirs: string[], devOnly: string
   mkdirSync(join(distDir, VENDOR_DIR), { recursive: true })
 
   const vendor = (name: string): string => {
-    const source = join('node_modules', name)
+    const source = installedPackage(name) ?? join('node_modules', name)
     const target = join(distDir, VENDOR_DIR, name)
     cpSync(source, target, {
       recursive: true,
@@ -95,7 +102,7 @@ export function runtimeManifest(distDir: string, dirs: string[], devOnly: string
   const kept: Record<string, unknown> = {}
   for (const [name, specifier] of Object.entries(overrides)) {
     if (!isLocal(specifier)) kept[name] = specifier
-    else if (readManifest(join('node_modules', name, 'package.json'))) kept[name] = vendor(name)
+    else if (readInstalled(name)) kept[name] = vendor(name)
   }
 
   const dependencies = runtimeDependencies(dirs, devOnly)
@@ -104,7 +111,7 @@ export function runtimeManifest(distDir: string, dirs: string[], devOnly: string
     if (isLocal(overrides[name])) dependencies[name] = String(kept[name])
     else if (isLocal(specifier)) dependencies[name] = vendor(name)
     else if (specifier.startsWith('npm:')) {
-      const real = readManifest(join('node_modules', name, 'package.json'))?.name ?? name
+      const real = readInstalled(name)?.name ?? name
       dependencies[name] = `npm:${real}@${version}`
     } else if (/[:/]/.test(specifier)) dependencies[name] = specifier // github:, git+https:, https://...tgz
   }

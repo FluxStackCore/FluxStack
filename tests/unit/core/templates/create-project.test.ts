@@ -254,6 +254,24 @@ describe('createProject', () => {
     expect(citing).toEqual([])
   })
 
+  it('num monorepo, o tsconfig.json acha o framework também na node_modules da raiz, e não fixa onde estão os tipos', async () => {
+    const root = join(tmpRoot, 'com-workspaces')
+    mkdirSync(join(root, 'apps'), { recursive: true })
+    writeFileSync(join(root, 'package.json'), JSON.stringify({ workspaces: ['apps/*'] }))
+    const options = { mode: 'ssr', install: false, git: false } as const
+    const { projectPath } = await createProject({ projectName: 'loja', cwd: join(root, 'apps'), ...options })
+    const tsconfig = readFileSync(join(projectPath, 'tsconfig.json'), 'utf-8')
+    const both = '["./node_modules/fluxstack/*", "../../node_modules/fluxstack/*"]'
+    expect(tsconfig).toContain(`"@core/*": ${both}`)
+    expect(tsconfig).toContain(`"@/core/*": ${both}`)
+    // Sem `typeRoots`, o TypeScript procura @types/node também nas pastas de cima
+    expect(tsconfig).not.toContain('typeRoots')
+
+    // O `upgrade` gera o modelo numa pasta temporária, para comparar com o projeto
+    const { projectPath: copy } = await createProject({ projectName: 'copia', cwd: tmpRoot, home: projectPath, ...options })
+    expect(readFileSync(join(copy, 'tsconfig.json'), 'utf-8')).toBe(tsconfig)
+  })
+
   // `bunx shadcn add button` grava onde o Tailwind lê e mantém o 'use client' (FluxStackCore/FluxStack#160).
   it('traz o components.json do shadcn/ui apontando para pastas do projeto', async () => {
     const { projectPath: dir } = await createProject({
