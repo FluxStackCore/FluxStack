@@ -6,8 +6,8 @@ All notable changes to FluxStack will be documented in this file.
 
 ### Desempenho
 
-- O build ficou mais rápido (#175). A tela do `/swagger` era compactada no máximo a cada build, o que com o Bun 1.4 levava segundos, sem aparecer no tempo das fases. Agora usa um nível mais baixo, umas 15 vezes mais rápido; o arquivo dela, que só quem abre a tela baixa, passa de 368 KB para 402 KB. Os arquivos do site continuam na compressão máxima. O build também diz quanto levou em "Arquivos do Docker".
-- Página montada para quem entrou: a que já está pronta e não tem parte pessoal, que é o caso comum, sai sem passar pelo stream que junta as partes no fim (#175).
+- O build leva cerca de metade do tempo da 1.26.0 (#175). Num projeto novo, no Linux com o Bun 1.4: de 6,8 s para 3,8 s com páginas no servidor, e de 5,5 s para 2,4 s no modo SPA. A tela do `/swagger` era compactada no máximo a cada build, o que com o Bun 1.4 levava segundos, sem aparecer no tempo das fases. Agora usa um nível mais baixo, umas 15 vezes mais rápido; o arquivo dela, que só quem abre a tela baixa, passa de 368 KB para 402 KB. Os arquivos do site continuam na compressão máxima. O build também diz quanto levou em "Arquivos do Docker".
+- Página montada para quem entrou: a que já está pronta e não tem parte pessoal, que é o caso comum, sai sem passar pelo stream que junta as partes no fim (#175). É pouco, menos de 0,1 ms por página.
 
 ### Desenvolvimento
 

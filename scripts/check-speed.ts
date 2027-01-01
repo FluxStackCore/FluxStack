@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Ficou mais lento? Cria dois projetos, um com o código deste repositório e outro com a última versão do npm, e mede os
 // dois alternados, na mesma máquina: tempo absoluto muda de uma máquina para outra, a razão entre os dois quase não.
-// Leva cerca de um minuto e meio.
+// Leva de um minuto e meio a dois no Linux, e mais no Windows.
 //
 //   bun run check:speed                    # contra a última versão do npm
 //   bun run check:speed --against 1.26.0   # contra outra versão
@@ -10,6 +10,7 @@
 //   bun run check:speed --rounds 7         # mais rodadas: mais certeza, mais demora
 //
 // Feche o que estiver usando o processador. Diferença menor que a faixa entre as rodadas não quer dizer nada.
+// Contra ele mesmo, numa máquina quase livre, a razão foi de 0,93 a 1,02: use --max 1.25, que deixa folga.
 // "Processador" soma o trabalho de todos os processos do build: com a máquina ocupada, varia bem menos que o relógio, e é
 // ele que o --max confere no build. No Windows não há essa conta, e vale o relógio.
 
