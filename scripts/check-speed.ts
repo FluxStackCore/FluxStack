@@ -11,13 +11,15 @@
 //
 // Feche o que estiver usando o processador. Diferença menor que a faixa entre as rodadas não quer dizer nada.
 // Contra ele mesmo, numa máquina quase livre, a razão foi de 0,92 a 1,06: use --max 1.25, que deixa folga.
-// "Processador" soma o trabalho de todos os processos do build: com a máquina ocupada, varia bem menos que o relógio, e é
-// ele que o --max confere no build. No Windows não há essa conta, e vale o relógio.
+// "Processador" soma o trabalho de todos os processos do build e, com a máquina ocupada, varia bem menos que o relógio.
+// No Windows não há essa conta. No build, o --max confere os dois: o processador pela rodada do meio, e o relógio só quando
+// todas as rodadas passam do limite. Sem o relógio, trabalho que saiu do paralelo e virou fila passaria sem aviso.
 
 import { mkdtempSync, rmSync } from 'fs'
 import { cpus, tmpdir } from 'os'
 import { join } from 'path'
 import { parseArgs } from 'util'
+import { overLimit } from './speed-limit'
 
 const ROOT = join(import.meta.dir, '..')
 const { values: options } = parseArgs({
@@ -33,9 +35,6 @@ const limit = options.max === undefined ? Number.POSITIVE_INFINITY : Number(opti
 if (!(rounds >= 1) || !(limit > 0)) throw new Error('--rounds e --max precisam de um número maior que zero')
 
 const WINDOWS = process.platform === 'win32'
-/** O que o --max confere. O resto é para achar onde está a diferença. */
-const isLimited = (what: string) =>
-  what.startsWith('página') || (what.startsWith('build') && (WINDOWS || what.endsWith('processador')))
 
 const work = mkdtempSync(join(tmpdir(), 'fluxstack-medida-'))
 const startedAt = Date.now()
@@ -159,7 +158,7 @@ function report(): boolean {
     if (ratios.length > 0) {
       const ratio = median(ratios)
       line += `   x${number(ratio, true)}  (${number(Math.min(...ratios), true)} a ${number(Math.max(...ratios), true)})`
-      if (isLimited(what) && ratio > limit) {
+      if (overLimit(what, ratios, limit)) {
         slower = true
         line += `  ← passou de ${options.max}`
       }
