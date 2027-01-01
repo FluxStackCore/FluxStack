@@ -18,7 +18,7 @@
  * `promptCreateOptions()` para os dois pontos de entrada usarem igual.
  */
 
-import { basename, join, resolve } from 'path'
+import { basename, join, relative, resolve } from 'path'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
 import { isJsonObject, type JsonObject } from '../utils/json'
@@ -115,6 +115,9 @@ const COPY_EXCLUDES = new Set(['node_modules', 'dist', '.vite', '.cache'])
 
 /** Listas que o dev gera, ou gerava até a 1.26, na pasta de quem cria o projeto a partir do repositório. */
 const GENERATED_LIST = /^auto-generated-(components|rooms)\.ts$/
+
+/** `core/` também é o pacote `fluxstack` (#116): no projeto, que o recebe copiado, estes arquivos não dizem nada. */
+const PACKAGE_FILES = ['package.json', 'README.md', 'LICENSE'].map((name) => join('core', name))
 
 /** Scripts do package.json do repo que dependem de arquivos não copiados. */
 const SCRIPTS_TO_DROP = /^(typecheck:api|test:|check:)/
@@ -282,7 +285,10 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
       if (!existsSync(sourcePath)) continue
       cpSync(sourcePath, join(projectPath, file), {
         recursive: true,
-        filter: (src) => !COPY_EXCLUDES.has(basename(src)) && !GENERATED_LIST.test(basename(src)),
+        filter: (src) =>
+          !COPY_EXCLUDES.has(basename(src)) &&
+          !GENERATED_LIST.test(basename(src)) &&
+          !PACKAGE_FILES.includes(relative(frameworkRoot, src)),
       })
     }
 
