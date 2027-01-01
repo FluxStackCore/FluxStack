@@ -120,8 +120,20 @@ código dentro só roda na primeira visita. Exemplos, inclusive o de contar cada
 ## CSS-in-JS
 
 Emotion (e o MUI, que o usa) sai com o estilo já no HTML. **styled-components pisca**: o primeiro desenho vem sem estilo. Para
-código novo, CSS Modules ou Tailwind. Quem não pode trocar pode editar `app/client/src/framework/entry.ssr.tsx`, que é arquivo do
-projeto, para juntar os estilos com o `ServerStyleSheet` dela.
+código novo, CSS Modules ou Tailwind. Quem não pode trocar põe o seu arquivo no lugar do `entry.ssr.tsx` do framework:
+
+1. copie `core/client/framework/entry.ssr.tsx` para `app/client/src/entry.ssr.tsx`, troque `'./payload'` por
+   `'@core/client/framework/payload'` e junte os estilos com o `ServerStyleSheet` dela;
+2. no `vite.config.ts`, aponte para ele:
+
+```ts
+const options = rscOptions()
+const ssr = resolve(rootDir, 'app/client/src/entry.ssr.tsx')
+// no lugar de `.default(rscOptions())`
+.default({ ...options, entries: { ...options.entries, ssr } })
+```
+
+O arquivo passa a ser seu: a cada versão nova, confira se o do framework mudou.
 
 ## Bibliotecas feitas para o Next
 

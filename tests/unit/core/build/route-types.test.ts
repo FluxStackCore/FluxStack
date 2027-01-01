@@ -137,7 +137,7 @@ function typeErrors(): number[] {
         'uso.tsx',
         '.fluxstack/*.d.ts',
         '../../app/client/src/vite-env.d.ts',
-        '../../app/client/src/framework/vite-rsc.d.ts',
+        '../../core/client/framework/vite-rsc.d.ts',
       ],
       exclude: [],
     }),

@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { config, defineConfig, type ConfigSchema } from '@fluxstack/config'
 import { describeDevError, type DescribeOptions } from '@core/dev/describe'
 import { devErrorText } from '@core/dev/print'
+import { isProjectFile, relativePath } from '@core/dev/stack'
 import { hydrationMismatch } from '@core/dev/tools'
 
 const root = mkdtempSync(join(tmpdir(), 'erros-'))
@@ -184,6 +185,13 @@ describe('erro ao rodar', () => {
       expect(error.stack.map(({ file }) => file)).toEqual([`${folder}/config/system/server.config.ts`])
     },
   )
+
+  // `readFileSync` com `\0` lança, e a tela de erro lê cada arquivo do projeto atrás do componente (#116).
+  it('módulo que o Vite inventa não é arquivo do projeto', () => {
+    const proxy = '\0virtual:vite-rsc/client-in-server-package-proxy/C%3A%2Fp%2Fnode_modules%2Ffluxstack%2Faddress.tsx'
+    expect(isProjectFile(relativePath(process.cwd(), proxy))).toBe(false)
+    expect(isProjectFile(relativePath(process.cwd(), join(process.cwd(), PAGE)))).toBe(true)
+  })
 
   it('sem linha do projeto na pilha, vale o componente que o React desenhava', () => {
     const error = about(thrown('x', at('node_modules/react/index.js', 1)), { componentStack: at(PAGE, 6, 10) })

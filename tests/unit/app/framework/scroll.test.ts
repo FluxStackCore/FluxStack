@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Rolagem ao abrir a página: F5 e volta de outro site.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { createScrollMemory } from '@client/src/framework/scroll'
+import { createScrollMemory } from '@core/client/framework/scroll'
 
 const scrollTo = vi.fn()
 let grow: () => void

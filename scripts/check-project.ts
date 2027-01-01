@@ -226,12 +226,14 @@ async function until(done: () => boolean, problem: string): Promise<void> {
   }
 }
 
-const inBrowser = () =>
+const inBrowser = (dev = false) =>
   run(ROOT, [
     'node',
     join(ROOT, 'scripts', 'visit-in-browser.mjs'),
     `${site}${PAGES.at(-1)}`,
     ...(options.empty ? [] : ['--counter']),
+    // No dev, com o framework em node_modules: nenhum arquivo dele duas vezes, e a entrada vinda do pacote.
+    ...(dev ? ['--one-copy', ...(options.mode === 'ssr' ? ['--entry'] : [])] : []),
   ])
 
 // O servidor confere se o começo do arquivo é mesmo do tipo declarado.
@@ -689,7 +691,7 @@ try {
   await step('bun run dev: página, CSS e JavaScript', () =>
     whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
       for (const path of [...PAGES, '/src/index.css', '/@vite/client']) await get(path)
-      if (options.package) await inBrowser()
+      if (options.package) await inBrowser(true)
     }),
   )
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))

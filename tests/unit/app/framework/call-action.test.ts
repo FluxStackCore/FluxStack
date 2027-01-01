@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // Envio de um formulário quando o servidor não responde ou já é de outro build.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { callAction, dataChanged, pageCacheMode } from '@client/src/framework/call-action'
-import { browserLoad } from '@client/src/framework/navigation'
-import type { SendAction } from '@client/src/framework/router'
+import { callAction, dataChanged, pageCacheMode } from '@core/client/framework/call-action'
+import { browserLoad } from '@core/client/framework/navigation'
+import type { SendAction } from '@core/client/framework/router'
 
 vi.mock('@vitejs/plugin-rsc/browser', () => ({
   createTemporaryReferenceSet: () => new Map(),

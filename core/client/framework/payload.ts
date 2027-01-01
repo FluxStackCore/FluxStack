@@ -2,6 +2,7 @@
 // foi renderizado, sem pedir a página de novo ao servidor.
 import type { ReactNode } from 'react'
 import type { ReactFormState } from 'react-dom/client'
+import type {} from './vite-rsc' // import.meta.viteRsc, também para o projeto que põe o próprio entry.ssr
 
 /** Raiz do que o servidor manda ao navegador (HTML inicial e navegações `.rsc`). */
 export interface RscPayload {
@@ -10,13 +11,13 @@ export interface RscPayload {
   action?: Promise<unknown>
   /** Resposta de um formulário enviado sem JavaScript: o estado do `useActionState`. */
   formState?: ReactFormState | null
-  /** Só na página montada para quem pediu (`cache = false`): a marca do login dela (app/shared/login-cookie.ts). */
+  /** Só na página montada para quem pediu (`cache = false`): a marca do login dela (core/utils/login-cookie.ts). */
   login?: string
 }
 
 /** O que o servidor monta para quem pediu, dentro de uma página igual para todos (./personal.tsx). */
 export interface PageParts {
-  /** A marca do login de quem pediu (app/shared/login-cookie.ts); vazia se ninguém entrou. */
+  /** A marca do login de quem pediu (core/utils/login-cookie.ts); vazia se ninguém entrou. */
   login: string
   /** Pelo id que o lugar de cada parte leva. */
   parts: Record<string, ReactNode>

@@ -177,9 +177,7 @@ O que o framework garante, e o que continua com você:
 - Os testes do framework conferem as quatro primeiras com carga, com um CDN que guarda tudo na frente e com uma página
   de controle que vaza de propósito.
 
-- Num projeto criado antes da 1.26.0, o `upgrade` traz os arquivos de `app/client/src/framework/` de que a parte
-  pessoal precisa (`personal.tsx`, `PersonalPart.tsx` e as mudanças em `entry.rsc.tsx`, `entry.browser.tsx`,
-  `render-route.tsx`, `router.ts`, `navigation.ts`, `payload.ts` e `boundaries.tsx`).
+- Num projeto criado antes da 1.26.0, o `upgrade` traz o que a parte pessoal precisa.
 
 ## Dado: `cached`
 

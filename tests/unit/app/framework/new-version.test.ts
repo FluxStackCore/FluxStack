@@ -12,7 +12,7 @@ const setConnected = (value: boolean) =>
     for (const notify of listeners) notify()
     await new Promise((resolve) => setTimeout(resolve))
   })
-vi.mock('@/core/client', () => ({
+vi.mock('@fluxstack/live-react', () => ({
   LiveComponentsProvider: ({ children }: { children?: ReactNode }) => children,
   useLiveComponents: () => ({
     authenticate: async () => true,
@@ -50,9 +50,9 @@ afterEach(() => {
 const notice = () => document.querySelector('[role=alert]')?.textContent ?? null
 
 async function openLivePage() {
-  const { reloadWhenOutdated } = await import('@client/src/framework/version')
+  const { reloadWhenOutdated } = await import('@core/client/framework/version')
   reloadWhenOutdated() // o que o arquivo de entrada faz, nos dois modos
-  const { LiveConnection } = await import('@client/src/framework/LiveConnection')
+  const { LiveConnection } = await import('@core/client/framework/LiveConnection')
   render(createElement(LiveConnection, null, createElement('input', { 'aria-label': 'nota' })))
   await vi.waitFor(() => expect(listeners.size).toBeGreaterThan(0))
 }
@@ -91,7 +91,7 @@ it('a tela que quebrou com o estado novo pede para recarregar; em erro comum, te
     if (broken) throw new Error('filter.toLowerCase is not a function')
     return 'tudo certo'
   }
-  const { reloadWhenOutdated } = await import('@client/src/framework/version')
+  const { reloadWhenOutdated } = await import('@core/client/framework/version')
   reloadWhenOutdated()
   const { LiveErrorBoundary } = await import('@client/src/components/LiveErrorBoundary')
   const show = () => render(createElement(LiveErrorBoundary, null, createElement(Fragile)))

@@ -1,10 +1,18 @@
 // O documento HTML e o encaixe das pastas de pages/ (ver ./routes.ts). Nada aqui é do projeto: cabeçalho,
 // atributos do <html> e telas de erro ficam em pages/_layout.tsx, _error.tsx e _not-found.tsx.
-import '../index.css' // Tailwind + temas
+import '/src/index.css' // o do projeto, a partir da raiz do Vite (app/client)
+import './default-screen.css'
 import { Fragment, Suspense, type ReactNode } from 'react'
-import { appConfig } from '@config'
+import { appConfig } from '../../config/system/index'
 import { AddressProvider } from './address'
-import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary, type ServerError } from './boundaries'
+import {
+  DefaultErrorPage,
+  DefaultNotFound,
+  ErrorBoundary,
+  NotFoundBoundary,
+  RedirectBoundary,
+  type ServerError,
+} from './boundaries'
 import { fixedMetadata, MetadataTags, readMetadata, readSiteMetadata, withLanguages, type PageHead } from './metadata'
 import { withDefaultScreens } from './route-table'
 import { addressOf, document, type ResolvedPage, type Segment } from './routes'
@@ -15,18 +23,6 @@ import { addressOf, document, type ResolvedPage, type Segment } from './routes'
  */
 export type Outcome =
   { status: 200 } | { status: 404; level: number } | { status: 500; level: number; error: ServerError }
-
-function DefaultNotFound() {
-  return (
-    <div className="flex min-h-[calc(100vh-57px)] flex-col items-center justify-center gap-4 text-center">
-      <h1 className="text-6xl font-black text-white">404</h1>
-      <p className="text-gray-400">Esta página não existe.</p>
-      <a href="/" className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">
-        Voltar ao início
-      </a>
-    </div>
-  )
-}
 
 /** Pastas da página, da raiz para baixo. */
 export const segmentChain = (page: ResolvedPage): Segment[] =>

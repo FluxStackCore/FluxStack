@@ -49,10 +49,10 @@ bun run format           # Biome, grava a formatação
 
 ```
 app/server/      rotas (routes/), regras (controllers/), auth/, cache/, Live Components (live/), tarefas (jobs/)
-app/client/src/  páginas (pages/), componentes de Live (live/), infraestrutura do RSC (framework/)
+app/client/src/  páginas (pages/), componentes de Live (live/), framework/ (LivePage e LiveShell; o resto só aponta para core/client/framework/)
 app/shared/      tipos usados dos dois lados
 config/          configuração do projeto (config/*.config.ts) e textos de /swagger; reexporta a do framework
-core/            o framework: servidor, plugins embutidos, CLI, build, gerador de projetos
+core/            o framework: servidor, telas e entradas do RSC (client/framework/), plugins embutidos, CLI, build, gerador de projetos
 core/config/system/  campos e padrões da configuração do framework, lidos do .env e conferidos no boot
 tests/           unit/, integration/, e2e/
 ```

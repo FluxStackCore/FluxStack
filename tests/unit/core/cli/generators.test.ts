@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { generatorRegistry } from '@core/cli/generators'
 import type { GeneratorContext } from '@core/cli/generators/types'
-import { buildRouteTable } from '@client/src/framework/route-table'
+import { buildRouteTable } from '@core/client/framework/route-table'
 
 // Dentro de node_modules: os arquivos gerados acham `elysia`, e o git e o Biome não os veem.
 const cache = join(process.cwd(), 'node_modules', '.cache')

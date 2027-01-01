@@ -83,6 +83,24 @@ describe('projectNotes', () => {
     expect(tagProblems(wrong)).toEqual(['1.26.0: não entendo "mudo=x" em: Linha.'])
   })
 
+  it('1.27.0: fala da pasta framework/ só a quem mudou um arquivo do framework ou importa um que saiu', () => {
+    const real = readFileSync('CHANGELOG.md', 'utf-8')
+    const shown = (extra: Partial<ProjectFacts>) =>
+      projectNotes(real, '1.26.0', '1.27.0', facts({ target: '1.27.0', ...extra })).must
+    const folder = 'app/client/src/framework'
+    const moved = expect.stringMatching(/^Se você mudou um arquivo de `app\/client\/src\/framework\/`.*--theirs/)
+    for (const name of ['RscLink.tsx', 'RscRoot.tsx', 'router.ts', 'params-context.ts', 'entry.browser.tsx'])
+      expect(shown({ changed: [`${folder}/${name}`] }), name).toContainEqual(moved)
+    // Os dois são do dono: o Git junta a mudança dele
+    expect(shown({ changed: [`${folder}/LivePage.tsx`, `${folder}/LiveShell.tsx`] })).not.toContainEqual(moved)
+
+    const internal = expect.stringMatching(/^Se o seu código importa um arquivo interno de `framework\/`/)
+    for (const from of [`'../framework/router'`, `"../framework/router"`, `'@client/src/framework/payload'`])
+      expect(shown({ code: `import { x } from ${from}` }), from).toContainEqual(internal)
+    for (const from of [`'@core/client/framework/payload'`, `'../framework/RscLink'`])
+      expect(shown({ code: `import { x } from ${from}` }), from).not.toContainEqual(internal)
+  })
+
   it('no CHANGELOG, toda linha de atenção da 1.24.0 em diante tem marca, e todas são lidas', () => {
     const real = readFileSync('CHANGELOG.md', 'utf-8')
     const lines = real.split(/\r?\n/)

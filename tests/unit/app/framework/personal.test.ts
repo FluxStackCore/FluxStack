@@ -1,8 +1,8 @@
 // `personal()`: o que o render da página deixa no lugar de uma parte de cada pessoa, e o que ele recusa.
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { partElement, personal } from '@client/src/framework/personal'
-import { PersonalPart } from '@client/src/framework/PersonalPart'
+import { partElement, personal } from '@core/client/framework/personal'
+import { PersonalPart } from '@core/client/framework/PersonalPart'
 import { outsideAction, pageVisitor } from '@core/plugins/built-in/rsc/action-context'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { MemoryPageStore } from '@core/plugins/built-in/rsc/cache'

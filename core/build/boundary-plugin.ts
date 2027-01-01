@@ -116,7 +116,11 @@ export function boundaryPlugin(projectDir: string): Plugin[] {
   function chain(importers: Map<string, string>, file: string): string {
     const steps = [file]
     for (let next = importers.get(file); next && !steps.includes(next); next = importers.get(next)) steps.unshift(next)
-    return steps.filter((step) => !/^app\/client\/(?:index\.html|src\/framework\/)/.test(step)).join('\n    → ')
+    return steps
+      .filter(
+        (step) => frameworkPath(step) === undefined && !/^app\/client\/(?:index\.html|src\/framework\/)/.test(step),
+      )
+      .join('\n    → ')
   }
 
   async function leak(context: Rollup.PluginContext, path: string, importer?: string, line?: number): Promise<string> {

@@ -10,8 +10,8 @@ import {
   readSiteMetadata,
   type Metadata,
   type PageHead,
-} from '@client/src/framework/metadata'
-import { buildRouteTable, type PageFiles, type PageModule } from '@client/src/framework/route-table'
+} from '@core/client/framework/metadata'
+import { buildRouteTable, type PageFiles, type PageModule } from '@core/client/framework/route-table'
 
 const head = (metadata: PageHead) => renderToStaticMarkup(createElement(MetadataTags, metadata))
 const read = (module: Partial<PageModule>, params = {}) =>

@@ -111,7 +111,7 @@ test('leitor de tela: a página nova é anunciada e o menu diz qual é a atual',
   await open(page)
   await page.getByRole('link', { name: 'menu /longa' }).click()
   await expect(page).toHaveURL('/longa')
-  await expect(page.locator('.sr-only[aria-live=polite]')).toHaveText(await page.title())
+  await expect(page.locator('body > [aria-live=polite]')).toHaveText(await page.title())
   await expect(page.getByRole('navigation', { name: 'menu' }).locator('[aria-current=page]')).toHaveAttribute(
     'href',
     '/longa',

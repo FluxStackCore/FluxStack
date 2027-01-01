@@ -7,8 +7,8 @@ import {
   type PageFiles,
   type PageProps,
   type RouteParams,
-} from '@client/src/framework/route-table'
-import type { Metadata } from '@client/src/framework/metadata'
+} from '@core/client/framework/route-table'
+import type { Metadata } from '@core/client/framework/metadata'
 
 const Page = () => null
 const Client = Object.assign(() => null, { $$typeof: Symbol.for('react.client.reference') })

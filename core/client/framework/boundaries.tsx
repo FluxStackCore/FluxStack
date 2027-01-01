@@ -5,7 +5,7 @@
 // tratam o que acontece DEPOIS: erro dentro de um <Suspense> que já foi enviado,
 // ou no próprio navegador.
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
-import type { Href } from '@core/utils/href'
+import type { Href } from '../../utils/href'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
@@ -13,7 +13,7 @@ import type { ErrorPageProps } from './route-table'
 /** Erro já tratado no servidor, em forma serializável. */
 export interface ServerError {
   message: string
-  digest?: string
+  digest?: string | undefined
 }
 
 interface CatchProps {
@@ -72,7 +72,7 @@ export function ErrorBoundary({
 }: {
   ErrorPage: ComponentType<ErrorPageProps>
   lang?: string | undefined
-  serverError?: ServerError
+  serverError?: ServerError | undefined
   children?: ReactNode
 }) {
   return (
@@ -129,16 +129,27 @@ export function PartBoundary({ fallback, children }: { fallback?: ReactNode; chi
   )
 }
 
-/** Tela de erro usada quando nenhum `_error.tsx` cobre a página. */
+/** Tela de erro usada quando nenhum `_error.tsx` cobre a página. O estilo das duas está em ./default-screen.css. */
 export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
   return (
-    <div className="flex min-h-[calc(100vh-57px)] flex-col items-center justify-center gap-4 px-4 text-center">
-      <h1 className="text-4xl font-black text-white">Algo deu errado</h1>
-      <p className="text-gray-400">{error.message}</p>
-      {error.digest && <p className="text-xs text-gray-400">Código: {error.digest}</p>}
-      <button type="button" onClick={reset} className="rounded-lg bg-white px-5 py-2 text-sm font-semibold text-black">
+    <div className="fluxstack-screen">
+      <h1>Algo deu errado</h1>
+      <p>{error.message}</p>
+      {error.digest && <p className="fluxstack-screen-code">Código: {error.digest}</p>}
+      <button type="button" onClick={reset}>
         Tentar de novo
       </button>
+    </div>
+  )
+}
+
+/** Sem um `_not-found.tsx`. Daqui, do navegador: vai em toda página, e como server component iria inteira no HTML de cada uma. */
+export function DefaultNotFound() {
+  return (
+    <div className="fluxstack-screen">
+      <h1 className="fluxstack-screen-404">404</h1>
+      <p>Esta página não existe.</p>
+      <a href="/">Voltar ao início</a>
     </div>
   )
 }

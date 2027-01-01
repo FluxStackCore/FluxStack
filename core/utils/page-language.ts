@@ -1,7 +1,7 @@
 /**
  * Site em vários idiomas: `/sobre` no idioma padrão, `/en/sobre` nos outros.
  *
- * Só no servidor. A lista vem de `createI18n` (app/client/src/framework/i18n.tsx); vazia, nada aqui muda nada.
+ * Só no servidor. A lista vem de `createI18n` (core/client/framework/i18n.tsx); vazia, nada aqui muda nada.
  */
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { Href } from './href'

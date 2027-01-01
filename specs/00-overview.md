@@ -61,13 +61,14 @@ FluxStack/
 │   │   ├── live/            # 8 Live Components + rooms/ (5 typed rooms)
 │   │   └── routes/          # auth / users / room / monitoring
 │   ├── client/src/          # Frontend → spec 02
-│   │   ├── framework/       # entry.{rsc,ssr,browser}, RscRoot, rotas por arquivo, navegação, actions
+│   │   ├── framework/       # LivePage e LiveShell, com a cara do site; o resto só aponta para core/client/framework/
 │   │   ├── live/            # demos dos Live Components
 │   │   ├── pages/           # páginas file-based
 │   │   ├── lib/eden-api.ts  # Eden Treaty client
 │   │   └── App.tsx, main.tsx # modo SPA (só com RSC_ENABLED=false)
 │   └── shared/              # tipos e nomes de salas usados dos dois lados
 ├── core/                    # Framework interno → spec 03
+│   ├── client/framework/    # entry.{rsc,ssr,browser}, RscRoot, rotas por arquivo, navegação, actions
 │   ├── framework/server.ts  # FluxStackFramework (plugins, hooks, middleware)
 │   ├── plugins/             # plugin-kit shim + built-in/{rsc,vite,swagger,live-components}
 │   ├── server/live/         # liveComponentsPlugin (integra @fluxstack/live)
@@ -108,13 +109,27 @@ ainda e ele não está no npm:** o gerador e o `upgrade` continuam copiando `cor
 
 - A versão é a do `create-fluxstack`: mudou uma, mude a outra.
 - O que o core importa está declarado ali, com a mesma versão do `package.json` da raiz. `elysia`, `react`, `react-dom`,
-  `vite`, `@sinclair/typebox` e os `@fluxstack/live*` são `peerDependencies`: o projeto os declara, e há uma cópia só.
+  `vite`, `@vitejs/plugin-rsc`, `@sinclair/typebox` e os `@fluxstack/live*` são `peerDependencies`: o projeto os declara, e há uma cópia só.
 - O `tsc` do projeto confere os arquivos do pacote com as regras do projeto, e um erro ali a pessoa não corrige. Por isso o
   `bun run check:strict` é mais rígido que o `tsconfig.json` do modelo.
 - Um caminho pode ser `core/x` ou `node_modules/fluxstack/x`: `frameworkPath()`, de `core/utils/framework-path.ts`,
   reconhece os dois. Sem isso a fronteira do build deixaria a configuração do servidor chegar ao navegador.
 
-`tests/unit/core/framework-package.test.ts` confere essas regras. O ensaio prova o resto: cria um projeto, troca a pasta
+As telas do framework (`core/client/framework/`) têm regras a mais, porque o Vite, o plugin do RSC e o Tailwind tratam
+diferente o que vem de `node_modules`. Quem cuida disso é `core/build/framework-files.ts`:
+
+- `app/client/src/framework/` guarda um arquivo de uma linha (`export * from '@core/client/framework/RscLink'`) para cada
+  um que as páginas importam. Dois são do projeto, porque têm a cara do site: `LivePage.tsx` e `LiveShell.tsx`.
+- Caminho de arquivo do projeto parte da raiz do Vite (`app/client`): `import.meta.glob('/src/pages/**')` e
+  `import '/src/index.css'`.
+- Nenhuma classe do Tailwind, que no projeto não as leria: o estilo das telas padrão está em `default-screen.css`, com
+  nomes próprios. E nenhum `style` no que sai no HTML: uma `Content-Security-Policy` sem `'unsafe-inline'` em `style-src`
+  o bloqueia.
+- Um import do framework (`@core/...`) vira caminho antes de o plugin do RSC vê-lo. Pelo nome ele seria outro módulo, e um
+  contexto do React teria duas cópias. O ensaio confere, no dev, que o navegador não carrega nenhum arquivo duas vezes.
+- As entradas e a divisão dos arquivos do navegador vêm de `rscOptions()`, no `vite.config.ts` do projeto.
+
+`tests/unit/core/framework-package.test.ts` e `tests/unit/core/build/framework-files.test.ts` conferem essas regras. O ensaio prova o resto: cria um projeto, troca a pasta
 `core/` pelo pacote e o usa, no dev, no build e em produção, também num navegador.
 
 ```bash

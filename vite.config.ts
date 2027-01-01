@@ -5,15 +5,13 @@ import { resolve } from 'path'
 import { existsSync, readFileSync } from 'fs'
 import { clientConfig } from './config/system/client.config'
 import { fluxstackVitePlugins } from './core/build/vite-plugins'
-import { actionKeyExpression } from './core/plugins/built-in/rsc/action-key'
+import { rscOptions } from './core/build/framework-files'
 
 // Root directory (vite.config.ts is in project root)
 const rootDir = import.meta.dirname
 
 // RSC (React Server Components) — modo PADRÃO do FluxStack. Adiciona os 3
-// ambientes (rsc/ssr/client) ao Vite e o Elysia dirige o handler RSC
-// (serverHandler:false = plugin não instala middleware próprio). Paths dos
-// entries relativos ao `root` do Vite (app/client).
+// ambientes (rsc/ssr/client) ao Vite; quem dirige o handler é o Elysia.
 // Para SPA puro: RSC_ENABLED=false no ambiente.
 const RSC_ENABLED = process.env.RSC_ENABLED !== 'false'
 
@@ -41,26 +39,8 @@ export default defineConfig({
     // FluxStack internal plugins (live-strip, tsconfig-paths)
     ...fluxstackVitePlugins(rootDir),
     // RSC plugin ANTES do react() — quando ligado, ele gerencia os ambientes.
-    // Entries com caminho ABSOLUTO: no dev relativo ao root funciona, mas no
-    // `vite build` o rollup resolve relativo ao cwd e não acha — absoluto cobre os dois.
-    ...(RSC_ENABLED
-      ? [
-          (await import('@vitejs/plugin-rsc')).default({
-            serverHandler: false,
-            // Um arquivo por client component, para cada página baixar só os seus. Os do framework estão em todas,
-            // menos o do Live: ele traz o cliente da conexão.
-            clientChunks: ({ normalizedId }) =>
-              /^src\/framework\/(?!Live)/.test(normalizedId) ? 'framework' : normalizedId,
-            // Cifra o que uma Server Action captura de um server component.
-            defineEncryptionKey: actionKeyExpression(),
-            entries: {
-              rsc: resolve(rootDir, 'app/client/src/framework/entry.rsc.tsx'),
-              ssr: resolve(rootDir, 'app/client/src/framework/entry.ssr.tsx'),
-              client: resolve(rootDir, 'app/client/src/framework/entry.browser.tsx'),
-            },
-          }),
-        ]
-      : []),
+    // As opções (entradas, divisão dos arquivos) são do framework; para mudar uma: `{ ...rscOptions(), ... }`.
+    ...(RSC_ENABLED ? [(await import('@vitejs/plugin-rsc')).default(rscOptions())] : []),
     react(),
     tailwindcss(),
   ],
@@ -79,8 +59,7 @@ export default defineConfig({
   },
 
   optimizeDeps: {
-    // Dev: lidas ao ligar. As telas ('use client') e as bibliotecas das páginas entram sozinhas (core/dev/client-packages.ts).
-    entries: [RSC_ENABLED ? 'src/framework/entry.browser.tsx' : 'index.html'],
+    // O que o dev prepara ao ligar entra sozinho: core/build/framework-files.ts e core/dev/client-packages.ts.
     // Exclude linked packages from dep optimization when aliased to source
     exclude: hasLocalLiveMonorepo ? ['@fluxstack/live', '@fluxstack/live-client', '@fluxstack/live-react'] : [],
   },

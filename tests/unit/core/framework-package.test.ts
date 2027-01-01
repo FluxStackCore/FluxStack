@@ -84,7 +84,8 @@ const scripts = sources.filter((name) => /\.tsx?$/.test(name))
 const imported = new Set(
   scripts
     .flatMap((name) => modules(join(CORE, name)))
-    .filter((name) => !name.startsWith('.') && !/^(node|bun):|^bun$/.test(name) && !builtinModules.includes(name))
+    // `/src/index.css`: o CSS do projeto, a partir da raiz do Vite.
+    .filter((name) => !/^[./]/.test(name) && !/^(node|bun):|^bun$/.test(name) && !builtinModules.includes(name))
     .map((name) => /^(?:@[^/]+\/)?[^/]+/.exec(name)?.[0] ?? name),
 )
 
@@ -97,8 +98,8 @@ describe('core/package.json', () => {
 
   it('declara tudo o que o core importa, e nada além', () => {
     const declared = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })
-    // Estes o core não importa: quem usa é o live-react, que precisa da mesma cópia que as telas do projeto.
-    const throughLive = ['@fluxstack/live-client', 'react', 'react-dom']
+    // Este o core não importa: quem usa é o live-react, que precisa da mesma cópia que as telas do projeto.
+    const throughLive = ['@fluxstack/live-client']
     expect([...imported, ...throughLive].sort()).toEqual(declared.sort())
   })
 
@@ -119,6 +120,7 @@ describe('core/package.json', () => {
       '@fluxstack/live-elysia',
       '@fluxstack/live-react',
       '@sinclair/typebox',
+      '@vitejs/plugin-rsc',
       'elysia',
       'react',
       'react-dom',

@@ -1,5 +1,8 @@
 // LivePage — wrapper de página que usa Live Components.
 //
+// Este arquivo e o LiveShell.tsx são seus: mude a aparência à vontade. Os outros desta pasta só apontam para o
+// framework.
+//
 // Esconde a cerimônia: cabeçalho + conexão Live. O dev só escreve
 // <LivePage><MeuDemoLive/></LivePage>: o HTML já sai com o estado inicial
 // (defaultState + initialState) e, no navegador, o componente conecta e assume o
@@ -7,28 +10,10 @@
 //
 // Se o demo quebrar no servidor, só ele vira placeholder; o navegador tenta de
 // novo. Para um componente que não suporta SSR, use <LivePage ssr={false}>.
-import { Children, isValidElement, type ComponentType, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { clientComponents } from '@core/client/framework/client-components'
 import { LiveShell } from './LiveShell'
 import type { RouteParams } from './routes'
-
-const CLIENT_REFERENCE = Symbol.for('react.client.reference')
-
-/**
- * Componentes client escritos dentro da página. Passados como prop, o React só
- * renderiza a LiveShell com o código deles carregado; sem isso, a 1ª visita após
- * ligar o servidor poderia mandar o placeholder antes do conteúdo.
- */
-function clientComponents(node: ReactNode, found = new Set<ComponentType>()): ComponentType[] {
-  Children.forEach(node, (child) => {
-    if (!isValidElement<{ children?: ReactNode }>(child)) return
-    const { type } = child
-    if (typeof type === 'function' && '$$typeof' in type && type.$$typeof === CLIENT_REFERENCE) {
-      found.add(type as ComponentType)
-    }
-    clientComponents(child.props.children, found)
-  })
-  return [...found]
-}
 
 export function LivePage({
   title,

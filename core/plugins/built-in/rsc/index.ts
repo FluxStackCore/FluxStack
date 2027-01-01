@@ -132,8 +132,8 @@ const MAX_BOOT_REFRESH = 200
 const PLUGIN_PRIORITY = 860 // > vite (800)
 const IS_DEV = isDevelopment()
 
-/** id do entry rsc no runner (dev) — relativo ao root app/client */
-const RSC_ENTRY_ID = '/src/framework/entry.rsc.tsx'
+/** O entry rsc no runner (dev). */
+const RSC_ENTRY_ID = join(import.meta.dirname, '../../../client/framework/entry.rsc.tsx').replaceAll('\\', '/')
 /** caminho do handler RSC buildado (prod) e dos assets do client */
 const PROD_RSC_HANDLER = join(process.cwd(), 'app', 'client', 'dist', 'rsc', 'index.js')
 const DEV_PUBLIC_DIR = join(process.cwd(), 'app', 'client', 'public')

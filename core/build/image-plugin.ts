@@ -1,6 +1,6 @@
 /**
  * `import capa from './capa.jpg?image'`: a imagem com as medidas e, no build, em WebP nas larguras
- * de tela mais comuns. Quem mostra é o <Image> (app/client/src/framework/Image.tsx).
+ * de tela mais comuns. Quem mostra é o <Image> (core/client/framework/Image.tsx).
  *
  * Quem converte é o `sharp`, que não vem instalado: `bun add -d sharp`. Sem ele o build usa a
  * original e avisa. Em dev nada é convertido.

@@ -9,11 +9,11 @@ import {
   loadServerAction,
   renderToReadableStream,
 } from '@vitejs/plugin-rsc/rsc'
-import { openAction, requestRules } from '@core/plugins/built-in/rsc/action-context'
-import { refuse } from '@core/plugins/built-in/rsc/action-gate'
-import { onPage } from '@core/utils/page-language'
-import { isPageRoute } from '@core/utils/page-route'
-import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '@core/utils/rsc-action'
+import { openAction, requestRules } from '../../plugins/built-in/rsc/action-context'
+import { refuse } from '../../plugins/built-in/rsc/action-gate'
+import { onPage } from '../../utils/page-language'
+import { isPageRoute } from '../../utils/page-route'
+import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '../../utils/rsc-action'
 import { isControlFlow, parseRedirect } from './control-flow'
 import { RSC_CONTENT_TYPE } from './navigation'
 import type { ActionFailure } from './payload'

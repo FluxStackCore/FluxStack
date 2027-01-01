@@ -68,7 +68,7 @@ app/
 │   │   ├── live/        # Client components of Live Components
 │   │   ├── hooks/       # Custom React hooks
 │   │   ├── lib/         # Eden Treaty client (eden-api.ts), plugin hooks
-│   │   ├── framework/   # RSC entries, router, LivePage, ClientOnly
+│   │   ├── framework/   # LivePage and LiveShell (yours), and the files that point to core/client/framework/
 │   │   ├── messages/    # Texts, only in sites with several languages
 │   │   ├── assets/      # Images and files imported by components
 │   │   ├── App.tsx      # SPA root (only with RSC_ENABLED=false)

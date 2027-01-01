@@ -1,9 +1,9 @@
 // ENTRY RSC do FluxStack. Default export = handler chamado pelo Elysia.
-import { pageVisitor } from '@core/plugins/built-in/rsc/action-context'
-import { REDIRECT_HEADER, WHOLE_HEADER } from '@core/utils/rsc-action'
+import { pageVisitor } from '../../plugins/built-in/rsc/action-context'
+import { REDIRECT_HEADER, WHOLE_HEADER } from '../../utils/rsc-action'
 import { RSC_CONTENT_TYPE } from './navigation'
 import { renderRoute, resolveLocation } from './render-route'
-import { everyLanguage } from '@core/utils/page-language'
+import { everyLanguage } from '../../utils/page-language'
 import { addressOf, loadPages, matchRoute, resolvePage, routes, type ResolvedPage } from './routes'
 
 await loadPages()

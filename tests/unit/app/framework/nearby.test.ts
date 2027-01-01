@@ -3,8 +3,8 @@
 import { createElement as h } from 'react'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NearbyPages, type OpenPage } from '@client/src/framework/nearby'
-import { RscLink } from '@client/src/framework/RscLink'
+import { NearbyPages, type OpenPage } from '@core/client/framework/nearby'
+import { RscLink } from '@core/client/framework/RscLink'
 
 const open: OpenPage = async () => ({ payload: { root: 'página' } })
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
