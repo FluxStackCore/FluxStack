@@ -10,7 +10,7 @@ import { pathToFileURL } from 'url'
  * A pasta do projeto, com os atalhos resolvidos. Aberto por uma junção do Windows, o `process.cwd()` devolve o caminho
  * da junção, e o Bun e o Vite dão a cada arquivo o caminho verdadeiro: comparados, nenhum arquivo seria do projeto.
  */
-export const projectRoot = (): string => realpathSync(process.cwd())
+export const projectRoot = (dir = process.cwd()): string => realpathSync(dir)
 
 /** `T` é o que o core usa do módulo: o mínimo, escrito por quem chama. */
 export function importFromProject<T>(path: string, root = projectRoot()): Promise<T> {

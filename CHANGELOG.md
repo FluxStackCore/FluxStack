@@ -7,6 +7,7 @@ All notable changes to FluxStack will be documented in this file.
 ### Mudanças que pedem atenção ao atualizar
 
 - Se você pôs um plugin no `vite.config.ts`, saiba que o `bun run build` passou a rodar o Vite no Bun também em máquina com Node.js instalado, como o `dev` e o Docker já faziam (#116). Um plugin que só funciona no Node.js falha no build. <!-- upgrade: saber; mudou=vite.config.ts -->
+- Se você mudou o `vite.config.ts` e chama o Vite de outra pasta (`vite build --config ../../vite.config.ts`), troque nele `fluxstackVitePlugins()` por `fluxstackVitePlugins(import.meta.dirname)` (#116). Sem isso, o Vite chamado de fora da pasta do projeto para com um erro que diz o mesmo; o `bun run dev` e o `bun run build` funcionam das duas formas. <!-- upgrade: saber; mudou=vite.config.ts -->
 
 ### Desenvolvimento
 
