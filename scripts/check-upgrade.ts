@@ -136,6 +136,8 @@ async function attempt(cwd: string, cmd: string[]): Promise<{ code: number; stdo
   // Em arquivo, e não por pipe: no Windows, a leitura falhava às vezes (UV_EBADF) com o npm local no mesmo processo.
   const said = ['out', 'err'].map((stream) => join(work, `comando.${stream}`))
   const [out = '', err = ''] = said
+  // O Bun escreve por cima sem encurtar o arquivo
+  for (const file of said) rmSync(file, { force: true })
   const child = Bun.spawn(cmd, { cwd, env, stdin: 'ignore', stdout: Bun.file(out), stderr: Bun.file(err) })
   const code = await child.exited
   const [stdout = '', stderr = ''] = said.map((file) => readFileSync(file, 'utf-8'))
