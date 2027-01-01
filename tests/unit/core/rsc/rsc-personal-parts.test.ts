@@ -189,6 +189,34 @@ describe('no HTML', () => {
     }
   })
 
+  it.each([{ shared: false }, { shared: true }])(
+    'a página pronta sai sem esperar a parte que demora: %o',
+    async (kind) => {
+      const { promise, resolve: partReady } = Promise.withResolvers<void>()
+      const { options, visit } = setup({
+        ...kind,
+        renderParts: async () => {
+          await promise
+          return new Blob(['<script>parte</script>']).stream()
+        },
+      })
+      if (kind.shared) void visit(session('bia')) // a de Ana sai da cópia guardada
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const request = new Request('http://x/p', { headers: session('ana') })
+      const handler = async () => {
+        currentScope()?.parts.set(CART.id, CART)
+        return new Response('<html><body>produto</body></html>', { headers: { 'content-type': 'text/html' } })
+      }
+      const reader = (await servePage(request, handler, options)).body!.getReader()
+      const decoder = new TextDecoder()
+      expect(decoder.decode((await reader.read()).value)).toBe('<html><body>produto')
+      partReady()
+      let rest = ''
+      for (let step = await reader.read(); !step.done; step = await reader.read()) rest += decoder.decode(step.value)
+      expect(rest).toBe('<script>parte</script></body></html>')
+    },
+  )
+
   it('página de quem entrou ainda em montagem, sem parte: chega inteira', async () => {
     const { visit } = setup({ shared: false, page: { wait: 30, parts: [] } })
     expect(await visit(session('ana'))).toMatchObject({ text: '<html><body>produto</body></html>', cache: NO_STORE })
