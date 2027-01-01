@@ -23,6 +23,10 @@ const SERVER_FILES = {
   'config/banco.ts': `export const url = 'SENHA'\n`,
   'core/config/system/session.config.ts': `export const sessionConfig = { secret: process.env.SEGREDO }\n`,
   'core/utils/cookie.ts': `import { sessionConfig } from '../config/system/session.config'\nexport const cookie = () => sessionConfig.secret\n`,
+  // O framework como pacote (#116).
+  'node_modules/fluxstack/config/system/session.config.ts': `export const sessionConfig = { secret: process.env.SEGREDO }\n`,
+  'node_modules/fluxstack/utils/cookie.ts': `import { sessionConfig } from '../config/system/session.config'\nexport const cookie = () => sessionConfig.secret\n`,
+  'node_modules/fluxstack/utils/disco.ts': `import { readFileSync } from 'fs'\nexport const ler = () => readFileSync('x')\n`,
 }
 
 function project(files: Record<string, string>, extra: Plugin[] = []): InlineConfig {
@@ -62,6 +66,12 @@ describe('o que chega ao navegador', () => {
       `import { sessionConfig } from '../../../core/config/system/session.config'\nconsole.log(sessionConfig)`,
     ],
     ['arquivo do framework que lê a configuração', `import { cookie } from '../../../core/utils/cookie'\ncookie()`],
+    [
+      'configuração do framework em node_modules',
+      `import { sessionConfig } from 'fluxstack/config/system/session.config'\nconsole.log(sessionConfig)`,
+    ],
+    ['arquivo do framework em node_modules que lê a configuração', `import { cookie } from 'fluxstack/utils/cookie'\ncookie()`],
+    ['arquivo do framework em node_modules que usa o Node', `import { ler } from 'fluxstack/utils/disco'\nler()`],
     ['ação sem o RSC (modo SPA)', `import { salvar } from '@server/acao'\nsalvar()`],
     ['módulo do Bun', `import { Database } from 'bun:sqlite'\nconsole.log(Database)`],
     ['módulo do Node', `import { readFileSync } from 'fs'\nconsole.log(readFileSync)`],

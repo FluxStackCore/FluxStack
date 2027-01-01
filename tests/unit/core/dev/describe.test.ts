@@ -121,6 +121,16 @@ describe('erro ao rodar', () => {
     expect(error.hidden.map(({ file }) => file)).toEqual(['node_modules/react/index.js', 'core/framework/server.ts'])
   })
 
+  // Um valor errado do .env aparece na linha do campo, que é do framework (#116).
+  it.each(['core', 'node_modules/fluxstack', '../../node_modules/fluxstack'])(
+    'com o framework em %s, os campos da configuração contam e o resto dele não',
+    (folder) => {
+      const files = ['config/system/server.config.ts', 'config/define.ts', 'framework/server.ts', 'node_modules/x/config/system/a.js']
+      const error = about(thrown('x', ...files.map((file) => at(`${folder}/${file}`, 1))))
+      expect(error.stack.map(({ file }) => file)).toEqual([`${folder}/config/system/server.config.ts`])
+    },
+  )
+
   it('sem linha do projeto na pilha, vale o componente que o React desenhava', () => {
     const error = about(thrown('x', at('node_modules/react/index.js', 1)), { componentStack: at(PAGE, 6, 10) })
     expect(error.place).toMatchObject({ file: PAGE, line: 6 })
