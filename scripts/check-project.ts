@@ -242,7 +242,7 @@ async function openBrowser(): Promise<Browser> {
 }
 
 /** A página num navegador: sem erro no console, com o CSS, e com o Live Component respondendo ao clique. */
-async function inBrowser(): Promise<void> {
+async function inBrowser(dev = false): Promise<void> {
   const browser = await openBrowser()
   try {
     const tab = await browser.newPage()
@@ -251,6 +251,8 @@ async function inBrowser(): Promise<void> {
     tab.on('console', (message) => {
       if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`)
     })
+    const loaded: string[] = []
+    tab.on('request', (request) => loaded.push(request.url()))
     await tab.goto(`${site}${PAGES.at(-1)}`, { timeout: 60_000 })
     await tab.locator('h1').first().waitFor()
     if (!options.empty) {
@@ -263,10 +265,27 @@ async function inBrowser(): Promise<void> {
       await more.click()
       await tab.getByText(String(before + 1), { exact: true }).waitFor({ timeout: 15_000 })
     }
+    if (dev) oneCopyInBrowser(loaded)
     expect(errors.length === 0, `erros no navegador:\n${errors.join('\n')}`)
   } finally {
     await browser.close()
   }
+}
+
+/**
+ * No dev, com o framework em node_modules, o Vite pode dar dois endereços ao mesmo arquivo: seriam dois contextos do
+ * React, e `usePathname()` ficaria vazio sem nenhum erro.
+ */
+function oneCopyInBrowser(urls: string[]): void {
+  const own = [...new Set(urls)].filter((url) => url.includes('/fluxstack/client/') && !url.includes('/@id/'))
+  const files = own.map((url) => new URL(url).pathname)
+  const twice = files.filter((file, i) => files.indexOf(file) !== i)
+  expect(twice.length === 0, `o navegador carregou duas vezes: ${twice.join(', ')}`)
+  if (options.mode === 'ssr')
+    expect(
+      files.some((file) => file.endsWith('/entry.browser.tsx')),
+      'a entrada não veio do pacote',
+    )
 }
 
 // O servidor confere se o começo do arquivo é mesmo do tipo declarado.
@@ -724,7 +743,7 @@ try {
   await step('bun run dev: página, CSS e JavaScript', () =>
     whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
       for (const path of [...PAGES, '/src/index.css', '/@vite/client']) await get(path)
-      if (options.package) await inBrowser()
+      if (options.package) await inBrowser(true)
     }),
   )
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))
