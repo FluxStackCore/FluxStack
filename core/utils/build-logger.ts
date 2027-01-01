@@ -144,8 +144,6 @@ export class BuildLogger {
     })
     const widths = sized.map((s) => s.width)
 
-    const _totalWidth = widths.reduce((sum, w) => sum + w, 0) + (columns.length - 1) * 3 + 4
-
     // Print top border
     console.log(
       colors.gray +

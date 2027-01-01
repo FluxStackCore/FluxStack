@@ -86,3 +86,23 @@ it('o core não importa arquivo de fora dele por caminho relativo', () => {
     imports((name, file) => name.startsWith('.') && !(resolve(dirname(file), name) + sep).startsWith(core)),
   ).toEqual([])
 })
+
+// O gerador e o `upgrade` saem em `create-fluxstack`, e não no pacote do framework (`files` de core/package.json): um
+// `import` no topo deles impediria a linha de comando de abrir num projeto com o framework em node_modules.
+it('fora de core/templates, nenhum arquivo importa o gerador ao carregar', () => {
+  const templates = join(ROOT, 'core', 'templates') + sep
+  const wrong = files(join(ROOT, 'core'))
+    .filter((file) => !file.startsWith(templates))
+    .flatMap((file) =>
+      ts
+        .createSourceFile(file, readFileSync(file, 'utf-8'), ts.ScriptTarget.Latest)
+        .statements.filter((node) => ts.isImportDeclaration(node) || ts.isExportDeclaration(node))
+        .filter((node) => !(ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly))
+        .flatMap(({ moduleSpecifier }) =>
+          moduleSpecifier && ts.isStringLiteralLike(moduleSpecifier) ? [moduleSpecifier.text] : [],
+        )
+        .filter((name) => name.startsWith('.') && resolve(dirname(file), name).startsWith(templates))
+        .map((name) => `${relative(ROOT, file).replaceAll('\\', '/')}: ${name}`),
+    )
+  expect(wrong).toEqual([])
+})

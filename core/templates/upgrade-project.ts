@@ -15,18 +15,19 @@ import { spawnSync } from 'child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { basename, join, posix, relative, resolve } from 'path'
+import { isJsonObject } from '../utils/json'
 import { FLUXSTACK_VERSION } from '../utils/version'
+import { compareVersions, isVersion } from '../utils/version-compare'
 import {
   createProject,
   FRAMEWORK_ROOT,
-  isJsonObject,
   readJson,
   toPackageName,
   type ProjectDatabase,
   type RenderMode,
 } from './create-project'
 import { mergePackageJson } from './merge-package-json'
-import { compareVersions, isVersion, projectNotes } from './upgrade-notes'
+import { projectNotes } from './upgrade-notes'
 import {
   accountsPending,
   generatorNamePending,

@@ -127,6 +127,8 @@ describe('createProject', () => {
       expect(existsSync(join(dir, f)), f).toBe(true)
     }
     expect(existsSync(join(dir, 'LLMD'))).toBe(false)
+    // O que faz de core/ um pacote não diz nada num projeto que o recebe copiado (#116).
+    for (const f of ['package.json', 'README.md', 'LICENSE']) expect(existsSync(join(dir, 'core', f)), f).toBe(false)
     expect(existsSync(join(dir, 'tests/blog.test.ts'))).toBe(false) // Server Action só existe com páginas no servidor
     expect(existsSync(join(dir, 'node_modules'))).toBe(false)
 

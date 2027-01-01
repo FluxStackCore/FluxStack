@@ -6,7 +6,19 @@
 
 import { join } from 'path'
 
-const ROOT = join(import.meta.dir, '..')
+const ROOT = join(import.meta.dirname, '..')
+
+/** O `tsc` de quem usa o pacote `fluxstack` confere o core com as regras do projeto: as daqui são mais duras. */
+export const CORE_FLAGS = [
+  '--noUncheckedIndexedAccess',
+  '--exactOptionalPropertyTypes',
+  '--noImplicitOverride',
+  '--noImplicitReturns',
+  '--noUnusedLocals',
+  '--noUnusedParameters',
+  '--allowUnreachableCode',
+  'false',
+]
 
 async function tsc(label: string, args: string[], keep: (line: string) => boolean): Promise<boolean> {
   const proc = Bun.spawn(['bunx', 'tsc', '--noEmit', '--pretty', 'false', ...args], {
@@ -25,12 +37,10 @@ async function tsc(label: string, args: string[], keep: (line: string) => boolea
   return errors.length === 0
 }
 
-const results = await Promise.all([
-  tsc(
-    'core/ (rígido)',
-    ['--noUncheckedIndexedAccess', '--exactOptionalPropertyTypes', '--noImplicitOverride', '--noImplicitReturns'],
-    (line) => line.startsWith('core/'),
-  ),
-  tsc('tests/unit', ['-p', 'tsconfig.tests.json'], () => true),
-])
-process.exit(results.every(Boolean) ? 0 : 1)
+if (import.meta.main) {
+  const results = await Promise.all([
+    tsc('core/ (rígido)', CORE_FLAGS, (line) => line.startsWith('core/')),
+    tsc('tests/unit', ['-p', 'tsconfig.tests.json'], () => true),
+  ])
+  process.exit(results.every(Boolean) ? 0 : 1)
+}

@@ -2,6 +2,7 @@
 import { readFileSync } from 'fs'
 import { SourceMap } from 'module'
 import { relative, resolve } from 'path'
+import { frameworkPath } from '../utils/framework-path'
 import type { CodeLine, Frame, Place } from './types'
 
 /** `at fn (arquivo:1:2)`, `at async fn (...)`, `at arquivo:1:2` (Chrome, Bun) e `fn@arquivo:1:2` (Firefox, Safari). */
@@ -30,10 +31,11 @@ export const relativePath = (root: string, file: string) => relative(root, clean
  * O código da pessoa: nem biblioteca, nem o framework que veio no projeto. Os campos da configuração do framework
  * contam: é neles que um valor errado do `.env` aparece.
  */
-export const isProjectFile = (file: string) =>
-  !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^core\/(?!config\/system\/)|^app\/client\/src\/framework\/|^app\/client\/\.live-stubs\//.test(
-    file,
-  )
+export function isProjectFile(file: string): boolean {
+  const own = frameworkPath(file)
+  if (own !== undefined) return own.startsWith('config/system/')
+  return !/^(?:\.\.|\/|[A-Za-z]:)|(?:^|\/)node_modules\/|^app\/client\/(?:src\/framework|\.live-stubs)\//.test(file)
+}
 
 /**
  * O Vite roda o código do servidor dentro de uma função: a pilha conta também as linhas do cabeçalho dela e a do

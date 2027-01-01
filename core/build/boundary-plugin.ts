@@ -1,7 +1,7 @@
 /**
  * Fronteira entre servidor e navegador: o que o empacotador deixaria passar calado.
  *
- * - Navegador: importar um valor de `app/server/`, `config/` (a do projeto e a do framework, em `core/config/`) ou de
+ * - Navegador: importar um valor de `app/server/`, `config/` (a do projeto e a do framework) ou de
  *   um módulo do Bun/Node levaria o código junto, com SQL e segredos. Live Components chegam aqui já trocados por um
  *   stub, e um arquivo `'use server'` vira só a chamada da ação.
  * - Server component: usar um hook sem `'use client'`.
@@ -10,6 +10,7 @@ import { readFileSync } from 'fs'
 import { isBuiltin } from 'module'
 import { relative } from 'path'
 import type { Plugin, Rollup } from 'vite'
+import { frameworkPath } from '../utils/framework-path'
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
 
@@ -47,7 +48,8 @@ export function boundaryPlugin(root: string): Plugin {
   let hasActions = false
 
   const pathOf = (id: string) => relative(root, id.split('?')[0] ?? id).replace(/\\/g, '/')
-  const isOurs = (path: string) => !/^(?:\.\.|\/|\0|[^/]*:)|node_modules\//.test(path)
+  const isOurs = (path: string) =>
+    frameworkPath(path) !== undefined || !/^(?:\.\.|\/|\0|[^/]*:)|node_modules\//.test(path)
 
   /** Quem importou cada arquivo. Só no erro: achar o arquivo de cada import de todo o site custa caro no build. */
   async function findImporters(context: Rollup.PluginContext): Promise<Map<string, string>> {
@@ -79,7 +81,7 @@ export function boundaryPlugin(root: string): Plugin {
   }
 
   function isServerFile(path: string, id: string): boolean {
-    if (!/^(?:app\/server|config|core\/config)\//.test(path)) return false
+    if (!/^(?:app\/server|config)\//.test(path) && !frameworkPath(path)?.startsWith('config/')) return false
     return !(hasActions && SCRIPT.test(path) && hasDirective(readFileSync(id.split('?')[0] ?? id, 'utf8'), 'server'))
   }
 

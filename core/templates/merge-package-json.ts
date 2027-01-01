@@ -3,7 +3,7 @@
  * dependência acrescentada ao lado de outra que mudou de versão já seria um conflito.
  */
 
-import { isJsonObject, type JsonObject } from './create-project'
+import { isJsonObject, type JsonObject } from '../utils/json'
 
 export interface PackageJsonMerge {
   merged: JsonObject
