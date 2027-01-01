@@ -10,14 +10,15 @@
 //   bun run check:upgrade --db postgres                # liga o Postgres do docker-compose.dev.yml do projeto
 //   bun run check:upgrade --empty --port 4610
 //   bun run check:upgrade --from 1.23.2                # de outra versão (--db e --empty: só da 1.26; até a 1.21, --mode spa)
+//   bun run check:upgrade --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
 //   bun run check:upgrade --show                       # mostra a tela do upgrade
 //   bun run check:upgrade --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
 import { spawn } from 'child_process'
 import { createHash } from 'crypto'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { basename, dirname, join } from 'path'
+import { basename, dirname, join, resolve } from 'path'
 import { parseArgs } from 'util'
 import type { Browser } from '@playwright/test'
 import { compareVersions } from '../core/utils/version-compare'
@@ -31,6 +32,7 @@ const { values: options } = parseArgs({
     db: { type: 'string' },
     empty: { type: 'boolean', default: false },
     'edit-core': { type: 'boolean', default: false },
+    packages: { type: 'string' },
     port: { type: 'string', default: '3000' },
     show: { type: 'boolean', default: false },
     keep: { type: 'boolean', default: false },
@@ -105,6 +107,17 @@ async function packGenerator(version: string): Promise<void> {
   await run(work, ['tar', '-czf', basename(file), 'package'])
   rmSync(copy, { recursive: true })
   publish(file, { ...readManifest(ROOT), version })
+}
+
+/** Os `@fluxstack/*` da pasta de `--packages`. */
+async function publishLocalPackages(dir: string): Promise<void> {
+  for (const name of readdirSync(dir).filter((file) => /^fluxstack-.+\.tgz$/.test(file))) {
+    const file = join(work, name)
+    copyFileSync(join(dir, name), file)
+    await run(work, ['tar', '-xzf', name, 'package/package.json'])
+    publish(file, readManifest(join(work, 'package')))
+    rmSync(join(work, 'package'), { recursive: true })
+  }
 }
 
 const publishFramework = (version: string) =>
@@ -534,6 +547,7 @@ try {
   await step('empacota o gerador e o framework', async () => {
     await packGenerator(TARGET)
     publishFramework(TARGET)
+    if (options.packages) await publishLocalPackages(resolve(options.packages))
   })
   await step(`cria o projeto com bunx create-fluxstack@${options.from}`, async () => {
     const flags = [
