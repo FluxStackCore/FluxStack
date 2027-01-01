@@ -245,7 +245,7 @@ const TEXT_CODE_ALIAS = new RegExp(
     /(?<=[\w$)\]]\s*|\?\.\s*)(?<!\b[A-Z]\w*[a-z]\w*)\[\s*['"]clientHooks['"]\s*\]/,
     /=\s*clientHooks\b/,
     /\bclientHooks\s*[,}]/,
-    /\bclientHooks\s*:\s*(?!(?:any|unknown|object|never|undefined|null)\b)[a-z_$][\w$]*\s*[,}=]/,
+    /\bclientHooks\s*:\s*(?!(?:unknown|any|object|never|undefined|null)\b)[a-z_$][\w$]*\s*[,}=]/,
     /\bclientHooks\s*:\s*\{\s*register\s*(?::\s*[a-z_$][\w$]*\s*)?[,}]/,
   ]
     .map(({ source }) => source)
