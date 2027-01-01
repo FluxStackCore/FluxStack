@@ -34,7 +34,7 @@ it('o tsc não lê app/client/dist, que o build refaz ao mesmo tempo', () => {
   expect(readFileSync('tsconfig.json', 'utf8')).toContain('"app/client/dist/**/*"')
 })
 
-it('a lista de antes da 1.27.0, que sobrou em core/, sai antes da conferência: um componente apagado não é erro de tipo', () => {
+it('as listas que sobraram, em core/ (antes da 1.27.0) e em app/server/live/ (do dev), saem antes da conferência: um componente apagado não é erro de tipo', () => {
   installTypeScript()
   writeFileSync(
     join(project, 'tsconfig.json'),
@@ -44,6 +44,7 @@ it('a lista de antes da 1.27.0, que sobrou em core/, sai antes da conferência: 
   mkdirSync(join(project, 'core/server/live'), { recursive: true })
   writeFileSync(join(project, 'core/server/live/auto-generated-components.ts'), "import '@app/server/live/Apagado'\n")
   writeFileSync(join(project, 'core/server/live/index.ts'), 'export {}\n')
+  writeFileSync(join(project, 'app/server/live/auto-generated-components.ts'), "import './Apagado'\n")
   writeFileSync(join(project, 'package.json'), '{ "version": "1.0.0" }')
   // O build roda no Bun; o Vitest, no Node. Cliente e servidor não são gerados: só interessam os tipos.
   const script = `
@@ -56,4 +57,5 @@ it('a lista de antes da 1.27.0, que sobrou em core/, sai antes da conferência: 
   const { stdout, stderr } = spawnSync('bun', ['-e', script], { encoding: 'utf-8' })
   expect(stdout + stderr).toMatch(/Tipos conferidos/)
   expect(readdirSync(join(project, 'core/server/live'))).toEqual(['index.ts'])
+  expect(readdirSync(join(project, 'app/server/live'))).toEqual([])
 }, 60_000)
