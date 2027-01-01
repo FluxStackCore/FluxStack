@@ -30,26 +30,55 @@ const sources = readdirSync(CORE, { recursive: true, encoding: 'utf8' })
   .filter((name) => !name.startsWith('templates/') && !/(^|\/)(node_modules\/|auto-generated-)/.test(name))
   .filter((name) => statSync(join(CORE, name)).isFile())
 
-/** Os módulos que um arquivo importa ou acha pelo nome. Texto de modelo, que vira arquivo do projeto, não conta. */
-function modules(file: string): string[] {
-  const source = ts.createSourceFile(file, readFileSync(file, 'utf-8'), ts.ScriptTarget.Latest, true)
-  const found: string[] = []
+/**
+ * Os módulos que um arquivo importa ou acha pelo nome. Texto de modelo, que vira arquivo do projeto, não conta, nem o
+ * que um `createRequire` de outra pasta (a do projeto) procura.
+ */
+function modules(file: string, text = readFileSync(file, 'utf-8')): string[] {
+  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
+  const found = source.typeReferenceDirectives.map(({ fileName }) => fileName)
+  const ownRequire = /^createRequire\(import\.meta\.\w+\)$/
+  const requires = new Set(['require'])
+  const loads = (callee: string): boolean => {
+    const base = callee.replace(/\.resolve$/, '')
+    return /^(import|(Bun|import\.meta)\.resolve(Sync)?)$/.test(callee) || requires.has(base) || ownRequire.test(base)
+  }
   const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && node.initializer && ownRequire.test(node.initializer.getText())) {
+      requires.add(node.name.getText())
+    }
     const named =
       ts.isImportDeclaration(node) || ts.isExportDeclaration(node)
         ? node.moduleSpecifier
-        : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
-          ? node.argument.literal
-          : ts.isCallExpression(node) &&
-              /^(import|require|(Bun|import\.meta)\.resolve(Sync)?)$/.test(node.expression.getText())
-            ? node.arguments[0]
-            : undefined
+        : ts.isExternalModuleReference(node)
+          ? node.expression
+          : ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)
+            ? node.argument.literal
+            : ts.isCallExpression(node) && loads(node.expression.getText())
+              ? node.arguments[0]
+              : undefined
     if (named && ts.isStringLiteralLike(named)) found.push(named.text)
     ts.forEachChild(node, visit)
   }
   visit(source)
   return found
 }
+
+it.each([
+  "import { z } from 'zod'",
+  "export * from 'zod'",
+  "import zod = require('zod')",
+  "type Z = import('zod').Z",
+  "await import('zod')",
+  "require.resolve('zod')",
+  "import.meta.resolve('zod')",
+  "const load = createRequire(import.meta.url); load('zod')",
+  "const load = createRequire(import.meta.url); load.resolve('zod')",
+  "createRequire(import.meta.url)('zod')",
+  '/// <reference types="zod" />',
+])('a leitura dos imports do core vê: %s', (code) => {
+  expect(modules('x.ts', code)).toEqual(['zod'])
+})
 
 const scripts = sources.filter((name) => /\.tsx?$/.test(name))
 const imported = new Set(
