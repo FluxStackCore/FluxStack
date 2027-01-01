@@ -457,14 +457,20 @@ const listFiles = (dir: string) =>
     .filter((entry) => entry.isFile())
     .map((entry) => relative(dir, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
 
-/** Fim de linha igual ao do projeto: um CRLF a mais faria do arquivo inteiro uma mudança. */
-function matchLineEndings(dir: string, crlf: Set<string>): void {
+/**
+ * Fim de linha igual ao do projeto: um CRLF a mais faria do arquivo inteiro uma mudança.
+ * @param own a pasta com o projeto. Arquivo igual ao dele a menos do fim de linha fica com os bytes dele: há modelos
+ *   antigos com os dois fins de linha no mesmo arquivo.
+ */
+function matchLineEndings(dir: string, crlf: Set<string>, own: string): void {
   for (const path of listFiles(dir)) {
     const content = readFileSync(join(dir, path))
     if (content.includes(0)) continue
     const before = content.toString('utf-8')
     const lf = before.replaceAll('\r\n', '\n')
-    const after = crlf.has(path) ? lf.replaceAll('\n', '\r\n') : lf
+    const mine = textOf(join(own, path))
+    const same = mine.replaceAll('\r\n', '\n') === lf
+    const after = same ? mine : crlf.has(path) ? lf.replaceAll('\n', '\r\n') : lf
     if (after !== before) writeFileSync(join(dir, path), after)
   }
 }
@@ -624,7 +630,7 @@ function rehearse(
   for (const dir of [dirs.old, dirs.next]) {
     // O bun.lock é sempre o do projeto; o `bun install` acrescenta o que faltar.
     for (const file of ['bun.lock', '.env']) rmSync(join(dir, file), { force: true })
-    matchLineEndings(dir, crlf)
+    matchLineEndings(dir, crlf, repo)
   }
 
   const [oldPackage, nextPackage] = [

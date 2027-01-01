@@ -1217,6 +1217,17 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(git(dir, 'status', '--porcelain')).toBe('')
     })
 
+    it('arquivo de core/ com os dois fins de linha, que o dono não mudou, sai sem conflito', async () => {
+      const mixed = lines().replace('dois\n', 'dois\r\n')
+      const dir = project({ '.gitignore': ignore, 'core/server.ts': 'x\n' })
+      git(dir, 'config', 'core.autocrlf', 'false')
+      write(dir, { 'core/server.ts': mixed })
+      commitAll(dir)
+      const { run } = leave(dir, { createOld: ({ path }) => write(path, { ...old, 'core/server.ts': mixed }) })
+      expect(await run()).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+    })
+
     it('o que um arquivo de core/ mudado importa não é usado pelo dono: a dependência sai do package.json', async () => {
       const deps = (dependencies: object) => JSON.stringify({ name: 'loja', dependencies })
       const before = { 'package.json': deps({ winston: '^3.0.0', chalk: '^5.0.0' }) }

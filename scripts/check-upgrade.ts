@@ -429,9 +429,18 @@ async function upgrade(...flags: string[]): Promise<{ code: number; output: stri
 async function apply(...flags: string[]): Promise<string> {
   let { code, output } = await upgrade(...flags)
   const conflicts = (await git('diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean).sort()
-  const expected = options['edit-core'] ? [CONFIG, ...CORE_FILES].sort() : []
+  const entry = 'app/server/index.ts'
+  // Até a 1.21 esse arquivo era outro, e as linhas dela não se juntam sozinhas.
+  const old = compareVersions(options.from, '1.22.0') < 0
+  const expected = [...(options['edit-core'] ? [CONFIG, ...CORE_FILES] : []), ...(old ? [entry] : [])].sort()
   expect(conflicts.join() === expected.join(), `conflitos: ${conflicts.join(', ') || 'nenhum'}\n${output}`)
-  if (conflicts.length > 0) {
+  if (old) {
+    await git('checkout', '--theirs', '--', entry)
+    const [ownImport = '', ownUse = ''] = OWN_LINES[entry] ?? []
+    change(entry, [/^import /m, `${ownImport}\nimport `], [/^ {2}\.use\(swaggerPlugin/m, `${ownUse}\n$&`])
+    await git('add', entry)
+  }
+  if (options['edit-core']) {
     for (const command of [
       /^ {4}git (diff \S+ \S+ -- core)$/m,
       /^ {4}git (rm .+)$/m,
@@ -444,6 +453,8 @@ async function apply(...flags: string[]): Promise<string> {
         expect(said.includes('+// mudança da dona'), `${args} não mostra a mudança:\n${said}`)
     }
     await git('add', CONFIG)
+  }
+  if (conflicts.length > 0) {
     const rest = await upgrade('--continue', ...flags)
     code = rest.code
     output += rest.output
