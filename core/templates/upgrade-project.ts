@@ -169,6 +169,13 @@ function templateOf(packageJson: string): string | undefined {
 /** O pacote `fluxstack` do projeto: a versão instalada ou, sem `node_modules`, a que o package.json pede. */
 function packageVersion(path: string): string | undefined {
   const { dependencies } = readJson(join(path, 'package.json'))
+/** O projeto já tem o framework no pacote? A versão do modelo pode ter sido apagada do package.json. */
+function usesPackage(packageJson: string): boolean {
+  const pkg: unknown = packageJson ? JSON.parse(packageJson) : undefined
+  const dependencies = isJsonObject(pkg) && isJsonObject(pkg.dependencies) ? pkg.dependencies : {}
+  return dependencies.fluxstack !== undefined || templateOf(packageJson) !== undefined
+}
+
   const range = isJsonObject(dependencies) ? dependencies.fluxstack : undefined
   if (range === undefined) return undefined
   const { version = String(range).replace(/^[\^~]/, '') } = readJson(join(path, 'node_modules/fluxstack/package.json'))
@@ -692,12 +699,13 @@ function rehearse(
           )
           .join('\n')
   const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)
-  const leavesCore = templateOf(ownText) === undefined && templateOf(mergedText) !== undefined
+  const leavesCore = !usesPackage(ownText) && usesPackage(mergedText)
   const sameModel =
     !leavesCore &&
     changes.every(([, path]) => path === 'package.json') &&
     withoutVersions(ownText) === withoutVersions(mergedText)
   return {
+    templateOf(ownText) !== undefined &&
     ...picked,
     orphans,
     repo,
@@ -1155,7 +1163,7 @@ function oldFolderPending(root: string, except: Set<string> = new Set()): string
 function finish(path: string, options: UpgradeOptions, log: (line: string) => void): UpgradeStatus {
   const { branch, origin } = pendingUpgrade(path) ?? { branch: '', origin: '' }
   const before = tryGit(path, ['show', `${origin.replace('--detach ', '')}:./package.json`]).stdout
-  const leavesCore = templateOf(before) === undefined && packageVersion(path) !== undefined
+  const leavesCore = !usesPackage(before) && packageVersion(path) !== undefined
   // Sem o aviso de segurança: a saída daqui não aparece, e ele é uma vez por dia. CI: o Vitest não fica esperando.
   const missingLine = spaWithoutLine(path)
   if (leavesCore) removeEmptyFolders(join(path, 'core'))

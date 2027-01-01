@@ -1331,6 +1331,24 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
     })
 
+    it('sem a versão do modelo no package.json, o upgrade a escreve, e a pasta core/ do dono fica', async () => {
+      const own = JSON.stringify({ name: 'loja', dependencies: { fluxstack: '~1.27.0' } })
+      const dir = project(
+        { ...model(), 'package.json': own, 'core/regras.ts': 'regra\n' },
+        Object.keys(OLD).filter((path) => path.startsWith('core/')),
+      )
+      const { run, output, options } = leave(dir, {
+        createOld: ({ path }) => write(path, model()),
+        createNew: ({ path }) => write(path, model('1.28.0', { 'app/tela.tsx': lines('1.28') })),
+        targetVersion: '1.28.0',
+      })
+      expect(await run()).toBe('done')
+      expect(JSON.parse(read(dir, 'package.json')).fluxstack).toEqual({ template: '1.28.0' })
+      expect(output.join('\n')).not.toContain('sai da pasta core/')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+      expect(continueUpgrade(options)).toBe('done')
+    })
+
     it('uma pasta core/ que o dono criou depois de migrar é dele: o upgrade seguinte não a toca nem a aponta', async () => {
       const dir = project(
         model('1.27.0', { 'core/server/regras.ts': 'regra\n', 'app/usa.ts': "import '../core/server/regras'\n" }),
