@@ -227,6 +227,7 @@ A client component (or a file it imports) takes a value from `app/server/`, `con
 - a constant used on both sides: move it to `app/shared/`
 - data: read it in the page (a server component) and pass it as a prop, or call an API route or a Server Action
 
+The same goes for what is not a plain `import`: what a web worker imports, a file named in `new URL('...', import.meta.url)`, and `?raw` or `?url` of a server file. Workers get no Server Actions: call an API route from there.
 Live Components (`@server/live/...`) are allowed: the browser gets a stub without their methods. In SPA mode there are no Server Actions, so a `'use server'` file is refused too.
 
 ### Problem: "usa useState, que só funciona no navegador"

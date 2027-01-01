@@ -3,13 +3,14 @@
  *
  * - Navegador: importar um valor de `app/server/`, `config/` (a do projeto e a do framework) ou de
  *   um módulo do Bun/Node levaria o código junto, com SQL e segredos. Live Components chegam aqui já trocados por um
- *   stub, e um arquivo `'use server'` vira só a chamada da ação.
+ *   stub, e um arquivo `'use server'` vira só a chamada da ação. Vale também para o que não é `import`: um web worker e
+ *   `new URL('arquivo', import.meta.url)`.
  * - Server component: usar um hook sem `'use client'`.
  */
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync, realpathSync } from 'fs'
 import { isBuiltin } from 'module'
-import { relative } from 'path'
-import type { Plugin, Rollup } from 'vite'
+import { dirname, join, relative } from 'path'
+import { parseSync, Visitor, type Plugin, type Rollup } from 'vite'
 import { frameworkPath } from '../utils/framework-path'
 
 const SCRIPT = /\.[cm]?[jt]sx?$/
@@ -42,12 +43,48 @@ export function findClientOnly(code: string): { name: string; line: number } | n
   return live && { name: 'Live', line: lineAt(code, live.index + live[0].search(/\S/)) }
 }
 
-export function boundaryPlugin(root: string): Plugin {
+const FILE_URL = /\bnew\s+URL\s*\([\s\S]*?\bimport\.meta\.url\b/
+
+/** Os arquivos de `new URL('arquivo', import.meta.url)`: o Vite põe o conteúdo deles no site, sem passar pelo `load`. */
+function fileUrls(file: string, code: string): { url: string; line: number }[] {
+  if (!FILE_URL.test(code)) return []
+  const found: { url: string; line: number }[] = []
+  new Visitor({
+    NewExpression({ callee, arguments: [target, base], start }) {
+      if (callee.type !== 'Identifier' || callee.name !== 'URL' || !target || !base) return
+      if (code.slice(base.start, base.end) !== 'import.meta.url') return
+      // Com `${...}` o Vite faz dele um import.meta.glob, que passa pelo `load`.
+      const url =
+        target.type === 'Literal'
+          ? target.value
+          : target.type === 'TemplateLiteral' && target.expressions.length === 0
+            ? target.quasis[0]?.value.cooked
+            : null
+      if (typeof url === 'string') found.push({ url, line: lineAt(code, start) })
+    },
+  }).visit(parseSync(file, code).program)
+  return found
+}
+
+export function boundaryPlugin(projectDir: string): Plugin {
+  const root = realpathSync.native(projectDir)
   /** Por ambiente: o que cada arquivo nosso importa, como está escrito. */
   const imports = new Map<string, Map<string, Set<string>>>()
   let hasActions = false
+  let viteRoot = root
 
-  const pathOf = (id: string) => relative(root, id.split('?')[0] ?? id).replace(/\\/g, '/')
+  const realPaths = new Map<string, string>()
+  /** Como está no disco: o Windows abre `SERVER/artigos` e `server/artigos`, e o Vite passa o que o import escreveu. */
+  function realPath(file: string): string {
+    const known = realPaths.get(file)
+    if (known !== undefined) return known
+    if (!existsSync(file)) return file
+    const real = realpathSync.native(file)
+    realPaths.set(file, real)
+    return real
+  }
+
+  const pathOf = (id: string) => relative(root, realPath(id.split('?')[0] ?? id)).replace(/\\/g, '/')
   const isOurs = (path: string) =>
     frameworkPath(path) !== undefined || !/^(?:\.\.|\/|\0|[^/]*:)|node_modules\//.test(path)
 
@@ -70,26 +107,46 @@ export function boundaryPlugin(root: string): Plugin {
     return steps.filter((step) => !/^app\/client\/(?:index\.html|src\/framework\/)/.test(step)).join('\n    → ')
   }
 
-  async function leak(context: Rollup.PluginContext, path: string, importer?: string): Promise<string> {
+  async function leak(context: Rollup.PluginContext, path: string, importer?: string, line?: number): Promise<string> {
     const importers = await findImporters(context)
     const from = importer ?? importers.get(path) ?? ''
     return (
       `Código do servidor no navegador: ${from} importa ${path}.\n    ${chain(importers, from)}\n    → ${path}\n` +
+      (line === undefined ? '' : `    em ${from}:${line}:1\n`) +
       'O que fazer: tipo entra com `import type`; constante dos dois lados mora em app/shared; dado, busque-o na ' +
       "página (server component) e passe por props, ou chame uma rota da API ou uma Server Action ('use server')."
     )
   }
 
+  const inServerFolder = (path: string) =>
+    /^(?:app\/server|config)\//.test(path) || frameworkPath(path)?.startsWith('config/') === true
+
   function isServerFile(path: string, id: string): boolean {
-    if (!/^(?:app\/server|config)\//.test(path) && !frameworkPath(path)?.startsWith('config/')) return false
+    if (!inServerFolder(path)) return false
+    // `?raw`, `?url` e `?worker` levam o arquivo como está escrito, e não a chamada da ação.
+    if (/[?&](?:raw|url|inline|worker|sharedworker)\b/.test(id)) return true
     return !(hasActions && SCRIPT.test(path) && hasDirective(readFileSync(id.split('?')[0] ?? id, 'utf8'), 'server'))
+  }
+
+  /** O arquivo do servidor que `new URL(url, import.meta.url)` levaria ao navegador, achado como o Vite o acha. */
+  async function serverFileAt(context: Rollup.PluginContext, url: string, importer: string) {
+    const from = dirname(importer.split('?')[0] ?? importer)
+    const sources = /^[./]/.test(url) ? [url] : [url, `./${url}`]
+    const resolved = await Promise.all(sources.map((source) => context.resolve(source, importer, { skipSelf: true })))
+    const plain = url.split(/[?#]/)[0] ?? url
+    const files = [...resolved.map((found) => found?.id ?? ''), join(from, plain), join(viteRoot, plain)]
+    return files
+      .filter((file) => file && existsSync(file.split('?')[0] ?? file))
+      .map(pathOf)
+      .find(inServerFolder)
   }
 
   return {
     name: 'fluxstack:boundary',
     enforce: 'pre',
 
-    configResolved({ plugins }) {
+    configResolved({ plugins, root: siteRoot }) {
+      viteRoot = siteRoot
       // Sem o plugin do RSC (modo SPA), um arquivo 'use server' iria inteiro para o navegador.
       hasActions = plugins.some(({ name }) => name === 'rsc:use-client')
     },
@@ -124,6 +181,13 @@ export function boundaryPlugin(root: string): Plugin {
 
     async transform(code, id) {
       const path = pathOf(id)
+      if (this.environment.name === 'client' && isOurs(path) && SCRIPT.test(path)) {
+        for (const { url, line } of fileUrls(path, code)) {
+          const file = await serverFileAt(this, url, id)
+          if (file) this.error(await leak(this, file, path, line))
+        }
+        return null
+      }
       if (this.environment.name !== 'rsc' || !isOurs(path) || !SCRIPT.test(path) || hasDirective(code, 'client'))
         return null
       const found = findClientOnly(code)

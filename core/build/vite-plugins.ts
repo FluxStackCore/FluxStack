@@ -110,6 +110,17 @@ function pageFilesPlugin(): Plugin {
   }
 }
 
+/**
+ * O build monta cada web worker à parte, com uma lista própria de plugins. Sem estes, o código do servidor importado
+ * por um worker ia para o navegador. A lista que o vite.config.ts do projeto tiver continua valendo.
+ */
+function workerPlugin(root: string): Plugin {
+  return {
+    name: 'fluxstack:worker',
+    config: () => ({ worker: { plugins: () => [boundaryPlugin(root), liveStripPlugin({ verbose: false })] } }),
+  }
+}
+
 /** Anota os arquivos que o navegador pode guardar por um ano (ver core/server/http/assets.ts). */
 function hashedListPlugin(): Plugin {
   return {
@@ -143,6 +154,7 @@ export function fluxstackVitePlugins(projectDir?: string): PluginOption[] {
     boundaryPlugin(root),
     imagePlugin(root),
     liveStripPlugin({ verbose: false }),
+    workerPlugin(root),
     hashedListPlugin(),
     tsconfigPaths({
       projects: [resolve(root, 'tsconfig.json')],
