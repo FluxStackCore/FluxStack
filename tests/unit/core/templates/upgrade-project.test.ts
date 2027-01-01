@@ -1231,6 +1231,19 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(existsSync(join(dir, 'core'))).toBe(false)
     })
 
+    it('projeto numa subpasta de um repositório maior: a pasta sai e volta do mesmo jeito', async () => {
+      const dir = project({ '.gitignore': ignore, '../../core/server.ts': 'do vizinho\n' }, [], 'apps/loja')
+      write(dir, { 'core/rascunho.log': 'do dono\n' })
+      const { run, output } = leave(dir)
+      expect(await run()).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+      expect(read(dir, '../../core/server.ts')).toBe('do vizinho\n')
+      undo(dir, output)
+      expect(read(dir, 'core/rascunho.log')).toBe('do dono\n')
+      expect(read(dir, 'core/server.ts')).toBe(lines())
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    })
+
     it('o que um arquivo de core/ mudado importa não é usado pelo dono: a dependência sai do package.json', async () => {
       const deps = (dependencies: object) => JSON.stringify({ name: 'loja', dependencies })
       const before = { 'package.json': deps({ winston: '^3.0.0', chalk: '^5.0.0' }) }
