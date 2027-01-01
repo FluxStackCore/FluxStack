@@ -16,6 +16,7 @@ bun run dev
 
 - `--empty` deixa os exemplos de fora: ficam a página inicial, o login pela API e as rotas de saúde.
 - `--db sqlite` guarda contas e sessões num arquivo (`data/app.sqlite`). Sem ele, somem a cada reinício.
+- Se ele perguntar o modo de renderização, fique com SSR (RSC), o padrão: é o deste tutorial.
 
 Abra <http://localhost:3000>. A página que aparece é `app/client/src/pages/index.tsx`; a documentação da API está em
 `/swagger`. Deixe o `bun run dev` ligado: ele recarrega o que você salvar.
