@@ -227,6 +227,8 @@ export class LiveVotos extends LiveComponent<typeof LiveVotos.defaultState> {
   }
 }
 `
+// `$ready` chegou ao cliente dos projetos na 1.22.
+const READY = compareVersions(options.from, '1.22.0') < 0 ? '$connected' : '$ready'
 const SCREEN = `'use client'
 import { Live } from '@/core/client'
 import { LiveVotos } from '@server/live/LiveVotos'
@@ -236,7 +238,7 @@ export function Votos() {
   return (
     <main>
       <h1>Página da dona</h1>
-      <button type="button" id="votar" disabled={!votos.$ready} onClick={() => votos.votar()}>
+      <button type="button" id="votar" disabled={!votos.${READY}} onClick={() => votos.votar()}>
         Votos: {votos.$state.votos}
       </button>
     </main>
@@ -388,7 +390,9 @@ async function openBrowser(): Promise<Browser> {
 /** O site da dona, com o que ela fez: a rota, a página e o Live Component no navegador, sem erro no console. */
 async function visit(version: string, accounts: 'register' | 'login'): Promise<void> {
   const health = (await (await fetch(`${site}/api/health`)).json()) as { version: string }
-  expect(health.version === version, `/api/health diz ${health.version}, e não ${version}`)
+  // Até a 1.23.0, o build trocava a versão do framework pela do app.
+  const known = compareVersions(version, '1.23.0') > 0
+  expect(!known || health.version === version, `/api/health diz ${health.version}, e não ${version}`)
   const notes = await (await fetch(`${site}/api/recados`)).text()
   expect(notes === '["primeiro recado"]', `/api/recados respondeu ${notes}`)
   await enter(accounts)
@@ -538,6 +542,8 @@ try {
   await step(`na ${options.from}: tipos, testes, build e o site no navegador`, async () => {
     await typesTestsBuild()
     await whileRunning(['bun', 'run', 'start'], () => visit(options.from, 'register'))
+    // O mesmo build grava o número num arquivo que está no Git
+    if (await git('status', '--porcelain')) await git('commit', '-qam', 'build')
   })
   const before = files()
 
