@@ -20,7 +20,17 @@
  */
 
 import { basename, join, resolve } from 'path'
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs'
 import { fileURLToPath } from 'url'
 import { isJsonObject, type JsonObject } from '../utils/json'
 import { FLUXSTACK_VERSION } from '../utils/version'
@@ -256,10 +266,15 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
   const target = resolveProjectTarget(options.projectName, options.cwd)
   const { projectPath, isCurrentDir } = target
 
-  if (!isCurrentDir && existsSync(projectPath)) {
-    throw new CreateProjectError(`A pasta ${options.projectName} já existe`)
+  if (existsSync(projectPath) && !statSync(projectPath).isDirectory()) {
+    throw new CreateProjectError(`${options.projectName} já existe e é um arquivo`)
   }
   const existing = new Set(existsSync(projectPath) ? readdirSync(projectPath) : [])
+  if (!isCurrentDir && existing.size > 0) {
+    throw new CreateProjectError(
+      `A pasta ${options.projectName} já existe e não está vazia. Use outro nome ou, para criar o projeto dentro dela, entre na pasta e use "." como nome.`,
+    )
+  }
   const replaced = [...FILES_TO_COPY, 'tests', 'CLAUDE.md', '.env'].filter((name) => existing.has(name))
   if (replaced.length > 0) {
     throw new CreateProjectError(

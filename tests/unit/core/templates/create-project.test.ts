@@ -523,6 +523,28 @@ describe('createProject', () => {
     expect(existsSync(join(outer, 'minha loja/.git'))).toBe(false)
   }, 60_000)
 
+  it('aceita uma pasta que já existe e está vazia; com um arquivo dentro, recusa e não toca nele', () => {
+    const empty = join(tmpRoot, 'pasta-vazia')
+    mkdirSync(empty)
+    const created = create(tmpRoot, 'pasta-vazia', '--no-git')
+    expect(created.stdout).not.toContain('já existe')
+    expect(created.status).toBe(0)
+    expect(readFileSync(join(empty, 'package.json'), 'utf-8')).toContain('"name": "pasta-vazia"')
+
+    const used = join(tmpRoot, 'pasta-com-arquivo')
+    mkdirSync(used)
+    writeFileSync(join(used, '.nota'), 'minha')
+    const refused = create(tmpRoot, 'pasta-com-arquivo', '--no-git')
+    expect(refused.status).toBe(1)
+    expect(refused.stdout).toContain('A pasta pasta-com-arquivo já existe e não está vazia')
+    expect(readdirSync(used)).toEqual(['.nota'])
+
+    writeFileSync(join(tmpRoot, 'nome-de-arquivo'), '')
+    const file = create(tmpRoot, 'nome-de-arquivo', '--no-git')
+    expect(file.status).toBe(1)
+    expect(file.stdout).toContain('nome-de-arquivo já existe e é um arquivo')
+  }, 60_000)
+
   it('recusa diretório existente', async () => {
     await expect(
       createProject({ projectName: 'app-teste', cwd: tmpRoot, install: false, git: false }),
