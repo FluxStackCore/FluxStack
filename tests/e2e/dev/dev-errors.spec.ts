@@ -178,3 +178,36 @@ for (const wait of [100, 300, 3000]) {
     await expect(overlay(page)).toHaveCount(0)
   })
 }
+
+test('extensão do navegador que mexe no <html> e no <body> não é erro do projeto; diferença de verdade continua sendo', async ({
+  page,
+}) => {
+  // Como a LanguageTool e a Grammarly: o atributo entra antes de o React ligar.
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      document.documentElement?.setAttribute('data-lt-installed', 'true')
+      document.body?.setAttribute('data-gr-ext-installed', '')
+    }).observe(document, { childList: true, subtree: true })
+  })
+  const complaints: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('hydration-mismatch')) complaints.push(message.text())
+  })
+  put('extensao.tsx', OK)
+  put('relogio.tsx', `import { Lado } from './Lado'\nexport default function Pagina() {\n  return <Lado />\n}\n`)
+  put(
+    'Lado.tsx',
+    `'use client'\nexport function Lado() {\n  return <p title={typeof window === 'undefined' ? 'servidor' : 'navegador'}>lado</p>\n}\n`,
+  )
+  await open(page, '/extensao')
+  await expect(page.locator('html')).toHaveAttribute('data-lt-installed', 'true')
+  await expect(page.locator('body')).toHaveAttribute('data-gr-ext-installed', '')
+  await page.waitForFunction(() => '__rscRouter' in window)
+  await page.waitForTimeout(1000)
+  expect(complaints).toEqual([])
+  await expect(overlay(page)).toHaveCount(0)
+
+  await open(page, '/relogio')
+  await expect(overlay(page)).toContainText('A tela do navegador saiu diferente do HTML do servidor')
+  await expect(overlay(page)).toContainText('servidor')
+})

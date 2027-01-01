@@ -112,8 +112,10 @@ export function RscDocument(props: DocumentProps) {
 function drawDocument({ page, outcome }: DocumentProps, metadata: ReturnType<typeof withLanguages>): ReactNode {
   const lang = metadata.lang ?? page.lang ?? appConfig.lang
   const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
+  // Extensões do navegador (LanguageTool, Grammarly) põem atributos no <html> e no <body> antes de o React ligar, e ele
+  // culparia o projeto. Vale só para os atributos destes dois: uma diferença dentro da página continua aparecendo.
   return (
-    <html {...document.html} lang={lang}>
+    <html suppressHydrationWarning {...document.html} lang={lang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -122,7 +124,7 @@ function drawDocument({ page, outcome }: DocumentProps, metadata: ReturnType<typ
             O cookie é setado por-request pelo rscPlugin / entry.rsc. */}
         <MetadataTags {...metadata} title={metadata.title ?? fallbackTitle} />
       </head>
-      <body {...document.body}>
+      <body suppressHydrationWarning {...document.body}>
         <RscPage page={page} outcome={outcome} />
       </body>
     </html>
