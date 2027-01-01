@@ -16,6 +16,7 @@ import { boundaryPlugin, hasDirective } from './boundary-plugin'
 import { checkExportsPlugin } from '../dev/check-exports'
 import { clientPackagesPlugin } from '../dev/client-packages'
 import { lightIconsPlugin } from '../dev/light-icons'
+import { viteListenPlugin } from '../dev/vite-listen'
 import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
@@ -147,6 +148,7 @@ export function fluxstackVitePlugins(projectDir?: string): PluginOption[] {
     pageStylesPlugin(),
     pageFilesPlugin(),
     devErrorsPlugin(),
+    viteListenPlugin(),
     checkExportsPlugin(root),
     lightIconsPlugin(root),
     clientPackagesPlugin(root),
