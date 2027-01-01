@@ -3,13 +3,23 @@
  * Extracts caller information from stack traces
  */
 
-import { relative } from 'path'
+import { existsSync } from 'fs'
+import { join, relative, sep } from 'path'
 
 export interface CallerInfo {
   file: string
   line: number
   function: string
 }
+
+/**
+ * A pasta do framework quando ele roda dos próprios arquivos: `core/` no projeto, ou `node_modules/fluxstack`. Lá
+ * dentro, um arquivo dele conta como quem chamou, e o de outra biblioteca continua de fora. No build tudo é um
+ * arquivo só, e este não está ao lado.
+ */
+const FRAMEWORK = existsSync(join(import.meta.dirname, 'stack-trace.ts'))
+  ? join(import.meta.dirname, '..', '..') + sep
+  : null
 
 // Cache for caller information
 const callerCache = new Map<string, CallerInfo>()
@@ -42,7 +52,7 @@ export function getCallerInfo(): CallerInfo {
       if (
         fileName &&
         !fileName.includes('logger') &&
-        !fileName.includes('node_modules') &&
+        (!fileName.includes('node_modules') || (FRAMEWORK !== null && fileName.startsWith(FRAMEWORK))) &&
         !fileName.includes('bun:') &&
         !fileName.includes('<anonymous>')
       ) {

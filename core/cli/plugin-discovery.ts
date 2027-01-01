@@ -16,7 +16,7 @@ export class CliPluginDiscovery {
   }
 
   private async loadBuiltInPlugins(): Promise<void> {
-    const builtInPluginsDir = join(__dirname, '../plugins/built-in')
+    const builtInPluginsDir = join(import.meta.dirname, '../plugins/built-in')
 
     if (!existsSync(builtInPluginsDir)) {
       return

@@ -39,7 +39,7 @@ const liveAliases: Record<string, string> = hasLocalLiveMonorepo
 export default defineConfig({
   plugins: [
     // FluxStack internal plugins (live-strip, tsconfig-paths)
-    ...fluxstackVitePlugins(),
+    ...fluxstackVitePlugins(rootDir),
     // RSC plugin ANTES do react() — quando ligado, ele gerencia os ambientes.
     // Entries com caminho ABSOLUTO: no dev relativo ao root funciona, mas no
     // `vite build` o rollup resolve relativo ao cwd e não acha — absoluto cobre os dois.

@@ -2,12 +2,12 @@
  * FluxStack internal Vite plugins.
  *
  * Returns all framework-level Vite plugins that should be registered
- * automatically. Consumers just call `fluxstackVitePlugins()` in their
- * vite.config.ts — no need to know about individual internal plugins.
+ * automatically. Consumers just call `fluxstackVitePlugins(import.meta.dirname)`
+ * in their vite.config.ts — no need to know about individual internal plugins.
  */
 
 import type { Plugin, PluginOption } from 'vite'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readFileSync, realpathSync } from 'fs'
 import { basename, dirname, parse, relative, resolve } from 'path'
 import tsconfigPaths from 'vite-tsconfig-paths'
 import { liveStripPlugin } from '@fluxstack/live/build'
@@ -19,8 +19,29 @@ import { lightIconsPlugin } from '../dev/light-icons'
 import { devErrorsPlugin } from '../dev/vite-plugin'
 import { imagePlugin } from './image-plugin'
 import { saveHashedList } from '../server/http/assets'
+import { projectRoot } from '../utils/project'
 
-const PROJECT_ROOT = resolve(import.meta.dirname, '..', '..')
+/**
+ * Para se a pasta do projeto estiver errada. Com ela errada a fronteira não reconhece nenhum arquivo, e o código do
+ * servidor iria para o navegador sem aviso. A certa é a primeira com app/client, a partir da raiz do Vite para cima.
+ */
+function rightProjectPlugin(root: string): Plugin {
+  return {
+    name: 'fluxstack:right-project',
+    enforce: 'pre',
+    config(config) {
+      let found = realpathSync(resolve(config.root ?? '.'))
+      while (!existsSync(resolve(found, 'app/client')) && dirname(found) !== found) found = dirname(found)
+      // `relative`, e não `===`: no Windows a mesma pasta pode vir com maiúsculas diferentes.
+      if (relative(root, found) === '') return
+      throw new Error(
+        `O Vite montaria o projeto com a pasta errada: ${root}\n` +
+          'O que fazer: no vite.config.ts, na raiz do projeto, chame fluxstackVitePlugins(import.meta.dirname), ou ' +
+          'rode o Vite na pasta do projeto.',
+      )
+    },
+  }
+}
 
 /**
  * FLUXSTACK_PAGES_DIR: usa outra pasta de páginas (terminada em `pages`) no lugar
@@ -102,23 +123,29 @@ function hashedListPlugin(): Plugin {
   }
 }
 
-export function fluxstackVitePlugins(): PluginOption[] {
+/**
+ * `projectDir`: a pasta do projeto, que é a do vite.config.ts. Sem ela, como nos projetos de antes da 1.27, vale a pasta
+ * em que o comando roda. A deste arquivo não serve: o framework pode estar em node_modules.
+ */
+export function fluxstackVitePlugins(projectDir?: string): PluginOption[] {
+  const root = projectRoot(projectDir)
   const pagesDir = env.get('FLUXSTACK_PAGES_DIR', '')
   return [
+    rightProjectPlugin(root),
     pagesDir !== '' && pagesDirPlugin(pagesDir),
     pageStylesPlugin(),
     pageFilesPlugin(),
     devErrorsPlugin(),
-    checkExportsPlugin(PROJECT_ROOT),
-    lightIconsPlugin(PROJECT_ROOT),
-    clientPackagesPlugin(PROJECT_ROOT),
+    checkExportsPlugin(root),
+    lightIconsPlugin(root),
+    clientPackagesPlugin(root),
     // Antes do liveStripPlugin: aqui os Live Components já chegam como stub.
-    boundaryPlugin(PROJECT_ROOT),
-    imagePlugin(PROJECT_ROOT),
+    boundaryPlugin(root),
+    imagePlugin(root),
     liveStripPlugin({ verbose: false }),
     hashedListPlugin(),
     tsconfigPaths({
-      projects: [resolve(PROJECT_ROOT, 'tsconfig.json')],
+      projects: [resolve(root, 'tsconfig.json')],
     }),
   ]
 }

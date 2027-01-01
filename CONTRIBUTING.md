@@ -44,6 +44,8 @@ Postgres pedem um servidor: o começo de `tests/fixtures/postgres.ts` diz como l
 - Toda rota declara entrada, resposta por status e documentação (`detail`).
 - `app/`, `config/` e `core/` são copiados para os projetos novos. Um exemplo ruim ali vira código ruim em todos:
   capriche neles.
+- O `core/` não pode contar com a pasta em que está, nem importar arquivo do projeto: as regras e os testes que as
+  conferem estão em [`specs/00-overview.md`](./specs/00-overview.md#o-core-não-depende-de-onde-está).
 - Mensagens, comentários e guias novos em português; o `README.md` é em inglês. Códigos de erro (`NOT_FOUND`) não se traduzem.
 
 ## O pull request

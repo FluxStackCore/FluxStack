@@ -32,7 +32,7 @@ function getPackageName(): unknown {
  * Update version.ts with the version from package.json
  */
 function updateVersionFile(version: string, silent = false): void {
-  const versionPath = join(process.cwd(), 'core/utils/version.ts')
+  const versionPath = join(import.meta.dirname, 'version.ts')
   const versionContent = `/**
  * FluxStack Framework Version
  * Single source of truth for version number

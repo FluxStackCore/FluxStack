@@ -85,8 +85,10 @@ export const devCommand: CLICommand = {
       process.exit(1)
     }
 
-    // Só o Vite: não passa pelo servidor do app.
-    const entryPoint = frontendOnly ? 'core/client/standalone-entry.ts' : 'core/dev/start.ts'
+    // Vizinhos deste arquivo, e não da pasta do projeto: o framework pode estar em node_modules.
+    const entryPoint = frontendOnly
+      ? join(import.meta.dirname, '../../client/standalone-entry.ts') // só o Vite: não passa pelo servidor do app
+      : join(import.meta.dirname, '../../dev/start.ts')
     // O servidor cria este arquivo ao ligar: se ele já existe, está religando.
     const mark = join(tmpdir(), `fluxstack-dev-${process.pid}`)
     rmSync(mark, { force: true })

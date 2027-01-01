@@ -18,6 +18,20 @@ export const BUILD_ONLY_PACKAGES = [
   'sharp',
 ]
 
+/**
+ * O `vite build`, rodado pelo Bun. Com `bunx vite`, quem roda é o Node, se houver um instalado, e ele recusa
+ * TypeScript vindo de node_modules, onde o framework pode estar (ERR_UNSUPPORTED_NODE_MODULES_TYPE_STRIPPING).
+ */
+export const viteBuildCommand = (config = 'vite.config.ts'): string[] => [
+  process.execPath,
+  'x',
+  '--bun',
+  'vite',
+  'build',
+  '--config',
+  config,
+]
+
 export interface BundlerConfig {
   target: 'bun' | 'node' | 'docker'
   outDir: string
@@ -40,7 +54,7 @@ export class Bundler {
 
     try {
       const buildProcess = spawn({
-        cmd: ['bunx', 'vite', 'build', '--config', 'vite.config.ts'],
+        cmd: viteBuildCommand(),
         cwd: process.cwd(),
         stdout: 'pipe',
         stderr: 'pipe',

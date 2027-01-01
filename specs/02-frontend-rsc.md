@@ -229,7 +229,8 @@ JavaScript de `LanguageLink` não entram no pacote.
 
 ### 1.10 Páginas geradas no build — `core/build/prerender.ts`, `core/plugins/built-in/rsc/prerender.ts`
 
-Depois do `vite build`, o `FluxStackBuilder` roda `core/build/prerender.ts` num processo próprio, que
+Depois do `vite build` (rodado pelo Bun, `bun x --bun vite build`, também onde há Node: `viteBuildCommand` em
+`core/build/bundler.ts`), o `FluxStackBuilder` roda `core/build/prerender.ts` num processo próprio, que
 importa o bundle RSC, pede os endereços (`prerenderPaths` do entry, a partir de `staticParams`) e grava
 `app/client/dist/rsc/prerender/{manifest.json,<buildId>/N.html,N.rsc}`. Uso: `LLMD/resources/page-cache.md`.
 

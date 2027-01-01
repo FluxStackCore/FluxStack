@@ -8,6 +8,8 @@ All notable changes to FluxStack will be documented in this file.
 
 - Se o seu código importa `core/server/live/auto-generated-components` ou `auto-generated-rooms`, troque por `loadLiveLists()`, de `@core/server/live/registry`: os dois arquivos saíram de `core/` (#116). O `bunx tsc` acusa o import. <!-- upgrade: precisa; usa=auto-generated-components,auto-generated-rooms -->
 - Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor não liga: para com uma mensagem que diz isso. <!-- upgrade: saber; usa=Bun.build(,bun build -->
+- Se você pôs um plugin no `vite.config.ts`, saiba que o `bun run build` passou a rodar o Vite no Bun também em máquina com Node.js instalado, como o `dev` e o Docker já faziam (#116). Um plugin que só funciona no Node.js falha no build. <!-- upgrade: saber; mudou=vite.config.ts -->
+- Se você mudou o `vite.config.ts` e chama o Vite de outra pasta (`vite build --config ../../vite.config.ts`), troque nele `fluxstackVitePlugins()` por `fluxstackVitePlugins(import.meta.dirname)` (#116). Sem isso, o Vite chamado de fora da pasta do projeto para com um erro que diz o mesmo; o `bun run dev` e o `bun run build` funcionam das duas formas. <!-- upgrade: saber; mudou=vite.config.ts -->
 
 ### Framework
 
@@ -15,6 +17,14 @@ All notable changes to FluxStack will be documented in this file.
 - Saíram os dois `.d.ts` que faziam as vezes das listas na conferência de tipos de um clone novo: as listas de `.fluxstack/` não entram nela, e uma lista desatualizada deixa de ser erro de tipo.
 - O pacote publicado e o projeto criado a partir do repositório não levam mais as listas geradas na máquina de quem publica ou cria: a 1.26.0 saiu no npm com as três. O `.gitignore`, o `.dockerignore` e o `biome.json` do projeto conhecem a `.fluxstack/`.
 - Salvar uma migração com o `bun run dev` ligado religa o servidor por um arquivo de `.fluxstack/`, e não mais regravando um arquivo de `core/`; no repositório do framework, o build só regrava `core/utils/version.ts` quando a versão muda (#116). Com isso, usar o projeto (dev, build, testes e produção) não grava mais nada em `core/`: a suíte e o ensaio do projeto criado (`bun run check:project`) passam a falhar se algo gravar.
+
+### Desenvolvimento
+
+- O `core/` deixou de contar com a pasta em que está, primeiro passo para o framework chegar por `bun update` (#116). A pasta do projeto é aquela em que o comando roda, e o `dev` acha os arquivos do framework ao lado de si mesmo, e não em `core/` do projeto. Nada muda no uso.
+- Para religar o servidor quando você salva uma migração, o `dev` regrava `.fluxstack/restart.ts`, gerado e fora do Git, e não mais `core/dev/restart.ts` (#116). Com o framework em `node_modules`, onde o `bun --watch` não vigia nada, o servidor deixaria de religar.
+- O `core/` não importa mais arquivo do projeto, fora a configuração (#116). O `dev` e o `make:admin` carregam `app/server/index.ts`, `app/server/auth` e `app/server/db/accounts.ts` ao rodar, pelo caminho a partir da pasta do projeto, e não por `@server/...` nem por `../../app`.
+- O build chama o Vite com `bun x --bun vite build`, e não mais com `bunx vite build`, que usava o Node.js quando havia um instalado (#116). O Node.js recusa TypeScript vindo de `node_modules`, onde o framework vai estar. O `dev` e a geração de páginas já rodavam no Bun.
+- O log do framework continua dizendo qual arquivo dele escreveu a linha quando o framework está em `node_modules` (#116). Quem acha o arquivo pulava tudo o que vem de lá: a linha ia para a conta de quem chamou o framework, e o terminal do `dev` a mostrava com `[unknown]` no fim.
 
 ## [1.26.0]
 
