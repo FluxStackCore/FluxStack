@@ -2,8 +2,8 @@ import { execFileSync } from 'child_process'
 import { createHash } from 'crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { dirname, join } from 'path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { basename, dirname, join } from 'path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { writeLiveFiles, writeServerEntry } from '@core/build/live-files'
 import { continueUpgrade, upgradeProject, type UpgradeOptions } from '@core/templates/upgrade-project'
 import { attentionNotes } from '@core/templates/upgrade-notes'
@@ -376,7 +376,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
 
   it('o que saiu na 1.27.0: script que chama make:component e plugin que registra texto são pendências, com arquivo e linha (#173)', async () => {
     const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'loja', scripts }, null, 2)
-    const live = { 'make:live': 'bun run core/cli/index.ts make:live' }
+    const live = { 'make:live': 'flux make:live' }
     const before = { ...live, 'make:component': 'bun run core/cli/index.ts make:component' }
     const templates = {
       createOld: ({ path }: { path: string }) => write(path, { ...OLD, 'package.json': pkg(before) }),
@@ -524,7 +524,10 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     writeServerEntry('app/server/index.ts', dir)
     expect(readdirSync(join(dir, '.fluxstack')).length).toBeGreaterThan(3)
     // Esta quem escreve é o `@fluxstack/live`, no dev
-    write(dir, { 'app/server/live/auto-generated-components.ts': 'gerado\n' })
+    write(dir, {
+      'app/server/live/auto-generated-components.ts': 'gerado\n',
+      'app/client/.live-stubs/LiveX.js': 'gerado\n',
+    })
     const undo = output.slice(output.indexOf('Para desistir e voltar a como estava:') + 1)
     for (const command of undo.filter((line) => line.startsWith('  git '))) {
       git(dir, ...command.trim().split(' ').slice(1))
@@ -563,15 +566,52 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(git(dir, ...command.split(' '))).toContain('+minha marca')
   })
 
-  describe('config/system foi para core/config/system (#116)', () => {
+  describe('as telas do framework foram para o pacote (#116)', () => {
+    const at = (name: string) => `app/client/src/framework/${name}`
+    const pointer = "export * from '@core/client/framework/RscLink'\n"
+    const templates = {
+      createOld: ({ path }: { path: string }) =>
+        write(path, { ...OLD, [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines() }),
+      createNew: ({ path }: { path: string }) => write(path, { ...NEXT, [at('RscLink.tsx')]: pointer }),
+    }
+
+    it('arquivo que virou uma linha: diz que o código mora no pacote e para onde levar a mudança', async () => {
+      const dir = project({ [at('RscLink.tsx')]: lines('meu'), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines() })
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      const text = output.join('\n')
+      expect(text).toContain('o código dele agora mora em node_modules/fluxstack/client/framework/RscLink.tsx')
+      expect(text).toContain(`git checkout --theirs -- ${at('RscLink.tsx')}`)
+      expect(text).toContain('bun patch fluxstack')
+    })
+
+    it('arquivo interno que saiu do projeto: manda apagar, e não procurar outro no lugar', async () => {
+      const dir = project({ [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines('meu'), [at('entry.ssr.tsx')]: lines() })
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      const text = output.join('\n')
+      expect(text).toContain('agora mora em node_modules/fluxstack/client/framework/router.ts')
+      expect(text).toContain(`git rm ${at('router.ts')}`)
+      expect(text).toContain('bun patch fluxstack')
+      expect(text).not.toContain('refaça-a no arquivo que ficou no lugar')
+    })
+
+    it('entry.ssr.tsx do dono (CSS-in-JS): cita o guia que o põe no vite.config.ts', async () => {
+      const dir = project({ [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines('meu') })
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      expect(output.join('\n')).toContain('LLMD/resources/libraries.md')
+    })
+  })
+
+  describe('config/system foi para o pacote (#116)', () => {
     const file = 'config/system/server.config.ts'
     const fields = (port: number, define = '../../core/config/define') =>
       `import { config, defineConfig } from '${define}'\n\nexport const serverConfig = defineConfig({\n  port: config.number('PORT', ${port}),\n  host: config.string('HOST', 'localhost'),\n})\n\nexport default serverConfig\n`
-    const pointer = `// Os campos moram em core/${file}.\nexport * from '../../core/${file.replace(/\.ts$/, '')}'\nexport { default } from '../../core/${file.replace(/\.ts$/, '')}'\n`
+    const pointer = `// Os campos moram em node_modules/fluxstack/${file}.\nexport * from 'fluxstack/${file.replace(/\.ts$/, '')}'\nexport { default } from 'fluxstack/${file.replace(/\.ts$/, '')}'\n`
     const templates = {
       createOld: ({ path }: { path: string }) => write(path, { ...OLD, [file]: fields(3000) }),
-      createNew: ({ path }: { path: string }) =>
-        write(path, { ...NEXT, [file]: pointer, [`core/${file}`]: fields(3000, '../define') }),
+      createNew: ({ path }: { path: string }) => write(path, { ...NEXT, [file]: pointer }),
     }
 
     it('quem não mudou nada ali atualiza sem conflito', async () => {
@@ -582,19 +622,18 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(output.join('\n')).not.toContain('Falta você fazer')
     })
 
-    it('padrão mudado é conflito, e não vai calado para core/: diz para onde o valor vai e mostra a mudança', async () => {
+    it('padrão mudado é conflito: diz para onde o valor vai e mostra a mudança', async () => {
       const dir = project({ [file]: fields(4000) })
       const { run, output, options } = upgrade(dir, templates)
       expect(await run()).toBe('conflicts')
       const text = output.join('\n')
       expect(text).toContain(`${file} (os dois lados mudaram as mesmas linhas)`)
-      expect(text).toContain(`os campos agora moram em core/${file}`)
+      expect(text).toContain(`os campos agora moram em node_modules/fluxstack/${file}`)
       expect(text).toContain(`git checkout --theirs -- ${file}`)
       expect(text).toMatch(/valor padrão vai para o \.env/)
       expect(text).toContain('config/<nome>.config.ts')
       const [, command = ''] = /a sua mudança: git (diff \S+ main -- \S+)/.exec(text) ?? []
       expect(git(dir, ...command.split(' '))).toContain("+  port: config.number('PORT', 4000),")
-      expect(read(dir, `core/${file}`)).toContain("'PORT', 3000")
 
       git(dir, 'checkout', '--theirs', '--', file)
       git(dir, 'add', file)
@@ -608,7 +647,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       const { run, output } = upgrade(project({ [file]: fields(4000) }), { ...templates, dryRun: true })
       expect(await run()).toBe('planned')
       expect(output.join('\n')).toMatch(
-        /Conflitos, que você resolve:\n {2}config\/system\/server\.config\.ts \(.*\)\n {4}os campos agora moram em core\//,
+        /Conflitos, que você resolve:\n {2}config\/system\/server\.config\.ts \(.*\)\n {4}os campos agora moram em node_modules\/fluxstack\//,
       )
     })
 
@@ -629,7 +668,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(text).not.toContain('Pronto no branch')
     })
 
-    it('quem deixa o arquivo novo e põe nele um campo seu não é avisado: ele já aponta para core/', async () => {
+    it('quem deixa o arquivo novo e põe nele um campo seu não é avisado: ele já aponta para o pacote', async () => {
       const dir = project({ [file]: fields(4000) })
       const { run, output, options } = upgrade(dir, templates)
       expect(await run()).toBe('conflicts')
@@ -646,7 +685,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       const index = 'config/index.ts'
       const from = (plugins: string) =>
         `export { serverConfig } from './system/server.config'\n// um\n// dois\nexport { pluginsConfig } from '${plugins}'\nexport { fluxStackConfig } from './fluxstack.config'\n`
-      const system = (name: string) => `export * from '../../core/config/system/${name}.config'\n`
+      const system = (name: string) => `export * from 'fluxstack/config/system/${name}.config'\n`
       const shared = {
         [index]: from('./system/plugins.config'),
         'config/plugins.config.ts': `export { pluginsConfig as default, pluginsConfig } from './system/plugins.config'\n`,
@@ -658,9 +697,10 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
         'config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
         ...edits,
       })
-      const upgraded = async (edits: Record<string, string>) => {
+      const upgraded = async (edits: Record<string, string>, dryRun = false) => {
         const dir = project(files(edits))
         const { run, output } = upgrade(dir, {
+          dryRun,
           createOld: ({ path }) => write(path, { ...OLD, ...files({}) }),
           createNew: ({ path }) =>
             write(path, {
@@ -668,13 +708,9 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
               ...shared,
               'config/system/plugins.config.ts': system('plugins'),
               'config/system/fluxstack.config.ts': system('fluxstack'),
-              // No projeto de verdade este também existe: não é o par de config/index.ts.
-              'core/config/index.ts': 'export {}\n',
-              'core/config/system/plugins.config.ts': `export const pluginsConfig = {}\n`,
-              'core/config/system/fluxstack.config.ts': `export const fluxStackConfig = {}\n`,
             }),
         })
-        expect(await run()).toBe('done')
+        expect(await run()).toBe(dryRun ? 'planned' : 'done')
         return output.join('\n')
       }
       const mine = `import { pluginsConfig as base } from './system/plugins.config'\n\nexport const pluginsConfig = { ...base, swaggerEnabled: false }\n`
@@ -709,9 +745,16 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
         const text = await upgraded(edits)
         expect(text).toContain('Falta você fazer')
         expect(text).toContain(`pluginsConfig, que vem de ${file}`)
-        expect(text).toContain('core/config/system/plugins.config.ts')
+        expect(text).toContain('node_modules/fluxstack/config/system/plugins.config.ts')
         expect(text).not.toContain('serverConfig, que')
         expect(text).not.toContain('fluxStackConfig, que')
+      })
+
+      it('o --dry-run também diz', async () => {
+        const text = await upgraded({ [index]: from('./meus-plugins'), 'config/meus-plugins.ts': mine }, true)
+        expect(text).toContain('Depois de atualizar, vai faltar você fazer:')
+        expect(text).toContain('pluginsConfig, que vem de config/meus-plugins.ts')
+        expect(await upgraded({}, true)).not.toContain('vai faltar você fazer')
       })
 
       it('também a configuração inteira, em config/fluxstack.config.ts', async () => {
@@ -745,7 +788,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     it('links conferidos desligados na 1.26 continuam desligados, sem conflito num arquivo que o dono não mudou', async () => {
       const build = 'config/system/build.config.ts'
       const links = (on: boolean) => `export const build = {\n  typedLinks: config.boolean('TYPED_LINKS', ${on}),\n}\n`
-      const moved = `export * from '../../core/config/system/build.config'\n`
+      const moved = `export * from 'fluxstack/config/system/build.config'\n`
       const asked: (boolean | undefined)[] = []
       const run = (dir: string) =>
         upgrade(dir, {
@@ -754,7 +797,7 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
           createOld: ({ path }) => write(path, { ...OLD, [build]: links(true) }),
           createNew: ({ path, typedLinks }) => {
             asked.push(typedLinks)
-            write(path, { ...NEXT, [build]: moved, [`core/${build}`]: links(false) })
+            write(path, { ...NEXT, [build]: moved })
           },
         }).run()
 
@@ -776,7 +819,6 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
           write(path, {
             ...NEXT,
             [file]: pointer,
-            [`core/${file}`]: fields(3000, '../define'),
             [swagger]: texts('Health'),
           }),
       })
@@ -803,14 +845,37 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
         expect(read(dir, entry)).toBe(server('initAuth()', withTexts, 'livePlugin', 'lojaPlugin'))
       })
 
-      it('plugin do dono colado nela é conflito, e o upgrade diz com qual linha ficar', async () => {
-        const dir = project({ [entry]: server('initAuth()', 'swaggerPlugin', 'lojaPlugin', 'livePlugin') })
-        const { run, output } = upgrade(dir, entries)
+      it('plugin do dono colado nela, antes ou depois: fica o dele e a linha nova, sem conflito', async () => {
+        for (const plugins of [
+          ['lojaPlugin', 'swaggerPlugin', 'livePlugin'],
+          ['swaggerPlugin', 'lojaPlugin', 'livePlugin'],
+        ]) {
+          const dir = project({ [entry]: server('initAuth()', ...plugins) })
+          const { run, output } = upgrade(dir, entries)
+          expect(await run()).toBe('done')
+          const expected = plugins.map((name) => (name === 'swaggerPlugin' ? withTexts : name))
+          expect(read(dir, entry)).toBe(server('initAuth()', ...expected))
+          expect(output.join('\n')).toMatch(/juntou os dois:\n {2}app\/server\/index\.ts/)
+          expect(output.join('\n')).not.toContain('Falta você fazer')
+        }
+      })
+
+      it('o dono mudou a própria linha: é conflito, e quem fica só com o lado novo é avisado do plugin que saiu', async () => {
+        const mine = ['swaggerPlugin.as("docs")', 'lojaPlugin', 'livePlugin']
+        const dir = project({ [entry]: server('initAuth()', ...mine) })
+        const { run, output, options } = upgrade(dir, entries)
         expect(await run()).toBe('conflicts')
         const text = output.join('\n')
         expect(text).toContain(`${entry} (os dois lados mudaram as mesmas linhas)`)
-        expect(text).toContain('fique com a linha nova, .use(swaggerPlugin.with({ ... }))')
-        expect(text).toContain('sem a introdução e sem a explicação dos grupos')
+        expect(text).toContain('troque só a linha .use(swaggerPlugin) pela nova, .use(swaggerPlugin.with({ ... }))')
+        expect(text).toContain('mantenha os seus outros .use(...)')
+
+        git(dir, 'checkout', '--theirs', '--', entry)
+        git(dir, 'add', entry)
+        output.length = 0
+        expect(continueUpgrade(options)).toBe('done')
+        expect(output.join('\n')).toContain('app/server/index.ts: .use(lojaPlugin)')
+        expect(output.join('\n')).toContain('Falta você fazer')
       })
 
       it('conflito em outro trecho do arquivo não fala do Swagger', async () => {
@@ -1050,6 +1115,449 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await run()).toBe('done')
     const text = output.join('\n')
     expect(text.slice(text.indexOf('Aplicando'))).toContain('RSC_ENABLED=false no .env')
+  })
+
+  it('a lista gerada que o .gitignore antigo escondia não aparece para quem resolve os conflitos (#116)', async () => {
+    const list = 'core/server/live/auto-generated-rooms.ts'
+    const ignore = { '.gitignore': `node_modules/\n.env\n${list}\n` }
+    const dir = project({ ...ignore, 'core/server.ts': lines('ajuste meu') })
+    write(dir, { [list]: 'gerada\n' })
+    const next = Object.fromEntries(Object.entries(NEXT).filter(([path]) => !path.startsWith('core/')))
+    const { run } = upgrade(dir, {
+      createOld: ({ path }) => write(path, { ...OLD, ...ignore }),
+      createNew: ({ path }) => write(path, { ...next, 'package.json': JSON.stringify({ name: 'loja' }) }),
+    })
+    expect(await run()).toBe('conflicts')
+    expect(git(dir, 'status', '--porcelain', '--', 'core').split('\n')).toContain('UD core/server.ts')
+    expect(git(dir, 'status', '--porcelain')).not.toContain('??')
+  })
+
+  it('do core/ copiado para o pacote fluxstack, e do pacote para a versão seguinte: a versão vem do package.json (#116)', async () => {
+    const pkg = (template: string) =>
+      JSON.stringify({ name: 'loja', dependencies: { fluxstack: `~${template}` }, fluxstack: { template } })
+    const model = (template: string, last: string): Files => ({
+      ...Object.fromEntries(Object.entries(NEXT).filter(([path]) => !path.startsWith('core/'))),
+      'package.json': pkg(template),
+      'app/tela.tsx': lines(last),
+    })
+    const dir = project({ 'app/minha.tsx': 'só minha\n' })
+    const first = upgrade(dir, {
+      createNew: ({ path }) => write(path, model('1.27.0', 'da 1.27')),
+      targetVersion: '1.27.0',
+    })
+    expect(await first.run()).toBe('done')
+    expect(existsSync(join(dir, 'core'))).toBe(false)
+    expect(JSON.parse(read(dir, 'package.json'))).toMatchObject(JSON.parse(pkg('1.27.0')))
+    // Já aplicada: retomar só confere de novo
+    expect(continueUpgrade(first.options)).toBe('done')
+    git(dir, 'switch', '-q', 'main')
+    git(dir, 'merge', '-q', 'fluxstack-upgrade-1.27.0')
+
+    let from = ''
+    const second = upgrade(dir, {
+      createOld: ({ version, path }) => {
+        from = version
+        write(path, model('1.27.0', 'da 1.27'))
+      },
+      createNew: ({ path }) => write(path, model('1.28.0', 'da 1.28')),
+      targetVersion: '1.28.0',
+    })
+    expect(await second.run()).toBe('done')
+    expect(from).toBe('1.27.0')
+    expect(read(dir, 'app/tela.tsx')).toBe(lines('da 1.28'))
+    expect(JSON.parse(read(dir, 'package.json'))).toMatchObject(JSON.parse(pkg('1.28.0')))
+  })
+
+  describe('o core/ sai do projeto, e o framework vem do pacote (#116)', () => {
+    const pkg = (template: string, extra: object = {}) =>
+      JSON.stringify({ name: 'loja', dependencies: { fluxstack: `~${template}`, ...extra }, fluxstack: { template } })
+    const noCore = Object.fromEntries(Object.entries(NEXT).filter(([path]) => !path.startsWith('core/')))
+    const model = (template = '1.27.0', files: Files = {}): Files => ({
+      ...noCore,
+      '.gitignore': 'node_modules/\n.env\n.fluxstack/\n',
+      'package.json': pkg(template),
+      ...files,
+    })
+    const ignore = 'node_modules/\n.env\n*.log\ncore/server/live/auto-generated-rooms.ts\n'
+    const old = { ...OLD, '.gitignore': ignore }
+    const leave = (dir: string, extra: Partial<UpgradeOptions> = {}) =>
+      upgrade(dir, {
+        createOld: ({ path }) => write(path, old),
+        createNew: ({ path }) => write(path, model()),
+        targetVersion: '1.27.0',
+        ...extra,
+      })
+    const undo = (dir: string, output: string[]) => {
+      const from = output.lastIndexOf('Para desistir e voltar a como estava:') + 1
+      for (const line of output.slice(from).filter((line) => line.startsWith('  git '))) {
+        git(dir, ...line.trim().split(' ').slice(1))
+      }
+    }
+
+    it('sem nada mudado em core/: a pasta some, com o que o Git não guardava, e desistir traz tudo de volta', async () => {
+      const dir = project({ '.gitignore': ignore, 'app/minha.tsx': 'só minha\n' })
+      const leftovers = {
+        'core/server/live/auto-generated-rooms.ts': 'lista da 1.23\n',
+        'core/anotações minhas.log': 'do dono\n',
+      }
+      write(dir, { ...leftovers, 'core/node_modules/x/index.js': 'x' })
+      mkdirSync(join(dir, 'core/vazia/vazia'), { recursive: true })
+      const before = git(dir, 'rev-parse', 'HEAD')
+      const { run, output } = leave(dir)
+      expect(await run()).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+      const text = output.join('\n')
+      expect(text).toContain('O framework sai da pasta core/ e passa a vir do pacote fluxstack')
+      expect(text).toContain('fora do Git, e saíram com a pasta: core/anotações minhas.log')
+      expect(text).not.toContain('Falta você fazer')
+      expect(text).toContain('chega com bun update fluxstack')
+      expect(text).toContain('na 1.28, por exemplo')
+
+      undo(dir, output)
+      expect(git(dir, 'rev-parse', 'HEAD')).toBe(before)
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+      expect(read(dir, 'core/server.ts')).toBe(lines())
+      for (const [path, content] of Object.entries(leftovers)) expect(read(dir, path)).toBe(content)
+      expect(() => git(dir, 'config', '--get-regexp', 'fluxstack')).toThrow()
+    })
+
+    it('arquivo de core/ mudado: diz para apagar, com o comando, e para onde a mudança vai', async () => {
+      const dir = project({
+        '.gitignore': ignore,
+        'core/server.ts': lines('ajuste meu'),
+        'core/saiu.ts': lines('outro'),
+      })
+      const rehearsal = leave(dir, { dryRun: true })
+      expect(await rehearsal.run()).toBe('planned')
+      expect(rehearsal.output.join('\n')).toContain('git rm core/saiu.ts core/server.ts')
+      expect(rehearsal.output.join('\n')).toContain('D core/ (')
+
+      const { run, output, options } = leave(dir)
+      expect(await run()).toBe('conflicts')
+      const text = output.join('\n')
+      expect(text).toContain('core/server.ts (você mudou, a versão nova apagou)')
+      expect(text).toContain('um plugin, uma opção do .env ou, em último caso, bun patch fluxstack')
+      expect(text).not.toContain('refaça-a no arquivo que ficou no lugar')
+      const [, see = ''] = /^ {4}git (diff \S+ main -- core)$/m.exec(text) ?? []
+      expect(git(dir, ...see.split(' '))).toContain('+ajuste meu')
+      const [, remove = ''] = /^ {4}git (rm .+)$/m.exec(text) ?? []
+      git(dir, ...remove.split(' '))
+      output.length = 0
+      expect(continueUpgrade(options)).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+      expect(output.join('\n')).toContain('Pronto no branch')
+
+      // Desistir no meio também traz a pasta de volta, com a mudança
+      git(dir, 'switch', '-q', 'main')
+      git(dir, 'branch', '-qD', 'fluxstack-upgrade-1.27.0')
+      const again = leave(dir)
+      expect(await again.run()).toBe('conflicts')
+      undo(dir, again.output)
+      expect(read(dir, 'core/server.ts')).toBe(lines('ajuste meu'))
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    })
+
+    it('arquivo de core/ com os dois fins de linha, que o dono não mudou, sai sem conflito', async () => {
+      const mixed = lines().replace('dois\n', 'dois\r\n')
+      const dir = project({ '.gitignore': ignore, 'core/server.ts': 'x\n' })
+      git(dir, 'config', 'core.autocrlf', 'false')
+      write(dir, { 'core/server.ts': mixed })
+      commitAll(dir)
+      const { run } = leave(dir, { createOld: ({ path }) => write(path, { ...old, 'core/server.ts': mixed }) })
+      expect(await run()).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+    })
+
+    it('projeto numa subpasta de um repositório maior: a pasta sai e volta do mesmo jeito', async () => {
+      const dir = project({ '.gitignore': ignore, '../../core/server.ts': 'do vizinho\n' }, [], 'apps/loja')
+      write(dir, { 'core/rascunho.log': 'do dono\n' })
+      const { run, output } = leave(dir)
+      expect(await run()).toBe('done')
+      expect(existsSync(join(dir, 'core'))).toBe(false)
+      expect(read(dir, '../../core/server.ts')).toBe('do vizinho\n')
+      undo(dir, output)
+      expect(read(dir, 'core/rascunho.log')).toBe('do dono\n')
+      expect(read(dir, 'core/server.ts')).toBe(lines())
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    })
+
+    it('o que um arquivo de core/ mudado importa não é usado pelo dono: a dependência sai do package.json', async () => {
+      const deps = (dependencies: object) => JSON.stringify({ name: 'loja', dependencies })
+      const before = { 'package.json': deps({ winston: '^3.0.0', chalk: '^5.0.0' }) }
+      const dir = project({
+        ...before,
+        '.gitignore': ignore,
+        'core/server.ts': lines("import 'winston'"),
+        'app/meu.ts': "import 'chalk'\n",
+      })
+      const { run, output } = leave(dir, { createOld: ({ path }) => write(path, { ...old, ...before }) })
+      expect(await run()).toBe('conflicts')
+      expect(JSON.parse(read(dir, 'package.json')).dependencies).toEqual({ chalk: '^5.0.0', fluxstack: '~1.27.0' })
+      expect(output.join('\n')).not.toContain('winston')
+    })
+
+    it('arquivo que o dono criou em core/, ou que manteve, é pendência; e o import pelo caminho também', async () => {
+      const dir = project({
+        '.gitignore': ignore,
+        'core/plugins/meu.ts': 'meu\n',
+        'app/usa.ts': "import { x } from '../core/server'\n",
+      })
+      const rehearsal = leave(dir, { dryRun: true })
+      await rehearsal.run()
+      const { run, output } = leave(dir)
+      expect(await run()).toBe('done')
+      for (const text of [rehearsal.output.join('\n'), output.join('\n')]) {
+        expect(text).toContain('  core/plugins/meu.ts')
+        expect(text).toContain(
+          "  app/usa.ts:1  import { x } from '../core/server'\n    import { x } from '@core/server'",
+        )
+      }
+      expect(read(dir, 'core/plugins/meu.ts')).toBe('meu\n')
+      expect(read(dir, 'app/usa.ts')).toContain('../core/server')
+    })
+
+    it('migrado e aceito: outro upgrade não tem o que fazer e manda para o bun update', async () => {
+      const dir = project({ '.gitignore': ignore })
+      await leave(dir).run()
+      git(dir, 'switch', '-q', 'main')
+      git(dir, 'merge', '-q', 'fluxstack-upgrade-1.27.0')
+      git(dir, 'branch', '-qd', 'fluxstack-upgrade-1.27.0')
+      const same = leave(dir)
+      expect(await same.run()).toBe('current')
+      expect(same.output.join('\n')).toContain('O projeto já está na 1.27.0')
+      expect(same.output.join('\n')).toContain('chega com bun update fluxstack')
+
+      // Uma correção não muda o modelo: nem branch novo há
+      const next = (files: Files = {}) =>
+        leave(dir, {
+          targetVersion: '1.27.1',
+          createOld: ({ path }) => write(path, model()),
+          createNew: ({ path }) => write(path, model('1.27.1', files)),
+        })
+      const fix = next()
+      expect(await fix.run()).toBe('current')
+      expect(fix.output.join('\n')).toContain('Os arquivos do projeto são os mesmos na 1.27.0 e na 1.27.1')
+      expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
+      expect(await next({ 'app/tela.tsx': lines('corrigida') }).run()).toBe('done')
+      // A pasta core/ criada depois de migrar é do dono
+      expect(read(dir, 'app/tela.tsx')).toBe(lines('corrigida'))
+    })
+
+    it('com o gerador de verdade, o modelo de uma correção é o mesmo: não há branch só para trocar o número', async () => {
+      const create = async (version: string, path: string) => {
+        vi.resetModules()
+        vi.doMock('@core/utils/version', () => ({ FLUXSTACK_VERSION: version }))
+        const { createProject } = await import('@core/templates/create-project')
+        await createProject({ projectName: basename(path), cwd: dirname(path), install: false, git: false })
+        vi.doUnmock('@core/utils/version')
+      }
+      const dir = join(tmpRoot, 'de-verdade', 'loja')
+      await create('1.27.0', dir)
+      git(dir, 'init', '-q', '-b', 'main')
+      git(dir, 'config', 'user.name', 'Dona')
+      git(dir, 'config', 'user.email', 'dona@exemplo.com')
+      commitAll(dir)
+      const { run, output } = upgrade(dir, {
+        createOld: ({ version, path }) => create(version, path),
+        createNew: ({ version, path }) => create(version, path),
+        targetVersion: '1.27.1',
+      })
+      const status = await run()
+      expect(output.join('\n')).toContain('Os arquivos do projeto são os mesmos na 1.27.0 e na 1.27.1. Nada a fazer')
+      expect(status).toBe('current')
+      expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
+    })
+
+    describe('a mudança guardada com bun patch só vale para a versão em que foi feita', () => {
+      const withPatch = (template: string, ...patched: string[]) =>
+        JSON.stringify({
+          ...JSON.parse(pkg(template)),
+          patchedDependencies: Object.fromEntries(
+            patched.map((version) => [`fluxstack@${version}`, `patches/fluxstack@${version}.patch`]),
+          ),
+        })
+      const files = Object.keys(OLD).filter((path) => path.startsWith('core/'))
+      const patchedProject = () =>
+        project(
+          { ...model(), 'package.json': withPatch('1.27.0', '1.27.0'), 'patches/fluxstack@1.27.0.patch': 'x\n' },
+          files,
+        )
+      const to = (dir: string, version: string, changed: Files = {}, extra: Partial<UpgradeOptions> = {}) =>
+        leave(dir, {
+          createOld: ({ path }) => write(path, model()),
+          createNew: ({ path }) => write(path, model(version, changed)),
+          targetVersion: version,
+          ...extra,
+        })
+
+      it.each(['1.28.0', '1.27.1'])(
+        'o upgrade para a %s diz que ela ficou de fora e como refazê-la',
+        async (version) => {
+          const dir = patchedProject()
+          const tela = { 'app/tela.tsx': lines('nova') }
+          const plan = to(dir, version, tela, { dryRun: true })
+          expect(await plan.run()).toBe('planned')
+          const { run, output, options } = to(dir, version, tela)
+          expect(await run()).toBe('done')
+          for (const text of [plan.output.join('\n'), output.join('\n')]) {
+            expect(text).toContain(`fica de fora na ${version}`)
+            expect(text).toContain('git apply --directory=node_modules/fluxstack patches/fluxstack@1.27.0.patch')
+          }
+          expect(output.join('\n')).toContain('Falta você fazer')
+          expect(output.join('\n')).not.toContain('Pronto no branch')
+
+          // Refeita, a pendência some
+          write(dir, { 'package.json': withPatch(version, version) })
+          commitAll(dir)
+          output.length = 0
+          expect(continueUpgrade(options)).toBe('done')
+          expect(output.join('\n')).toContain('Pronto no branch')
+        },
+      )
+
+      it('num repositório maior, o git apply leva o caminho desde a raiz: sem ele, não aplica nada nem avisa', async () => {
+        const dir = project(
+          {
+            ...model(),
+            'package.json': withPatch('1.27.0', '1.27.0'),
+            'patches/fluxstack@1.27.0.patch':
+              'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-antes\n+depois\n',
+          },
+          files,
+          'apps/loja',
+        )
+        const { run, output } = to(dir, '1.28.0', { 'app/tela.tsx': lines('nova') })
+        expect(await run()).toBe('done')
+        write(dir, { 'node_modules/fluxstack/x.ts': 'antes\n' })
+        const command = output.find((line) => line.includes('git apply')) ?? ''
+        git(dir, ...command.trim().split(' ').slice(1))
+        expect(read(dir, 'node_modules/fluxstack/x.ts')).toBe('depois\n')
+      })
+
+      it('sem mudança no modelo, diz que o bun update não passa dela e como atualizar', async () => {
+        const dir = patchedProject()
+        const { run, output } = to(dir, '1.27.1')
+        expect(await run()).toBe('current')
+        const text = output.join('\n')
+        expect(text).toContain('o bun update fluxstack não sai da 1.27.0')
+        expect(text).toContain('apague a linha "fluxstack@1.27.0" de patchedDependencies')
+        expect(text).not.toContain('chega com bun update fluxstack')
+      })
+    })
+
+    it('sem a versão do modelo no package.json, o upgrade a escreve, e a pasta core/ do dono fica', async () => {
+      const own = JSON.stringify({ name: 'loja', dependencies: { fluxstack: '~1.27.0' } })
+      const dir = project(
+        { ...model(), 'package.json': own, 'core/regras.ts': 'regra\n' },
+        Object.keys(OLD).filter((path) => path.startsWith('core/')),
+      )
+      const { run, output, options } = leave(dir, {
+        createOld: ({ path }) => write(path, model()),
+        createNew: ({ path }) => write(path, model('1.28.0', { 'app/tela.tsx': lines('1.28') })),
+        targetVersion: '1.28.0',
+      })
+      expect(await run()).toBe('done')
+      expect(JSON.parse(read(dir, 'package.json')).fluxstack).toEqual({ template: '1.28.0' })
+      expect(output.join('\n')).not.toContain('sai da pasta core/')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+      expect(continueUpgrade(options)).toBe('done')
+    })
+
+    it('uma pasta core/ que o dono criou depois de migrar é dele: o upgrade seguinte não a toca nem a aponta', async () => {
+      const dir = project(
+        model('1.27.0', { 'core/server/regras.ts': 'regra\n', 'app/usa.ts': "import '../core/server/regras'\n" }),
+        Object.keys(OLD).filter((path) => path.startsWith('core/')),
+      )
+      write(dir, { 'core/server/rascunho.log': 'x\n' })
+      git(dir, 'config', 'core.excludesFile', join(dir, '.git/info/exclude'))
+      write(dir, { '.git/info/exclude': '*.log\n' })
+      const { run, output } = leave(dir, {
+        createOld: ({ path }) => write(path, model()),
+        createNew: ({ path }) => write(path, model('1.28.0', { 'app/tela.tsx': lines('1.28') })),
+        targetVersion: '1.28.0',
+      })
+      expect(await run()).toBe('done')
+      expect(read(dir, 'core/server/rascunho.log')).toBe('x\n')
+      expect(output.join('\n')).not.toContain('Falta você fazer')
+    })
+
+    it.each([
+      ['instalado', { 'node_modules/fluxstack/package.json': '{ "version": "1.27.2" }' }, '1.27.2'],
+      ['só no package.json', {}, '1.27.0'],
+    ])('sem a versão do modelo no package.json, vale a do pacote %s', async (_onde, installed, version) => {
+      const dir = project(
+        { 'package.json': JSON.stringify({ name: 'loja', dependencies: { fluxstack: '~1.27.0' } }) },
+        Object.keys(OLD).filter((path) => path.startsWith('core/')),
+      )
+      write(dir, installed)
+      const { run, output } = leave(dir)
+      expect(await run()).toBe('current')
+      expect(output.join('\n')).toContain(`O projeto já está na ${version}`)
+    })
+
+    it('rota colada no import que saiu, e grupo colado no que saiu: o upgrade junta sozinho', async () => {
+      const routes = 'app/server/routes/index.ts'
+      const swagger = 'config/system/swagger.config.ts'
+      const routesOf = (...names: string[]) =>
+        `${names.map((name) => `import { ${name} } from './${name}'\n`).join('')}\nexport const routes = new Elysia()\n  .use(health)\n`
+      const tags = (...names: string[]) =>
+        `export const swaggerTags = [\n${names.map((name) => `  { name: '${name}', description: 'x' },\n`).join('')}]\n`
+      const dir = project({
+        [routes]: routesOf('health', 'pluginClientHooks', 'recados'),
+        [swagger]: tags('Health', 'Plugins', 'Recados'),
+      })
+      const { run } = leave(dir, {
+        createOld: ({ path }) =>
+          write(path, {
+            ...OLD,
+            [routes]: routesOf('health', 'pluginClientHooks'),
+            [swagger]: tags('Health', 'Plugins'),
+          }),
+        createNew: ({ path }) =>
+          write(path, model('1.27.0', { [routes]: routesOf('health'), [swagger]: tags('Health') })),
+      })
+      expect(await run()).toBe('done')
+      expect(read(dir, routes)).toBe(routesOf('health', 'recados'))
+      expect(read(dir, swagger)).toBe(tags('Health', 'Recados'))
+    })
+
+    it('os mesmos arquivos, quando a mudança do dono não se junta sozinha: a tela diz o que apagar', async () => {
+      const routes = 'app/server/routes/index.ts'
+      const swagger = 'config/system/swagger.config.ts'
+      const hooks = "import { pluginClientHooks } from '@core/server/plugin-client-hooks'\n"
+      const group = "  { name: 'Plugins', description: 'x' },\n"
+      const dir = project({
+        [routes]: `um\n${hooks}if (x) {\ndois\n`,
+        [swagger]: `um\n${group}  {\n    name: 'Recados',\n  },\ndois\n`,
+      })
+      const { run, output } = leave(dir, {
+        createOld: ({ path }) =>
+          write(path, { ...OLD, [routes]: `um\n${hooks}dois\n`, [swagger]: `um\n${group}dois\n` }),
+        createNew: ({ path }) => write(path, model('1.27.0', { [routes]: 'um\ndois\n', [swagger]: 'um\ndois\n' })),
+      })
+      expect(await run()).toBe('conflicts')
+      expect(output.join('\n')).toContain('apague dele só o que cita pluginClientHooks')
+      expect(output.join('\n')).toContain("apague dele só o grupo 'Plugins'")
+    })
+
+    it('testes do dono no Vitest: o vitest.config.ts do modelo antigo passa a achar @core no pacote', async () => {
+      const config = (test: string) =>
+        `export default {\n  plugins: [],\n  resolve: {\n    alias: {\n      '@core/': folder('core'),\n      '@app/': folder('app'),\n    },\n  },\n  test: { ${test} },\n}\n`
+      const dir = project({
+        'vitest.config.ts': config("include: ['tests'], setupFiles: ['meu']"),
+        'tests/meu.test.ts': "import { it } from 'vitest'\n",
+      })
+      const { run } = leave(dir, {
+        createOld: ({ path }) => write(path, { ...OLD, 'vitest.config.ts': config("include: ['tests']") }),
+      })
+      expect(await run()).toBe('done')
+      const text = read(dir, 'vitest.config.ts')
+      expect(text).toContain("'@core/': folder('node_modules/fluxstack'),")
+      expect(text).toContain("'@/core/': folder('node_modules/fluxstack'),")
+      expect(text).toContain('ssr: { noExternal: [/node_modules[\\\\/]fluxstack/] },\n  resolve: {')
+      expect(text).toContain("setupFiles: ['meu']")
+    })
   })
 
   it('pasta que não é projeto, versão antiga demais e versão mais nova', async () => {

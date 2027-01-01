@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
-import { isAbsolute, join, relative, resolve } from 'path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'fs'
+import { dirname, isAbsolute, join, relative, resolve } from 'path'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import { LIVE_LISTS } from '../server/live/registry'
 import { generatedDir } from '../utils/generated-dir'
@@ -14,9 +14,11 @@ function importPath(from: string, to: string): string {
 
 /** Até a 1.26 as listas ficavam em core/, fora do Git: num projeto atualizado, continuariam lá, importando o que já saiu. */
 function removeOldLists(root: string): void {
-  for (const list of ['components', 'rooms']) {
-    rmSync(join(root, 'core', 'server', 'live', `auto-generated-${list}.ts`), { force: true })
-  }
+  const dir = join(root, 'core', 'server', 'live')
+  const lists = ['components', 'rooms'].map((list) => join(dir, `auto-generated-${list}.ts`)).filter(existsSync)
+  for (const list of lists) rmSync(list)
+  // Quem recebeu a atualização pelo Git ficaria com a pasta core/ vazia.
+  for (let at = dir; lists.length > 0 && at !== root && readdirSync(at).length === 0; at = dirname(at)) rmdirSync(at)
 }
 
 /**

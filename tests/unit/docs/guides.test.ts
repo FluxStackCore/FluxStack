@@ -18,7 +18,7 @@ const GUIDES = [
 const FROM_REPOSITORY = /reposit[óo]rio do (framework|FluxStack)|framework(?:'s)? repository/i
 /** Escrito pelo build: não está no Git nem no projeto recém-criado. */
 const GENERATED = /^app\/client\/dist(\/.*)?$/
-const PATH = /(?<![\w/.@-])((?:app|config|core|plugins|tests|rest-tests|scripts|public)\/[\w.\-/[\]()@]+)/g
+const PATH = /(?<![\w/.@-])((?:app|config|@?core|plugins|tests|rest-tests|scripts|public)\/[\w.\-/[\]()@]+)/g
 
 interface Citation {
   where: string
@@ -58,6 +58,11 @@ function citations(guide: string): Citation[] {
 
 const within = (dir: string, path: string) =>
   [path, `${path}.ts`, `${path}.tsx`].some((candidate) => existsSync(join(dir, candidate)))
+/** O framework, que no projeto é o pacote `fluxstack` e aqui é `core/`: o guia o cita como `@core/...`. */
+const FRAMEWORK = /^@core\//
+/** O gerador e o `upgrade` não vão no pacote. */
+const inFramework = (path: string) =>
+  !path.startsWith('@core/templates/') && within(join(ROOT, 'core'), path.replace(FRAMEWORK, ''))
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-guias-'))
 let full = ''
@@ -79,9 +84,9 @@ describe('arquivos citados nos guias', () => {
     expect(missing).toEqual([])
   })
 
-  it.each(GUIDES)('%s não cita arquivo de core/ que não existe', (guide) => {
+  it.each(GUIDES)('%s não cita arquivo do framework que não existe', (guide) => {
     const gone = citations(guide)
-      .filter(({ path }) => path.startsWith('core/') && !GENERATED.test(path) && !within(ROOT, path))
+      .filter(({ path }) => (FRAMEWORK.test(path) ? !inFramework(path) : /^core\//.test(path) && !within(ROOT, path)))
       .map(({ where, path }) => `${where}: ${path}`)
     expect(gone).toEqual([])
   })

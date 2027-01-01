@@ -1,7 +1,7 @@
 /**
  * FluxStack Cache System - Contracts
  *
- * O contrato `CacheDriver` mora no CORE (core/types/cache.ts) para que plugins
+ * O contrato `CacheDriver` mora no framework (@core/types/cache) para que plugins
  * do framework (ex.: cache de página do RSC) não dependam do app. Aqui só
  * reexportamos — os drivers do app (Memory/File/Hybrid) o implementam.
  *

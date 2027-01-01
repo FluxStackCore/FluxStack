@@ -1,5 +1,5 @@
-// core/ é também um pacote do npm, `fluxstack` (FluxStackCore/FluxStack#116). Ninguém o usa ainda: o que o prova por
-// inteiro é `bun run check:project --package`. Aqui, o que dá para conferir em segundos.
+// core/ é o pacote `fluxstack`, de onde o projeto criado recebe o framework (FluxStackCore/FluxStack#116). O que o prova
+// por inteiro é `bun run check:project`. Aqui, o que dá para conferir em segundos.
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { builtinModules } from 'node:module'

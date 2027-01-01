@@ -1,7 +1,7 @@
 /**
  * RSC/SSR page cache — helpers.
  *
- * Movido para o CORE (core/plugins/built-in/rsc/cache.ts) para que o plugin RSC
+ * Mora no framework (@core/plugins/built-in/rsc/cache) para que o plugin RSC
  * não dependa do app. Este arquivo só reexporta, por compatibilidade.
  */
 export {

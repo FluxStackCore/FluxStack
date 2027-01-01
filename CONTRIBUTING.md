@@ -45,8 +45,9 @@ cerca de um minuto e meio: o começo de `scripts/check-speed.ts` diz como ler o 
 - Sem `any`, e sem escrever à mão um tipo que o Eden Treaty já infere.
 - Variável de ambiente só por `config/`; nada de `process.env` em `app/`.
 - Toda rota declara entrada, resposta por status e documentação (`detail`).
-- `app/`, `config/` e `core/` são copiados para os projetos novos. Um exemplo ruim ali vira código ruim em todos:
-  capriche neles.
+- `app/` e `config/` são copiados para os projetos novos. Um exemplo ruim ali vira código ruim em todos: capriche neles.
+- `core/` é publicado como o pacote `fluxstack`. Uma correção (1.27.1) chega só por ele, com `bun update`: não pode
+  depender de mudança em `app/` ou `config/`, que ficam como estavam no projeto.
 - O `core/` não pode contar com a pasta em que está, nem importar arquivo do projeto: as regras e os testes que as
   conferem estão em [`specs/00-overview.md`](./specs/00-overview.md#o-core-não-depende-de-onde-está). Import novo de
   biblioteca no `core/`, ou versão nova, vai também em `core/package.json`.

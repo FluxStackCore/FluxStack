@@ -16,7 +16,7 @@ const TIMEOUT_MS = 5000
 
 /** O que atende pedidos ou monta as páginas: uma falha aqui alcança o site. */
 const FRAMEWORK =
-  /^(react|react-dom|react-server-dom-webpack|react-router|elysia|vite|@vitejs\/.+|@elysiajs\/.+|@fluxstack\/.+)$/
+  /^(fluxstack|react|react-dom|react-server-dom-webpack|react-router|elysia|vite|@vitejs\/.+|@elysiajs\/.+|@fluxstack\/.+)$/
 
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/
 
@@ -125,6 +125,10 @@ export function securityNotice(findings: Finding[], direct: Set<string>, satisfi
     ...(framework?.length ? ['O que atende o seu site:', ...framework.flatMap(describe)] : []),
     ...(others?.length ? ['Outras:', ...others.flatMap(describe)] : []),
     ...(update.length > 0 ? [`Para atualizar: bun update ${update.join(' ')}`] : []),
+    // O projeto pede o pacote com `~`: o `bun update` não passa do segundo número.
+    ...(update.includes('fluxstack')
+      ? ['O fluxstack continua com a falha? A correção está na versão nova: bun run cli upgrade']
+      : []),
     ...(inherited.length > 0 ? [`Vêm de outros pacotes (bun audit fix): ${inherited.join(', ')}`] : []),
     'Próximo aviso só amanhã; lista completa com bun audit. Para desligar: SECURITY_CHECK=false no .env',
   ].join('\n')

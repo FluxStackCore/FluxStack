@@ -4,7 +4,7 @@
 
 ## Quick Facts
 
-- Builder class: `FluxStackBuilder` in `core/build/index.ts`
+- Builder class: `FluxStackBuilder` in `@core/build/index.ts`
 - Dev command: `bun run dev` (hot reload with `--watch`)
 - Build command: `bun run build` (production optimized)
 - Modes: Full-stack, Frontend-only, Backend-only
@@ -19,12 +19,12 @@
 ```bash
 bun run dev
 # or
-bun run core/cli/index.ts dev
+bun run cli dev
 ```
 
 **What Happens**:
 
-1. Spawns `bun --watch core/dev/start.ts`, which imports `app/server/index.ts` and adds the error screen and the terminal output
+1. Spawns `bun --watch @core/dev/start.ts`, which imports `app/server/index.ts` and adds the error screen and the terminal output
 2. Bun restarts the server when an imported file changes
 3. Server starts on `PORT` (default: 3000)
 4. Vite plugin starts Vite on `VITE_PORT` (default: 5173)
@@ -42,8 +42,8 @@ NODE_ENV=development
 
 - Bun's `--watch` flag monitors all files the server imports; a change restarts the process, so in-memory state is lost
 - Browser code is updated by Vite without restarting
-- A new Live Component or room file in `app/server/live/` restarts the server by itself: `core/dev/watch-live.ts` rewrites the generated lists in `.fluxstack/`, which the server imported
-- Types are checked by a separate `tsc --watch` started by the CLI (`core/dev/watch-types.ts`), so a restart does not start it over
+- A new Live Component or room file in `app/server/live/` restarts the server by itself: `@core/dev/watch-live.ts` rewrites the generated lists in `.fluxstack/`, which the server imported
+- Types are checked by a separate `tsc --watch` started by the CLI (`@core/dev/watch-types.ts`), so a restart does not start it over
 - Errors and terminal output: [dev-errors.md](../reference/dev-errors.md)
 
 ### Frontend-Only Mode
@@ -58,7 +58,7 @@ Only for SPA projects (`RSC_ENABLED=false`). With RSC, the default, pages are re
 
 **What Happens**:
 
-1. Spawns `bun --watch core/client/standalone-entry.ts`
+1. Spawns `bun --watch @core/client/standalone-entry.ts`
 2. Starts Vite dev server only
 3. No backend server running
 4. Useful for UI development
@@ -80,7 +80,7 @@ bun run dev:backend
 
 **What Happens**:
 
-1. Spawns `bun --watch core/dev/start.ts`, which imports `app/server/index.ts`
+1. Spawns `bun --watch @core/dev/start.ts`, which imports `app/server/index.ts`
 2. Starts Elysia server only
 3. No Vite dev server
 4. Vite plugin disabled
@@ -113,7 +113,7 @@ PORT=4000 VITE_PORT=8080 bun run dev
 ```bash
 bun run build
 # or
-cross-env NODE_ENV=production bun run core/cli/index.ts build
+cross-env NODE_ENV=production bun run cli build
 ```
 
 **Build Process**:
@@ -130,7 +130,7 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 
 A failure in the client, in a generated page or in the server, or a type error, ends the command with exit code 1.
 
-**Generated folder.** Everything `dev` and `build` generate goes to `.fluxstack/`, at the project root and out of Git; the framework never writes inside `core/`. It holds `routes.d.ts` (typed links), `live-components.ts` and `live-rooms.ts` (what `app/server/live` has), `live.ts` and `index.ts` (the entry of the server bundle) and `dev-restart.ts` (rewritten to restart the dev server when a migration is saved). Deleting the folder is safe: the next `dev` or `build` writes it again.
+**Generated folder.** Everything `dev` and `build` generate goes to `.fluxstack/`, at the project root and out of Git; the framework never writes inside its own package. It holds `routes.d.ts` (typed links), `live-components.ts` and `live-rooms.ts` (what `app/server/live` has), `live.ts` and `index.ts` (the entry of the server bundle) and `dev-restart.ts` (rewritten to restart the dev server when a migration is saved). Deleting the folder is safe: the next `dev` or `build` writes it again.
 
 To build despite type errors: `bun run build --skip-type-check`, or `BUILD_TYPE_CHECK=false` in the environment (small CI machines, where `tsc` needs about 1 GB). `--frontend-only` and `--backend-only` do not check types.
 
@@ -144,7 +144,9 @@ The check is incremental: its result stays in `node_modules/.cache/fluxstack`. A
     restore-keys: types-${{ hashFiles('bun.lock') }}-
 ```
 
-**Security notice.** At most once a day, `dev` and `build` send npm the name and version of the packages in `bun.lock` that came from the public registry, and print the known vulnerabilities (`core/cli/security-notice.ts`). It runs in the background: the build never waits for it, and any failure is silent. Shown: React, RSC, Elysia, Vite and `@fluxstack/*` at any severity, everything else when high or critical. Never sent: the project name, workspaces, folders, Git and tarball dependencies, packages from another registry. `SECURITY_CHECK=false` or `CI` turns it off.
+**Framework and template.** The files of the project came from a version of the template, kept in `"fluxstack": { "template": "1.27.0" }` of `package.json`. If the installed `fluxstack` package is of another line (1.28 with files of 1.27), `dev` and `build` stop before anything else and print the command to run (`@core/cli/template-check.ts`).
+
+**Security notice.** At most once a day, `dev` and `build` send npm the name and version of the packages in `bun.lock` that came from the public registry, and print the known vulnerabilities (`@core/cli/security-notice.ts`). It runs in the background: the build never waits for it, and any failure is silent. Shown: React, RSC, Elysia, Vite and `@fluxstack/*` at any severity, everything else when high or critical. Never sent: the project name, workspaces, folders, Git and tarball dependencies, packages from another registry. `SECURITY_CHECK=false` or `CI` turns it off.
 
 **Output Structure**:
 
@@ -210,7 +212,7 @@ bun run build:backend
 
 ### Build Options
 
-From `core/config/system/build.config.ts`:
+From `@core/config/system/build.config.ts`:
 
 ```typescript
 {
@@ -225,7 +227,7 @@ From `core/config/system/build.config.ts`:
 
 ### Client Build Options
 
-From `core/config/system/client.config.ts`:
+From `@core/config/system/client.config.ts`:
 
 ```typescript
 {
@@ -242,7 +244,7 @@ From `core/config/system/client.config.ts`:
 
 ### Optimization Options
 
-From the `optimization` section of `core/config/system/build.config.ts` (`buildConfig.optimization`):
+From the `optimization` section of `@core/config/system/build.config.ts` (`buildConfig.optimization`):
 
 ```typescript
 {
@@ -449,7 +451,7 @@ docker compose up -d
 ### Direct Deployment
 
 ```bash
-bun run start   # from the project root
+bun run start   # from the project root; on a server without node_modules/fluxstack, bun dist/index.js does the same
 ```
 
 On a server that gets only the `dist/` folder, install the few packages that stay out of the bundle first:

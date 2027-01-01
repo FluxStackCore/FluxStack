@@ -6,8 +6,9 @@
  * deles chega também aqui. Se um trecho não existir mais, a criação falha, e o teste avisa antes de publicar.
  */
 
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'fs'
 import { join } from 'path'
+import { editFile, type Edit } from './edit-file'
 
 const CLIENT = 'app/client/src'
 const COMPONENTS = `${CLIENT}/components`
@@ -52,7 +53,7 @@ export default function HomePage() {
 }
 `
 
-const CUTS: Record<string, [RegExp, string][]> = {
+const CUTS: Record<string, Edit[]> = {
   [`${CLIENT}/App.tsx`]: [
     [/^import .* from '\.\/(live|components|pages|lib\/eden-api).*'\n/gm, ''],
     [/^import \{ useState, (.*) from 'react'\n/m, "import { $1 from 'react'\n"],
@@ -85,16 +86,6 @@ const CUTS: Record<string, [RegExp, string][]> = {
   ],
 }
 
-function cut(path: string, changes: [RegExp, string][]): void {
-  let text = readFileSync(path, 'utf-8').replaceAll('\r\n', '\n')
-  for (const [found, replacement] of changes) {
-    const before = text
-    text = text.replace(found, replacement)
-    if (text === before) throw new Error(`--empty: ${path} mudou, e não achei ${found}`)
-  }
-  writeFileSync(path, text)
-}
-
 export function removeExamples(projectPath: string, title: string): void {
   for (const path of EXAMPLES) rmSync(join(projectPath, path), { recursive: true, force: true })
   const pages = join(projectPath, CLIENT, 'pages')
@@ -102,7 +93,7 @@ export function removeExamples(projectPath: string, title: string): void {
     if (!KEPT_PAGES.has(name)) rmSync(join(pages, name), { recursive: true })
   }
   writeFileSync(join(pages, 'index.tsx'), homePage(title))
-  for (const [path, changes] of Object.entries(CUTS)) cut(join(projectPath, path), changes)
+  for (const [path, edits] of Object.entries(CUTS)) editFile(join(projectPath, path), edits, '--empty')
 
   // O dev vigia esta pasta: sem ela, o primeiro `make:live` só apareceria ao religar. O Git não guarda pasta vazia.
   const live = join(projectPath, 'app/server/live')

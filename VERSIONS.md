@@ -6,12 +6,12 @@ O FluxStack usa três números: `1.26.0`.
 | --- | --- | --- |
 | Terceiro (`1.26.0` → `1.26.1`) | correção de defeito ou de segurança | Não |
 | Segundo (`1.26` → `1.27`) | recurso novo | Às vezes, e sempre com aviso (veja abaixo) |
-| Primeiro (`1` → `2`) | mudança na forma do projeto, como o framework virar um pacote | Sim, com guia de migração |
+| Primeiro (`1` → `2`) | mudança grande, como nos imports do framework | Sim, com guia de migração |
 
 ## Mudança que quebra
 
-Enquanto o framework for copiado para dentro de cada projeto, uma versão com o segundo número novo pode pedir
-ajuste no seu código. Quando isso acontece:
+O framework é o pacote `fluxstack`, e `app/`, `config/` e `vite.config.ts` são arquivos seus, que partiram de um modelo.
+Uma versão com o segundo número novo pode mudar os dois, e pedir ajuste no seu código. Quando isso acontece:
 
 1. o `CHANGELOG.md` lista o ajuste na seção **Mudanças que pedem atenção ao atualizar**, com o que fazer;
 2. o comando `bunx create-fluxstack@latest upgrade` mostra essas linhas e faz a troca num branch separado, para
@@ -19,7 +19,9 @@ ajuste no seu código. Quando isso acontece:
 3. quando dá para manter o jeito antigo funcionando, ele continua valendo por pelo menos uma versão, com um
    aviso no terminal.
 
-Uma versão que só muda o terceiro número nunca pede ajuste. Se pedir, é defeito: abra uma issue.
+Uma versão que só muda o terceiro número chega com `bun update fluxstack` e nunca pede ajuste. Se pedir, é defeito: abra
+uma issue. Por isso o projeto pede o pacote com `~`, que aceita a 1.27.1 e não a 1.28. Se o pacote instalado e os arquivos
+do projeto forem de versões que não combinam, `bun run dev` e `bun run build` param e dizem o comando a rodar.
 
 Os pacotes `@fluxstack/live*` estão em `0.x`: neles, o segundo número pode quebrar e o terceiro não.
 

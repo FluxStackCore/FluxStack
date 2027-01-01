@@ -22,6 +22,13 @@ export interface PackageJsonMergeOptions {
   keepVitest?: boolean
 }
 
+/** O `package.json` sem a versão do modelo, e ela à parte. */
+function splitTemplate(pkg: JsonObject): [JsonObject, unknown] {
+  if (!isJsonObject(pkg.fluxstack)) return [pkg, undefined]
+  const { template, ...choices } = pkg.fluxstack
+  return [{ ...pkg, fluxstack: choices }, template]
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** `^1.2.3` → [1, 2, 3]. Endereço de Git, `workspace:` e faixas compostas não se comparam. */
@@ -83,7 +90,12 @@ export function mergePackageJson(
     return merged
   }
 
-  const merged = merge(base, own, next, '')
+  const [withoutTemplate, template] = splitTemplate(next)
+  const merged = merge(splitTemplate(base)[0], splitTemplate(own)[0], withoutTemplate, '')
+  // Diz de que versão são os arquivos, que o upgrade acabou de trocar: não é uma escolha do dono
+  if (template !== undefined) {
+    merged.fluxstack = { ...(isJsonObject(merged.fluxstack) ? merged.fluxstack : {}), template }
+  }
   if (keepVitest) {
     const names = keptForVitest.length > 0 ? ` (${keptForVitest.join(', ')})` : ''
     notes.unshift(`os seus testes usam o Vitest: os scripts de teste e as dependências dele${names} ficam como estão`)

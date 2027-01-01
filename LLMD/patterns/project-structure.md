@@ -4,7 +4,7 @@
 
 ## Quick Facts
 
-- `core/` is **read-only** framework code - NEVER modify
+- The framework is the `fluxstack` package, in `node_modules/`, imported as `@core/*`: read it, do not modify it
 - `app/` contains all user application code
 - `config/` holds declarative configuration files
 - `plugins/` holds your project plugins (created by `make:plugin`)
@@ -12,12 +12,13 @@
 
 ## Directory Organization
 
-### core/ - Framework Code (READ-ONLY)
+### node_modules/fluxstack/ - Framework Code (READ-ONLY)
 
-**Rule:** NEVER modify files in `core/`
+`@core/server` is `node_modules/fluxstack/server`: `paths` in `tsconfig.json` says so. In the framework repository, the same
+files are in `core/`.
 
 ```
-core/
+fluxstack/
 ├── framework/      # Core framework server and lifecycle
 ├── plugins/        # Plugin types and built-in plugins (rsc, vite, swagger, ...)
 ├── server/         # Server utilities (live components, jobs, monitoring, migrations)
@@ -26,14 +27,12 @@ core/
 ├── build/          # Build system and bundling
 ├── cli/            # CLI commands and generators
 ├── utils/          # Framework utilities
-├── types/          # Framework type definitions
-└── templates/      # Project generator (create)
+└── types/          # Framework type definitions
 ```
 
 **Why read-only?**
 
-- Framework updates would overwrite your changes
-- Breaking changes could occur on version upgrades
+- The next `bun install` undoes the change, and whoever clones the project does not get it
 - Customization should happen through plugins or app code
 
 **What to do instead:**
@@ -41,6 +40,7 @@ core/
 - Create plugins in `plugins/` for framework extensions
 - Override behavior using plugin hooks
 - Implement custom logic in `app/`
+- As a last resort, `bun patch fluxstack`: the change stays in `patches/` and is applied at every install, only to the version it was made for
 
 ### app/ - Application Code (MODIFY HERE)
 
@@ -68,7 +68,7 @@ app/
 │   │   ├── live/        # Client components of Live Components
 │   │   ├── hooks/       # Custom React hooks
 │   │   ├── lib/         # Eden Treaty client (eden-api.ts), plugin hooks
-│   │   ├── framework/   # LivePage and LiveShell (yours), and the files that point to core/client/framework/
+│   │   ├── framework/   # LivePage and LiveShell (yours), and the files that point to @core/client/framework/
 │   │   ├── messages/    # Texts, only in sites with several languages
 │   │   ├── assets/      # Images and files imported by components
 │   │   ├── App.tsx      # SPA root (only with RSC_ENABLED=false)
@@ -92,18 +92,18 @@ app/
 config/
 ├── system/
 │   ├── swagger.config.ts  # Yours: texts of the API docs (introduction, groups)
-│   ├── app.config.ts      # One line each: they point to core/config/system/, so that
+│   ├── app.config.ts      # They point to @core/config/system/, in the package, so that
 │   ├── server.config.ts   # `@config/system/server.config` keeps working
 │   └── ...
 ├── *.config.ts          # Re-exports of system/ (@config/server.config); your own configs go here
 └── index.ts             # Config aggregator: the framework's configs plus yours
 
-core/config/system/      # The framework's configs themselves: variables, defaults, validation
+@core/config/system/     # The framework's configs themselves: variables, defaults, validation
 ```
 
 **Best practices:**
 
-- Change a value in `.env`. The defaults live in `core/config/system/`, which comes with the framework: do not edit it
+- Change a value in `.env`. The defaults live in `@core/config/system/`, which comes with the framework
 - A field of your own goes in `config/<name>.config.ts`, exported from `config/index.ts`
 - Use `defineConfig` for type safety and validation
 - Keep sensitive values in environment variables
@@ -237,9 +237,9 @@ import type { User } from '@shared/types'
 
 ### Alias Rules
 
-1. **Always use aliases** for cross-directory imports in `app/`, `config/` and `plugins/`. Inside `core/` it is the opposite: relative paths only, because the framework is becoming a package that lives outside your project
+1. **Always use aliases** for cross-directory imports in `app/`, `config/` and `plugins/`. In `core/`, in the framework repository, it is the opposite: relative paths only, because the package lives outside your project
 2. **Relative paths OK** for same-directory imports: `./utils`, `./types`
-3. **From `core/`, import only the public entry points**: `@/core/client`, `@core/server`, `@core/server/live`, `@core/types/types`, `@core/plugins/types`, `@core/config/define`, `@core/utils/*`
+3. **From the framework, import only the public entry points**: `@/core/client`, `@core/server`, `@core/server/live`, `@core/types/types`, `@core/plugins/types`, `@core/config/define`, `@core/utils/*`
 4. **Use `@shared/*`** for code used by both client and server
 
 ## Common Patterns

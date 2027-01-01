@@ -67,7 +67,7 @@ interface FileUploadConfig {
 }
 ```
 
-It is the `fileUpload` option of `LiveServer`. The FluxStack app sets only `publicPath` (`core/server/live/websocket-plugin.ts`); the other defaults apply.
+It is the `fileUpload` option of `LiveServer`. The FluxStack app sets only `publicPath` (`@core/server/live/websocket-plugin.ts`); the other defaults apply.
 
 ## Server: LiveUpload Component
 

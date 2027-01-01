@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { dirname, join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { generatorNamePending, textCodePending } from '@core/templates/upgrade-pending'
+import {
+  corePathsPending,
+  corePending,
+  scriptsPending,
+  textCodePending,
+  usesPending,
+} from '@core/templates/upgrade-pending'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-pendencias-'))
 afterAll(() => rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 }))
@@ -21,18 +27,21 @@ function project(files: Record<string, string>): string {
 const pkg = (scripts: Record<string, string>, extra: object = {}) =>
   JSON.stringify({ name: 'loja', ...extra, scripts }, null, 2)
 
-describe('generatorNamePending: scripts que chamam make:component', () => {
+const OLD_SCRIPTS =
+  'Scripts seus que chamam o que saiu: make:component, ou um arquivo de core/ pelo caminho. Troque por:'
+
+describe('scriptsPending: scripts que chamam make:component ou core/', () => {
   it('cada script, com a linha do package.json e como ele fica', () => {
     const root = project({
       'package.json': pkg({
-        dev: 'bun run core/cli/index.ts dev',
-        'make:live': 'bun run core/cli/index.ts make:live',
+        dev: 'flux dev',
+        'make:live': 'flux make:live',
         placar: 'bun run make:component Placar',
         'gera:tudo': 'bun run cli make:component Lista --type=counter && bun run lint',
       }),
     })
-    expect(generatorNamePending(root)).toEqual([
-      'O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:',
+    expect(scriptsPending(root)).toEqual([
+      OLD_SCRIPTS,
       '  package.json:6  "placar": "bun run make:component Placar"',
       '    "placar": "bun run make:live Placar"',
       '  package.json:7  "gera:tudo": "bun run cli make:component Lista --type=counter && bun run lint"',
@@ -47,29 +56,101 @@ describe('generatorNamePending: scripts que chamam make:component', () => {
       placar: 'bun run make:live Placar',
     }
     const root = project({ 'package.json': pkg(scripts, { description: 'criado com make:component' }) })
-    expect(generatorNamePending(root)).toEqual([])
+    expect(scriptsPending(root)).toEqual([])
   })
 
   it('o script make:component que o dono mudou continua lá, e é apontado', () => {
     const root = project({
       'package.json': pkg({ 'make:component': 'bun run core/cli/index.ts make:component --type=counter' }),
     })
-    expect(generatorNamePending(root)).toEqual([
-      'O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:',
+    expect(scriptsPending(root)).toEqual([
+      OLD_SCRIPTS,
       '  package.json:4  "make:component": "bun run core/cli/index.ts make:component --type=counter"',
-      '    "make:component": "bun run core/cli/index.ts make:live --type=counter"',
+      '    "make:component": "flux make:live --type=counter"',
+    ])
+  })
+
+  it('arquivo de core/ pelo caminho: a CLI vira flux, outro vira o do pacote; a pasta core/ do dono, não (#116)', () => {
+    const scripts = {
+      dev: 'PORT=4000 bun run core/cli/index.ts dev',
+      vigia: 'bun --watch ./core/cli/index.ts dev',
+      regras: 'bun core/server/regras.ts',
+      pacote: 'bun node_modules/fluxstack/cli/index.ts && bun ../outro/core/cli/index.ts',
+    }
+    const root = project({ 'package.json': pkg(scripts), 'core/server/regras.ts': 'meu' })
+    expect(scriptsPending(root)).toEqual([
+      OLD_SCRIPTS,
+      '  package.json:4  "dev": "PORT=4000 bun run core/cli/index.ts dev"',
+      '    "dev": "PORT=4000 flux dev"',
+      '  package.json:5  "vigia": "bun --watch ./core/cli/index.ts dev"',
+      '    "vigia": "bun --watch node_modules/fluxstack/cli/index.ts dev"',
     ])
   })
 
   it('package.json numa linha só, com CRLF, sem scripts ou ilegível: acha, ou não diz nada', () => {
     const scripts = { placar: 'bun run make:component Placar' }
     const oneLine = project({ 'package.json': JSON.stringify({ name: 'loja', scripts }) })
-    expect(generatorNamePending(oneLine)[1]).toBe('  package.json:1  "placar": "bun run make:component Placar"')
+    expect(scriptsPending(oneLine)[1]).toBe('  package.json:1  "placar": "bun run make:component Placar"')
     const crlf = project({ 'package.json': pkg(scripts).replaceAll('\n', '\r\n') })
-    expect(generatorNamePending(crlf)[1]).toBe('  package.json:4  "placar": "bun run make:component Placar"')
-    expect(generatorNamePending(project({ 'package.json': '{ "name": "loja" }' }))).toEqual([])
-    expect(generatorNamePending(project({ 'package.json': '{ quebrado' }))).toEqual([])
-    expect(generatorNamePending(project({ 'README.md': 'sem package.json' }))).toEqual([])
+    expect(scriptsPending(crlf)[1]).toBe('  package.json:4  "placar": "bun run make:component Placar"')
+    expect(scriptsPending(project({ 'package.json': '{ "name": "loja" }' }))).toEqual([])
+    expect(scriptsPending(project({ 'package.json': '{ quebrado' }))).toEqual([])
+    expect(scriptsPending(project({ 'README.md': 'sem package.json' }))).toEqual([])
+  })
+})
+
+describe('corePathsPending: linhas que citam core/ pelo caminho (#116)', () => {
+  const pending = (files: Record<string, string>) => corePathsPending(project(files), Object.keys(files))
+
+  it('import relativo, CI e imagem: o arquivo, a linha e como ela fica', () => {
+    expect(
+      pending({
+        'config/loja.config.ts': "import { config } from '../core/config/define'\n",
+        'app/server/loja.ts': "// '../../core/utils/x' é antigo\nimport { x } from '../../core/utils/x'\n",
+        '.github/workflows/ci.yml': 'steps:\n  - run: bun core/cli/index.ts build\n',
+        Dockerfile: 'COPY core ./core\nCOPY app ./app\n',
+      }).slice(1),
+    ).toEqual([
+      "  config/loja.config.ts:1  import { config } from '../core/config/define'",
+      "    import { config } from 'fluxstack/config/define'",
+      "  app/server/loja.ts:2  import { x } from '../../core/utils/x'",
+      "    import { x } from '@core/utils/x'",
+      '  .github/workflows/ci.yml:2  - run: bun core/cli/index.ts build',
+      '    - run: bun node_modules/fluxstack/cli/index.ts build',
+      '  Dockerfile:1  COPY core ./core',
+      '    (apague: a pasta não existe mais)',
+    ])
+  })
+
+  it('apelido, pasta do dono com o mesmo nome, e o que já aponta para o pacote não contam', () => {
+    expect(
+      pending({
+        'app/a.ts': "import '@core/utils/x'\nimport '@/core/client'\nimport './core/utils/y'\n",
+        'app/core/utils/y.ts': 'meu',
+        'vite.config.ts': "import 'fluxstack/build/vite-plugins'\nresolve(monorepo, 'core/src/index.ts')\n",
+        'README.md': 'veja core/utils/x.ts',
+        'package.json': '{ "scripts": { "x": "bun core/cli/index.ts" } }',
+      }),
+    ).toEqual([])
+  })
+})
+
+describe('corePending e usesPending', () => {
+  it('o que ficou em core/ é listado, com o destino; sem nada lá, não diz nada', () => {
+    const lines = corePending(['core/plugins/meu.ts'])
+    expect(lines).toContain('  core/plugins/meu.ts')
+    expect(lines.join('\n')).toContain('bun patch fluxstack')
+    expect(corePending([])).toEqual([])
+  })
+
+  it('o .use(...) do dono que sumiu é apontado; o comentado também sumiu; o que ficou, não', () => {
+    const root = project({ 'app/server/index.ts': 'app\n  .use(swagger)\n  .use(loja)\n  // .use(avisos)\n' })
+    const used = ['loja', 'avisos', 'analytics'].map((name) => `app/server/index.ts:${name}`)
+    expect(usesPending(root, used).slice(1)).toEqual([
+      '  app/server/index.ts: .use(avisos)',
+      '  app/server/index.ts: .use(analytics)',
+    ])
+    expect(usesPending(root, used.slice(0, 1))).toEqual([])
   })
 })
 

@@ -93,6 +93,19 @@ describe('aviso de segurança', () => {
     expect(text).not.toMatch(/18\.2\.0|is-odd/)
   })
 
+  it('fluxstack é o framework: avisa de qualquer falha, e diz como passar da versão que o projeto pede (#116)', async () => {
+    writeFileSync(
+      join(cwd, 'bun.lock'),
+      '{ "workspaces": { "": {} }, "packages": { "fluxstack": ["fluxstack@1.27.0", "", {}, "x"] } }',
+    )
+    writeFileSync(join(cwd, 'package.json'), '{"dependencies":{"fluxstack":"~1.27.0"}}')
+    const advisory = { title: 'X', severity: 'low', url: 'https://aviso/9', vulnerable_versions: '<1.27.1' }
+    const text = await start({ request: async () => ({ fluxstack: [advisory] }), satisfies: () => true }).ready
+    expect(text).toContain('O que atende o seu site:\n  fluxstack 1.27.0 (low): X')
+    expect(text).toContain('bun update fluxstack\n')
+    expect(text).toContain('bun run cli upgrade')
+  })
+
   it('pergunta uma vez por dia', async () => {
     expect(await start().ready).not.toBe('')
     expect(await start().ready).toBe('')

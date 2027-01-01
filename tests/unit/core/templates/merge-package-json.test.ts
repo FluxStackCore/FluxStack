@@ -24,6 +24,18 @@ describe('mergePackageJson', () => {
     expect(notes).toEqual([])
   })
 
+  it.each([
+    ['sem a linha', { empty: true }, { empty: true, template: '1.28.0' }],
+    ['sem o campo inteiro', undefined, { template: '1.28.0' }],
+    ['com outro número', { empty: true, template: '1.26.9' }, { empty: true, template: '1.28.0' }],
+  ])('a versão do modelo é sempre a nova, também %s', (_case, mine, expected) => {
+    const model = (template: string) => ({ name: 'loja', fluxstack: { empty: true, template } })
+    const own = { name: 'loja', ...(mine && { fluxstack: mine }) }
+    const { merged, notes } = mergePackageJson(model('1.27.0'), own, model('1.28.0'), unused)
+    expect(merged).toEqual({ name: 'loja', fluxstack: expected })
+    expect(notes).toEqual([])
+  })
+
   it('com testes do dono em Vitest, o script e as dependências de teste ficam como estão', () => {
     const base = {
       scripts: { dev: 'a', test: 'vitest', 'test:ui': 'vitest --ui' },

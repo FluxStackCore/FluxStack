@@ -235,11 +235,10 @@ my-app/
 │   │   └── index.ts     where plugins are registered
 │   └── shared/          types used by both sides
 ├── config/              typed configuration, read from .env
-├── plugins/             your own plugins
-└── core/                the framework itself: read it, don't edit it
+└── plugins/             your own plugins
 ```
 
-The framework is copied into your project instead of hidden in `node_modules`. When something surprises you, the answer is one "go to definition" away.
+The framework is the `fluxstack` package, published as TypeScript. When something surprises you, the answer is one "go to definition" away. To change what it does, use a plugin or an option; as a last resort, `bun patch fluxstack`.
 
 ## Commands
 
@@ -258,7 +257,13 @@ The framework is copied into your project instead of hidden in `node_modules`. W
 
 ## Updating an existing project
 
-With everything committed, inside the project:
+A fix (1.27.1) is a package update, and no file of your project changes:
+
+```bash
+bun update fluxstack
+```
+
+A new version (1.28) may also change the files your project started from: `app/`, `config/`, `vite.config.ts`. With everything committed, inside the project:
 
 ```bash
 bunx create-fluxstack@latest upgrade --dry-run   # what would change; writes nothing
@@ -267,10 +272,11 @@ bunx create-fluxstack@latest upgrade             # updates, in a new branch
 
 It works from version 1.20 on, with or without the original Git history. In projects from 1.26 on, `bun run cli upgrade` does the same.
 
-The framework lives in your project, so an update is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
+Those files are yours, so bringing the new ones is a merge. The command creates your version again from npm, compares it with your project to find what you changed, and brings only what changed in the new version. Then it installs, checks the types, runs the tests and the build, and prints how to accept the branch or give up.
 
 - **Yours stays:** your files, your changes, your dependencies, your `bun.lock`, and the demos you deleted. `.env` is never touched: the command lists the variables that are new in `.env.example`.
-- **You decide:** lines that both sides changed, and `core/` or `config/` files that one side deleted. It stops, lists them, and `--continue` goes on after you solve them.
+- **You decide:** lines that both sides changed, and framework files you had changed. It stops, lists them, and `--continue` goes on after you solve them.
+- **From 1.26 or older, `core/` leaves the project:** the framework becomes the `fluxstack` package, and `@core/...` keeps working. If you had changed a file there, the command shows your change and where it can go: a plugin, a `.env` option or, as a last resort, `bun patch fluxstack`. Giving up brings the folder back. [Details](./LLMD/reference/cli-commands.md#upgrade).
 - **Read the list it prints:** the changes between the two versions that may ask something of you, from the [changelog](./CHANGELOG.md).
 
 ## Security notices

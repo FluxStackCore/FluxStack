@@ -67,7 +67,7 @@ FluxStack/
 │   │   ├── lib/eden-api.ts  # Eden Treaty client
 │   │   └── App.tsx, main.tsx # modo SPA (só com RSC_ENABLED=false)
 │   └── shared/              # tipos e nomes de salas usados dos dois lados
-├── core/                    # Framework interno → spec 03
+├── core/                    # o framework, publicado como o pacote fluxstack → spec 03
 │   ├── client/framework/    # entry.{rsc,ssr,browser}, RscRoot, rotas por arquivo, navegação, actions
 │   ├── framework/server.ts  # FluxStackFramework (plugins, hooks, middleware)
 │   ├── plugins/             # plugin-kit shim + built-in/{rsc,vite,swagger,live-components}
@@ -83,8 +83,8 @@ FluxStack/
 
 ## O core não depende de onde está
 
-Hoje `core/` é uma pasta do projeto; a meta é ele chegar por `bun update`, em `node_modules/fluxstack` (#116). O que
-já vale, com um teste para cada regra:
+Neste repositório o framework é a pasta `core/`, lida direto pelo app; no projeto criado, é o pacote
+`node_modules/fluxstack` (#116). As regras que deixam o mesmo código servir aos dois, com um teste para cada uma:
 
 | Regra | Como se escreve | Teste |
 | --- | --- | --- |
@@ -103,11 +103,16 @@ veio uma linha do log pula as bibliotecas de `node_modules`, menos os arquivos d
 
 ## O pacote `fluxstack`
 
-A raiz do pacote é a própria pasta `core/` (`core/package.json`): TypeScript puro, sem build, só para Bun. **Ninguém o usa
-ainda e ele não está no npm:** o gerador e o `upgrade` continuam copiando `core/`, sem os arquivos que só valem para o pacote
-(`package.json`, `README.md` e `LICENSE`).
+A raiz do pacote é a própria pasta `core/` (`core/package.json`): TypeScript puro, sem build, só para Bun. O
+`create-fluxstack` leva só o modelo (`app/`, `config/` e os arquivos da raiz), o gerador e o `upgrade`.
 
-- A versão é a do `create-fluxstack`: mudou uma, mude a outra.
+- A versão é a do `create-fluxstack`: mudou uma, mude a outra. Publique o `fluxstack` primeiro: o projeto criado o pede ao
+  npm, com `~` e essa versão.
+- No projeto, `@core/*` continua valendo: `pointToPackage()`, em `core/templates/create-project.ts`, aponta o
+  `tsconfig.json`, o `vite.config.ts` e os arquivos de `config/system/` para o pacote. Os scripts chamam `flux`, o executável dele.
+- O projeto guarda a versão do modelo em `"fluxstack": { "template" }`, no `package.json`. O pacote 1.27.x exige um modelo da
+  1.27, e o `dev` e o `build` param se não for (`core/cli/template-check.ts`). Por isso uma correção, que chega só por
+  `bun update`, não pode depender de mudança em `app/` ou `config/`.
 - O que o core importa está declarado ali, com a mesma versão do `package.json` da raiz. `elysia`, `react`, `react-dom`,
   `vite`, `@vitejs/plugin-rsc`, `@sinclair/typebox` e os `@fluxstack/live*` são `peerDependencies`: o projeto os declara, e há uma cópia só.
 - O `tsc` do projeto confere os arquivos do pacote com as regras do projeto, e um erro ali a pessoa não corrige. Por isso o
@@ -129,21 +134,39 @@ diferente o que vem de `node_modules`. Quem cuida disso é `core/build/framework
   contexto do React teria duas cópias. O ensaio confere, no dev, que o navegador não carrega nenhum arquivo duas vezes.
 - As entradas e a divisão dos arquivos do navegador vêm de `rscOptions()`, no `vite.config.ts` do projeto.
 
-`tests/unit/core/framework-package.test.ts` e `tests/unit/core/build/framework-files.test.ts` conferem essas regras. O ensaio prova o resto: cria um projeto, troca a pasta
-`core/` pelo pacote e o usa, no dev, no build e em produção, também num navegador.
+`tests/unit/core/build/framework-files.test.ts` confere essas regras.
+
+Um projeto da 1.26 ou de antes, com a cópia em `core/`, passa para o pacote pelo `upgrade`
+([o que ele faz](../LLMD/reference/cli-commands.md#upgrade)). O ensaio dele cria um projeto com a versão que está no npm,
+desiste de uma atualização, atualiza e usa o site, com os dois pacotes vindos de um npm local:
 
 ```bash
-bun run check:project --package                         # páginas no servidor
-bun run check:project --package --mode spa --port 4610
-bun run check:project --package --db sqlite --docker    # e as duas imagens Docker
+bun run check:upgrade --edit-core             # da 1.26.0, com core/ e config/system mudados pelo dono
+bun run check:upgrade --from 1.23.2 --mode spa --port 4610
+bun run check:upgrade --db postgres           # a conta e a migração continuam no banco
 ```
 
-O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina, e
-quem o abre é o Node (`scripts/visit-in-browser.mjs`). `usePackage()`,
-em `scripts/check-project.ts`, tem as trocas que o gerador e o `upgrade` farão quando o pacote passar a valer: nenhuma
-em `app/`. Uma delas tira do `package.json` do projeto as bibliotecas que só o framework usa (`winston`, `commander`...): elas
-chegam com o pacote. Que nenhuma falte em `core/package.json`, quem garante é o teste: no ensaio, uma que também chega por
-outra biblioteca não faz falta.
+`tests/unit/core/framework-package.test.ts` confere essas regras. O ensaio prova o resto: empacota os dois, cria um projeto e
+o usa, no dev, no build e em produção, também num navegador; troca o pacote por um de número maior e por um de outro modelo.
+
+```bash
+bun run check:project                         # páginas no servidor
+bun run check:project --mode spa --port 4610
+bun run check:project --db sqlite --docker    # e as duas imagens Docker
+```
+
+O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina, e quem o abre é
+o Node (`scripts/visit-in-browser.mjs`). Para usar à mão
+um projeto com o framework deste commit, que ainda não está no npm:
+
+```bash
+bun create-fluxstack.ts ../meu-app --no-install
+bun scripts/local-framework.ts ../meu-app
+```
+
+As bibliotecas que só o framework usa (`winston`, `commander`...) não entram no `package.json` do projeto: chegam com o
+pacote. Que nenhuma falte em `core/package.json`, quem garante é o teste: no ensaio, uma que também chega por outra
+biblioteca não faz falta.
 
 ## Onde olhar para cada coisa
 

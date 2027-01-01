@@ -90,7 +90,7 @@ Guarde o que já foi feito, ou use a chave de idempotência do serviço.
   tarefa é entregue a um só; `single` e `every` valem entre todos. `enqueue` **não** entra no seu `sql.begin`: chame-o depois que
   a transação terminar. Com o banco fora do ar a fila espera, e volta a andar sozinha em até 5 s depois que ele volta.
 - **Memória** (sem banco): funciona igual, mas **o que estiver na fila se perde quando o servidor reinicia**. O servidor avisa no log, na primeira tarefa.
-- **Outro banco:** implemente `JobStore` (`core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
+- **Outro banco:** implemente `JobStore` (`@core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
   `app/server/index.ts`, `jobs.use(new MinhaFila())`.
 
 Num projeto que já tem `app/server/db/`, traga `jobs.ts`, crie a tabela `jobs` numa migração (copie-a de `migrations/0001_contas_sessoes_tarefas.sql`) e ponha

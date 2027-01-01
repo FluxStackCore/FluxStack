@@ -116,3 +116,9 @@ app/client/.live-stubs/
 auto-generated-components.ts
 auto-generated-rooms.ts
 .git-blame-ignore-revs
+
+# O framework sai noutro pacote, `fluxstack` (core/package.json): aqui vai só o que o gerador e o `upgrade` usam
+core/*
+!core/package.json
+!core/templates/
+!core/utils/
