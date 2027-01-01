@@ -28,7 +28,7 @@ Bootstrap (`app/server/index.ts`):
 
 ```ts
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  .use(swaggerPlugin.with({ intro: swaggerIntro, tags: swaggerTags, securitySchemes: swaggerSecuritySchemes }))
   .use(liveComponentsPlugin)
   .use(csrfProtectionPlugin)
   .use(staticFilesPlugin) // /api/static/* e /api/uploads/*

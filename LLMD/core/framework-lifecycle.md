@@ -28,7 +28,7 @@ sequenceDiagram
     FW->>FW: setupHooks()
     FW->>FW: setupErrorHandling()
 
-    App->>FW: .use(swaggerPlugin)
+    App->>FW: .use(swaggerPlugin.with({ intro, tags, securitySchemes }))
     App->>FW: .use(liveComponentsPlugin)
     App->>FW: .use(csrfProtectionPlugin)
     App->>FW: .use(rscPlugin), .use(vitePlugin) (unless backend-only)

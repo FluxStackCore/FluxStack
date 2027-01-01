@@ -925,11 +925,10 @@ imported and passed to \`framework.use()\` in \`app/server/index.ts\`:
 \`\`\`typescript
 // app/server/index.ts
 import { FluxStackFramework } from "@core/server"
-import { swaggerPlugin } from "@core/plugins/built-in/swagger"
 import { myPlugin } from "../../plugins/my-plugin"
 
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
+  // ...the plugins already there
   .use(myPlugin)
 \`\`\`
 

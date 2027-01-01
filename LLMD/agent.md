@@ -429,10 +429,7 @@ Todo plugin é registrado com `.use()`; nada é carregado sozinho. Plugin do npm
 import meuPlugin from '../../plugins/meu-plugin'
 
 const framework = new FluxStackFramework()
-  .use(swaggerPlugin)
-  .use(liveComponentsPlugin)
-  .use(csrfProtectionPlugin)
-  .use(staticFilesPlugin)
+  // ...os que já estão no arquivo
   .use(meuPlugin) // <-- registro explícito
 ```
 
