@@ -15,11 +15,18 @@ O Live Components virou um pacote só: o projeto pede `@fluxstack/live`, e cada 
 
 - Live 0.15: um pacote só, e o React, o Vue e a página sem framework passam a usar o mesmo motor (#153). Uma correção numa queda de conexão ou numa troca de sala vale para os três.
 - Depois de uma queda, a tela volta assim que a conexão volta, sem os 100 ms de espera de antes, e `onRehydrate` roda uma vez por volta, e não duas.
+- Vários servidores: `.use(liveComponentsPlugin.with({ cluster, roomPubSub, relayRoomEvents, shareRoomState }))`, com os adaptadores de `@fluxstack/live/redis`, liga as salas e os singletons de um servidor aos dos outros (#178). Sem isso, nada muda, e o Redis só entra no projeto de quem o usa. É experimental: [Vários servidores](./LLMD/resources/several-servers.md).
+- Os exemplos de contador e de latência leem a sala depois do `join()`. Antes, com vários servidores, quem chegava via zero.
+- Um singleton que entra numa sala fala com todas as pessoas que o usam, e não só com a primeira (fluxstack-live#83).
 - `static publicActions` aceita partes espalhadas e `as const` dentro da lista (`[...['abrir'], 'salvar'] as const`): o build parava com um erro que falava de outra coisa (fluxstack-live#85).
 
 ### Build
 
 - Um pacote local (`file:`) com um comando dentro não derruba mais o `bun run build` com `Unexpected #!/usr/bin/env node`. Já era assim na 1.27.0.
+
+### Páginas
+
+- Extensão do navegador que mexe no `<html>` ou no `<body>` (LanguageTool, Grammarly) não abre mais a tela de erro do `bun run dev` com "A tela do navegador saiu diferente do HTML do servidor". Uma diferença dentro da página continua aparecendo.
 
 ### `upgrade`
 

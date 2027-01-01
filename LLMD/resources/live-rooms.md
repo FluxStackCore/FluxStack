@@ -304,7 +304,7 @@ const typing = people.filter((person) => person.typing && !person.me)
 - After a login or logout with the room open the entry is of the new user and starts empty. Write the name again in `onAuthChange()`.
 - Only members of the room receive the list, but they receive all of it, ids included. Do not put an e-mail there. Limit: 2 KB per person.
 - It is not in `room.state` and is never saved. Only what changed is sent: with 500 people, one of them typing costs 64 bytes for each.
-- Several servers: with `roomPubSub` in the `LiveServer` the list includes the people on all of them. Messages and state of the room cross only with `relayRoomEvents` or `shareRoomState`, off by default ([live-redis](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme)). This app does not set them: one server is the supported setup.
+- Several servers: with `roomPubSub` in the `LiveServer` the list includes the people on all of them. Messages and state of the room cross only with `relayRoomEvents` or `shareRoomState`, off by default ([live-redis](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme)). How to turn them on: [Several servers](./several-servers.md).
 
 ### Using Typed Rooms in Components
 

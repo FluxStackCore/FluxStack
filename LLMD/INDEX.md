@@ -26,6 +26,7 @@ Internals, checked in the code: [`../specs/`](../specs/README.md) (app and frame
 **Database, Accounts That Stay?** → [resources/database.md](resources/database.md)
 **E-mail, Cron, Work After the Response?** → [resources/background-jobs.md](resources/background-jobs.md)
 **Publishing the Site?** → [resources/deploy.md](resources/deploy.md)
+**More Than One Server?** → [resources/several-servers.md](resources/several-servers.md)
 **Metrics, Errors, Request Id?** → [resources/monitoring.md](resources/monitoring.md)
 **Live Components Auth?** → [resources/live-auth.md](resources/live-auth.md)
 **Real-time Rooms?** → [resources/live-rooms.md](resources/live-rooms.md) (Typed LiveRoom + untyped, password rooms, directory)

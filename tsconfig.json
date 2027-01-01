@@ -32,6 +32,7 @@
       "@fluxstack/live/client/testing": ["../fluxstack-live/packages/client/src/testing/index.ts"],
       "@fluxstack/live/react": ["../fluxstack-live/packages/react/src/index.ts"],
       "@fluxstack/live/elysia": ["../fluxstack-live/packages/elysia/src/index.ts"],
+      "@fluxstack/live/redis": ["../fluxstack-live/packages/redis/src/index.ts"],
       "@fluxstack/plugin-kit": ["../fluxstack-live/packages/plugin-kit/src/index.ts"]
     },
 

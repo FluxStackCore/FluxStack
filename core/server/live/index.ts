@@ -1,7 +1,7 @@
 // FluxStack Live - Server Exports
 // Re-exports from @fluxstack/live + backward-compatible singleton accessors
 
-export { liveComponentsPlugin, liveServer } from './websocket-plugin'
+export { liveComponentsPlugin, liveServer, type BetweenServers } from './websocket-plugin'
 export { getLiveServer } from './live-server'
 export { canUseLiveApi } from './http-access'
 

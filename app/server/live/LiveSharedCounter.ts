@@ -33,16 +33,15 @@ export class LiveSharedCounter extends LiveComponent<typeof LiveSharedCounter.de
   ) {
     super(initialState, ws, options)
 
-    // Join the shared counter room
+    // O valor que já está na sala. Depois do join(): com vários servidores, ele vem do Redis.
     const room = this.$room(CounterRoom, 'global')
-    room.join().catch((err: unknown) => console.error('[LiveSharedCounter] falha ao entrar na sala:', err))
-
-    // Load current state from room (new joiners see the current value)
-    this.setState({
-      count: room.state.count,
-      lastUpdatedBy: room.state.lastUpdatedBy,
-      onlineCount: room.state.onlineCount,
-    })
+    room
+      .join()
+      .then(() => {
+        const { count, lastUpdatedBy, onlineCount } = room.state
+        this.setState({ count, lastUpdatedBy, onlineCount })
+      })
+      .catch((err: unknown) => console.error('[LiveSharedCounter] falha ao entrar na sala:', err))
 
     // Listen for updates from other users
     this.counterUnsub = room.on('counter:updated', (data) => {

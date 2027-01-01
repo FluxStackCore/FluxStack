@@ -27,13 +27,13 @@ export class LiveCounter extends LiveComponent<typeof LiveCounter.defaultState> 
 
     this.roomId = options?.room ?? 'default'
     const room = this.$room(CounterRoom, this.roomId)
-    room.join().catch((err: unknown) => console.error('[LiveCounter] falha ao entrar na sala:', err))
-
-    this.setState({
-      count: room.state.count,
-      lastUpdatedBy: room.state.lastUpdatedBy,
-      connectedUsers: room.state.onlineCount,
-    })
+    room
+      .join()
+      .then(() => {
+        const { count, lastUpdatedBy, onlineCount } = room.state
+        this.setState({ count, lastUpdatedBy, connectedUsers: onlineCount })
+      })
+      .catch((err: unknown) => console.error('[LiveCounter] falha ao entrar na sala:', err))
 
     this.unsubscribeCounter = room.on('counter:updated', (data) => {
       this.setState({

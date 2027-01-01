@@ -125,7 +125,7 @@ regra de sempre das [tarefas](./background-jobs.md): repetir não pode fazer mal
 - **Tarefas:** todos tiram da mesma fila, e cada tarefa é entregue a um só. `single: true` vale entre todos os servidores, e a
   tarefa agendada (`every`) roda uma vez, e não uma por servidor. Quem põe a tarefa na fila olha a fila na hora; os outros, parados,
   olham uma vez por minuto.
-- **O que continua por processo:** salas e Live Components, e o cache na memória. Ver [Publicar](./deploy.md#com-postgres).
+- **O que continua por processo:** o cache na memória e, sem Redis, as salas e os Live Components. Ver [Vários servidores](./several-servers.md).
 
 ## Migrações
 

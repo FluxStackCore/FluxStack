@@ -89,7 +89,8 @@ No compose, o `DATABASE_URL` do `.env` não vale: ele é o do desenvolvimento, e
 **Mais de um servidor** no mesmo banco funciona para login, sessões, limite de tentativas e tarefas (cada uma roda uma vez; ver
 [Vários servidores](./database.md#vários-servidores-no-mesmo-banco)). Continuam por processo, como na
 [troca de versão](#trocar-de-versão): salas e Live Components, `revalidateTag` com o cache na memória, e os arquivos de
-`/app/uploads`, que precisam de um volume compartilhado.
+`/app/uploads`, que precisam de um volume compartilhado. Para ligar os Live Components de um aos dos outros:
+[Vários servidores](./several-servers.md).
 
 ## Content-Security-Policy
 

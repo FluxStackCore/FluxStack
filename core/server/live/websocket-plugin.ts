@@ -1,7 +1,7 @@
 // FluxStack Live Components Plugin — delegates to @fluxstack/live
 
 import { LiveServer } from '@fluxstack/live'
-import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
+import type { LiveAuthProvider, LiveRoomClass, LiveServerOptions } from '@fluxstack/live'
 import { ElysiaTransport } from '@fluxstack/live/elysia'
 import type { Plugin, PluginContext } from '../../plugins/types'
 import { getElysiaApp } from '../../plugins/host-app'
@@ -31,7 +31,10 @@ export const pendingRoomClasses: LiveRoomClass[] = []
 const getRemoteAddress = (request: Request, socketAddress: string) =>
   resolveClientIP(request, { trustProxy: trustedProxyHops(), socketAddress })
 
-export const liveComponentsPlugin: Plugin = {
+/** O que os Live Components de vários servidores dividem. Guia: LLMD/resources/several-servers.md */
+export type BetweenServers = Pick<LiveServerOptions, 'cluster' | 'roomPubSub' | 'relayRoomEvents' | 'shareRoomState'>
+
+const withServers = (between: BetweenServers): Plugin => ({
   name: 'live-components',
   version: '2.0.0',
   description: 'Live Components em tempo real, com o @fluxstack/live',
@@ -41,6 +44,11 @@ export const liveComponentsPlugin: Plugin = {
   tags: ['websocket', 'real-time', 'live-components'],
 
   setup: async (context: PluginContext) => {
+    if ((between.relayRoomEvents || between.shareRoomState) && !between.roomPubSub) {
+      throw new Error(
+        'liveComponentsPlugin.with(): relayRoomEvents e shareRoomState precisam de roomPubSub, como o RedisRoomAdapter',
+      )
+    }
     const isProd = process.env.NODE_ENV === 'production'
     const componentsPath = path.join(process.cwd(), 'app', 'server', 'live')
 
@@ -82,6 +90,7 @@ export const liveComponentsPlugin: Plugin = {
       wrapAction: observeAction,
       onRefused: (refusal) => devTools.current?.refused(refusal),
       logger,
+      ...between,
     })
 
     setLiveServer(liveServer)
@@ -105,4 +114,12 @@ export const liveComponentsPlugin: Plugin = {
   onBeforeServerStop: async () => {
     await liveServer?.shutdown()
   },
-}
+})
+
+/**
+ * `.use(liveComponentsPlugin)`: um servidor. Com vários atrás de um balanceador, `.use(liveComponentsPlugin.with({ cluster,
+ * roomPubSub, relayRoomEvents: true, shareRoomState: true }))` liga as salas e os singletons de um aos dos outros.
+ */
+export const liveComponentsPlugin: Plugin & { with(between: BetweenServers): Plugin } = Object.assign(withServers({}), {
+  with: withServers,
+})

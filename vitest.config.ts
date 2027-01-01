@@ -16,6 +16,7 @@ const liveSource = [
   live('live/client/testing', 'client', 'testing/index.ts'),
   live('live/react', 'react'),
   live('live/elysia', 'elysia'),
+  live('live/redis', 'redis'),
   live('plugin-kit', 'plugin-kit'),
 ].filter(({ replacement }) => existsSync(replacement))
 

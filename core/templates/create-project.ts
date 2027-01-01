@@ -142,7 +142,7 @@ const GENERATOR_DEPENDENCIES = ['ora', '@types/prompts']
 const PLUGIN_DEPENDENCY = '@fluxstack/plugin-kit'
 
 /** Os testes do repo rodam no Vitest; os do projeto, no `bun test`, que abre `bun:sqlite`. */
-const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.+|@playwright\/test)$/
+const DEV_DEPENDENCIES_TO_DROP = /^(vitest|@vitest\/.+|jsdom|@testing-library\/.+|@playwright\/test|ioredis)$/
 
 export function isRenderMode(value: unknown): value is RenderMode {
   return value === 'spa' || value === 'ssr'

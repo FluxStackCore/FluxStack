@@ -36,14 +36,13 @@ export class LivePingPong extends LiveComponent<typeof LivePingPong.defaultState
     const room = this.$room(PingRoom, 'global')
     // Antes do join: a própria entrada também atualiza o contador.
     this.unsubs.push(room.on('presence:changed', ({ onlineCount }) => this.setState({ onlineCount })))
-    room.join().catch((err: unknown) => console.error('[LivePingPong] falha ao entrar na sala:', err))
-
-    // Sync room state on join
-    this.setState({
-      onlineCount: room.state.onlineCount,
-      totalPings: room.state.totalPings,
-      lastPingBy: room.state.lastPingBy,
-    })
+    room
+      .join()
+      .then(() => {
+        const { onlineCount, totalPings, lastPingBy } = room.state
+        this.setState({ onlineCount, totalPings, lastPingBy })
+      })
+      .catch((err: unknown) => console.error('[LivePingPong] falha ao entrar na sala:', err))
 
     // Listen for pong events (binary msgpack)
     this.unsubs.push(
