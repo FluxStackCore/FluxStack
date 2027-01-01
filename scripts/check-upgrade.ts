@@ -10,6 +10,7 @@
 //   bun run check:upgrade --db postgres                # liga o Postgres do docker-compose.dev.yml do projeto
 //   bun run check:upgrade --empty --port 4610
 //   bun run check:upgrade --from 1.23.2                # de outra versão (--db existe desde a 1.24; --empty, da 1.26)
+//   bun run check:upgrade --show                       # mostra a tela do upgrade
 //   bun run check:upgrade --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
 import { spawn } from 'child_process'
@@ -31,6 +32,7 @@ const { values: options } = parseArgs({
     empty: { type: 'boolean', default: false },
     'edit-core': { type: 'boolean', default: false },
     port: { type: 'string', default: '3000' },
+    show: { type: 'boolean', default: false },
     keep: { type: 'boolean', default: false },
   },
 })
@@ -405,7 +407,11 @@ async function visit(version: string, accounts: 'register' | 'login'): Promise<v
 
 // ─── A atualização ───────────────────────────────────────────────────────────
 
-const upgrade = (...flags: string[]) => attempt(project, ['bunx', `create-fluxstack@${TARGET}`, 'upgrade', ...flags])
+async function upgrade(...flags: string[]): Promise<{ code: number; output: string }> {
+  const result = await attempt(project, ['bunx', `create-fluxstack@${TARGET}`, 'upgrade', ...flags])
+  if (options.show) console.log(`--- upgrade ${flags.join(' ')}\n${result.output}---`)
+  return result
+}
 
 /** Aplica até o fim, fazendo em cada conflito o que a tela manda. Devolve tudo o que ela disse. */
 async function apply(...flags: string[]): Promise<string> {
@@ -448,7 +454,7 @@ function files(): Map<string, string> {
   const found = new Map<string, string>()
   for (const name of new Bun.Glob('**/*').scanSync({ cwd: project, dot: true })) {
     const path = name.replaceAll('\\', '/')
-    if (/(^|\/)(node_modules|\.git|dist|\.fluxstack|data|logs)\//.test(path)) continue
+    if (/(^|\/)(node_modules|\.git|dist|\.fluxstack|\.live-stubs|data|logs)\//.test(path)) continue
     // No Windows, o Git grava os dois fins de linha conforme o core.autocrlf
     found.set(path, readFileSync(join(project, name)).toString('latin1').replaceAll('\r\n', '\n'))
   }
