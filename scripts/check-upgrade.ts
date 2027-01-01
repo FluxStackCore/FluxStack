@@ -133,12 +133,12 @@ const env = {
 } as Record<string, string>
 
 async function attempt(cwd: string, cmd: string[]): Promise<{ code: number; stdout: string; output: string }> {
-  const child = Bun.spawn(cmd, { cwd, env, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' })
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ])
+  // Em arquivo, e não por pipe: no Windows, a leitura falhava às vezes (UV_EBADF) com o npm local no mesmo processo.
+  const said = ['out', 'err'].map((stream) => join(work, `comando.${stream}`))
+  const [out = '', err = ''] = said
+  const child = Bun.spawn(cmd, { cwd, env, stdin: 'ignore', stdout: Bun.file(out), stderr: Bun.file(err) })
+  const code = await child.exited
+  const [stdout = '', stderr = ''] = said.map((file) => readFileSync(file, 'utf-8'))
   return { code, stdout, output: (stdout + stderr).replaceAll('\r\n', '\n') }
 }
 
@@ -509,8 +509,9 @@ async function typesTestsBuild(): Promise<void> {
   await run(project, ['bun', 'run', 'build'])
 }
 
+const composeName = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio-upgrade'
 const devCompose = (...args: string[]) =>
-  run(project, ['docker', 'compose', '-p', basename(work), '-f', 'docker-compose.dev.yml', ...args])
+  run(project, ['docker', 'compose', '-p', composeName, '-f', 'docker-compose.dev.yml', ...args])
 
 async function step(name: string, action: () => Promise<unknown>): Promise<void> {
   const from = Date.now()
@@ -626,7 +627,13 @@ try {
     await devCompose('down', '--volumes', '--remove-orphans').catch((error) => console.error(reason(error)))
   await registry.stop(true)
   if (options.keep) console.log(`Projeto em ${project}`)
-  else rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+  else {
+    try {
+      rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+    } catch (error) {
+      console.error(`Não consegui apagar ${work}: ${reason(error)}`)
+    }
+  }
 }
 console.log(`${failed ? 'Falhou' : 'Tudo certo'} em ${((Date.now() - startedAt) / 1000).toFixed(0)} s`)
 process.exit(failed ? 1 : 0)

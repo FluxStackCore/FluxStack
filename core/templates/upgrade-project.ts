@@ -516,8 +516,8 @@ function dropOrphans(dirs: { old: string; next: string }, deleted: string[]): st
 const USES_VITEST = /from\s+['"]vitest['"]|@vitest-environment/
 
 /**
- * O `vitest.config.ts` do modelo antigo com `@core/` no pacote. `inline`: o Vitest entrega ao Node o que está em
- * node_modules, e o Node recusa TypeScript de lá.
+ * O `vitest.config.ts` do modelo antigo com `@core/` no pacote. `noExternal`: o Vitest entrega ao Node o que está
+ * em node_modules, e o Node recusa TypeScript de lá. Fora de `test: {}`, que é o que o dono costuma mudar.
  */
 const vitestFromPackage = (config: string) =>
   config
@@ -525,7 +525,7 @@ const vitestFromPackage = (config: string) =>
       /^( *)'@core\/': folder\('core'\),/m,
       "$1'@core/': folder('node_modules/fluxstack'),\n$1'@/core/': folder('node_modules/fluxstack'),",
     )
-    .replace(/^( *)test: \{/m, '$1test: { server: { deps: { inline: [/node_modules[\\\\/]fluxstack/] } },')
+    .replace(/^( *)resolve: \{/m, '$1ssr: { noExternal: [/node_modules[\\\\/]fluxstack/] },\n$&')
 
 /**
  * O dono segue no Vitest: os testes do modelo antigo, que rodam nele, ficam como eram, e os que a versão nova traz
@@ -1203,7 +1203,7 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
     ...(leavesCore ? oldFolderPending(path) : []),
   ].filter((lines) => lines.length > 0)
   if (pending.length > 0) {
-    log('\nFalta você fazer. Tipos, testes e build não acusam nada disto:')
+    log('\nFalta você fazer. Nem tudo isto os tipos, os testes e o build acusam:')
     for (const lines of pending) for (const [i, line] of lines.entries()) log(i === 0 ? `\n${line}` : line)
   }
   const accept = `  git switch ${origin} && git merge ${branch}`

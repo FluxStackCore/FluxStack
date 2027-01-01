@@ -1371,15 +1371,21 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     })
 
     it('testes do dono no Vitest: o vitest.config.ts do modelo antigo passa a achar @core no pacote', async () => {
-      const config =
-        "export default {\n  alias: {\n      '@core/': folder('core'),\n  },\n  test: { include: ['tests'] },\n}\n"
-      const dir = project({ 'vitest.config.ts': config, 'tests/meu.test.ts': "import { it } from 'vitest'\n" })
-      const { run } = leave(dir, { createOld: ({ path }) => write(path, { ...OLD, 'vitest.config.ts': config }) })
+      const config = (test: string) =>
+        `export default {\n  plugins: [],\n  resolve: {\n    alias: {\n      '@core/': folder('core'),\n      '@app/': folder('app'),\n    },\n  },\n  test: { ${test} },\n}\n`
+      const dir = project({
+        'vitest.config.ts': config("include: ['tests'], setupFiles: ['meu']"),
+        'tests/meu.test.ts': "import { it } from 'vitest'\n",
+      })
+      const { run } = leave(dir, {
+        createOld: ({ path }) => write(path, { ...OLD, 'vitest.config.ts': config("include: ['tests']") }),
+      })
       expect(await run()).toBe('done')
       const text = read(dir, 'vitest.config.ts')
       expect(text).toContain("'@core/': folder('node_modules/fluxstack'),")
       expect(text).toContain("'@/core/': folder('node_modules/fluxstack'),")
-      expect(text).toContain('inline: [/node_modules[\\\\/]fluxstack/]')
+      expect(text).toContain('ssr: { noExternal: [/node_modules[\\\\/]fluxstack/] },\n  resolve: {')
+      expect(text).toContain("setupFiles: ['meu']")
     })
   })
 
