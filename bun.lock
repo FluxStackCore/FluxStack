@@ -114,13 +114,13 @@
 
     "@fluxstack/config": ["@fluxstack/config@1.2.0", "", {}, "sha512-UQp5P5JIwu0OxM2/KxJ+AqUtSs3kJXyGWAEb7sJn7ldyYeIPOs0JjI55PzKfv8p6iKAV19+dnk/UwaND6oLksQ=="],
 
-    "@fluxstack/live": ["@fluxstack/live@0.14.0", "", {}, "sha512-+IZRtZA3b84YPPixhAh5S/ipWgXbXPDdnK+hPp8cn8wFWMpoDO0kAz5tvLFEbMME+J/ogcO+6Abr+6FDMa+lDQ=="],
+    "@fluxstack/live": ["@fluxstack/live@0.14.1", "", {}, "sha512-FaORItE2/rkubwd1x3OkbRfIJd/A0FEF+SpGTUlqZFgyORHmX/s4c5TRq0WSwiux+MT9RDj63iVSfZqs3582FQ=="],
 
     "@fluxstack/live-client": ["@fluxstack/live-client@0.14.0", "", { "dependencies": { "@fluxstack/live": "^0.14.0" } }, "sha512-+Ha9p+0U8v+uSzuM63VF8Kttva8XmoIBobeMO4dJvOWP7UUDdPIUElZXlIiBc7vF/a37rm15NHspK16QHP6zeQ=="],
 
     "@fluxstack/live-elysia": ["@fluxstack/live-elysia@0.14.0", "", { "dependencies": { "@fluxstack/live": "^0.14.0" }, "peerDependencies": { "elysia": ">=1.0.0" } }, "sha512-6Kg/xKU/v1Pz5+0c31uzEba1IpyBHMQA+o9SbU32rkP2Pmt4zQOnegyjcYqYkbhz73m4oEFU1ipEikDzlVKbEg=="],
 
-    "@fluxstack/live-react": ["@fluxstack/live-react@0.14.0", "", { "dependencies": { "@fluxstack/live": "^0.14.0", "@fluxstack/live-client": "^0.14.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-BcaI7QGDTB8bQfTx9Rk5PF16N8Vlkd5s8odI4vxdPU8pXhomiMyJlXSqlWi9CCd/k4I+hOQmqm8WW9J00qYIMg=="],
+    "@fluxstack/live-react": ["@fluxstack/live-react@0.14.1", "", { "dependencies": { "@fluxstack/live": "^0.14.0", "@fluxstack/live-client": "^0.14.0" }, "peerDependencies": { "react": ">=18.0.0", "zustand": ">=4.0.0" } }, "sha512-z2xjG7OzVatgx0F3c6zCfKKXAfTWro6Wq7BYG+HsjX/+AH1JYjtKngp9LxyoxelOcziA7iUF4Pgx4PS/hB66fA=="],
 
     "@fluxstack/plugin-csrf-protection": ["@fluxstack/plugin-csrf-protection@1.3.2", "", { "peerDependencies": { "@fluxstack/config": ">=1.1.0", "@fluxstack/plugin-kit": ">=0.2.0", "elysia": ">=1.0.0" } }, "sha512-sftGw72oMHBjP3rJIn7z+LsFwi3P5od1LPtdvd4Cj+VItDjiclTQ5GJNipsQQ7DjG43FGFcLrYVJwGF55VG+ng=="],
 
