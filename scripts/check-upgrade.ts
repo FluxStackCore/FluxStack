@@ -102,7 +102,9 @@ async function packGenerator(version: string): Promise<void> {
   const copy = join(work, 'package')
   await run(work, ['tar', '-xzf', packed])
   for (const dir of [copy, join(copy, 'core')]) writeManifest(dir, { ...readManifest(dir), version })
-  edit(join(copy, 'core/utils/version.ts'), [[/'\d+\.\d+\.\d+[^']*'/, `'${version}'`]])
+  // Depois de trocar o número da versão, ele já é o pedido.
+  if (readManifest(ROOT).version !== version)
+    edit(join(copy, 'core/utils/version.ts'), [[/'\d+\.\d+\.\d+[^']*'/, `'${version}'`]])
   const file = join(work, `create-fluxstack-${version}.tgz`)
   await run(work, ['tar', '-czf', basename(file), 'package'])
   rmSync(copy, { recursive: true })
