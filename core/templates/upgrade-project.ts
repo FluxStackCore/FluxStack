@@ -798,9 +798,9 @@ const undoLines = (path: string, origin: string, branch: string) => [
   `  git reset --hard`,
   `  git switch ${origin}`,
   `  git branch -D ${branch}`,
-  // A lista que o `@fluxstack/live` escreve no dev, e que o .gitignore da versão antiga pode não conhecer. O resto do
+  // A lista e os stubs que o `@fluxstack/live` escreve no dev e no build, e que o .gitignore da versão antiga pode não conhecer. O resto do
   // que a versão nova gera fica em `.fluxstack/`, que se tira do Git sozinha.
-  '  git clean -fq -- app/server/live/auto-generated-components.ts',
+  '  git clean -fdq -- app/server/live/auto-generated-components.ts app/client/.live-stubs',
   ...restoreLeftovers(path, branch).map((line) => `  ${line}`),
   '  bun install',
 ]

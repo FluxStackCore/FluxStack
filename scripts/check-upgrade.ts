@@ -430,8 +430,8 @@ async function apply(...flags: string[]): Promise<string> {
   let { code, output } = await upgrade(...flags)
   const conflicts = (await git('diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean).sort()
   const entry = 'app/server/index.ts'
-  // Até a 1.21 esse arquivo era outro, e as linhas dela não se juntam sozinhas.
-  const old = compareVersions(options.from, '1.22.0') < 0
+  // Até a 1.22 esse arquivo era outro, e as linhas dela não se juntam sozinhas.
+  const old = compareVersions(options.from, '1.23.0') < 0
   const expected = [...(options['edit-core'] ? [CONFIG, ...CORE_FILES] : []), ...(old ? [entry] : [])].sort()
   expect(conflicts.join() === expected.join(), `conflitos: ${conflicts.join(', ') || 'nenhum'}\n${output}`)
   if (old) {
@@ -554,7 +554,10 @@ try {
     await typesTestsBuild()
     await whileRunning(['bun', 'run', 'start'], () => visit(options.from, 'register'))
     // O mesmo build grava o número num arquivo que está no Git
-    if (await git('status', '--porcelain')) await git('commit', '-qam', 'build')
+    if (await git('status', '--porcelain')) {
+      await git('add', '-A')
+      await git('commit', '-qm', 'build')
+    }
   })
   const before = files()
 
@@ -569,7 +572,8 @@ try {
     await run(project, ['bun', 'run', 'build'])
     await giveUp(output)
     sameFiles(before, 'depois de desistir, estão diferentes')
-    expect((await git('status', '--porcelain')) === '' && (await git('branch')) === `* ${branch}`, 'o Git não voltou')
+    const state = `${await git('status', '--porcelain')}\n${await git('branch')}`.trim()
+    expect(state === `* ${branch}`, `o Git não voltou: ${state}`)
     await typesTestsBuild()
     await whileRunning(['bun', 'run', 'start'], () => visit(options.from, options.db ? 'login' : 'register'))
   })
