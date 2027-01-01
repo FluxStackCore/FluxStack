@@ -92,19 +92,19 @@ function publish(file: string, manifest: Manifest): void {
   published.set(name, [...(published.get(name) ?? []), { file, manifest }])
 }
 
-/** O pacote `create-fluxstack` como o npm o receberia, com o número da versão nova. */
-async function packGenerator(): Promise<void> {
+/** O pacote `create-fluxstack` como o npm o receberia, com o número pedido. */
+async function packGenerator(version: string): Promise<void> {
   await run(ROOT, ['bun', 'pm', 'pack', '--destination', work])
   const packed = readdirSync(work).find((name) => name.startsWith('create-fluxstack-'))
   expect(packed, 'bun pm pack não gerou o pacote')
   const copy = join(work, 'package')
   await run(work, ['tar', '-xzf', packed])
-  for (const dir of [copy, join(copy, 'core')]) writeManifest(dir, { ...readManifest(dir), version: TARGET })
-  edit(join(copy, 'core/utils/version.ts'), [[/'\d+\.\d+\.\d+[^']*'/, `'${TARGET}'`]])
-  const file = join(work, `create-fluxstack-${TARGET}.tgz`)
+  for (const dir of [copy, join(copy, 'core')]) writeManifest(dir, { ...readManifest(dir), version })
+  edit(join(copy, 'core/utils/version.ts'), [[/'\d+\.\d+\.\d+[^']*'/, `'${version}'`]])
+  const file = join(work, `create-fluxstack-${version}.tgz`)
   await run(work, ['tar', '-czf', basename(file), 'package'])
   rmSync(copy, { recursive: true })
-  publish(file, { ...readManifest(ROOT), version: TARGET })
+  publish(file, { ...readManifest(ROOT), version })
 }
 
 const publishFramework = (version: string) =>
@@ -423,8 +423,9 @@ async function visit(version: string, accounts: 'register' | 'login'): Promise<v
 
 // ─── A atualização ───────────────────────────────────────────────────────────
 
+let generator = TARGET
 async function upgrade(...flags: string[]): Promise<{ code: number; output: string }> {
-  const result = await attempt(project, ['bunx', `create-fluxstack@${TARGET}`, 'upgrade', ...flags])
+  const result = await attempt(project, ['bunx', `create-fluxstack@${generator}`, 'upgrade', ...flags])
   if (options.show) console.log(`--- upgrade ${flags.join(' ')}\n${result.output}---`)
   return result
 }
@@ -531,7 +532,7 @@ let ownDatabase = false
 try {
   console.log(`${options.from} → ${TARGET}`)
   await step('empacota o gerador e o framework', async () => {
-    await packGenerator()
+    await packGenerator(TARGET)
     publishFramework(TARGET)
   })
   await step(`cria o projeto com bunx create-fluxstack@${options.from}`, async () => {
@@ -618,6 +619,11 @@ try {
     expect(readManifest(join(project, 'node_modules/fluxstack')).version === FIX, `a ${FIX} não foi instalada`)
     const changed = (await git('diff', '--name-only')).split('\n').filter((path) => path !== 'package.json')
     expect(changed.join() === 'bun.lock', `mudou: ${changed.join(', ')}`)
+    await packGenerator(FIX)
+    generator = FIX
+    await git('commit', '-qam', 'fluxstack atualizado')
+    const { code, output } = await upgrade()
+    expect(code === 0 && output.includes('Os arquivos do projeto são os mesmos'), output)
     await run(project, ['bun', 'run', 'build'])
     await whileRunning(['bun', 'run', 'start'], () => visit(FIX, options.db ? 'login' : 'register'))
   })

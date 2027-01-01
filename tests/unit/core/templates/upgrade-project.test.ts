@@ -2,8 +2,8 @@ import { execFileSync } from 'child_process'
 import { createHash } from 'crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
-import { dirname, join } from 'path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { basename, dirname, join } from 'path'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { writeLiveFiles, writeServerEntry } from '@core/build/live-files'
 import { continueUpgrade, upgradeProject, type UpgradeOptions } from '@core/templates/upgrade-project'
 import { attentionNotes } from '@core/templates/upgrade-notes'
@@ -1304,6 +1304,31 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(await next({ 'app/tela.tsx': lines('corrigida') }).run()).toBe('done')
       // A pasta core/ criada depois de migrar é do dono
       expect(read(dir, 'app/tela.tsx')).toBe(lines('corrigida'))
+    })
+
+    it('com o gerador de verdade, o modelo de uma correção é o mesmo: não há branch só para trocar o número', async () => {
+      const create = async (version: string, path: string) => {
+        vi.resetModules()
+        vi.doMock('@core/utils/version', () => ({ FLUXSTACK_VERSION: version }))
+        const { createProject } = await import('@core/templates/create-project')
+        await createProject({ projectName: basename(path), cwd: dirname(path), install: false, git: false })
+        vi.doUnmock('@core/utils/version')
+      }
+      const dir = join(tmpRoot, 'de-verdade', 'loja')
+      await create('1.27.0', dir)
+      git(dir, 'init', '-q', '-b', 'main')
+      git(dir, 'config', 'user.name', 'Dona')
+      git(dir, 'config', 'user.email', 'dona@exemplo.com')
+      commitAll(dir)
+      const { run, output } = upgrade(dir, {
+        createOld: ({ version, path }) => create(version, path),
+        createNew: ({ version, path }) => create(version, path),
+        targetVersion: '1.27.1',
+      })
+      const status = await run()
+      expect(output.join('\n')).toContain('Os arquivos do projeto são os mesmos na 1.27.0 e na 1.27.1. Nada a fazer')
+      expect(status).toBe('current')
+      expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
     })
 
     it('uma pasta core/ que o dono criou depois de migrar é dele: o upgrade seguinte não a toca nem a aponta', async () => {

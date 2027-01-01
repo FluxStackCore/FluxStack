@@ -757,6 +757,8 @@ export interface ClaudeMdInput {
 export function renderClaudeMd(input: ClaudeMdInput): string {
   const fluxSpecs = specsUrl(input.repoUrl, 'README.md')
   const guides = guideUrl(input.repoUrl, 'INDEX.md')
+  // Sem o número da correção: com ele, o upgrade de 1.27.0 para 1.27.1 teria um arquivo a mudar
+  const line = input.frameworkVersion.split('.').slice(0, 2).join('.')
   const modeLine =
     input.mode === 'ssr'
       ? 'RSC/SSR (`RSC_ENABLED=true`, padrão) — páginas são React Server Components.'
@@ -764,7 +766,7 @@ export function renderClaudeMd(input: ClaudeMdInput): string {
 
   return `# ${input.packageName} — contexto para IAs
 
-Projeto criado com FluxStack v${input.frameworkVersion}. Modo de renderização: ${modeLine}
+Projeto criado com FluxStack ${line}. Modo de renderização: ${modeLine}
 
 ## Stack
 - **Runtime:** Bun (>= 1.2)
