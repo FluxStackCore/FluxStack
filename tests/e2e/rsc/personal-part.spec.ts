@@ -212,11 +212,21 @@ test('a parte que falha, ou faz notFound(), deixa o `fallback` e não derruba a 
 })
 
 test('a parte que demora não segura a página nem as outras partes', async ({ page }) => {
+  // A espera dura 1,2 s. Com a máquina ocupada, quem olha de fora pode chegar depois dela: a própria página anota
+  // se houve um momento com o título e a outra parte na tela e a parte lenta ainda esperando.
+  await page.addInitScript(() => {
+    const text = (id: string) => document.querySelector(`[data-testid="${id}"]`)?.textContent
+    const look = () => {
+      const others = text('titulo') === 'Loja' && text('quem-pagina') === 'ninguém, cesta 0, busca '
+      if (others && text('espera-arriscada')) (window as { sawWait?: boolean }).sawWait = true
+    }
+    new MutationObserver(look).observe(document, { childList: true, subtree: true, characterData: true })
+  })
   await page.goto('/parte?modo=lenta', { waitUntil: 'commit' })
+  await expect(page.getByTestId('arriscada')).toHaveText('inteira')
   await expect(page.getByTestId('titulo')).toHaveText('Loja')
   await expect(who(page, 'pagina')).toHaveText('ninguém, cesta 0, busca ')
-  await expect(page.getByTestId('espera-arriscada')).toBeVisible()
-  await expect(page.getByTestId('arriscada')).toHaveText('inteira')
+  expect(await page.evaluate(() => (window as { sawWait?: boolean }).sawWait)).toBe(true)
 })
 
 test('redirect() numa parte leva à outra página, no carregamento e na navegação', async ({ page }) => {
