@@ -169,6 +169,15 @@ describe('textCodePending: plugins que mandam código para o navegador como text
     ])
   })
 
+  it('cópia local do plugin de CSRF: o registro dele, que o servidor ignora sem aviso, não é pendência; outro é', () => {
+    const plugin = (rest: string) =>
+      `export const p = {\n  name: 'csrf-protection',\n  setup(context) {\n    const clientHooks = (context as any).clientHooks\n    clientHooks.register('onEdenInit', codigo())\n${rest}  },\n}\n`
+    expect(textCodePending(project({ 'plugins/csrf-protection/index.ts': plugin('') }))).toEqual([])
+    expect(
+      listed({ 'plugins/csrf/index.ts': plugin("    clientHooks.register('onLiveConnect', codigo())\n") }),
+    ).toEqual(["  plugins/csrf/index.ts:6  clientHooks.register('onLiveConnect', codigo())"])
+  })
+
   it('linha comprida sai cortada; projeto sem plugin que registre texto não tem pendência', () => {
     const long = `context.clientHooks.register('onEdenInit', '${'x'.repeat(200)}')`
     const [, , line = ''] = textCodePending(project({ 'plugins/grande/index.ts': long }))

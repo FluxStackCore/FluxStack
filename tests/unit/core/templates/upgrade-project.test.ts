@@ -433,6 +433,9 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(await both('const hooks = context.clientHooks\n')).toEqual([true, true])
     expect(await both('/* avisa */ context.clientHooks.register(a, b)\n')).toEqual([true, true])
     expect(await both("/*\n antes: context.clientHooks.register('a', 'b')\n*/\n")).toEqual([false, false])
+    expect(
+      await both("export default { name: 'csrf-protection', setup: (c) => c.clientHooks.register('onEdenInit', x) }\n"),
+    ).toEqual([false, false])
 
     const clean = upgrade(untouched, templates)
     expect(await clean.run()).toBe('done')

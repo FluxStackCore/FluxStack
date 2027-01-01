@@ -252,6 +252,10 @@ const TEXT_CODE_ALIAS = new RegExp(
     .join('|'),
   'g',
 )
+/** O registro do plugin de CSRF, numa cópia dele no projeto: o servidor o ignora sem aviso, e não há o que migrar. */
+const CSRF_PLUGIN = /\bname\s*:\s*['"]csrf-protection['"]/
+const CSRF_CALL = /^[^(]*\(\s*['"]onEdenInit['"]/
+
 /**
  * Chamadas de `clientHooks.register` nos plugins do projeto: a função continua aceita, então tipos e build passam, e o
  * que o texto fazia na página para sem erro na tela.
@@ -267,6 +271,7 @@ export function textCodePending(root: string): string[] {
     const code = codeOnly(text)
     const calls = [...code.matchAll(TEXT_CODE)]
     for (const match of calls.length > 0 ? calls : code.matchAll(TEXT_CODE_ALIAS)) {
+      if (CSRF_PLUGIN.test(text) && CSRF_CALL.test(text.slice(match.index))) continue
       const lineStart = text.lastIndexOf('\n', match.index) + 1
       const lineEnd = text.indexOf('\n', match.index)
       const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim()
