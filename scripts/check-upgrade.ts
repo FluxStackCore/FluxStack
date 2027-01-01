@@ -236,7 +236,7 @@ export function Votos() {
   return (
     <main>
       <h1>Página da dona</h1>
-      <button type="button" id="votar" disabled={!votos.$connected} onClick={() => votos.votar()}>
+      <button type="button" id="votar" disabled={!votos.$ready} onClick={() => votos.votar()}>
         Votos: {votos.$state.votos}
       </button>
     </main>
@@ -286,6 +286,10 @@ import { LiveVotos } from '@server/live/LiveVotos'
 it('o componente da dona', () => expect(LiveVotos.defaultState).toEqual({ votos: 0 }))
 `
 
+// Os testes do projeto eram do Vitest até a 1.23; antes da 1.23.1, o `bun run test` não os achava.
+const usesVitest = compareVersions(options.from, '1.24.0') < 0
+const hasTests = compareVersions(options.from, '1.23.1') >= 0
+
 /** Arquivos que são só dela: têm de chegar ao fim iguais. */
 const OWN: Record<string, string> = {
   'app/server/live/LiveVotos.ts': LIVE,
@@ -293,8 +297,7 @@ const OWN: Record<string, string> = {
   'app/server/routes/recados.routes.ts': ROUTE,
   'plugins/avisos/index.ts': PLUGIN,
   ...(ssr && { 'app/client/src/pages/votos.tsx': PAGE }),
-  // Até a 1.23 os testes do projeto eram do Vitest.
-  'tests/votos.test.ts': compareVersions(options.from, '1.24.0') < 0 ? TEST.replace("'bun:test'", "'vitest'") : TEST,
+  ...(hasTests && { 'tests/votos.test.ts': usesVitest ? TEST.replace("'bun:test'", "'vitest'") : TEST }),
   ...(options.db && {
     'app/server/db/migrations/0009_recados.sql':
       "CREATE TABLE recados (id INTEGER PRIMARY KEY, texto TEXT NOT NULL);\nINSERT INTO recados (id, texto) VALUES (1, 'primeiro recado');\n",
@@ -485,7 +488,7 @@ async function ownStays(): Promise<void> {
 
 async function typesTestsBuild(): Promise<void> {
   await run(project, ['bunx', 'tsc', '--noEmit'])
-  await run(project, ['bun', 'run', 'test', ...(compareVersions(options.from, '1.24.0') < 0 ? ['--run'] : [])])
+  if (hasTests) await run(project, ['bun', 'run', 'test', ...(usesVitest ? ['--run'] : [])])
   await run(project, ['bun', 'run', 'build'])
 }
 
