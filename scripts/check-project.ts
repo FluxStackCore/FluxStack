@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
-// Ensaio do projeto criado: empacota este repositório como o npm faria, cria um projeto a partir do pacote e o usa
-// como um dev e um visitante usariam. Pega o que funciona aqui e não funciona no projeto. Roda igual no CI.
+// Ensaio do projeto criado: empacota este repositório como o npm faria (o gerador e o framework, que são dois pacotes),
+// cria um projeto e o usa como um dev e um visitante usariam. Pega o que funciona aqui e não funciona no projeto, onde o
+// framework está em node_modules/fluxstack. Roda igual no CI.
 //
 //   bun run check:project                              # páginas no servidor, contas na memória
 //   bun run check:project --db sqlite --docker         # e também a imagem que o build gera
@@ -8,15 +9,14 @@
 //   bun run check:project --db postgres --database-url postgres://u:s@host:5432/banco   # sem Docker: um Postgres seu
 //   bun run check:project --empty                      # sem os exemplos
 //   bun run check:project --mode spa --port 4610
-//   bun run check:project --package                    # com o framework em node_modules/fluxstack, e sem a pasta core/
 //   bun run check:project --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
 //   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
 import { spawn } from 'child_process'
 import {
   appendFileSync,
-  copyFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -29,9 +29,10 @@ import {
 } from 'fs'
 import { createServer } from 'net'
 import { tmpdir } from 'os'
-import { basename, dirname, join, resolve } from 'path'
+import { dirname, join, resolve } from 'path'
 import { parseArgs } from 'util'
 import type { Browser } from '@playwright/test'
+import { packFramework, readManifest, addLocalPackages, writeManifest } from './local-framework'
 
 const ROOT = join(import.meta.dir, '..')
 const { values: options } = parseArgs({
@@ -42,7 +43,6 @@ const { values: options } = parseArgs({
     empty: { type: 'boolean', default: false },
     docker: { type: 'boolean', default: false },
     port: { type: 'string', default: '3000' },
-    package: { type: 'boolean', default: false },
     packages: { type: 'string' },
     keep: { type: 'boolean', default: false },
   },
@@ -56,7 +56,7 @@ const work = mkdtempSync(join(realpathSync.native(tmpdir()), 'fluxstack-ensaio-'
 const project = join(work, 'projeto')
 const startedAt = Date.now()
 /** Onde o projeto tem o framework. */
-const FRAMEWORK = options.package ? 'node_modules/fluxstack' : 'core'
+const FRAMEWORK = 'node_modules/fluxstack'
 
 // ─── Processos ───────────────────────────────────────────────────────────────
 
@@ -310,35 +310,17 @@ async function step(name: string, action: () => Promise<unknown>): Promise<void>
   console.log(`✓ ${name} (${((Date.now() - from) / 1000).toFixed(1)} s)`)
 }
 
-/** `fluxstack-live-client-0.13.0.tgz` → `@fluxstack/live-client`. */
+/** `fluxstack-live-client-0.13.0.tgz` → `@fluxstack/live-client`, com o caminho. */
 function localPackages(): Record<string, string> {
   if (!options.packages) return {}
   const dir = resolve(options.packages)
   const found: Record<string, string> = {}
   for (const name of readdirSync(dir)) {
     const [, pkg] = /^fluxstack-(.+?)-\d+\.\d+\.\d+.*\.tgz$/.exec(name) ?? []
-    if (pkg) found[`@fluxstack/${pkg}`] = `file:${join(dir, name).replaceAll('\\', '/')}`
+    if (pkg) found[`@fluxstack/${pkg}`] = join(dir, name).replaceAll('\\', '/')
   }
   expect(Object.keys(found).length > 0, `nenhum pacote @fluxstack/* em ${dir}`)
   return found
-}
-
-interface Manifest {
-  dependencies?: Record<string, string>
-  devDependencies?: Record<string, string>
-  peerDependencies?: Record<string, string>
-  overrides?: Record<string, string>
-}
-
-function pointToLocalPackages(manifest: string): void {
-  const local = localPackages()
-  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  for (const name of Object.keys(pkg.dependencies ?? {})) {
-    const path = local[name]
-    if (path && pkg.dependencies) pkg.dependencies[name] = path
-  }
-  if (Object.keys(local).length > 0) pkg.overrides = { ...pkg.overrides, ...local }
-  writeFileSync(manifest, `${JSON.stringify(pkg, null, 2)}\n`)
 }
 
 async function create(): Promise<void> {
@@ -348,82 +330,16 @@ async function create(): Promise<void> {
   // O que o `bunx create-fluxstack` faz: instala o pacote numa pasta à parte e roda o comando dele.
   const bin = join(work, 'bin')
   mkdirSync(bin)
-  writeFileSync(
-    join(bin, 'package.json'),
-    JSON.stringify({ dependencies: { 'create-fluxstack': `file:../${packed}` } }),
-  )
-  pointToLocalPackages(join(bin, 'package.json'))
+  const overrides = Object.fromEntries(Object.entries(localPackages()).map(([name, path]) => [name, `file:${path}`]))
+  writeManifest(bin, { dependencies: { 'create-fluxstack': `file:../${packed}` }, overrides })
   await run(bin, ['bun', 'install'])
   const command = join(bin, 'node_modules', 'create-fluxstack', 'create-fluxstack.ts')
   const flags = ['--mode', options.mode, '--no-install', '--no-git']
   if (options.db) flags.push('--db', options.db)
   if (options.empty) flags.push('--empty')
   await run(work, ['bun', command, 'projeto', ...flags])
+  expect(!existsSync(join(project, 'core')), 'o projeto nasceu com a pasta core/')
   besideLiveMonorepo()
-}
-
-/** Troca em um arquivo do projeto, e para se não houver o que trocar: o ensaio passaria sem testar nada. */
-function replaceIn(file: string, from: string, to: string): void {
-  const path = join(project, file)
-  const text = readFileSync(path, 'utf-8')
-  expect(text.includes(from), `${file} do projeto não tem mais ${from}`)
-  writeFileSync(path, text.replaceAll(from, to))
-}
-
-/**
- * O framework como pacote (#116): sai a pasta `core/`, entra o .tgz dela em node_modules. O gerador ainda não faz isso;
- * estas trocas são as que ele e o `upgrade` farão. Nenhum arquivo de `app/` muda.
- */
-async function usePackage(): Promise<void> {
-  await run(join(ROOT, 'core'), ['bun', 'pm', 'pack', '--destination', project])
-  const packed = readdirSync(project).find((name) => /^fluxstack-.*\.tgz$/.test(name))
-  expect(packed, 'bun pm pack não gerou o pacote de core/')
-  const copied = join(work, 'core-copiado')
-  renameSync(join(project, 'core'), copied)
-  dropFrameworkDependencies(copied)
-  rmSync(copied, { recursive: true })
-
-  replaceIn('package.json', 'bun run core/cli/index.ts', 'flux')
-  replaceIn('package.json', '"dependencies": {', `"dependencies": {\n    "fluxstack": "file:./${packed}",`)
-  replaceIn('tsconfig.json', '"./core/', '"./node_modules/fluxstack/')
-  // `@/core/client`, que o modelo usa, cairia em `@/*`.
-  replaceIn('tsconfig.json', '"@/*": ["./*"]', '"@/core/*": ["./node_modules/fluxstack/*"],\n      "@/*": ["./*"]')
-  // Pelo nome do pacote, e não por `@core`: quem carrega o vite.config.ts é o Vite, que ignora o tsconfig.json.
-  replaceIn('vite.config.ts', "'./core/", "'fluxstack/")
-  for (const name of readdirSync(join(project, 'config', 'system'))) {
-    if (name !== 'swagger.config.ts') replaceIn(`config/system/${name}`, "'../../core/", "'fluxstack/")
-  }
-}
-
-/**
- * As bibliotecas que só o framework usa chegam com o pacote: saem do package.json do projeto, que esconderia uma
- * faltando em core/package.json. Por isso a lista vem do código do core, e não do que ele declara. Uma que também chega
- * por outra biblioteca (`chalk`, pelo `ora`) o ensaio não vê faltar: quem confere é framework-package.test.ts.
- */
-function dropFrameworkDependencies(framework: string): void {
-  const cites = (dir: string, pattern: (name: string) => string) => {
-    const code = [...new Bun.Glob('**/*.{ts,tsx,js,mjs}').scanSync({ cwd: dir, dot: true })]
-      .map((file) => readFileSync(join(dir, file), 'utf-8'))
-      .join('\n')
-    return (name: string) => new RegExp(pattern(name)).test(code)
-  }
-  const inFramework = cites(
-    framework,
-    (name) => `(from|import|import\\(|require\\(|resolve(Sync)?\\() ?['"]${name}['"/]`,
-  )
-  const inProject = cites(project, (name) => `['"]${name}['"/]`)
-  const { peerDependencies = {} } = JSON.parse(readFileSync(join(ROOT, 'core', 'package.json'), 'utf-8')) as Manifest
-  const manifest = join(project, 'package.json')
-  const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-  const dropped = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).filter(
-    (name) => !(name in peerDependencies) && inFramework(name) && !inProject(name),
-  )
-  expect(dropped.length > 0, 'nenhuma biblioteca do framework saiu do package.json do projeto')
-  for (const name of dropped) {
-    delete pkg.dependencies?.[name]
-    delete pkg.devDependencies?.[name]
-  }
-  writeFileSync(manifest, `${JSON.stringify(pkg, null, 2)}\n`)
 }
 
 /** Duas cópias de uma destas quebram calado: hooks do React, tipos do Elysia, salas do Live. */
@@ -438,7 +354,7 @@ function oneCopyOfEach(): void {
 async function productionAlone(): Promise<void> {
   const alone = join(work, 'producao')
   cpSync(join(project, 'dist'), alone, { recursive: true })
-  const { dependencies = {} } = JSON.parse(readFileSync(join(alone, 'package.json'), 'utf-8')) as Manifest
+  const { dependencies = {} } = readManifest(alone)
   expect(!('fluxstack' in dependencies), 'o servidor pronto pede o pacote fluxstack, que já devia estar dentro dele')
   await run(alone, ['bun', 'install', '--production'])
   renameSync(project, `${project}-fora`)
@@ -456,6 +372,54 @@ async function productionAlone(): Promise<void> {
   } finally {
     renameSync(`${project}-fora`, project)
   }
+}
+
+/** Cada arquivo do projeto, fora o que o `bun install` instala. */
+function projectFiles(): Map<string, string> {
+  const files = new Map<string, string>()
+  for (const name of new Bun.Glob('**/*').scanSync({ cwd: project, dot: true })) {
+    if (!/(^|[\\/])node_modules[\\/]/.test(name)) files.set(name, readFileSync(join(project, name)).toString('base64'))
+  }
+  return files
+}
+
+/** O que o `bun update fluxstack` faz quando sai uma versão, e o que acontece se ela for de outro modelo (#116). */
+async function update(): Promise<void> {
+  const original = ['package.json', 'bun.lock'].map((name) => [name, readFileSync(join(project, name))] as const)
+  const [major = 0, minor = 0, patch = 0] = (readManifest(join(ROOT, 'core')).version ?? '').split('.').map(Number)
+  const install = async (version: string) => {
+    const manifest = readManifest(project)
+    const file = packFramework(work, version).replaceAll('\\', '/')
+    writeManifest(project, { ...manifest, dependencies: { ...manifest.dependencies, fluxstack: `file:${file}` } })
+    await run(project, ['bun', 'install'])
+  }
+
+  const before = projectFiles()
+  const next = `${major}.${minor}.${patch + 1}`
+  await install(next)
+  const after = projectFiles()
+  const changed = [...new Set([...before.keys(), ...after.keys()])].filter(
+    (name) => before.get(name) !== after.get(name),
+  )
+  expect(changed.sort().join() === 'bun.lock,package.json', `a versão nova mudou: ${changed.join(', ')}`)
+  await whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
+    const { version } = JSON.parse(await get('/api/health')) as { version: string }
+    expect(version === next, `/api/health diz ${version}, e não ${next}`)
+    await get('/')
+  })
+
+  const other = `${major}.${minor + 1}.0`
+  await install(other)
+  for (const command of ['dev', 'build']) {
+    const failure = await run(project, ['bun', 'run', command]).then(() => '', reason)
+    expect(
+      failure.includes(`bunx create-fluxstack@${other} upgrade`),
+      `bun run ${command} com o pacote de outro modelo não disse o comando:\n${failure}`,
+    )
+  }
+
+  for (const [name, content] of original) writeFileSync(join(project, name), content)
+  await run(project, ['bun', 'install'])
 }
 
 /** Uma pasta vizinha com o nome do monorepo não é do projeto (#170): se ele ler o código dela, quebra. */
@@ -563,7 +527,7 @@ function frameworkFiles(): Map<string, string> {
   return files
 }
 
-/** O framework vai virar um pacote em node_modules: usar o projeto não pode gravar na pasta dele (#116). */
+/** O framework é um pacote em node_modules: usar o projeto não pode gravar na pasta dele (#116). */
 function frameworkIsUntouched(before: Map<string, string>): void {
   const after = frameworkFiles()
   const written = [...new Set([...before.keys(), ...after.keys()])].filter(
@@ -628,26 +592,6 @@ async function docker(): Promise<void> {
 
 /** A imagem do Dockerfile da raiz, montada do código do projeto, como uma plataforma que publica a partir do Git. */
 async function rootImage(): Promise<void> {
-  if (options.packages || options.package) {
-    const manifest = join(project, 'package.json')
-    const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
-    const inImage: Record<string, string> = {}
-    for (const [name, path] of Object.entries(localPackages())) {
-      copyFileSync(path.replace('file:', ''), join(project, basename(path)))
-      inImage[name] = `file:./${basename(path)}`
-      if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
-    }
-    if (options.packages) {
-      writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
-      rmSync(join(project, 'bun.lock'), { force: true })
-    }
-    const dockerfile = join(project, 'Dockerfile')
-    const original = readFileSync(dockerfile, 'utf-8')
-    // O resto do caminho é o de qualquer projeto: o build leva os pacotes locais em dist/vendor.
-    const changed = original.replace('COPY package.json ', 'COPY *.tgz package.json ')
-    expect(changed !== original, 'o Dockerfile da raiz mudou: não achei onde ele copia o package.json')
-    writeFileSync(dockerfile, changed)
-  }
   const name = `${process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'}-raiz`
   const volumes = [`${name}-dados`, `${name}-envios`]
   const start = async () => {
@@ -703,11 +647,12 @@ async function rootImage(): Promise<void> {
 let failed = false
 try {
   await step('empacota e cria o projeto', create)
-  if (options.package) await step('troca core/ pelo pacote fluxstack', usePackage)
-  pointToLocalPackages(join(project, 'package.json'))
+  const framework = packFramework(work)
+  // A versão deste commit ainda não está no npm, que é de onde o projeto a pediria.
+  addLocalPackages(project, { ...localPackages(), fluxstack: framework })
   await step('bun install', () => run(project, ['bun', 'install']))
-  if (options.package) await step('uma cópia só de elysia, react, vite e @fluxstack/live', async () => oneCopyOfEach())
-  const framework = frameworkFiles()
+  await step('uma cópia só de elysia, react, vite e @fluxstack/live', async () => oneCopyOfEach())
+  const installed = frameworkFiles()
   if (postgres) await step('liga o Postgres do projeto', startDatabase)
   if (options.empty) {
     await step('ainda sem nenhum Live Component: build, bunx tsc --noEmit e a página inicial', async () => {
@@ -717,14 +662,14 @@ try {
     })
   }
   addUploadComponent()
-  if (options.package) await step('bun run make:live', () => run(project, ['bun', 'run', 'make:live', 'Gerado']))
+  await step('bun run make:live', () => run(project, ['bun', 'run', 'make:live', 'Gerado']))
   await step('bunx tsc --noEmit', () => run(project, ['bunx', 'tsc', '--noEmit']))
   await step('bun test', () => run(project, ['bun', 'test']))
   await step('bun run lint', () => run(project, ['bun', 'run', 'lint']))
   await step('bun run dev: página, CSS e JavaScript', () =>
     whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
       for (const path of [...PAGES, '/src/index.css', '/@vite/client']) await get(path)
-      if (options.package) await inBrowser()
+      await inBrowser()
     }),
   )
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))
@@ -737,10 +682,11 @@ try {
   await step('ligado de novo: conta e arquivo continuam lá', () =>
     whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
   )
-  if (options.package) await step('produção só com o resultado do build, também no navegador', productionAlone)
+  await step('produção só com o resultado do build, também no navegador', productionAlone)
   await step(`${FRAMEWORK}/ ficou como veio: tipos, testes, dev, build e produção não gravam nele`, async () =>
-    frameworkIsUntouched(framework),
+    frameworkIsUntouched(installed),
   )
+  await step('pacote novo: só package.json e bun.lock mudam, e o dev e o build param se o modelo for outro', update)
   if (options.docker) {
     await docker()
     await rootImage()

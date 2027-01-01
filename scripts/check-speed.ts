@@ -140,7 +140,12 @@ async function visit({ site, cookie }: Side, cached: boolean, count: number): Pr
 const inTurn = (round: number) => (round % 2 ? [now, before] : [before, now])
 
 const create = (cmd: string[], { name }: Side) => run(work, [...cmd, name, '--mode', 'ssr', '--no-git'])
-const local = ['bun', join(ROOT, 'create-fluxstack.ts')]
+
+/** Com o framework deste repositório: a versão dele ainda não está no npm. */
+async function createLocal(target: Side) {
+  await create(['bun', join(ROOT, 'create-fluxstack.ts'), '--no-install'], target)
+  await run(ROOT, ['bun', 'scripts/local-framework.ts', target.dir])
+}
 
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
 const number = (value: number, ms: boolean) => (ms ? value.toFixed(2) : (value / 1000).toFixed(2)).replace('.', ',')
@@ -172,8 +177,9 @@ let failed = false
 const servers: Bun.Subprocess[] = []
 try {
   const { against } = options
-  await create(local, now)
-  await create(against === '.' ? local : ['bunx', `create-fluxstack@${against}`], before)
+  await createLocal(now)
+  if (against === '.') await createLocal(before)
+  else await create(['bunx', `create-fluxstack@${against}`], before)
   console.log(
     `Bun ${Bun.version}, ${cpus().length} núcleos. Projetos criados em ${seconds(Date.now() - startedAt)}. Medindo...`,
   )

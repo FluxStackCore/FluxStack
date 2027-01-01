@@ -87,7 +87,8 @@ jobs:
             echo "ok $path"
           done
 
-  # Cria um projeto a partir do pacote deste commit, antes de ele ir para o npm, e o usa como um dev e um visitante.
+  # Cria um projeto a partir dos pacotes deste commit (o gerador e o framework), antes de eles irem para o npm, e o usa
+  # como um dev e um visitante.
   projeto:
     name: Projeto criado (${{ matrix.mode }} ${{ matrix.flags }}${{ matrix.os && ', Windows' }})
     runs-on: ${{ matrix.os || 'ubuntu-latest' }}
@@ -110,17 +111,10 @@ jobs:
             flags: --empty --db sqlite
           - mode: spa
             flags: --empty
-          # Com o framework em node_modules/fluxstack, e sem a pasta core/ (#116).
           - mode: ssr
-            flags: --package --db sqlite
-            image: true
-          - mode: spa
-            flags: --package
-          - mode: ssr
-            flags: --package --db sqlite
+            flags: --db sqlite
             os: windows-latest
           - mode: spa
-            flags: --package
             os: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -136,12 +130,11 @@ jobs:
         if: matrix.image
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(core/build/|core/templates/|scripts/check-project\.ts|(core/)?package\.json)'; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(core/build/|core/templates/|scripts/(check-project|local-framework)\.ts|(core/)?package\.json|Dockerfile)'; then
             echo 'flag=--docker' >> "$GITHUB_OUTPUT"
           fi
-      # O ensaio do pacote abre as páginas num navegador: o Playwright vem daqui, e o Chrome já está na máquina.
-      - if: contains(matrix.flags, '--package')
-        run: bun install --frozen-lockfile
+      # O ensaio abre as páginas num navegador: o Playwright vem daqui, e o Chrome já está na máquina.
+      - run: bun install --frozen-lockfile
       - run: bun scripts/check-project.ts --mode ${{ matrix.mode }} ${{ matrix.flags }} ${{ steps.imagem.outputs.flag }}
 
   docker:
@@ -169,7 +162,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: ${{ env.BUN_VERSION }}
-      - run: bun create-fluxstack.ts ../projeto --mode ssr --db sqlite --no-git
+      - run: bun install --frozen-lockfile
+      - run: bun create-fluxstack.ts ../projeto --mode ssr --db sqlite --no-install --no-git
+      # O framework deste commit, que ainda não está no npm.
+      - run: bun scripts/local-framework.ts ../projeto
       - run: docker build -t projeto:ci --build-arg VITE_LIVE_TRANSPORT=websocket ../projeto
       - name: O banco e os envios sobrevivem à troca do contêiner
         run: |

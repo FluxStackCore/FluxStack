@@ -215,7 +215,7 @@ for (const [name, [page, screen]] of Object.entries(CASES)) {
 }
 
 rmSync(join(project, 'node_modules/.vite'), { recursive: true, force: true })
-const problems = await visit('dev', ['bun', 'run', 'core/cli/index.ts', 'dev'], {})
+const problems = await visit('dev', ['bun', 'run', 'node_modules/fluxstack/cli/index.ts', 'dev'], {})
 await run('bun', 'run', 'build')
 problems.push(...(await visit('produção', ['bun', 'dist/index.js'], { NODE_ENV: 'production', CORS_ORIGINS: base })))
 
