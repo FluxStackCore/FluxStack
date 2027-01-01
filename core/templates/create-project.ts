@@ -21,6 +21,7 @@
 import { basename, join, resolve } from 'path'
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { fileURLToPath } from 'url'
+import { isJsonObject, type JsonObject } from '../utils/json'
 import { FLUXSTACK_VERSION } from '../utils/version'
 import { removeExamples, withoutExampleLinks } from './empty-project'
 
@@ -385,12 +386,6 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 }
 
 // ─── Passos de customização ──────────────────────────────────────────────────
-
-export type JsonObject = Record<string, unknown>
-
-export function isJsonObject(value: unknown): value is JsonObject {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export function readJson(path: string): JsonObject {
   if (!existsSync(path)) return {}

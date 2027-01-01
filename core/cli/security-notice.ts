@@ -8,7 +8,7 @@
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs'
 import { dirname, join } from 'path'
-import { isJsonObject } from '../templates/create-project'
+import { isJsonObject } from '../utils/json'
 
 const ADVISORIES_URL = 'https://registry.npmjs.org/-/npm/v1/security/advisories/bulk'
 const ONE_DAY = 24 * 60 * 60 * 1000

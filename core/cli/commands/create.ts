@@ -5,15 +5,10 @@
  * copia o framework real e gera CLAUDE.md/README/.env do projeto novo.
  */
 
+import { existsSync } from 'fs'
+import { join } from 'path'
 import type { CLICommand } from '../command-registry'
-import {
-  cdCommand,
-  createProject,
-  isProjectDatabase,
-  isRenderMode,
-  promptCreateOptions,
-  type CreateProjectReporter,
-} from '../../templates/create-project'
+import type { CreateProjectReporter } from '../../templates/create-project'
 import { buildLogger } from '../../utils/build-logger'
 
 const loggerReporter: CreateProjectReporter = {
@@ -61,6 +56,13 @@ export const createCommand: CLICommand = {
     { name: 'no-git', description: 'Não cria o repositório Git', type: 'boolean' },
   ],
   handler: async (args, options) => {
+    // O gerador não vem no pacote do framework: sai em `create-fluxstack`, com os arquivos que ele copia.
+    if (!existsSync(join(import.meta.dirname, '../../templates'))) {
+      throw new Error('Para criar outro projeto: bunx create-fluxstack <nome>')
+    }
+    const { cdCommand, createProject, isProjectDatabase, isRenderMode, promptCreateOptions } = await import(
+      '../../templates/create-project'
+    )
     const nameArg = typeof args[0] === 'string' ? args[0] : undefined
     const modeOption = options.mode
     if (modeOption !== undefined && !isRenderMode(modeOption)) throw new Error('--mode aceita "ssr" ou "spa"')

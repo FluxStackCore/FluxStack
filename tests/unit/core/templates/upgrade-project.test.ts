@@ -6,7 +6,8 @@ import { dirname, join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { writeLiveFiles, writeServerEntry } from '@core/build/live-files'
 import { continueUpgrade, upgradeProject, type UpgradeOptions } from '@core/templates/upgrade-project'
-import { attentionNotes, compareVersions } from '@core/templates/upgrade-notes'
+import { attentionNotes } from '@core/templates/upgrade-notes'
+import { compareVersions } from '@core/utils/version-compare'
 
 const tmpRoot = mkdtempSync(join(tmpdir(), 'fluxstack-upgrade-test-'))
 afterAll(() => rmSync(tmpRoot, { recursive: true, force: true, maxRetries: 5 }))
