@@ -6,7 +6,7 @@ import { renderToString } from 'react-dom/server'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
-import { Live, LiveComponentsProvider } from '@fluxstack/live-react'
+import { Live, LiveComponentsProvider } from '@fluxstack/live/react'
 import { sleep, startLiveServer, until } from '../../utils/live-server'
 
 class Note extends LiveComponent<{ owner: string; text: string }> {
@@ -109,7 +109,7 @@ it('um valor que só existe no navegador entra logo após hidratar e é o que mo
   expect(container.textContent).toBe('bia:')
   expect(mismatches).toEqual([])
   // A identidade do estado salvo é a do valor real, não a do HTML.
-  const { persistenceKey } = await import('@fluxstack/live-client')
+  const { persistenceKey } = await import('@fluxstack/live/client')
   const name = persistenceKey({ component: 'Note', props: { owner: 'bia', text: '' } })
   expect(localStorage.getItem(`fluxstack_component_${name}`)).not.toBeNull()
 })

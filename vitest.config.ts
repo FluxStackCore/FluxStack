@@ -12,10 +12,10 @@ const live = (name: string, dir: string, entry = 'index.ts') => ({
 const liveSource = [
   live('live', 'core'),
   live('live/build', 'core', 'build/index.ts'),
-  live('live-client', 'client'),
-  live('live-client/testing', 'client', 'testing/index.ts'),
-  live('live-react', 'react'),
-  live('live-elysia', 'elysia'),
+  live('live/client', 'client'),
+  live('live/client/testing', 'client', 'testing/index.ts'),
+  live('live/react', 'react'),
+  live('live/elysia', 'elysia'),
   live('plugin-kit', 'plugin-kit'),
 ].filter(({ replacement }) => existsSync(replacement))
 
@@ -46,7 +46,6 @@ export default defineConfig({
     hookTimeout: 60_000,
     environment: 'node',
     include: ['tests/**/*.test.ts'],
-    server: { deps: { inline: [/zustand/] } },
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

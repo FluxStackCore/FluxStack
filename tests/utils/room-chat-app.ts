@@ -1,6 +1,6 @@
 /** Tela do chat ligada a um LiveServer em memória (ver room-chat-screen.test.ts). */
 import { createElement } from 'react'
-import { LiveComponentsProvider } from '@fluxstack/live-react'
+import { LiveComponentsProvider } from '@fluxstack/live/react'
 import { RoomChatDemo } from '@client/src/live/RoomChatDemo'
 import { LiveRoomChat } from '@server/live/LiveRoomChat'
 import { ChatRoom } from '@server/live/rooms/ChatRoom'

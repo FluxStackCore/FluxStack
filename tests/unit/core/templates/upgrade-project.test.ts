@@ -232,6 +232,90 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     expect(existsSync(join(untouched, 'vitest.config.ts'))).toBe(false)
   })
 
+  describe('o Live num pacote só (fluxstack-live#84)', () => {
+    const pkg = (dependencies: Record<string, string>) => JSON.stringify({ name: 'loja', dependencies })
+    const TOOLS = (live: string) => `import { isLiveError } from '@fluxstack/${live}'\n${lines()}`
+    const before = {
+      '@fluxstack/live': '^0.14.0',
+      '@fluxstack/live-client': '^0.14.0',
+      '@fluxstack/live-react': '^0.14.0',
+    }
+    const templates: Partial<UpgradeOptions> = {
+      createOld: ({ path }) =>
+        write(path, { ...OLD, 'package.json': pkg(before), 'app/erros.ts': TOOLS('live-client') }),
+      createNew: ({ path }) =>
+        write(path, {
+          ...NEXT,
+          'package.json': pkg({ '@fluxstack/live': '^0.15.0' }),
+          'app/erros.ts': TOOLS('live/client'),
+        }),
+    }
+    const own = {
+      'package.json': pkg({ ...before, '@fluxstack/live-redis': '^0.14.0', ioredis: '^5.0.0' }),
+      // Do modelo, com uma linha do dono: o Git junta, e a linha dele também muda.
+      'app/erros.ts': `${TOOLS('live-client')}export { Live } from "@fluxstack/live-react"\n`,
+      'app/client/src/Chat.tsx':
+        "import { useLive } from '@fluxstack/live-react'\n// o @fluxstack/live-react antigo\nexport const x = useLive\n",
+      'tests/chat.test.ts':
+        'import { testLive } from \'@fluxstack/live-client/testing\'\nvi.mock("@fluxstack/live-react")\nconst r = await import(`@fluxstack/live-redis`)\n',
+      'app/server/zona.ts': "import { SpatialLiveRoom } from '@fluxstack/spatial-room'\n",
+      'app/outro.ts': "import x from '@fluxstack/live-chart'\nimport { LiveRoom } from '@fluxstack/live'\n",
+    }
+
+    it('troca os imports do dono e tira os pacotes que saíram', async () => {
+      const dir = project(own)
+      const { run, output } = upgrade(dir, templates)
+      expect(await run()).toBe('done')
+      expect(read(dir, 'app/client/src/Chat.tsx')).toBe(
+        "import { useLive } from '@fluxstack/live/react'\n// o @fluxstack/live-react antigo\nexport const x = useLive\n",
+      )
+      expect(read(dir, 'tests/chat.test.ts')).toBe(
+        'import { testLive } from \'@fluxstack/live/client/testing\'\nvi.mock("@fluxstack/live/react")\nconst r = await import(`@fluxstack/live/redis`)\n',
+      )
+      expect(read(dir, 'app/server/zona.ts')).toContain("'@fluxstack/live/spatial'")
+      expect(read(dir, 'app/erros.ts')).toBe(`${TOOLS('live/client')}export { Live } from "@fluxstack/live/react"\n`)
+      expect(read(dir, 'app/outro.ts')).toBe(own['app/outro.ts'])
+      expect(JSON.parse(read(dir, 'package.json')).dependencies).toEqual({
+        '@fluxstack/live': '^0.15.0',
+        ioredis: '^5.0.0',
+      })
+      expect(output.join('\n')).toMatch(/Imports do Live[^\n]*\n(?: {2}\S+\n?)*? {2}app\/client\/src\/Chat\.tsx/)
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    })
+
+    it('o ensaio diz quais, e não escreve nada', async () => {
+      const dir = project(own)
+      const before = fingerprint(dir)
+      const { run, output } = upgrade(dir, { ...templates, dryRun: true })
+      expect(await run()).toBe('planned')
+      expect(output.join('\n')).toContain('app/server/zona.ts')
+      expect(fingerprint(dir)).toBe(before)
+    })
+
+    it('com conflitos, troca depois que o dono resolve, também no arquivo que ele resolveu', async () => {
+      const mine = `meu topo\nimport '@fluxstack/live-react'\n${lines()}`
+      const dir = project({ ...own, 'config/app.ts': mine })
+      const { run, options } = upgrade(dir, templates)
+      expect(await run()).toBe('conflicts')
+      write(dir, { 'config/app.ts': mine })
+      git(dir, 'add', 'config/app.ts')
+      expect(continueUpgrade(options)).toBe('done')
+      expect(read(dir, 'config/app.ts')).toContain("import '@fluxstack/live/react'")
+      expect(read(dir, 'app/client/src/Chat.tsx')).toContain("'@fluxstack/live/react'")
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    })
+
+    it('quem ainda não chegou nessa versão do Live não tem nada trocado', async () => {
+      const dir = project({ ...own, 'package.json': pkg(before) })
+      const { run } = upgrade(dir, {
+        ...templates,
+        createNew: ({ path }) => write(path, { ...NEXT, 'package.json': pkg(before) }),
+      })
+      expect(await run()).toBe('done')
+      expect(read(dir, 'app/client/src/Chat.tsx')).toBe(own['app/client/src/Chat.tsx'])
+    })
+  })
+
   it('Live Component sem updatableFields é pendência: mostra arquivo, linha e a lista já com os campos que a tela grava', async () => {
     const component = (name: string, extra = '') =>
       `import { LiveComponent } from '@core/types/types'\n\nexport class ${name} extends LiveComponent<typeof ${name}.defaultState> {\n  static componentName = '${name}'\n  static publicActions = ['setValue'] as const\n${extra}  static defaultState = {\n    nome: '',\n    mensagem: '',\n    sala: '',\n    enviado: false,\n  }\n}\n`
@@ -571,12 +655,21 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     const pointer = "export * from '@core/client/framework/RscLink'\n"
     const templates = {
       createOld: ({ path }: { path: string }) =>
-        write(path, { ...OLD, [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines() }),
+        write(path, {
+          ...OLD,
+          [at('RscLink.tsx')]: lines(),
+          [at('router.ts')]: lines(),
+          [at('entry.ssr.tsx')]: lines(),
+        }),
       createNew: ({ path }: { path: string }) => write(path, { ...NEXT, [at('RscLink.tsx')]: pointer }),
     }
 
     it('arquivo que virou uma linha: diz que o código mora no pacote e para onde levar a mudança', async () => {
-      const dir = project({ [at('RscLink.tsx')]: lines('meu'), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines() })
+      const dir = project({
+        [at('RscLink.tsx')]: lines('meu'),
+        [at('router.ts')]: lines(),
+        [at('entry.ssr.tsx')]: lines(),
+      })
       const { run, output } = upgrade(dir, templates)
       expect(await run()).toBe('conflicts')
       const text = output.join('\n')
@@ -586,7 +679,11 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     })
 
     it('arquivo interno que saiu do projeto: manda apagar, e não procurar outro no lugar', async () => {
-      const dir = project({ [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines('meu'), [at('entry.ssr.tsx')]: lines() })
+      const dir = project({
+        [at('RscLink.tsx')]: lines(),
+        [at('router.ts')]: lines('meu'),
+        [at('entry.ssr.tsx')]: lines(),
+      })
       const { run, output } = upgrade(dir, templates)
       expect(await run()).toBe('conflicts')
       const text = output.join('\n')
@@ -597,7 +694,11 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     })
 
     it('entry.ssr.tsx do dono (CSS-in-JS): cita o guia que o põe no vite.config.ts', async () => {
-      const dir = project({ [at('RscLink.tsx')]: lines(), [at('router.ts')]: lines(), [at('entry.ssr.tsx')]: lines('meu') })
+      const dir = project({
+        [at('RscLink.tsx')]: lines(),
+        [at('router.ts')]: lines(),
+        [at('entry.ssr.tsx')]: lines('meu'),
+      })
       const { run, output } = upgrade(dir, templates)
       expect(await run()).toBe('conflicts')
       expect(output.join('\n')).toContain('LLMD/resources/libraries.md')
@@ -1085,19 +1186,22 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     },
   )
 
-  it.each([false, true])('a mesma lista guardada no Git sai dele, e a árvore fica limpa (com conflito: %s)', async (conflict) => {
-    const list = 'app/server/live/auto-generated-components.ts'
-    const dir = project({ [list]: 'gerado\n', ...(conflict && { 'core/saiu.ts': lines('meu') }) })
-    const { run, options } = upgrade(dir)
-    expect(await run()).toBe(conflict ? 'conflicts' : 'done')
-    if (conflict) {
-      git(dir, 'rm', '-q', 'core/saiu.ts')
-      expect(continueUpgrade(options)).toBe('done')
-    }
-    expect(existsSync(join(dir, list))).toBe(false)
-    expect(git(dir, 'ls-files', list)).toBe('')
-    expect(git(dir, 'status', '--porcelain')).toBe('')
-  })
+  it.each([false, true])(
+    'a mesma lista guardada no Git sai dele, e a árvore fica limpa (com conflito: %s)',
+    async (conflict) => {
+      const list = 'app/server/live/auto-generated-components.ts'
+      const dir = project({ [list]: 'gerado\n', ...(conflict && { 'core/saiu.ts': lines('meu') }) })
+      const { run, options } = upgrade(dir)
+      expect(await run()).toBe(conflict ? 'conflicts' : 'done')
+      if (conflict) {
+        git(dir, 'rm', '-q', 'core/saiu.ts')
+        expect(continueUpgrade(options)).toBe('done')
+      }
+      expect(existsSync(join(dir, list))).toBe(false)
+      expect(git(dir, 'ls-files', list)).toBe('')
+      expect(git(dir, 'status', '--porcelain')).toBe('')
+    },
+  )
 
   it('README reescrito pelo dono: fica o dele, sem conflito', async () => {
     const dir = project({ 'README.md': '# Minha loja\n' })

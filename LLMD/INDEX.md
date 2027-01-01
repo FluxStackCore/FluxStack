@@ -1,6 +1,6 @@
 # FluxStack LLM Documentation
 
-**Version:** 1.27.0 | **Framework:** Bun + Elysia + React (RSC) + Eden Treaty | **Live:** @fluxstack/live 0.14.0
+**Version:** 1.28.0 | **Framework:** Bun + Elysia + React (RSC) + Eden Treaty | **Live:** @fluxstack/live 0.15.0
 
 Internals, checked in the code: [`../specs/`](../specs/README.md) (app and framework) and [`../../fluxstack-live/specs/`](../../fluxstack-live/specs/README.md) (Live Components).
 

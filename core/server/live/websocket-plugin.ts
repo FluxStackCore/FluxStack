@@ -2,7 +2,7 @@
 
 import { LiveServer } from '@fluxstack/live'
 import type { LiveAuthProvider, LiveRoomClass } from '@fluxstack/live'
-import { ElysiaTransport } from '@fluxstack/live-elysia'
+import { ElysiaTransport } from '@fluxstack/live/elysia'
 import type { Plugin, PluginContext } from '../../plugins/types'
 import { getElysiaApp } from '../../plugins/host-app'
 import { canUseLiveApi } from './http-access'

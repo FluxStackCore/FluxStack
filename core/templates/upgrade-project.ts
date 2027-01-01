@@ -27,6 +27,7 @@ import {
   type ProjectDatabase,
   type RenderMode,
 } from './create-project'
+import { dropOldLiveNames, hasSingleLive, isOldLiveName, renameLiveImports } from './live-imports'
 import { mergePackageJson } from './merge-package-json'
 import { projectNotes } from './upgrade-notes'
 import { joinInserts } from './upgrade-join'
@@ -294,7 +295,14 @@ function createOldFromNpm({ version, path, mode, db, empty }: TemplateRequest): 
   }
 }
 
-async function createFromThisVersion({ path, home, mode, db, empty, typedLinks = true }: TemplateRequest): Promise<void> {
+async function createFromThisVersion({
+  path,
+  home,
+  mode,
+  db,
+  empty,
+  typedLinks = true,
+}: TemplateRequest): Promise<void> {
   await createProject({
     projectName: basename(path),
     cwd: join(path, '..'),
@@ -462,7 +470,10 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
     if (mine && theirs && (PAGE.test(path) || path === 'README.md')) {
       git(root, ['checkout', '--ours', '--', fullPath])
       git(root, ['add', '-f', '--', fullPath])
-      picked.kept.push({ path, reason: `os dois lados mudaram, e ${PAGE.test(path) ? 'a página é sua' : 'o texto é seu'}` })
+      picked.kept.push({
+        path,
+        reason: `os dois lados mudaram, e ${PAGE.test(path) ? 'a página é sua' : 'o texto é seu'}`,
+      })
       continue
     }
     if (mine && theirs && joinConflict(root, fullPath)) continue
@@ -598,6 +609,8 @@ interface Rehearsal extends Picked {
   changes: [string, string][]
   /** Mudados pelos dois lados e juntados sem conflito. */
   joined: string[]
+  /** Arquivos dele em que o nome antigo de um pacote do Live virou o novo. */
+  movedImports: string[]
   packageNotes: string[]
   /** O que o dono mudou ou criou em relação ao modelo de que partiu. */
   mine: string[]
@@ -679,7 +692,10 @@ function rehearse(
     inCore(path) && existsSync(join(dirs.old, path)) && !existsSync(join(dirs.next, path))
   const code = mine.filter((path) => /\.[cm]?[jt]sx?$/.test(path) && !leaves(path))
   const myCode = code.map((path) => readFileSync(join(repo, path), 'utf-8'))
+  const singleLive = hasSingleLive(nextPackage)
   const isUsed = (name: string) =>
+    // Os imports dele são trocados no fim (moveLiveImports).
+    !(singleLive && isOldLiveName(name)) &&
     myCode.some((code) => [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`].some((text) => code.includes(text)))
   const keepVitest = myCode.some((code) => USES_VITEST.test(code))
   if (keepVitest) keepVitestTests(dirs)
@@ -690,6 +706,7 @@ function rehearse(
     isUsed,
     { keepVitest },
   )
+  if (singleLive) packageNotes.push(...dropOldLiveNames(merged))
   const indent = /^([ \t]+)"/m.exec(ownText)?.[1] ?? '  '
   const mergedText = `${JSON.stringify(merged, null, indent)}\n`
   writeFileSync(
@@ -702,6 +719,7 @@ function rehearse(
   const commit = commitOf(treeOf(dirs.next), base)
   git(repo, ['branch', 'fluxstack', commit])
   const picked = pick(repo, commit)
+  const movedImports = moveLiveImports(repo, new Set(picked.conflicts.map(({ path }) => path)))
 
   const pairs = nulList(git(repo, ['diff', '--name-status', '--no-renames', '-z', own]))
   const changes: [string, string][] = []
@@ -709,6 +727,8 @@ function rehearse(
   const inConflict = new Set(picked.conflicts.map(({ path }) => path))
   const joined = changes
     .filter(([status, path]) => status === 'M' && mine.includes(path) && !inConflict.has(path) && !GENERATED.test(path))
+    // O que só teve o import trocado não veio da versão nova.
+    .filter(([, path]) => existsSync(join(dirs.next, path)))
     .map(([, path]) => path)
   const ownLines =
     code.length === 0
@@ -737,6 +757,7 @@ function rehearse(
     commit,
     changes,
     joined,
+    movedImports,
     packageNotes,
     mine,
     deleted,
@@ -779,6 +800,10 @@ function describePlan(
       ...(leaving.length > 0 ? [`D core/ (${leaving.length} arquivo(s))`] : []),
     ])
   list('Você mudou e a versão nova também; o Git juntou os dois:', plan.joined)
+  list(
+    'Imports do Live trocados para o pacote único (@fluxstack/live-react → @fluxstack/live/react):',
+    plan.movedImports,
+  )
   list('package.json:', plan.packageNotes)
   list(
     'Fica como você deixou:',
@@ -986,7 +1011,12 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     log(`FluxStack ${from} → ${target}. Comparando o projeto com a ${from} original...`)
     await (options.createOld ?? createOldFromNpm)({ version: from, path: dirs.old, ...choices })
     if (!choices.typedLinks) turnOffTypedLinks(dirs.old)
-    await (options.createNew ?? createFromThisVersion)({ version: target, path: dirs.next, home: projectPath, ...choices })
+    await (options.createNew ?? createFromThisVersion)({
+      version: target,
+      path: dirs.next,
+      home: projectPath,
+      ...choices,
+    })
 
     const { mode } = choices
     const plan = rehearse(temp, projectPath, source, dirs, `chore: FluxStack ${from} para ${target}`)
@@ -1145,8 +1175,7 @@ function untrackLists(path: string, picking: boolean): void {
   const lists = GENERATED_LISTS.filter((file) => isTracked(path, file))
   if (lists.length === 0) return
   git(path, ['rm', '-q', '-f', '--', ...lists])
-  if (!picking)
-    git(path, ['commit', '-q', '-m', 'chore: as listas geradas do Live saem do Git', '--', ...lists])
+  if (!picking) git(path, ['commit', '-q', '-m', 'chore: as listas geradas do Live saem do Git', '--', ...lists])
 }
 
 const isTracked = (path: string, file: string) => tryGit(path, ['ls-files', '--error-unmatch', '--', file]).ok
@@ -1205,6 +1234,23 @@ function removeEmptyFolders(dir: string): void {
   if (readdirSync(dir).length === 0) rmdirSync(dir)
 }
 
+/**
+ * Troca, no código do projeto, os nomes antigos dos pacotes do Live. Com o pacote antigo ainda no `package.json` haveria
+ * duas cópias do Live, e sem ele o import não acha nada. Devolve os arquivos que mudou.
+ */
+function moveLiveImports(root: string, except: Set<string> = new Set()): string[] {
+  if (!hasSingleLive(readJson(join(root, 'package.json')))) return []
+  return nulList(git(root, ['ls-files', '-z'])).filter((file) => {
+    if (!/\.([cm]?[jt]sx?|vue)$/.test(file) || inCore(file) || except.has(file) || !existsSync(join(root, file)))
+      return false
+    const code = readFileSync(join(root, file), 'utf-8')
+    const moved = renameLiveImports(code)
+    if (moved === code) return false
+    writeFileSync(join(root, file), moved)
+    return true
+  })
+}
+
 /** O que ainda está em `core/`, e o que cita um arquivo dela pelo caminho, no projeto que passou para o pacote. */
 function oldFolderPending(root: string, except: Set<string> = new Set()): string[][] {
   const files = nulList(git(root, ['ls-files', '-z'])).filter(
@@ -1218,6 +1264,8 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
   const { branch, origin } = pendingUpgrade(path) ?? { branch: '', origin: '' }
   const before = tryGit(path, ['show', `${origin.replace('--detach ', '')}:./package.json`]).stdout
   const leavesCore = !usesPackage(before) && packageVersion(path) !== undefined
+  const moved = moveLiveImports(path)
+  if (moved.length > 0) git(path, ['commit', '-q', '-m', 'chore: imports do Live no pacote único', '--', ...moved])
   // Sem o aviso de segurança: a saída daqui não aparece, e ele é uma vez por dia. CI: o Vitest não fica esperando.
   const missingLine = spaWithoutLine(path)
   if (leavesCore) removeEmptyFolders(join(path, 'core'))

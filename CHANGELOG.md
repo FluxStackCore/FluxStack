@@ -2,6 +2,29 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.28.0]
+
+O Live Components virou um pacote só: o projeto pede `@fluxstack/live`, e cada parte é uma entrada dele (`@fluxstack/live/react`, `@fluxstack/live/client`). Antes eram quatro pacotes, que podiam ficar em versões diferentes. O `upgrade` troca os imports do seu código.
+
+### Mudanças que pedem atenção ao atualizar
+
+- O `upgrade` troca os nomes antigos nos arquivos de código guardados no Git: `@fluxstack/live-react` vira `@fluxstack/live/react`, e assim com os outros (fluxstack-live#84). Nome montado em partes, ou escrito fora de um arquivo `.ts`, `.tsx`, `.js` ou `.vue`, é com você. <!-- upgrade: saber; usa=@fluxstack/live-,@fluxstack/spatial-room -->
+- O `zustand` saiu do projeto novo, que só o tinha por causa do Live. Se o seu código o usa, ele continua no seu `package.json`. <!-- upgrade: saber; usa=zustand -->
+
+### Live Components
+
+- Live 0.15: um pacote só, e o React, o Vue e a página sem framework passam a usar o mesmo motor (#153). Uma correção numa queda de conexão ou numa troca de sala vale para os três.
+- Depois de uma queda, a tela volta assim que a conexão volta, sem os 100 ms de espera de antes, e `onRehydrate` roda uma vez por volta, e não duas.
+- `static publicActions` aceita partes espalhadas e `as const` dentro da lista (`[...['abrir'], 'salvar'] as const`): o build parava com um erro que falava de outra coisa (fluxstack-live#85).
+
+### Build
+
+- Um pacote local (`file:`) com um comando dentro não derruba mais o `bun run build` com `Unexpected #!/usr/bin/env node`. Já era assim na 1.27.0.
+
+### `upgrade`
+
+- Com o Live num pacote só, os antigos saem do `package.json`, também os que você acrescentou (`@fluxstack/live-redis`). A troca dos imports é um commit à parte, e o `--dry-run` lista os arquivos.
+
 ## [1.27.0]
 
 O framework saiu de dentro do projeto: agora é o pacote `fluxstack`, em `node_modules`, e uma correção chega com `bun update fluxstack`, sem mexer em nenhum arquivo seu (#116). Projeto novo nasce sem a pasta `core/`, e o `upgrade` leva os que já existem. O build ficou mais rápido, e saiu o que a 1.26.0 avisou que sairia.

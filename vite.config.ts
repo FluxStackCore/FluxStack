@@ -27,8 +27,8 @@ const hasLocalLiveMonorepo =
 
 const liveAliases: Record<string, string> = hasLocalLiveMonorepo
   ? {
-      '@fluxstack/live-react': resolve(liveMonorepoRoot, 'react/src/index.ts'),
-      '@fluxstack/live-client': resolve(liveMonorepoRoot, 'client/src/index.ts'),
+      '@fluxstack/live/react': resolve(liveMonorepoRoot, 'react/src/index.ts'),
+      '@fluxstack/live/client': resolve(liveMonorepoRoot, 'client/src/index.ts'),
       '@fluxstack/live': resolve(liveMonorepoRoot, 'core/src/index.ts'),
     }
   : {}
@@ -61,7 +61,7 @@ export default defineConfig({
   optimizeDeps: {
     // O que o dev prepara ao ligar entra sozinho: core/build/framework-files.ts e core/dev/client-packages.ts.
     // Exclude linked packages from dep optimization when aliased to source
-    exclude: hasLocalLiveMonorepo ? ['@fluxstack/live', '@fluxstack/live-client', '@fluxstack/live-react'] : [],
+    exclude: hasLocalLiveMonorepo ? ['@fluxstack/live', '@fluxstack/live/client', '@fluxstack/live/react'] : [],
   },
 
   server: {

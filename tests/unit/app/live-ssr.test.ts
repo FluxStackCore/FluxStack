@@ -2,7 +2,7 @@
 import { StrictMode, createElement, type ComponentType } from 'react'
 import { renderToString } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
-import { Live, LiveComponentsProvider } from '@fluxstack/live-react'
+import { Live, LiveComponentsProvider } from '@fluxstack/live/react'
 import { AuthDemo } from '@client/src/live/AuthDemo'
 import { CounterDemo } from '@client/src/live/CounterDemo'
 import { FormDemo } from '@client/src/live/FormDemo'

@@ -12,7 +12,7 @@ const setConnected = (value: boolean) =>
     for (const notify of listeners) notify()
     await new Promise((resolve) => setTimeout(resolve))
   })
-vi.mock('@fluxstack/live-react', () => ({
+vi.mock('@fluxstack/live/react', () => ({
   LiveComponentsProvider: ({ children }: { children?: ReactNode }) => children,
   useLiveComponents: () => ({
     authenticate: async () => true,

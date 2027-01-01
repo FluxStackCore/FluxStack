@@ -1,6 +1,6 @@
 # Live Upload (Chunked Upload)
 
-**Version:** @fluxstack/live 0.14.0 | **Updated:** 2026-12-30
+**Version:** @fluxstack/live 0.15.0 | **Updated:** 2026-12-30
 
 ## Overview
 
@@ -260,5 +260,5 @@ const usage = getLiveServer()!.fileUploadManager.getUserUploadUsage(userId)
 
 **Client**
 
-- `useChunkedUpload` (from `@fluxstack/live-react`, re-exported by `@/core/client`) -- streaming chunks
+- `useChunkedUpload` (from `@fluxstack/live/react`, re-exported by `@/core/client`) -- streaming chunks
 - `useLiveChunkedUpload` (same package) -- wrapper that drives the Live Component actions (`startUpload`, `updateProgress`, `completeUpload`, `failUpload`, `reset`)

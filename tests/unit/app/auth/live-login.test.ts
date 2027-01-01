@@ -2,7 +2,7 @@
 import './setup'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import type { LiveServer } from '@fluxstack/live'
-import type { LiveConnection } from '@fluxstack/live-client'
+import type { LiveConnection } from '@fluxstack/live/client'
 import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { setLiveServer } from '@core/server/live/live-server'
 import { LiveComponent } from '@core/types/types'

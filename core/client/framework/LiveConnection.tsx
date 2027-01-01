@@ -1,7 +1,7 @@
 'use client'
 // A conexão Live do app: uma só, dividida por todas as páginas, com o login de quem está no site.
 import { useEffect, useRef, type ReactNode } from 'react'
-import { LiveComponentsProvider, useLiveComponents, type LiveAuthOptions } from '@fluxstack/live-react'
+import { LiveComponentsProvider, useLiveComponents, type LiveAuthOptions } from '@fluxstack/live/react'
 import { loginMark, onLoginChange } from '../login-cookie'
 import { LIVE_TRANSPORT } from './liveTransport'
 import { offerNewVersion } from './new-version'

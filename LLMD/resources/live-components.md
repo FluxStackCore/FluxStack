@@ -1,6 +1,6 @@
 # Live Components
 
-**Version:** @fluxstack/live 0.14.0 | **Updated:** 2026-12-27
+**Version:** @fluxstack/live 0.15.0 | **Updated:** 2026-12-27
 
 ## Quick Facts
 
@@ -1288,7 +1288,7 @@ async submit() {
 }
 
 // Client-side - catch errors
-import { isLiveError } from '@fluxstack/live-react'
+import { isLiveError } from '@fluxstack/live/react'
 
 try {
   await form.submit()
@@ -1404,12 +1404,12 @@ export class MyComponent extends LiveComponent<typeof MyComponent.defaultState> 
 
 ## Testing
 
-`@fluxstack/live-client/testing` runs a real `LiveServer` in memory with real clients: auth,
+`@fluxstack/live/client/testing` runs a real `LiveServer` in memory with real clients: auth,
 `publicActions`, `updatableFields`, rooms and reconnection are checked as in production. No browser,
 no ports.
 
 ```ts
-import { testLive } from '@fluxstack/live-client/testing'
+import { testLive } from '@fluxstack/live/client/testing'
 import { LivePoll } from '@server/live/LivePoll'
 
 it('counts a vote and refuses what is not public', async () => {

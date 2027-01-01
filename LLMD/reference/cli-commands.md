@@ -286,6 +286,7 @@ working in your code, and no file you wrote in `app/` is touched.
   `@core/config/system/`. Keep the new file, put the value in `.env` and a field of your own in `config/<name>.config.ts`; it warns
   at the end if you kept the old file. It also warns when your `config/index.ts` exports one of the framework's parts
   (`pluginsConfig`, for example) from a file of yours: the framework no longer reads `@config`, so that value has to go to `.env`.
+- Going to 1.28, where the Live became one package, it changes the imports in your code (`@fluxstack/live-react` → `@fluxstack/live/react`) in a commit of its own, and the old packages leave `package.json`. Names built from parts, or written outside `.ts`, `.tsx`, `.js` and `.vue` files, are yours to change.
 
 **After that, a fix is `bun update fluxstack`.** `upgrade` starts from the version in `"fluxstack": { "template" }` of `package.json`
 (without it, from the installed package), and when the template is the same in both versions it says so and does nothing.

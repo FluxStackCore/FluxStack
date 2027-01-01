@@ -1,6 +1,6 @@
 {
   "name": "fluxstack",
-  "version": "1.27.0",
+  "version": "1.28.0",
   "description": "FluxStack framework: Elysia server, React pages rendered on the server, Live Components, build and CLI, on Bun",
   "keywords": [
     "framework",
@@ -52,10 +52,7 @@
     "winston-daily-rotate-file": "^5.0.0"
   },
   "peerDependencies": {
-    "@fluxstack/live": "^0.14.0",
-    "@fluxstack/live-client": "^0.14.0",
-    "@fluxstack/live-elysia": "^0.14.0",
-    "@fluxstack/live-react": "^0.14.0",
+    "@fluxstack/live": "^0.15.0",
     "@sinclair/typebox": "^0.34.41",
     "@vitejs/plugin-rsc": "0.5.41",
     "elysia": "^1.4.34",

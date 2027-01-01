@@ -5,8 +5,8 @@ import { createElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
-import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live-react'
-import { testLive, until, type TestLive } from '@fluxstack/live-client/testing'
+import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live/react'
+import { testLive, until, type TestLive } from '@fluxstack/live/client/testing'
 import { sleep } from '../../utils/live-server'
 
 /** Versão 1: `tags` guarda um texto. O campo é `null` por padrão nas duas versões. */

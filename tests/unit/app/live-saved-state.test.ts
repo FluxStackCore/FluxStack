@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, it } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
-import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live-react'
+import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live/react'
 import { sleep, startLiveServer, until } from '../../utils/live-server'
 
 class Item extends LiveComponent<{ id: number; note: string }> {

@@ -6,8 +6,8 @@ import { createElement, startTransition, useOptimistic } from 'react'
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 import { LiveComponent, LiveError } from '@fluxstack/live'
-import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live-react'
-import { testLive, until, type TestComponent, type TestLive } from '@fluxstack/live-client/testing'
+import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live/react'
+import { testLive, until, type TestComponent, type TestLive } from '@fluxstack/live/client/testing'
 import { sleep } from '../../utils/live-server'
 
 class Poll extends LiveComponent<{ coffee: number }> {

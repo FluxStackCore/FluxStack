@@ -14,7 +14,7 @@ import { currentUser, login } from '@server/auth/action'
 import type { Mailer, MailMessage } from '@server/auth/contracts'
 import { SessionLiveAuth } from '@server/auth/live'
 import { authRoutes } from '@server/routes/auth.routes'
-import type { LiveConnection } from '@fluxstack/live-client'
+import type { LiveConnection } from '@fluxstack/live/client'
 import type { LiveServer } from '@fluxstack/live'
 import { connectLive, startLiveServer, until, type MemoryNet } from '../../../utils/live-server'
 

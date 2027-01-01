@@ -3,7 +3,7 @@
 import { existsSync } from 'fs'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { LiveConnection } from '@fluxstack/live-client'
+import { LiveConnection } from '@fluxstack/live/client'
 import { startProductionServer, type ProductionServer } from '../../fixtures/production-server'
 
 // Sem o Chromium do Playwright (`bunx playwright install chromium`) não há como testar.

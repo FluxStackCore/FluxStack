@@ -121,6 +121,24 @@ it('pacote que não veio do npm continua vindo de onde veio, e os `overrides` va
   expect(existsSync(join(project, 'dist/vendor/local/node_modules'))).toBe(false)
 }, 60_000)
 
+it('pacote local com um comando dentro: vai inteiro, sem ser lido como código do projeto', () => {
+  write('package.json', {
+    dependencies: { ferramenta: 'file:../ferramenta' },
+    overrides: { ferramenta: 'file:../ferramenta' },
+  })
+  install('ferramenta', '1.0.0')
+  install('so-dela', '9.9.9')
+  write('node_modules/ferramenta/cli.js', '#!/usr/bin/env node\nimport "so-dela"\n')
+  write('dist/index.js', '#!/usr/bin/env bun\nimport "ferramenta"\n')
+  const module = JSON.stringify(join(process.cwd(), 'core/build/runtime-dependencies.ts'))
+  const script = `const { runtimeManifest } = await import(${module}); console.log(JSON.stringify(runtimeManifest('dist', ['dist'], [])))`
+  const run = spawnSync('bun', ['-e', script], { cwd: project, encoding: 'utf-8', timeout: 60_000 })
+  expect(run.status, run.stderr).toBe(0)
+  const local = { ferramenta: 'file:./vendor/ferramenta' }
+  expect(JSON.parse(run.stdout)).toEqual({ dependencies: local, overrides: local })
+  expect(existsSync(join(project, 'dist/vendor/ferramenta/cli.js'))).toBe(true)
+}, 60_000)
+
 it('num monorepo, acha os pacotes na node_modules de cima', () => {
   write('package.json', { workspaces: ['apps/*'] })
   write('apps/loja/package.json', { dependencies: { leitor: '^2.0.0' } })

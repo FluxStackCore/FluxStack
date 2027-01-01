@@ -5,7 +5,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { AuthenticatedContext, LiveComponent } from '@fluxstack/live'
 import type { LiveAuthContext } from '@fluxstack/live'
-import { LiveComponentsProvider } from '@fluxstack/live-react'
+import { LiveComponentsProvider } from '@fluxstack/live/react'
 import { Live } from '@/core/client'
 import { sleep, startLiveServer, until } from '../../utils/live-server'
 

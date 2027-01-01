@@ -358,14 +358,15 @@ Up to you:
 - **One server is the supported setup.** Running several with Redis is [experimental](https://github.com/FluxStackCore/fluxstack-live/tree/main/packages/redis#readme), and rooms do not cross instances yet.
 - **Bun only.** The server does not run on Node.js. If that is what you have, the Live Components work [on their own](https://github.com/FluxStackCore/fluxstack-live#readme) with Express or Fastify.
 
-## New in 1.27
+## New in 1.28
 
-- **The framework left your project.** It is the `fluxstack` package, in `node_modules`: a fix arrives with `bun update fluxstack`, without touching any of your files. New projects have no `core/` folder, and [`upgrade`](./LLMD/reference/cli-commands.md#upgrade) moves the ones you already have.
-- **Faster builds:** about half the time of 1.26 with Bun 1.4.
-- **Real time:** an action that changes many things sends one message, and two people editing the same field always end with the same value.
+- **One package for real time:** the project asks for `@fluxstack/live`, and each part is an entry of it, such as `@fluxstack/live/react`. It used to be four packages that could end up in different versions. [`upgrade`](./LLMD/reference/cli-commands.md#upgrade) changes the imports in your code.
+- **React and Vue on the same engine:** a fix in reconnecting or changing rooms now reaches both.
 
 Since 1.23:
 
+- **The framework left your project.** It is the `fluxstack` package, in `node_modules`: a fix arrives with `bun update fluxstack`, without touching any of your files.
+- **Faster builds:** about half the time of 1.26 with Bun 1.4.
 - **Accounts that are finished:** forgot password, e-mail confirmation, changing password and e-mail, closed sign-up. The screens come with the project.
 - **A real database:** SQLite or Postgres (`--db sqlite`, `--db postgres`), with migrations and background jobs.
 - **Cached pages for logged-in people too:** the page leaves at once, and [`personal()`](./LLMD/resources/page-cache.md) fills in what belongs to each person in the same response.

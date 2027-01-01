@@ -16,11 +16,22 @@
 
 import { spawn } from 'child_process'
 import { createHash } from 'crypto'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'fs'
 import { tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
 import { parseArgs } from 'util'
 import type { Browser } from '@playwright/test'
+import { renameLiveImports } from '../core/templates/live-imports'
 import { compareVersions } from '../core/utils/version-compare'
 import { packFramework, readManifest, writeManifest, type Manifest } from './local-framework'
 
@@ -248,12 +259,13 @@ export class LiveVotos extends LiveComponent<typeof LiveVotos.defaultState> {
 const READY = compareVersions(options.from, '1.22.0') < 0 ? '$connected' : '$ready'
 const SCREEN = `'use client'
 import { Live } from '@/core/client'
+import { LiveComponentsProvider } from '@fluxstack/live-react'
 import { LiveVotos } from '@server/live/LiveVotos'
 
 export function Votos() {
   const votos = Live.use(LiveVotos)
   return (
-    <main>
+    <main data-live={typeof LiveComponentsProvider}>
       <h1>Página da dona</h1>
       <button type="button" id="votar" disabled={!votos.${READY}} onClick={() => votos.votar()}>
         Votos: {votos.$state.votos}
@@ -353,7 +365,7 @@ async function useTheProject(): Promise<void> {
   change(
     'app/server/index.ts',
     [/^import .* from .*\n(?!import .*initAuth)/m, `$&${pluginImport}\n`],
-    ['  .use(swaggerPlugin)\n', `${pluginUse}\n  .use(swaggerPlugin)\n`],
+    [/^ {2}\.use\(swaggerPlugin.*\n/m, `${pluginUse}\n$&`],
   )
   if (existsSync(join(project, 'config/system/swagger.config.ts'))) {
     const tag = OWN_LINES['config/system/swagger.config.ts']?.[0] ?? ''
@@ -514,7 +526,8 @@ function sameFiles(before: Map<string, string>, what: string): void {
 
 /** O que ela escreveu continua lá, e nenhum arquivo dela foi mexido. */
 async function ownStays(): Promise<void> {
-  for (const [path, text] of Object.entries(OWN)) expect(read(path) === text, `${path} mudou`)
+  // Só os imports do Live mudam: o pacote que eles pediam saiu.
+  for (const [path, text] of Object.entries(OWN)) expect(read(path) === renameLiveImports(text), `${path} mudou`)
   for (const [path, lines] of Object.entries(OWN_LINES)) {
     for (const line of lines) expect(read(path).split('\n').includes(line), `${path} perdeu a linha: ${line}`)
   }
@@ -585,10 +598,12 @@ try {
 
   await step('--dry-run: o plano, sem escrever nada', async () => {
     const { code, output } = await upgrade('--dry-run')
-    expect(code === 0 && output.includes('O framework sai da pasta core/'), output)
+    const leavesCore = compareVersions(options.from, '1.27.0') < 0
+    expect(code === 0 && output.includes('O framework sai da pasta core/') === leavesCore, output)
+    expect(/Imports do Live[^\n]*\n {2}app\/client\/src\/live\/Votos\.tsx/.test(output), output)
     sameFiles(before, 'o --dry-run mexeu em')
   })
-  await step('atualiza e desiste: o projeto volta a ser o que era, com core/', async () => {
+  await step('atualiza e desiste: o projeto volta a ser o que era', async () => {
     const output = await apply('--no-checks')
     await run(project, ['bun', 'install'])
     await run(project, ['bun', 'run', 'build'])

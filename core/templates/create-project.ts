@@ -560,7 +560,9 @@ function customizeTsconfig(path: string, home: string): void {
   const inProject = `"./node_modules/${FRAMEWORK_PACKAGE}/*"`
   writeFileSync(
     path,
-    root ? tsconfig.replaceAll(`[${inProject}]`, `[${inProject}, "${root}/node_modules/${FRAMEWORK_PACKAGE}/*"]`) : tsconfig,
+    root
+      ? tsconfig.replaceAll(`[${inProject}]`, `[${inProject}, "${root}/node_modules/${FRAMEWORK_PACKAGE}/*"]`)
+      : tsconfig,
   )
 }
 
@@ -905,7 +907,7 @@ export class Counter extends LiveComponent<{ count: number }> {
 - Lista cujos itens têm \`id\` único: reatribua (\`this.state.items = [...this.state.items, item]\`) e só o item que mudou vai para o navegador.
 - \`static stateVersion = 2\`: suba o número quando um campo do estado mudar de tipo ou de sentido; as telas abertas recomeçam do \`defaultState\`.
 - \`await liveState(Componente)\`, de \`@server/page\`: o primeiro HTML da página traz o estado atual de um componente \`singleton\`.
-- Teste sem navegador: \`testLive({ components: [Counter] })\`, de \`@fluxstack/live-client/testing\`, liga um servidor de verdade na memória (\`live.connect()\`, \`client.mount(Counter)\`, \`await counter.call('increment')\`).
+- Teste sem navegador: \`testLive({ components: [Counter] })\`, de \`@fluxstack/live/client/testing\`, liga um servidor de verdade na memória (\`live.connect()\`, \`client.mount(Counter)\`, \`await counter.call('increment')\`).
 
 ## Transporte do Live
 - \`VITE_LIVE_TRANSPORT\` (client), lido em \`@core/client/framework/liveTransport.ts\`:

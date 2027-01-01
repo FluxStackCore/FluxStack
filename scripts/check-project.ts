@@ -179,10 +179,10 @@ async function enter(route: 'login' | 'register'): Promise<string> {
 /** Um Live Component por SSE, com o login do site; e um arquivo enviado por ele. Devolve o endereço do arquivo. */
 async function live(session: string): Promise<string> {
   // A versão instalada no projeto, e não a deste repositório.
-  const entry = Bun.resolveSync('@fluxstack/live-client', project)
+  const entry = Bun.resolveSync('@fluxstack/live/client', project)
   const { ChunkedUploader, LiveComponentHandle, LiveConnection } = (await import(
     entry
-  )) as typeof import('@fluxstack/live-client')
+  )) as typeof import('@fluxstack/live/client')
   const { ticket } = JSON.parse(await get('/api/auth/live-ticket', { cookie: session })) as { ticket: string | null }
   expect(ticket, 'não veio o bilhete do Live para quem entrou')
 
@@ -277,7 +277,7 @@ async function step(name: string, action: () => Promise<unknown>): Promise<void>
   console.log(`✓ ${name} (${((Date.now() - from) / 1000).toFixed(1)} s)`)
 }
 
-/** `fluxstack-live-client-0.13.0.tgz` → `@fluxstack/live-client`, com o caminho. */
+/** `fluxstack-live-0.15.0.tgz` → `@fluxstack/live`, com o caminho. */
 function localPackages(): Record<string, string> {
   if (!options.packages) return {}
   const dir = resolve(options.packages)

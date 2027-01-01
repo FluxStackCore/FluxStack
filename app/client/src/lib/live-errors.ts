@@ -1,4 +1,4 @@
-import { isLiveError } from '@fluxstack/live-client'
+import { isLiveError } from '@fluxstack/live/client'
 
 /**
  * O `@fluxstack/live` escreve os erros dele em inglês. Para a tela, use a frase daqui, escolhida pelo código.

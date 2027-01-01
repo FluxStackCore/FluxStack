@@ -42,7 +42,8 @@ export function runtimeDependencies(dirs: string[], devOnly: string[]): Record<s
   const transpiler = new Bun.Transpiler({ loader: 'js' })
   const names = new Set<string>()
   for (const file of dirs.flatMap(scripts)) {
-    for (const { path, kind } of transpiler.scanImports(readFileSync(file, 'utf-8'))) {
+    // O leitor do Bun recusa a primeira linha de um comando (`#!/usr/bin/env node`).
+    for (const { path, kind } of transpiler.scanImports(readFileSync(file, 'utf-8').replace(/^#!.*/, ''))) {
       if (!/^(@[\w.-]+\/)?[\w.-]+(\/|$)/.test(path) || path.startsWith('.')) continue
       const name = path
         .split('/')
@@ -88,6 +89,9 @@ export function runtimeManifest(distDir: string, dirs: string[], devOnly: string
   // Vazia ou não: os dois Dockerfile a copiam.
   mkdirSync(join(distDir, VENDOR_DIR), { recursive: true })
 
+  // Antes de copiar os locais para dentro de `dist/`: o que eles importam está no package.json de cada um.
+  const dependencies = runtimeDependencies(dirs, devOnly)
+
   const vendor = (name: string): string => {
     const source = installedPackage(name) ?? join('node_modules', name)
     const target = join(distDir, VENDOR_DIR, name)
@@ -105,7 +109,6 @@ export function runtimeManifest(distDir: string, dirs: string[], devOnly: string
     else if (readInstalled(name)) kept[name] = vendor(name)
   }
 
-  const dependencies = runtimeDependencies(dirs, devOnly)
   for (const [name, version] of Object.entries(dependencies)) {
     const specifier = declared[name] ?? ''
     if (isLocal(overrides[name])) dependencies[name] = String(kept[name])

@@ -1,4 +1,4 @@
-import { LiveError } from '@fluxstack/live-client'
+import { LiveError } from '@fluxstack/live/client'
 import { expect, it } from 'vitest'
 import { liveErrorOf, liveErrorText } from '@client/src/lib/live-errors'
 

@@ -162,7 +162,7 @@ Pass the `binaryDecoder` option when mounting the component. The decoder receive
 ```typescript
 // app/client/src/live/TrackerDemo.tsx
 'use client'
-import { useLiveComponent } from '@fluxstack/live-react'
+import { useLiveComponent } from '@fluxstack/live/react'
 
 interface Position {
   x: number
@@ -204,7 +204,7 @@ export function TrackerDemo() {
 ### With Vanilla JS (`LiveComponentHandle`)
 
 ```typescript
-import { LiveConnection, LiveComponentHandle } from '@fluxstack/live-client'
+import { LiveConnection, LiveComponentHandle } from '@fluxstack/live/client'
 
 const conn = new LiveConnection({ url: 'ws://localhost:3000/api/live/ws' })
 const tracker = new LiveComponentHandle(conn, 'LiveTracker', {
@@ -515,7 +515,7 @@ export class LiveBattleTanks extends LiveComponent<typeof LiveBattleTanks.defaul
 ### Client Usage (React)
 
 ```typescript
-import { useLiveComponent } from '@fluxstack/live-react'
+import { useLiveComponent } from '@fluxstack/live/react'
 import { decodeGameState, type GameState } from '@app/shared/codec/gameCodec'
 
 export function BattleTanks() {

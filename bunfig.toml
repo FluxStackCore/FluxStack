@@ -21,7 +21,7 @@ lockfile = true
 "@config/*" = "./config/*"
 "@app/*" = "./app/*"
 "@shared/*" = "./app/shared/*"
-# SSR: force a SINGLE React instance on the backend. Without this, @fluxstack/live-react
+# SSR: force a SINGLE React instance on the backend. Without this, @fluxstack/live/react
 # (resolved from the monorepo's own node_modules) pulls a second copy of React, breaking
 # renderToString with "resolveDispatcher().useRef is null" (dual-React dispatcher mismatch).
 # Equivalent to Vite's `dedupe: ['react','react-dom']` on the server side.

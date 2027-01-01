@@ -5,7 +5,7 @@ import { createElement } from 'react'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
-import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live-react'
+import { LiveComponentsProvider, useLiveComponent } from '@fluxstack/live/react'
 import { sleep, startLiveServer, until } from '../../utils/live-server'
 
 class Card extends LiveComponent<{ n: number }> {

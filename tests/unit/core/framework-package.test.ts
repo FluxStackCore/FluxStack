@@ -98,9 +98,7 @@ describe('core/package.json', () => {
 
   it('declara tudo o que o core importa, e nada além', () => {
     const declared = Object.keys({ ...pkg.dependencies, ...pkg.peerDependencies })
-    // Este o core não importa: quem usa é o live-react, que precisa da mesma cópia que as telas do projeto.
-    const throughLive = ['@fluxstack/live-client']
-    expect([...imported, ...throughLive].sort()).toEqual(declared.sort())
+    expect([...imported].sort()).toEqual(declared.sort())
   })
 
   it('pede as mesmas versões que o projeto', () => {
@@ -116,9 +114,6 @@ describe('core/package.json', () => {
   it('deixa com o projeto o que só pode ter uma cópia', () => {
     expect(Object.keys(pkg.peerDependencies).sort()).toEqual([
       '@fluxstack/live',
-      '@fluxstack/live-client',
-      '@fluxstack/live-elysia',
-      '@fluxstack/live-react',
       '@sinclair/typebox',
       '@vitejs/plugin-rsc',
       'elysia',

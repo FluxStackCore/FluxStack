@@ -2,7 +2,7 @@
 // Live Component singleton, e a página fica no cache por no máximo 1 segundo.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { LiveComponent } from '@fluxstack/live'
-import { testLive, type TestLive } from '@fluxstack/live-client/testing'
+import { testLive, type TestLive } from '@fluxstack/live/client/testing'
 import { MemoryPageStore, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
 import { pageCacheRegistry as registry } from '@core/plugins/built-in/rsc/revalidate'
 import { servePage } from '@core/plugins/built-in/rsc/serve'

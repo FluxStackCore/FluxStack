@@ -1,14 +1,14 @@
 /**
  * LiveServer REAL em memória para os testes do app: é o `testLive` de
- * `@fluxstack/live-client/testing`, com os nomes que os testes daqui já usavam.
+ * `@fluxstack/live/client/testing`, com os nomes que os testes daqui já usavam.
  * `net.client` é o transporte para a tela testada; `net.drop()` é uma queda de rede.
  *
  * Fica fora de `*.test.ts` pelo mesmo motivo de `live-room-context.ts`.
  */
 import type { LiveRoomClass, LiveServer } from '@fluxstack/live'
-import { LiveConnection } from '@fluxstack/live-client'
-import type { ClientTransport } from '@fluxstack/live-client'
-import { testLive, until as waitUntil } from '@fluxstack/live-client/testing'
+import { LiveConnection } from '@fluxstack/live/client'
+import type { ClientTransport } from '@fluxstack/live/client'
+import { testLive, until as waitUntil } from '@fluxstack/live/client/testing'
 
 type LiveComponentClasses = NonNullable<ConstructorParameters<typeof LiveServer>[0]['components']>
 

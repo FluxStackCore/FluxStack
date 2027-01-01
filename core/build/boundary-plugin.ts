@@ -25,7 +25,7 @@ export function hasDirective(code: string, name: 'client' | 'server'): boolean {
 const CLIENT_ONLY =
   'useState|useReducer|useEffect|useLayoutEffect|useInsertionEffect|useEffectEvent|useRef|useContext|createContext|useActionState|useOptimistic|useTransition|useDeferredValue|useSyncExternalStore|useImperativeHandle|useFormStatus|Component|PureComponent'
 const FROM_REACT = /^[ \t]*import\s+(?!type\b)([^'";]+?)\s+from\s*['"](?:react|react-dom)['"]/gm
-const FROM_LIVE = /^[ \t]*import\s+(?!type\b)[^'"]+?\s+from\s*['"](?:@\/core\/client|@fluxstack\/live-react)['"]/m
+const FROM_LIVE = /^[ \t]*import\s+(?!type\b)[^'"]+?\s+from\s*['"](?:@\/core\/client|@fluxstack\/live\/react)['"]/m
 
 const lineAt = (code: string, index: number) => code.slice(0, index).split('\n').length
 
