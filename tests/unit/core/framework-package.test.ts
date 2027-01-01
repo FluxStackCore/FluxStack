@@ -75,8 +75,11 @@ describe('core/package.json', () => {
 
   it('pede as mesmas versões que o projeto', () => {
     const inProject = { ...root.devDependencies, ...root.dependencies }
-    const wanted = { ...pkg.dependencies, ...pkg.peerDependencies }
-    expect(wanted).toEqual(Object.fromEntries(Object.keys(wanted).map((name) => [name, inProject[name]])))
+    // `file:`: a raiz aponta, só nesta máquina, para um pacote que ainda não está no npm.
+    const different = Object.entries({ ...pkg.dependencies, ...pkg.peerDependencies })
+      .filter(([name, version]) => inProject[name] !== version && !inProject[name]?.startsWith('file:'))
+      .map(([name, version]) => `${name}: ${version} em core/, ${inProject[name]} na raiz`)
+    expect(different).toEqual([])
   })
 
   // Duas cópias quebram calado: hooks do React, tipos do Elysia, o registro de tipos do TypeBox, salas do Live.
