@@ -125,6 +125,9 @@ const env = {
   GIT_COMMITTER_NAME: 'Dona',
   GIT_COMMITTER_EMAIL: 'dona@exemplo.com',
   SECURITY_CHECK: 'false',
+  // Até a 1.23, sem eles o servidor não ligava em produção
+  JWT_SECRET: crypto.randomUUID() + crypto.randomUUID(),
+  APP_SESSION_SECRET: crypto.randomUUID() + crypto.randomUUID(),
 } as Record<string, string>
 
 async function attempt(cwd: string, cmd: string[]): Promise<{ code: number; output: string }> {
@@ -331,7 +334,7 @@ async function useTheProject(): Promise<void> {
   if (route) {
     change(
       'app/client/src/App.tsx',
-      ['import { useEffect', "import { Votos } from './live/Votos'\nimport { useEffect"],
+      [/^import /m, "import { Votos } from './live/Votos'\nimport "],
       [/^ *<Route path="\*"/m, `${route}\n$&`],
     )
   }
