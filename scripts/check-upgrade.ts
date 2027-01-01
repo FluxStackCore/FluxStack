@@ -355,6 +355,8 @@ async function useTheProject(): Promise<void> {
   change(CORE_FILES[1] ?? '', [/$/, '\n// mudança da dona\n'])
   change(CONFIG, [/(SESSION_(?:LIFETIME|TTL|MAX_AGE|TIMEOUT)\w*', )\d+/, '$11800'])
   write(LEFT_IN_CORE, 'anotações que o Git ignora\n')
+  // O .gitignore dos primeiros modelos não conhecia o `.log`
+  write('.git/info/exclude', `${LEFT_IN_CORE}\n`)
 }
 
 // ─── O que o visitante faz ───────────────────────────────────────────────────
@@ -581,6 +583,8 @@ try {
     const output = await apply()
     for (const check of ['bun install', 'tipos', 'testes', 'build']) expect(output.includes(`ok: ${check}`), output)
     expect(output.includes('Pronto no branch'), output)
+    // Projeto SPA de antes da 1.22: a tela manda escrever o modo no .env
+    if (output.includes('ponha RSC_ENABLED=false no .env')) write('.env', `${read('.env')}\nRSC_ENABLED=false\n`)
     expect(output.includes(LEFT_IN_CORE) === options['edit-core'], `a sobra em core/ não foi dita:\n${output}`)
     await ownStays()
   })
