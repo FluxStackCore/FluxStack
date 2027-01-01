@@ -7,7 +7,6 @@
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
 import type { Href } from '../../utils/href'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
-import { screen } from './default-screen'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
 
@@ -130,14 +129,14 @@ export function PartBoundary({ fallback, children }: { fallback?: ReactNode; chi
   )
 }
 
-/** Tela de erro usada quando nenhum `_error.tsx` cobre a página. */
+/** Tela de erro usada quando nenhum `_error.tsx` cobre a página. O estilo das duas está em ./default-screen.css. */
 export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
   return (
-    <div style={screen.box}>
-      <h1 style={screen.title}>Algo deu errado</h1>
-      <p style={screen.text}>{error.message}</p>
-      {error.digest && <p style={screen.small}>Código: {error.digest}</p>}
-      <button type="button" onClick={reset} style={screen.button}>
+    <div className="fluxstack-screen">
+      <h1>Algo deu errado</h1>
+      <p>{error.message}</p>
+      {error.digest && <p className="fluxstack-screen-code">Código: {error.digest}</p>}
+      <button type="button" onClick={reset}>
         Tentar de novo
       </button>
     </div>
@@ -147,12 +146,10 @@ export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
 /** Sem um `_not-found.tsx`. Daqui, do navegador: vai em toda página, e como server component iria inteira no HTML de cada uma. */
 export function DefaultNotFound() {
   return (
-    <div style={screen.box}>
-      <h1 style={{ ...screen.title, fontSize: '3.75rem', lineHeight: 1 }}>404</h1>
-      <p style={screen.text}>Esta página não existe.</p>
-      <a href="/" style={screen.button}>
-        Voltar ao início
-      </a>
+    <div className="fluxstack-screen">
+      <h1 className="fluxstack-screen-404">404</h1>
+      <p>Esta página não existe.</p>
+      <a href="/">Voltar ao início</a>
     </div>
   )
 }

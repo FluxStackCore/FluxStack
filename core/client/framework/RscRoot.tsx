@@ -1,6 +1,7 @@
 // O documento HTML e o encaixe das pastas de pages/ (ver ./routes.ts). Nada aqui é do projeto: cabeçalho,
 // atributos do <html> e telas de erro ficam em pages/_layout.tsx, _error.tsx e _not-found.tsx.
 import '/src/index.css' // o do projeto, a partir da raiz do Vite (app/client)
+import './default-screen.css'
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '../../config/system/index'
 import { AddressProvider } from './address'

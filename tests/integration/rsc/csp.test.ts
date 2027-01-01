@@ -26,8 +26,13 @@ afterAll(async () => {
 })
 
 /** Abre a página e anota o que a política bloquear. */
-async function open(path: string, { base } = server): Promise<{ page: Page; problems: string[] }> {
+async function open(
+  path: string,
+  { base } = server,
+  prepare?: (page: Page) => Promise<void>,
+): Promise<{ page: Page; problems: string[] }> {
   const page = await browser.newPage()
+  await prepare?.(page)
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() === 'error' || message.type() === 'warning') problems.push(message.text())
@@ -114,6 +119,29 @@ describe.runIf(installed)('CSP com páginas no servidor', () => {
     const [answer] = await Promise.all([page.waitForResponse('**/api/auth/logout'), button.click()])
     expect(answer.status()).toBe(401)
     expect(problems.filter((text) => !text.includes('401'))).toEqual([])
+  }, 60_000)
+
+  it("sem 'unsafe-inline' em style-src, a tela 404 padrão e as do Live continuam iguais", async () => {
+    const strict = (page: Page) =>
+      page.route('**/*', async (route) => {
+        if (route.request().resourceType() !== 'document') return route.continue()
+        const response = await route.fetch()
+        const policy = response.headers()['content-security-policy'] ?? ''
+        const headers = {
+          ...response.headers(),
+          'content-security-policy': policy.replace("style-src 'self' 'unsafe-inline'", "style-src 'self'"),
+        }
+        return route.fulfill({ response, headers })
+      })
+    const missing = await open('/nao/existe', server, strict)
+    const look = await missing.page.getByRole('heading', { name: '404' }).evaluate((title) => {
+      const [text, box] = [getComputedStyle(title), getComputedStyle(title.parentElement as Element)]
+      return [text.fontSize, text.color, box.display, box.justifyContent]
+    })
+    expect(look).toEqual(['60px', 'rgb(255, 255, 255)', 'flex', 'center'])
+    expect(missing.problems.filter((text) => !text.includes('404'))).toEqual([])
+    const live = await open('/ao-vivo/bom', server, strict)
+    expect(live.problems).toEqual([])
   }, 60_000)
 
   it('Live por SSE', async () => {

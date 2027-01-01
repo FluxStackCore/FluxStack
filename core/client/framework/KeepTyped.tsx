@@ -19,13 +19,10 @@ function replay(field: TextField): void {
 }
 
 export function KeepTyped({ children }: { children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
+  const ref = useRef<HTMLSlotElement>(null)
   useLayoutEffect(() => {
     ref.current?.querySelectorAll<TextField>('input, textarea').forEach(replay)
   }, [])
-  return (
-    <div ref={ref} style={{ display: 'contents' }}>
-      {children}
-    </div>
-  )
+  // Fora de um web component, <slot> é só um elemento que não desenha caixa: nem classe, nem `style`, que a CSP pode proibir.
+  return <slot ref={ref}>{children}</slot>
 }

@@ -20,11 +20,22 @@ describe('app/client/src/framework', () => {
   })
 })
 
-it('o framework não usa classes: o Tailwind do projeto não lê as de node_modules', () => {
-  const found = readdirSync(CORE).filter((name) =>
-    /className=["'`]|\.className = /.test(readFileSync(join(CORE, name), 'utf8')),
-  )
-  expect(found).toEqual([])
+describe('o que uma tela do framework pode escrever', () => {
+  const screens = readdirSync(CORE).filter((name) => /\.tsx?$/.test(name))
+  const read = (name: string) => readFileSync(join(CORE, name), 'utf8')
+
+  it('classe, só a de default-screen.css ou a que recebeu: o Tailwind do projeto não lê as de node_modules', () => {
+    const own = [...read('default-screen.css').matchAll(/\.(fluxstack-[\w-]+)/g)].map(([, name]) => `"${name}"`)
+    const used = screens.flatMap((name) =>
+      [...read(name).matchAll(/\bclassName\s*=\s*("[^"]*"|\S*)/g)].map(([, value]) => value),
+    )
+    expect(used).toContain('"fluxstack-screen"')
+    expect(used.filter((value) => value !== '{className}' && !own.includes(value ?? ''))).toEqual([])
+  })
+
+  it('`style`, só o da imagem: uma CSP sem unsafe-inline em style-src bloqueia o que vai no HTML', () => {
+    expect(screens.filter((name) => /\bstyle=/.test(read(name)))).toEqual(['Image.tsx'])
+  })
 })
 
 it('as entradas do RSC são arquivos do framework', () => {

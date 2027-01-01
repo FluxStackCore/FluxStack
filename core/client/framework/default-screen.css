@@ -1,0 +1,43 @@
+/*
+ * As telas de erro e "não encontrada" de quem não tem `_error.tsx` nem `_not-found.tsx`. Sem classes do Tailwind, que
+ * não lê as escritas em node_modules, e sem `style` no elemento, que uma Content-Security-Policy pode proibir.
+ */
+.fluxstack-screen {
+  display: flex;
+  min-height: calc(100vh - 57px);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding: 0 1rem;
+  text-align: center;
+  color: #99a1af;
+}
+.fluxstack-screen > * {
+  margin: 0;
+}
+.fluxstack-screen > h1 {
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+  font-weight: 900;
+  color: #fff;
+}
+.fluxstack-screen > .fluxstack-screen-404 {
+  font-size: 3.75rem;
+  line-height: 1;
+}
+.fluxstack-screen > .fluxstack-screen-code {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.fluxstack-screen > :is(a, button) {
+  border: 0;
+  border-radius: 0.5rem;
+  background: #fff;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  color: #000;
+  text-decoration: none;
+}

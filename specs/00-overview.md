@@ -122,7 +122,9 @@ diferente o que vem de `node_modules`. Quem cuida disso é `core/build/framework
   um que as páginas importam. Dois são do projeto, porque têm a cara do site: `LivePage.tsx` e `LiveShell.tsx`.
 - Caminho de arquivo do projeto parte da raiz do Vite (`app/client`): `import.meta.glob('/src/pages/**')` e
   `import '/src/index.css'`.
-- Nenhuma classe CSS: o Tailwind do projeto não as leria. O estilo das poucas telas daqui vai no elemento.
+- Nenhuma classe do Tailwind, que no projeto não as leria: o estilo das telas padrão está em `default-screen.css`, com
+  nomes próprios. E nenhum `style` no que sai no HTML: uma `Content-Security-Policy` sem `'unsafe-inline'` em `style-src`
+  o bloqueia.
 - Um import do framework (`@core/...`) vira caminho antes de o plugin do RSC vê-lo. Pelo nome ele seria outro módulo, e um
   contexto do React teria duas cópias. O ensaio confere, no dev, que o navegador não carrega nenhum arquivo duas vezes.
 - As entradas e a divisão dos arquivos do navegador vêm de `rscOptions()`, no `vite.config.ts` do projeto.

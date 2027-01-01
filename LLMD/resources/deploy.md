@@ -101,6 +101,8 @@ Para acrescentar um serviço de fora (fontes, analytics, imagens), copie essa li
 - Com páginas no servidor, `script-src` precisa de `'unsafe-inline'`: o conteúdo da página vai em `<script>` no HTML, que é igual para todos
   e fica em cache. Ela barra script de outro site, mas não um `<script>` que alguém consiga escrever na sua página. Com
   `RSC_ENABLED=false`, `padrao` já sai sem ele; na sua, tire-o.
+- `style-src` pode ficar sem `'unsafe-inline'`: as telas do framework não precisam dele. O que a política bloqueia é o `style={...}` dos
+  seus componentes no HTML do servidor, e a prévia desfocada do `<Image>`, que vai do mesmo jeito.
 - Só vai no HTML, em produção. Vale também em `/swagger`, que não busca nada fora do seu servidor.
 - Uma `Content-Security-Policy` posta por uma [regra de pedido](./request-rules.md) vale no lugar desta: use para uma página que precisa de outra.
 - Se o proxy também manda uma, as duas valem juntas, e o navegador bloqueia o que qualquer uma proibir. Deixe uma só.
