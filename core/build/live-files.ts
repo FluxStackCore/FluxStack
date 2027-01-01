@@ -59,7 +59,7 @@ export function writeServerEntry(appEntry: string, root = process.cwd()): string
   writeIfChanged(
     join(dir, 'live.ts'),
     `// Gerado pelo build. Não edite.
-import { setLiveLists } from '${from(join(import.meta.dirname, '..', 'server', 'live', 'registry'))}'
+import { setLiveLists } from '${from(join(import.meta.dirname, '..', 'server', 'live', 'registry.ts'))}'
 
 setLiveLists(async () => ({
   components: (await import('${list('components')}')).liveComponentClasses,

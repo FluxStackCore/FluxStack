@@ -12,8 +12,14 @@ import { expect, it } from 'vitest'
 const ROOT = join(import.meta.dirname, '../../..')
 const CORE = join(ROOT, 'core')
 
-/** Sai quando as listas do Live forem para `.fluxstack/` (#116, etapa 1, item b). */
-const WRITES_INTO_CORE = ['core/build/live-files.ts']
+/** Usos conferidos à mão, que as regras abaixo não sabem reconhecer: `arquivo: começo do aviso`, com o motivo. */
+const ALLOWED = [
+  // Só pergunta se este código está dentro de um pacote montado; não acha arquivo nenhum.
+  'core/server/live/registry.ts: import.meta.url tem de estar direto',
+  // Apaga a sobra das listas que até a 1.26 eram geradas no core/ do projeto. Com o core em node_modules, não acha nada.
+  "core/build/live-files.ts: join(root, 'core', 'server', 'live', `auto-generated-",
+]
+const allowed = (message: string) => ALLOWED.some((entry) => message.replace(/:\d+:/, ':').startsWith(entry))
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -102,13 +108,12 @@ it('o lugar do próprio arquivo só serve para achar outro arquivo do core', () 
       else if (path.whole && !existsSync(target)) wrong.push(`${at(name, node)}: ${written} não existe`)
     })
   }
-  expect(wrong).toEqual([])
+  expect(wrong.filter((message) => !allowed(message))).toEqual([])
 })
 
 it('nenhum caminho em texto entra em core/ a partir da pasta do projeto', () => {
   const wrong: string[] = []
   for (const { name, source } of sources) {
-    if (WRITES_INTO_CORE.includes(name)) continue
     each(source, (node) => {
       // `${root}/core/x`: o pedaço depois do valor também conta.
       const isRest = ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
@@ -122,5 +127,8 @@ it('nenhum caminho em texto entra em core/ a partir da pasta do projeto', () => 
       if (isPath || isPart) wrong.push(`${at(name, node)}: ${node.parent.getText().slice(0, 80)}`)
     })
   }
-  expect(wrong, 'um arquivo do framework é vizinho do módulo: join(import.meta.dirname, ...)').toEqual([])
+  expect(
+    wrong.filter((message) => !allowed(message)),
+    'um arquivo do framework é vizinho do módulo: join(import.meta.dirname, ...)',
+  ).toEqual([])
 })
