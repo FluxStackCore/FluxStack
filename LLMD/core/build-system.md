@@ -449,8 +449,19 @@ docker compose up -d
 ### Direct Deployment
 
 ```bash
-bun run start   # from the project root; on a server without core/, bun dist/index.js does the same
+bun run start   # from the project root
 ```
+
+On a server that gets only the `dist/` folder, install the few packages that stay out of the bundle first:
+
+```bash
+cd dist
+bun install --production
+bun index.js
+```
+
+Without the install some pages (`/entrar`, for one) may answer 500. The server says so when it starts, with the names, and
+`/api/ready` answers 503. The Docker image already does this step.
 
 ## Performance Tips
 

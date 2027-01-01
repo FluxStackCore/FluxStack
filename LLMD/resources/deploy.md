@@ -21,6 +21,18 @@ docker run -d --name meu-app -p 3000:3000 --restart unless-stopped \
 
 Na frente, um proxy com HTTPS (Caddy, nginx) e `TRUST_PROXY=true`: em produção o cookie de login só vale em HTTPS.
 
+## Sem Docker
+
+Rode `bun run build` e leve a pasta `dist/` para o servidor. Lá, dentro dela:
+
+```bash
+bun install --production   # os poucos pacotes que não cabem no build
+bun index.js
+```
+
+Sem a instalação, o site liga e algumas páginas podem responder 500: o servidor lista no log o que falta, e `/api/ready`
+responde 503.
+
 ## O que configurar em qualquer plataforma
 
 | O quê               | Valor                                                                                                          |
