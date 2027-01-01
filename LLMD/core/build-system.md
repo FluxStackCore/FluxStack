@@ -196,7 +196,7 @@ bun run build:backend
 **What Happens**:
 
 1. Runs Bun bundler only
-2. Bundles `app/server/index.ts` to `dist/server.js`; `dist/index.js` loads it in production mode
+2. Bundles the server to `dist/server.js`, entering by the generated `.fluxstack/index.ts`, which loads `app/server/index.ts`; `dist/index.js` loads it in production mode
 3. No frontend build and no Docker files
 
 **Use Cases**:
