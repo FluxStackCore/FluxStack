@@ -156,11 +156,24 @@ Return `true` for valid, `false` or error string for invalid.
 
 ```typescript
 // Throws on startup if validation fails:
-// Configuration validation failed:
-//   - Field 'port' (from PORT): expected a number (got: "abc")
-//   - Field 'name' is required: set APP_NAME
-//   - Field 'env' must be one of: development, production (got: "staging")
+// Configuração inválida:
+//   - PORT precisa ser um número (campo 'port'); valor recebido: "abc"
+//   - Falta a variável de ambiente APP_NAME (campo 'name')
+//   - NODE_ENV precisa ser um destes valores: development, production (campo 'env'); valor recebido: "staging"
 ```
+
+The text is for people and comes from `@fluxstack/config`: Portuguese in the version after 1.1.0, English
+(`Configuration validation failed`, `Field 'name' is required: set APP_NAME`) in 1.1.0. Code that needs to react
+compares codes, which only the newer package has: the error carries `code: 'CONFIG_INVALID'`, and each item of
+`error.errors` has `field`, `env` (the variable, when the field has one) and a `code`:
+
+| `code` | When |
+| --- | --- |
+| `REQUIRED` | required field without a value |
+| `INVALID_TYPE` | the value is not a number, boolean or JSON object, as the field asks |
+| `NOT_ALLOWED` | outside the list of an `enum` |
+| `VALIDATION_FAILED` | refused by the field's `validate` |
+| `TRANSFORM_FAILED` | the field's `transform` threw |
 
 ## ReactiveConfig (Runtime Reload)
 

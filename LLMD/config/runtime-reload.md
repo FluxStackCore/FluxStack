@@ -365,8 +365,8 @@ const limits = defineReactiveConfig({
 
 process.env.MAX_REQUESTS = '-10'
 limits.reload() // Throws and keeps the previous values
-// Configuration validation failed:
-//   - Max requests must be positive (got: -10)
+// Configuração inválida:
+//   - Max requests must be positive; valor recebido: -10
 ```
 
 ## Integration with Plugins

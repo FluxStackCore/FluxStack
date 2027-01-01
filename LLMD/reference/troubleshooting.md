@@ -74,9 +74,10 @@ bun install
 
 ## Server Issues
 
-### Problem: Server Stops at Boot: `Field 'x' is required` or `must be`
+### Problem: Server Stops at Boot: `Falta a variável de ambiente X` or `X precisa ser`
 
-**Symptom:** The log names a variable with a missing or invalid value.
+**Symptom:** The log names a variable with a missing or invalid value. With `@fluxstack/config` 1.1.0 the text is in
+English: `Field 'x' is required` or `must be`.
 
 **Solution:** Set it in `.env`. See [Environment Variables](../config/environment-vars.md). `JWT_SECRET` and `APP_SESSION_SECRET` were
 required in production up to 1.25; since 1.26 nothing asks for them.

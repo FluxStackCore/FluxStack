@@ -109,17 +109,51 @@ function syntaxError(message: string, root: string): Known | null {
   }
 }
 
-/** `config/`: uma linha por campo, `- Field 'chave' is required: set PAGAMENTO_KEY`. */
-function badConfig(message: string): Known | null {
+/** O que `config/` recusou: uma linha por campo, e as variáveis que faltam no `.env`. */
+interface ConfigProblems {
+  lines: string[]
+  missing: string[]
+}
+
+/**
+ * O `@fluxstack/config` seguinte ao 1.1.0 marca o erro com `code` e cada problema da lista `errors` com o seu, mais
+ * a variável em `env`: o texto é só mostrado, e o que decidir vem dos códigos.
+ */
+function configByCode(error: Error): ConfigProblems | null {
+  if (!('code' in error) || error.code !== 'CONFIG_INVALID') return null
+  const problems: unknown[] = 'errors' in error && Array.isArray(error.errors) ? error.errors : []
+  const lines: string[] = []
+  const missing: string[] = []
+  for (const item of problems) {
+    if (typeof item !== 'object' || item === null || !('message' in item) || typeof item.message !== 'string') continue
+    const value = 'value' in item ? item.value : undefined
+    lines.push(cleanText(item.message + (value === undefined ? '' : `; valor recebido: ${JSON.stringify(value)}`)))
+    if ('code' in item && item.code === 'REQUIRED' && 'env' in item && typeof item.env === 'string') {
+      missing.push(cleanText(item.env))
+    }
+  }
+  return lines.length > 0 ? { lines, missing } : null
+}
+
+/** O 1.1.0, que projetos já criados podem ter, não tem código: `- Field 'chave' is required: set PAGAMENTO_KEY`. */
+function configByText(message: string): ConfigProblems | null {
   if (!message.startsWith('Configuration validation failed')) return null
   const problems = [...message.matchAll(/^\s+- (.+)$/gm)].map(([, text = '']) => text)
-  const missing = problems.flatMap((text) => /is required: set (\w+)/.exec(text)?.[1] ?? [])
   return {
-    message: problems
-      .map((text) =>
-        text.replace(/^Field '(.+?)' is required: set (\w+)$/, 'Falta a variável de ambiente $2 (campo `$1`)'),
-      )
-      .join('\n'),
+    lines: problems.map((text) =>
+      text.replace(/^Field '(.+?)' is required: set (\w+)$/, "Falta a variável de ambiente $2 (campo '$1')"),
+    ),
+    missing: problems.flatMap((text) => /is required: set (\w+)/.exec(text)?.[1] ?? []),
+  }
+}
+
+function badConfig(error: Error, message: string): Known | null {
+  const found = configByCode(error) ?? configByText(message)
+  if (!found) return null
+  // Dois campos podem ler a mesma variável: no .env ela é uma linha só.
+  const missing = [...new Set(found.missing)]
+  return {
+    message: found.lines.join('\n'),
     hint:
       missing.length > 0
         ? `ponha no arquivo .env e ligue de novo:\n${missing.map((name) => `${name}=...`).join('\n')}`
@@ -164,7 +198,7 @@ export function describeDevError(error: unknown, options: DescribeOptions): DevE
     missingImport(raw, root) ??
     missingExport(raw, root) ??
     syntaxError(raw, root) ??
-    badConfig(raw) ??
+    badConfig(thrown, raw) ??
     ownMessage(raw, root)
 
   const frames = parseStack(thrown.stack ?? '').map(toOriginal)

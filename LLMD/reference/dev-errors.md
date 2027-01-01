@@ -20,6 +20,11 @@ salvar a correção, ela some sozinha.
 
 `LiveError` lançado por você e `LiveError` de login não aparecem: são respostas esperadas.
 
+Configuração recusada ao ligar (`config/`): uma linha por variável, com o que ela precisa ser e o valor recebido, e em
+"o que fazer" as linhas que faltam no `.env`. O erro é reconhecido pelo `code` (`CONFIG_INVALID`) que o
+`@fluxstack/config` seguinte ao 1.1.0 põe nele, e as variáveis que faltam, pelo `code` e pelo `env` de cada item de
+`errors`. Com o 1.1.0 instalado, pelo texto em inglês (`core/dev/describe.ts`).
+
 ## Quem vê
 
 Só quem abre o site nesta máquina: conexão local, com `localhost` no endereço e sem `X-Forwarded-For`
