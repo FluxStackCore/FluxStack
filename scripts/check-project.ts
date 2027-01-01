@@ -31,7 +31,6 @@ import { createServer } from 'net'
 import { tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
 import { parseArgs } from 'util'
-import type { Browser } from '@playwright/test'
 
 const ROOT = join(import.meta.dir, '..')
 const { values: options } = parseArgs({
@@ -227,47 +226,13 @@ async function until(done: () => boolean, problem: string): Promise<void> {
   }
 }
 
-/** O Chromium do Playwright ou, sem ele, o Chrome ou o Edge da máquina: as do CI já trazem um. */
-async function openBrowser(): Promise<Browser> {
-  const { chromium } = await import('@playwright/test')
-  const problems: string[] = []
-  for (const channel of [undefined, 'chrome', 'msedge']) {
-    try {
-      return await chromium.launch(channel ? { channel } : {})
-    } catch (error) {
-      problems.push(reason(error).split('\n')[0] ?? '')
-    }
-  }
-  throw new Error(`nenhum navegador abriu (bunx playwright install chromium):\n${problems.join('\n')}`)
-}
-
-/** A página num navegador: sem erro no console, com o CSS, e com o Live Component respondendo ao clique. */
-async function inBrowser(): Promise<void> {
-  const browser = await openBrowser()
-  try {
-    const tab = await browser.newPage()
-    const errors: string[] = []
-    tab.on('pageerror', (error) => errors.push(error.message))
-    tab.on('console', (message) => {
-      if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`)
-    })
-    await tab.goto(`${site}${PAGES.at(-1)}`, { timeout: 60_000 })
-    await tab.locator('h1').first().waitFor()
-    if (!options.empty) {
-      const more = tab.getByRole('button', { name: 'Aumentar' })
-      const number = tab.locator('span.tabular-nums')
-      await tab.locator('button[aria-label="Aumentar"]:enabled').waitFor({ timeout: 30_000 })
-      const color = await more.evaluate((button) => getComputedStyle(button).backgroundColor)
-      expect(color !== 'rgba(0, 0, 0, 0)', 'o botão do contador veio sem o CSS')
-      const before = Number(await number.innerText())
-      await more.click()
-      await tab.getByText(String(before + 1), { exact: true }).waitFor({ timeout: 15_000 })
-    }
-    expect(errors.length === 0, `erros no navegador:\n${errors.join('\n')}`)
-  } finally {
-    await browser.close()
-  }
-}
+const inBrowser = () =>
+  run(ROOT, [
+    'node',
+    join(ROOT, 'scripts', 'visit-in-browser.mjs'),
+    `${site}${PAGES.at(-1)}`,
+    ...(options.empty ? [] : ['--counter']),
+  ])
 
 // O servidor confere se o começo do arquivo é mesmo do tipo declarado.
 const FILE_TEXT = '%PDF-1.4 arquivo do ensaio'

@@ -123,7 +123,8 @@ bun run check:project --package --mode spa --port 4610
 bun run check:project --package --db sqlite --docker    # e as duas imagens Docker
 ```
 
-O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina. `usePackage()`,
+O navegador é o do Playwright (`bunx playwright install chromium`) ou, sem ele, o Chrome ou o Edge da máquina, e
+quem o abre é o Node (`scripts/visit-in-browser.mjs`). `usePackage()`,
 em `scripts/check-project.ts`, tem as trocas que o gerador e o `upgrade` farão quando o pacote passar a valer: nenhuma
 em `app/`. Uma delas tira do `package.json` do projeto as bibliotecas que só o framework usa (`winston`, `commander`...): elas
 chegam com o pacote. Que nenhuma falte em `core/package.json`, quem garante é o teste: no ensaio, uma que também chega por
