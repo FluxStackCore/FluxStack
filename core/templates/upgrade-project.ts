@@ -35,7 +35,10 @@ import {
   CHANGE_FRAMEWORK,
   corePathsPending,
   corePending,
+  frameworkPatch,
   liveFieldsPending,
+  patchPending,
+  patchSteps,
   replacedConfigPending,
   scriptsPending,
   SYSTEM_CONFIG,
@@ -166,9 +169,6 @@ function templateOf(packageJson: string): string | undefined {
   return typeof template === 'string' ? template : undefined
 }
 
-/** O pacote `fluxstack` do projeto: a versão instalada ou, sem `node_modules`, a que o package.json pede. */
-function packageVersion(path: string): string | undefined {
-  const { dependencies } = readJson(join(path, 'package.json'))
 /** O projeto já tem o framework no pacote? A versão do modelo pode ter sido apagada do package.json. */
 function usesPackage(packageJson: string): boolean {
   const pkg: unknown = packageJson ? JSON.parse(packageJson) : undefined
@@ -176,6 +176,9 @@ function usesPackage(packageJson: string): boolean {
   return dependencies.fluxstack !== undefined || templateOf(packageJson) !== undefined
 }
 
+/** O pacote `fluxstack` do projeto: a versão instalada ou, sem `node_modules`, a que o package.json pede. */
+function packageVersion(path: string): string | undefined {
+  const { dependencies } = readJson(join(path, 'package.json'))
   const range = isJsonObject(dependencies) ? dependencies.fluxstack : undefined
   if (range === undefined) return undefined
   const { version = String(range).replace(/^[\^~]/, '') } = readJson(join(path, 'node_modules/fluxstack/package.json'))
@@ -702,10 +705,10 @@ function rehearse(
   const leavesCore = !usesPackage(ownText) && usesPackage(mergedText)
   const sameModel =
     !leavesCore &&
+    templateOf(ownText) !== undefined &&
     changes.every(([, path]) => path === 'package.json') &&
     withoutVersions(ownText) === withoutVersions(mergedText)
   return {
-    templateOf(ownText) !== undefined &&
     ...picked,
     orphans,
     repo,
@@ -795,8 +798,17 @@ function nextUpdateLines(path: string): string[] {
   const version = packageVersion(path)
   if (!version) return []
   const [major = 0, minor = 0] = version.split('.').map(Number)
+  const patch = frameworkPatch(path)
   return [
-    'O framework vem do pacote fluxstack: uma correção dele chega com bun update fluxstack, sem mudar arquivos seus.',
+    ...(patch?.applies
+      ? [
+          `O framework vem do pacote fluxstack, com a sua mudança de ${patch.file}. Enquanto ela existir, o bun update fluxstack não sai da ${patch.version}.`,
+          'Para receber uma correção:',
+          ...patchSteps(patch, projectGit(path)?.prefix, true),
+        ]
+      : [
+          'O framework vem do pacote fluxstack: uma correção dele chega com bun update fluxstack, sem mudar arquivos seus.',
+        ]),
     `O upgrade só é preciso quando o modelo (app/, config/) mudar: na ${major}.${minor + 1}, por exemplo.`,
   ]
 }
@@ -972,6 +984,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
       replacedConfigPending(plan.repo),
       scriptsPending(plan.repo),
       textCodePending(plan.repo),
+      patchPending(plan.repo, source?.prefix),
       ...(plan.leavesCore ? oldFolderPending(plan.repo, inConflict) : []),
     ].filter((lines) => lines.length > 0)
     const notes = projectNotes(changelog, from, target, {
@@ -1202,6 +1215,7 @@ function finish(path: string, options: UpgradeOptions, log: (line: string) => vo
     replacedConfigPending(path),
     scriptsPending(path),
     textCodePending(path),
+    patchPending(path, projectGit(path)?.prefix),
     usesPending(
       path,
       tryGit(path, ['config', '--get-all', usesKey(branch)])

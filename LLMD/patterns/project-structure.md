@@ -40,7 +40,7 @@ fluxstack/
 - Create plugins in `plugins/` for framework extensions
 - Override behavior using plugin hooks
 - Implement custom logic in `app/`
-- As a last resort, `bun patch fluxstack`: the change stays in `patches/` and is applied at every install
+- As a last resort, `bun patch fluxstack`: the change stays in `patches/` and is applied at every install, only to the version it was made for
 
 ### app/ - Application Code (MODIFY HERE)
 

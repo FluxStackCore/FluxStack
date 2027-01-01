@@ -1331,6 +1331,83 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
       expect(git(dir, 'branch', '--format=%(refname:short)')).toBe('main')
     })
 
+    describe('a mudança guardada com bun patch só vale para a versão em que foi feita', () => {
+      const withPatch = (template: string, ...patched: string[]) =>
+        JSON.stringify({
+          ...JSON.parse(pkg(template)),
+          patchedDependencies: Object.fromEntries(
+            patched.map((version) => [`fluxstack@${version}`, `patches/fluxstack@${version}.patch`]),
+          ),
+        })
+      const files = Object.keys(OLD).filter((path) => path.startsWith('core/'))
+      const patchedProject = () =>
+        project(
+          { ...model(), 'package.json': withPatch('1.27.0', '1.27.0'), 'patches/fluxstack@1.27.0.patch': 'x\n' },
+          files,
+        )
+      const to = (dir: string, version: string, changed: Files = {}, extra: Partial<UpgradeOptions> = {}) =>
+        leave(dir, {
+          createOld: ({ path }) => write(path, model()),
+          createNew: ({ path }) => write(path, model(version, changed)),
+          targetVersion: version,
+          ...extra,
+        })
+
+      it.each(['1.28.0', '1.27.1'])(
+        'o upgrade para a %s diz que ela ficou de fora e como refazê-la',
+        async (version) => {
+          const dir = patchedProject()
+          const tela = { 'app/tela.tsx': lines('nova') }
+          const plan = to(dir, version, tela, { dryRun: true })
+          expect(await plan.run()).toBe('planned')
+          const { run, output, options } = to(dir, version, tela)
+          expect(await run()).toBe('done')
+          for (const text of [plan.output.join('\n'), output.join('\n')]) {
+            expect(text).toContain(`fica de fora na ${version}`)
+            expect(text).toContain('git apply --directory=node_modules/fluxstack patches/fluxstack@1.27.0.patch')
+          }
+          expect(output.join('\n')).toContain('Falta você fazer')
+          expect(output.join('\n')).not.toContain('Pronto no branch')
+
+          // Refeita, a pendência some
+          write(dir, { 'package.json': withPatch(version, version) })
+          commitAll(dir)
+          output.length = 0
+          expect(continueUpgrade(options)).toBe('done')
+          expect(output.join('\n')).toContain('Pronto no branch')
+        },
+      )
+
+      it('num repositório maior, o git apply leva o caminho desde a raiz: sem ele, não aplica nada nem avisa', async () => {
+        const dir = project(
+          {
+            ...model(),
+            'package.json': withPatch('1.27.0', '1.27.0'),
+            'patches/fluxstack@1.27.0.patch':
+              'diff --git a/x.ts b/x.ts\n--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n-antes\n+depois\n',
+          },
+          files,
+          'apps/loja',
+        )
+        const { run, output } = to(dir, '1.28.0', { 'app/tela.tsx': lines('nova') })
+        expect(await run()).toBe('done')
+        write(dir, { 'node_modules/fluxstack/x.ts': 'antes\n' })
+        const command = output.find((line) => line.includes('git apply')) ?? ''
+        git(dir, ...command.trim().split(' ').slice(1))
+        expect(read(dir, 'node_modules/fluxstack/x.ts')).toBe('depois\n')
+      })
+
+      it('sem mudança no modelo, diz que o bun update não passa dela e como atualizar', async () => {
+        const dir = patchedProject()
+        const { run, output } = to(dir, '1.27.1')
+        expect(await run()).toBe('current')
+        const text = output.join('\n')
+        expect(text).toContain('o bun update fluxstack não sai da 1.27.0')
+        expect(text).toContain('apague a linha "fluxstack@1.27.0" de patchedDependencies')
+        expect(text).not.toContain('chega com bun update fluxstack')
+      })
+    })
+
     it('sem a versão do modelo no package.json, o upgrade a escreve, e a pasta core/ do dono fica', async () => {
       const own = JSON.stringify({ name: 'loja', dependencies: { fluxstack: '~1.27.0' } })
       const dir = project(

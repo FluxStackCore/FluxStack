@@ -4,6 +4,8 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'fs'
 import { join, posix } from 'path'
+import { isJsonObject } from '../utils/json'
+import { compareVersions, isVersion } from '../utils/version-compare'
 
 const sourceFiles = (root: string, dir: string, pattern: RegExp): string[] =>
   existsSync(join(root, dir))
@@ -368,7 +370,61 @@ export function corePending(files: string[]): string[] {
 
 /** O que fazer com uma mudança que o dono tinha feito no framework. */
 export const CHANGE_FRAMEWORK =
-  'A mudança que ainda valer vai para um plugin, uma opção do .env ou, em último caso, bun patch fluxstack.'
+  'A mudança que ainda valer vai para um plugin, uma opção do .env ou, em último caso, bun patch fluxstack (a refazer a cada versão).'
+
+export interface FrameworkPatch {
+  /** A versão em que o dono fez a mudança: o Bun só a aplica nela. */
+  version: string
+  file: string
+  /** A versão que o projeto pede ainda é a dela. */
+  applies: boolean
+  /** A versão que o projeto pede. */
+  wanted: string
+}
+
+/** A mudança no framework guardada com `bun patch fluxstack`. */
+export function frameworkPatch(root: string): FrameworkPatch | undefined {
+  const file = join(root, 'package.json')
+  const pkg: unknown = existsSync(file) ? JSON.parse(readFileSync(file, 'utf-8')) : undefined
+  if (!isJsonObject(pkg) || !isJsonObject(pkg.dependencies) || !isJsonObject(pkg.patchedDependencies)) return undefined
+  const wanted = String(pkg.dependencies.fluxstack).replace(/^[\^~]/, '')
+  if (!isVersion(wanted)) return undefined
+  const line = (version: string) => version.split('.').slice(0, 2).join('.')
+  const patches = Object.entries(pkg.patchedDependencies)
+    .map(([name, file]) => ({ version: /^fluxstack@(.+)$/.exec(name)?.[1] ?? '', file: String(file) }))
+    .filter(({ version }) => isVersion(version))
+    .map((patch) => ({
+      ...patch,
+      wanted,
+      applies: line(patch.version) === line(wanted) && compareVersions(patch.version, wanted) >= 0,
+    }))
+  return patches.find(({ applies }) => applies) ?? patches.at(-1)
+}
+
+/**
+ * @param prefix a pasta do projeto no repositório, quando não é a raiz: sem ela, o `git apply` não aplica nada e sai com 0
+ * @param update o pacote ainda é o antigo: com a linha no package.json, o Bun não o troca
+ */
+export const patchSteps = ({ version, file }: FrameworkPatch, prefix = '', update = false): string[] => [
+  `  apague a linha "fluxstack@${version}" de patchedDependencies, no package.json`,
+  ...(update ? ['  bun update fluxstack'] : []),
+  '  bun patch fluxstack',
+  `  git apply --directory=${posix.join(prefix, 'node_modules/fluxstack')} ${file}`,
+  '      (se ele recusar, o trecho mudou no framework: refaça a mudança à mão em node_modules/fluxstack)',
+  '  bun patch --commit node_modules/fluxstack',
+  `  git rm ${file}`,
+]
+
+/** A mudança que não vale mais na versão pedida: o Bun deixa de aplicá-la sem avisar, e nada falha. */
+export function patchPending(root: string, prefix?: string): string[] {
+  const patch = frameworkPatch(root)
+  if (!patch || patch.applies) return []
+  return [
+    `A sua mudança no framework, em ${patch.file}, fica de fora na ${patch.wanted}: o Bun só a aplica na ${patch.version}, e não avisa.`,
+    'Se ela ainda vale, refaça-a neste branch, confira o site e faça o commit:',
+    ...patchSteps(patch, prefix),
+  ]
+}
 
 /** Os arquivos em que o servidor liga plugins e rotas. */
 export const USE_FILES = ['app/server/index.ts', 'app/server/routes/index.ts']

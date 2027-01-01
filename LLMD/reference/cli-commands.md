@@ -279,7 +279,7 @@ working in your code, and no file you wrote in `app/` is touched.
 
 - A file of `core/` you changed is a conflict. The upgrade prints the command that shows what you had changed and the `git rm`
   that deletes the files. To keep the change, use a plugin, a `.env` option, `pages/_layout.tsx` or `pages/_error.tsx`; as a last
-  resort, `bun patch fluxstack`, which keeps it in `patches/` and applies it at each install.
+  resort, `bun patch fluxstack`, which keeps it in `patches/` and applies it at each install, only to the version it was made for.
 - A file you created in `core/` stays there and is listed at the end: move it to `app/` or `plugins/`.
 - What Git did not track in `core/` (generated lists, a `.log`) leaves too. The commands to give up bring it back.
 - A file of `config/system/` in which you changed a default or added a field is a conflict: the fields moved to
@@ -289,6 +289,8 @@ working in your code, and no file you wrote in `app/` is touched.
 
 **After that, a fix is `bun update fluxstack`.** `upgrade` starts from the version in `"fluxstack": { "template" }` of `package.json`
 (without it, from the installed package), and when the template is the same in both versions it says so and does nothing.
+If you changed the framework with `bun patch`, `bun update fluxstack` stays at the patched version and a new version drops the change:
+the upgrade lists the patch at the end with the commands to [redo it](../patterns/anti-patterns.md#never-modify-the-framework-in-node_modules).
 
 **To give up**, run the commands it prints, in order: they go back to your branch, delete the upgrade branch, bring `core/` back
 with what Git did not track there, and run `bun install`. They work with the conflicts half solved too.

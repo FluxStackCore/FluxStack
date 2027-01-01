@@ -818,7 +818,7 @@ bun run make:live Nome # cria um Live Component: classe no servidor e tela${
 ${DATABASE_ROWS[input.db ?? 'memory']}
 | Configuração do framework | muda pelo \`.env\` (variáveis no \`.env.example\`); os campos e os padrões vêm no pacote (\`node_modules/fluxstack/config/system/\`), e os arquivos de \`config/system/\` só apontam para lá. Leia com \`import { serverConfig } from '@config'\` |
 | Configuração do projeto | \`config/<nome>.config.ts\` com \`defineConfig\` de \`@core/config/define\`, exportada em \`config/index.ts\`. Os textos de \`/swagger\` ficam em \`config/system/swagger.config.ts\` |
-| Framework | pacote \`fluxstack\`, em \`node_modules/fluxstack/\`: leia à vontade, não edite (a próxima instalação desfaz). \`@core/...\` aponta para lá. Para mudar o que ele faz: plugin, opção (\`.env\`, \`initAuth()\`, \`.with()\` dos plugins), \`_layout.tsx\`/\`_error.tsx\`; em último caso, \`bun patch fluxstack\`, que guarda a mudança em \`patches/\` |
+| Framework | pacote \`fluxstack\`, em \`node_modules/fluxstack/\`: leia à vontade, não edite (a próxima instalação desfaz). \`@core/...\` aponta para lá. Para mudar o que ele faz: plugin, opção (\`.env\`, \`initAuth()\`, \`.with()\` dos plugins), \`_layout.tsx\`/\`_error.tsx\`; em último caso, \`bun patch fluxstack\`, que guarda a mudança em \`patches/\` e vale só para a versão em que foi feita |
 | Plugins locais | \`plugins/\` — registre com \`framework.use()\` em \`app/server/index.ts\` (não há auto-discovery) |
 
 \`App.tsx\`/\`main.tsx\` (React Router) só valem no modo SPA; com RSC ligado as rotas vêm de \`pages/\`.
@@ -941,7 +941,7 @@ ${packageName}/
 
 The framework is the \`fluxstack\` package, in \`node_modules\`: \`bun update fluxstack\` brings its fixes, and
 \`bun run cli upgrade\` takes the project to a new version. To change what it does, use a plugin or an option; as a
-last resort, \`bun patch fluxstack\`.
+last resort, \`bun patch fluxstack\`, which holds the package at that version until you redo the change.
 
 ## 🔥 Features
 

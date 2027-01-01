@@ -26,7 +26,22 @@
 **Why**: the framework is the `fluxstack` package. The next `bun install` undoes the change, and nobody who clones the project gets it.
 
 **Last resort**: `bun patch fluxstack`, edit the files, `bun patch --commit node_modules/fluxstack`. The change goes to `patches/`, in Git, and
-`bun install` applies it again, also in the Docker image. Check it at every new version of the package.
+`bun install` applies it again, also in the Docker image.
+
+The patch is valid only for the version it was made for. While it exists, `bun update fluxstack` stays at that version, without the
+fixes of the next ones; and when `upgrade` takes the project to another version, Bun leaves the change out without a warning (the
+`upgrade` tells you). To redo it, delete the `fluxstack@<version>` line of `patchedDependencies` in `package.json` and run:
+
+```bash
+bun update fluxstack        # not needed after an upgrade
+bun patch fluxstack
+git apply --directory=node_modules/fluxstack patches/fluxstack@1.27.0.patch   # if it refuses, redo the change by hand
+bun patch --commit node_modules/fluxstack
+git rm patches/fluxstack@1.27.0.patch
+```
+
+If the project is a folder of a larger repository, `--directory` takes the path from the repository root
+(`apps/shop/node_modules/fluxstack`): without it, `git apply` changes nothing and does not say so.
 
 ## Eden Treaty Anti-Patterns
 
