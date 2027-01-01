@@ -10,7 +10,7 @@
 //   bun run check:speed --rounds 7         # mais rodadas: mais certeza, mais demora
 //
 // Feche o que estiver usando o processador. Diferença menor que a faixa entre as rodadas não quer dizer nada.
-// Contra ele mesmo, numa máquina quase livre, a razão foi de 0,93 a 1,02: use --max 1.25, que deixa folga.
+// Contra ele mesmo, numa máquina quase livre, a razão foi de 0,92 a 1,06: use --max 1.25, que deixa folga.
 // "Processador" soma o trabalho de todos os processos do build: com a máquina ocupada, varia bem menos que o relógio, e é
 // ele que o --max confere no build. No Windows não há essa conta, e vale o relógio.
 
