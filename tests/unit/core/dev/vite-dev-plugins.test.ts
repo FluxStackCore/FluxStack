@@ -94,7 +94,7 @@ it('tipos: um resumo por rodada, e silêncio enquanto está certo', () => {
   report('12:00:00 - Starting compilation in watch mode...\n\n12:00:01 - Found 0 errors. Watching for file changes.\n')
   expect(lines).toEqual([])
   report("app\\server\\x.ts(3,5): error TS2339: Property 'a' does not ex")
-  report('ist.\ncore/server/live/auto-generated-components.ts(1,1): error TS2307: x\nFound 2 errors. Watching for\n')
+  report('ist.\napp/server/live/auto-generated-components.ts(1,1): error TS2307: x\nFound 2 errors. Watching for\n')
   expect(lines).toHaveLength(1)
   expect(lines[0]).toContain("Property 'a' does not exist.")
   expect(lines[0]).toContain('app/server/x.ts:3:5')

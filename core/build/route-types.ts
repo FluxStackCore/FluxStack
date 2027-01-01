@@ -2,14 +2,14 @@
  * Escreve `.fluxstack/routes.d.ts`: os endereços de `pages/`, que dão o tipo `Href` (core/utils/href.ts).
  * O `dev` o refaz a cada página criada ou apagada; o `build`, antes de conferir os tipos.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'fs'
+import { existsSync, readdirSync, readFileSync, rmSync, watch, writeFileSync } from 'fs'
 import { join } from 'path'
+import { GENERATED_DIR, generatedDir } from '../utils/generated-dir'
 import { fileParts, isPageFile, pageParts } from '../utils/page-files'
 import { encodeSegment } from '../utils/page-route'
 
 const PAGES = join('app', 'client', 'src', 'pages')
-const FOLDER = '.fluxstack'
-const FILE = join(FOLDER, 'routes.d.ts')
+const FILE = join(GENERATED_DIR, 'routes.d.ts')
 
 const quote = (text: string) => text.replace(/[\\`]|\$\{/g, '\\$&')
 
@@ -41,9 +41,7 @@ export function writeRouteTypes(enabled: boolean, root = process.cwd()): void {
   const files = readdirSync(pages, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.tsx'))
   const content = routeTypes(files)
   if (existsSync(file) && readFileSync(file, 'utf8') === content) return
-  mkdirSync(join(root, FOLDER), { recursive: true })
-  // Fora do Git também num projeto antigo, cujo .gitignore não conhece a pasta.
-  writeFileSync(join(root, FOLDER, '.gitignore'), '*\n')
+  generatedDir(root)
   writeFileSync(file, content)
 }
 

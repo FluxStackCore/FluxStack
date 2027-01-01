@@ -73,10 +73,18 @@ Lista completa: `LLMD/reference/plugin-hooks.md`.
 
 ### 1.5 `liveComponentsPlugin` — ponte com o realtime — `core/server/live/websocket-plugin.ts`
 
-`setup()`: em **dev** gera `auto-generated-components.ts` e auto-descobre `LiveRoom`
-classes; em **prod** usa registro estático (`@app/server/live/rooms`). Cria o
-`LiveServer` com `ElysiaTransport` (WebSocket, SSE e HTTP) e registra os auth
-providers pendentes (`registerAuthProvider`).
+`setup()` pede os Live Components e as salas a `core/server/live/registry.ts` e cria o `LiveServer` com
+`ElysiaTransport` (WebSocket, SSE e HTTP), registrando os auth providers pendentes (`registerAuthProvider`).
+
+As listas são geradas na raiz do projeto, em `.fluxstack/` (`live-components.ts` e `live-rooms.ts`, por
+`core/build/live-files.ts`), com imports por caminho relativo: o framework não escreve na própria pasta nem importa
+o projeto pelo lugar em que ele próprio está (#116). Em **dev**, o `setup()` as refaz e o registro as lê do disco; o
+`bun --watch` passa a vigiá-las, e é por isso que um componente ou uma sala em arquivo novo religa o servidor
+(`core/dev/watch-live.ts` regrava a lista). No **build**, o pacote do servidor entra por `.fluxstack/index.ts`, que
+importa `.fluxstack/live.ts` (entrega as listas ao registro, com `setLiveLists`) e depois `app/server/index.ts`: em
+produção nada é gerado nem lido do disco. Rodando do código com `NODE_ENV=production`, sem build, valem as listas que
+o último dev ou build deixou; sem elas, o servidor não liga e diz o que falta. Um pacote montado sem essa entrada
+(`bun build app/server/index.ts`) também não liga: ali as listas do disco trariam outra cópia do `@fluxstack/live`.
 
 ### 1.6 Config declarativa — `config/` + `config/system/`
 

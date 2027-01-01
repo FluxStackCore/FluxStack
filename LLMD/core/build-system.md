@@ -42,7 +42,7 @@ NODE_ENV=development
 
 - Bun's `--watch` flag monitors all files the server imports; a change restarts the process, so in-memory state is lost
 - Browser code is updated by Vite without restarting
-- A new Live Component or room file in `app/server/live/` restarts the server by itself: `core/dev/watch-live.ts` rewrites the generated lists
+- A new Live Component or room file in `app/server/live/` restarts the server by itself: `core/dev/watch-live.ts` rewrites the generated lists in `.fluxstack/`, which the server imported
 - Types are checked by a separate `tsc --watch` started by the CLI (`core/dev/watch-types.ts`), so a restart does not start it over
 - Errors and terminal output: [dev-errors.md](../reference/dev-errors.md)
 
@@ -122,12 +122,14 @@ cross-env NODE_ENV=production bun run core/cli/index.ts build
 2. Build the client with Vite. With RSC (default) this creates the `client`, `rsc` and `ssr` bundles
    Images imported with `?image` become smaller WebP files if `sharp` is installed (see [Imagens](../reference/routing.md#imagens))
 3. Generate the pages with a fixed address, plus the ones in `staticParams` (see [Page & Data Cache](../resources/page-cache.md))
-4. Bundle the server with Bun
+4. Bundle the server with Bun. The entry is the generated `.fluxstack/index.ts`: it hands the lists of Live Components and rooms to the framework and then loads `app/server/index.ts`, so the built server never reads `app/server/live` from disk
 5. Meanwhile, with the page addresses just written to `.fluxstack/routes.d.ts` ([typed links](../reference/routing.md#links-conferidos-pelo-typescript)), `tsc` checks the types in its own process. A first check adds 10 to 20 s to the build and the next ones 1 to 2 s (the result is kept in `node_modules/.cache/fluxstack/`; it spares the checking, not the reading of every file, which takes about 3 s)
 6. Write `.br` and `.gz` versions of the client files, all at once (`BUILD_COMPRESS`), still alongside the type check
 7. Write the Docker files, `package.json` and `.env` to `dist/`
 
 A failure in the client, in a generated page or in the server, or a type error, ends the command with exit code 1.
+
+**Generated folder.** Everything `dev` and `build` generate goes to `.fluxstack/`, at the project root and out of Git; the framework never writes inside `core/`. It holds `routes.d.ts` (typed links), `live-components.ts` and `live-rooms.ts` (what `app/server/live` has), `live.ts` and `index.ts` (the entry of the server bundle) and `dev-restart.ts` (rewritten to restart the dev server when a migration is saved). Deleting the folder is safe: the next `dev` or `build` writes it again.
 
 To build despite type errors: `bun run build --skip-type-check`, or `BUILD_TYPE_CHECK=false` in the environment (small CI machines, where `tsc` needs about 1 GB). `--frontend-only` and `--backend-only` do not check types.
 
@@ -194,7 +196,7 @@ bun run build:backend
 **What Happens**:
 
 1. Runs Bun bundler only
-2. Bundles `app/server/index.ts` to `dist/server.js`; `dist/index.js` loads it in production mode
+2. Bundles the server to `dist/server.js`, entering by the generated `.fluxstack/index.ts`, which loads `app/server/index.ts`; `dist/index.js` loads it in production mode
 3. No frontend build and no Docker files
 
 **Use Cases**:

@@ -2,12 +2,14 @@ import { describe, it, expect } from 'vitest'
 import { generateLiveComponentsFile } from '@fluxstack/live/build'
 import { TemplateEngine } from '@core/cli/generators/template-engine'
 import { join } from 'path'
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
 
 describe('Build System - Integration', () => {
   it('generateLiveComponentsFile discovers components', () => {
     const componentsDir = join(process.cwd(), 'app', 'server', 'live')
-    const outFile = join(process.cwd(), 'core', 'server', 'live', 'auto-generated-components.ts')
+    const outDir = mkdtempSync(join(tmpdir(), 'fluxstack-lista-'))
+    const outFile = join(outDir, 'live-components.ts')
 
     const count = generateLiveComponentsFile({
       componentsDir,
@@ -21,6 +23,7 @@ describe('Build System - Integration', () => {
     // Generated file should exist and contain valid exports
     expect(existsSync(outFile)).toBe(true)
     const content = readFileSync(outFile, 'utf-8')
+    rmSync(outDir, { recursive: true, force: true })
     expect(content).toContain('export const liveComponentClasses')
     expect(content).toContain('@app/server/live/')
   })

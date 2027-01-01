@@ -34,7 +34,10 @@ const VERSION_FILE = 'core/utils/version.ts'
 const OLDEST_SUPPORTED = '1.20.0'
 const TYPED_LINKS_SINCE = '1.26.0'
 
-/** Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. */
+/**
+ * Reescritos a cada dev ou build: vale sempre o da versão nova, e nunca são uma mudança do dono. As listas do Live
+ * ficaram aqui até a 1.26; desde a 1.27 estão em `.fluxstack/`, que o Git do projeto não vê.
+ */
 const GENERATED = /^(core\/utils\/version|(core\/server|app\/server)\/live\/auto-generated-(components|rooms))\.ts$/
 
 const GENERATED_LISTS = ['core', 'app'].flatMap((dir) =>
@@ -574,8 +577,9 @@ const undoLines = (origin: string, branch: string) => [
   `  git reset --hard`,
   `  git switch ${origin}`,
   `  git branch -D ${branch}`,
-  // As listas que o dev da versão nova gera, e que o .gitignore da antiga pode não conhecer
-  `  git clean -fq -- ${GENERATED_LISTS.join(' ')}`,
+  // A lista que o `@fluxstack/live` escreve no dev, e que o .gitignore da versão antiga pode não conhecer. O resto do
+  // que a versão nova gera fica em `.fluxstack/`, que se tira do Git sozinha.
+  '  git clean -fq -- app/server/live/auto-generated-components.ts',
   '  bun install',
 ]
 
@@ -618,7 +622,8 @@ function interruptedLines(path: string, { branch, origin }: { branch: string; or
 const isPicking = (path: string) => tryGit(path, ['rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD']).ok
 
 function requireCleanTree(path: string): void {
-  // Quem desistiu de uma atualização fica com os gerados pela versão nova, que o .gitignore antigo não conhece.
+  // Quem desistiu de uma atualização para a 1.26 ou anterior pode ter ficado com as listas que ela gerava, e que o
+  // .gitignore antigo não conhece.
   const lines = git(path, ['status', '--porcelain'])
     .split('\n')
     .filter((line) => line && !GENERATED_UNTRACKED.test(line))
@@ -823,8 +828,8 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
 }
 
 /**
- * As listas geradas pela versão antiga, que o Git ignora, ainda importam o Live Component que o dono apagou. O dev e o
- * build refazem as de core/; a de app/ ninguém mais usa.
+ * As listas geradas pela versão antiga, que o Git ignora, ainda importam o Live Component que o dono apagou, e o
+ * `tsc` as lê. As de core/ ninguém refaz: as da versão nova ficam em `.fluxstack/`.
  */
 function removeStaleLists(path: string): void {
   for (const name of GENERATED_LISTS) {

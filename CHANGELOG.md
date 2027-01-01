@@ -2,6 +2,20 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.27.0]
+
+### Mudanças que pedem atenção ao atualizar
+
+- Se o seu código importa `core/server/live/auto-generated-components` ou `auto-generated-rooms`, troque por `loadLiveLists()`, de `@core/server/live/registry`: os dois arquivos saíram de `core/` (#116). O `bunx tsc` acusa o import. <!-- upgrade: precisa; usa=auto-generated-components,auto-generated-rooms -->
+- Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor não liga: para com uma mensagem que diz isso. <!-- upgrade: saber; usa=Bun.build(,bun build -->
+
+### Framework
+
+- As listas de Live Components e de salas, que o dev e o build geram, saíram de `core/server/live/` e passaram para `.fluxstack/`, na raiz do projeto, junto dos links tipados (#116). O framework deixa de escrever na própria pasta e de importar o projeto pelo lugar em que ele próprio está: é um dos passos para o `core/` virar um pacote, atualizado com `bun update`. Nada muda no uso: criar, editar ou apagar um componente ou uma sala continua valendo ao salvar, e o build continua levando todos para o servidor pronto. O `upgrade` apaga as listas antigas que ficaram na pasta do projeto, e o primeiro `bun run dev` ou `bun run build` faz o mesmo para quem só recebeu a atualização pelo Git.
+- Saíram os dois `.d.ts` que faziam as vezes das listas na conferência de tipos de um clone novo: as listas de `.fluxstack/` não entram nela, e uma lista desatualizada deixa de ser erro de tipo.
+- O pacote publicado e o projeto criado a partir do repositório não levam mais as listas geradas na máquina de quem publica ou cria: a 1.26.0 saiu no npm com as três. O `.gitignore`, o `.dockerignore` e o `biome.json` do projeto conhecem a `.fluxstack/`.
+- Salvar uma migração com o `bun run dev` ligado religa o servidor por um arquivo de `.fluxstack/`, e não mais regravando um arquivo de `core/`; no repositório do framework, o build só regrava `core/utils/version.ts` quando a versão muda (#116). Com isso, usar o projeto (dev, build, testes e produção) não grava mais nada em `core/`: a suíte e o ensaio do projeto criado (`bun run check:project`) passam a falhar se algo gravar.
+
 ## [1.26.0]
 
 Do `create` ao site no ar, com login, banco e tempo real já prontos: contas completas, SQLite ou Postgres com migrações, página guardada que sai na hora também para quem está logado, e publicação com Docker sem derrubar quem está no site. Quem só atualiza já ganha um site mais leve: no projeto que medimos, a primeira visita caiu de 506 para 121 KB.

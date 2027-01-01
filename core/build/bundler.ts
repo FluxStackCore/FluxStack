@@ -5,7 +5,7 @@ import type { BundleResult, BundleOptions } from '../types/build'
 import { buildLogger } from '../utils/build-logger'
 import { NOTICE } from './image-plugin'
 import { writeProductionEntry } from './production-entry'
-import { writeLiveFiles } from './live-files'
+import { writeLiveFiles, writeServerEntry } from './live-files'
 
 /** Ferramentas de build: fora do pacote do servidor e desnecessárias em produção. */
 export const BUILD_ONLY_PACKAGES = [
@@ -105,7 +105,8 @@ export class Bundler {
       const buildArgs = [
         'bun',
         'build',
-        entryPoint,
+        // As listas do Live não são importadas pelo framework: quem as entrega é a entrada gerada.
+        writeServerEntry(entryPoint),
         '--outdir',
         this.config.outDir,
         '--target',
