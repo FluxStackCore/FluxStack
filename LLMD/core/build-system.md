@@ -477,7 +477,9 @@ bun run start   # from the project root; on a server without core/, bun dist/ind
 ### Slow Builds
 
 The build prints the time of each phase. In a new project (Linux, 4 cores), the whole build takes about 9 s with 50 pages and 10 to 13 s with 200; checking the
-types is 4 to 6 s of that, and close to nothing when `node_modules/.cache/fluxstack/` is kept between builds.
+types is 4 to 6 s of that, and about 2 s when `node_modules/.cache/fluxstack/` is kept between builds. It runs next to the rest of the build,
+so it adds less than that: about 0.4 s in a new project (8 cores). Compressing the files fills the same wait: without both, pages on the server build 0.8 s
+sooner and an SPA 1.6 s.
 
 - Keep `node_modules/.cache/fluxstack/` in the CI cache, or check the types in another step and build with `BUILD_TYPE_CHECK=false`
 - Disable source maps

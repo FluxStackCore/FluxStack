@@ -36,6 +36,9 @@ bun run build        # build de produção
 Mexeu em página, navegação ou tempo real? Rode também `bun run test:e2e` (Playwright). Mudou contas, sessões ou tarefas? Os testes do
 Postgres pedem um servidor: o começo de `tests/fixtures/postgres.ts` diz como ligar. O CI roda tudo isso de novo.
 
+Mexeu no caminho de uma página ou no build? `bun run check:speed` mede este código e a última versão do npm lado a lado, em
+cerca de um minuto e meio: o começo de `scripts/check-speed.ts` diz como ler o resultado.
+
 ## Regras do código
 
 - Correção vem com um teste que falha antes e passa depois.

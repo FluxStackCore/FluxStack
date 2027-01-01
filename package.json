@@ -44,6 +44,7 @@
     "check:any": "bun scripts/check-any.ts",
     "check:strict": "bun scripts/check-strict.ts",
     "check:project": "bun scripts/check-project.ts",
+    "check:speed": "bun scripts/check-speed.ts",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",

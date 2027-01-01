@@ -1,6 +1,6 @@
 // Página igual para todos com uma parte de cada pessoa (framework/personal.tsx): a cópia guardada serve a todos,
 // e o que é montado para uma pessoa só vai na resposta dela, que nenhum cache pode guardar.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, type CachedPage } from '@core/plugins/built-in/rsc/cache'
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, type PagePart } from '@core/plugins/built-in/rsc/scope'
@@ -168,6 +168,57 @@ describe('no HTML', () => {
     const again = await visit(session('ana'))
     expect(again.cache).toMatch(/^public/)
     expect(again.etag).not.toBeNull()
+  })
+
+  it('página de quem entrou, pronta e sem parte: sai inteira, sem passar pelo stream que junta as partes (#175)', async () => {
+    const { options, visit } = setup({ shared: false, page: { parts: [] } })
+    const renderParts = vi.spyOn(options, 'renderParts')
+    const streams = vi.spyOn(globalThis, 'TransformStream')
+    try {
+      const ana = await visit(session('ana'))
+      expect(ana).toMatchObject({ text: '<html><body>produto</body></html>', cache: NO_STORE, etag: null })
+      expect(streams).not.toHaveBeenCalled()
+      expect(renderParts).not.toHaveBeenCalled()
+      // Controle: com a parte, é por ele que ela entra.
+      const withPart = await setup({ shared: false }).visit(session('ana'))
+      expect(withPart.text).toContain('cart:1 de ')
+      expect(streams).toHaveBeenCalledTimes(1)
+    } finally {
+      streams.mockRestore()
+    }
+  })
+
+  it.each([{ shared: false }, { shared: true }])(
+    'a página pronta sai sem esperar a parte que demora: %o',
+    async (kind) => {
+      const { promise, resolve: partReady } = Promise.withResolvers<void>()
+      const { options, visit } = setup({
+        ...kind,
+        renderParts: async () => {
+          await promise
+          return new Blob(['<script>parte</script>']).stream()
+        },
+      })
+      if (kind.shared) void visit(session('bia')) // a de Ana sai da cópia guardada
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      const request = new Request('http://x/p', { headers: session('ana') })
+      const handler = async () => {
+        currentScope()?.parts.set(CART.id, CART)
+        return new Response('<html><body>produto</body></html>', { headers: { 'content-type': 'text/html' } })
+      }
+      const reader = (await servePage(request, handler, options)).body!.getReader()
+      const decoder = new TextDecoder()
+      expect(decoder.decode((await reader.read()).value)).toBe('<html><body>produto')
+      partReady()
+      let rest = ''
+      for (let step = await reader.read(); !step.done; step = await reader.read()) rest += decoder.decode(step.value)
+      expect(rest).toBe('<script>parte</script></body></html>')
+    },
+  )
+
+  it('página de quem entrou ainda em montagem, sem parte: chega inteira', async () => {
+    const { visit } = setup({ shared: false, page: { wait: 30, parts: [] } })
+    expect(await visit(session('ana'))).toMatchObject({ text: '<html><body>produto</body></html>', cache: NO_STORE })
   })
 
   it('projeto sem `renderParts` (entry antigo): a página sai, sem parte e sem ir para um CDN', async () => {

@@ -35,6 +35,7 @@ All notable changes to FluxStack will be documented in this file.
 - O log do framework continua dizendo qual arquivo dele escreveu a linha quando o framework está em `node_modules` (#116). Quem acha o arquivo pulava tudo o que vem de lá: a linha ia para a conta de quem chamou o framework, e o terminal do `dev` a mostrava com `[unknown]` no fim.
 - O `dev` acusa o nome que não existe também quando o arquivo importado repassa os de outro com `export *`: antes o nome virava `undefined` na página, sem erro. E uma página com `export default` e `export *` não é mais recusada por falta do `default`.
 - Erro de configuração ao ligar em português, dizendo a variável e o que se espera dela: `PORT precisa ser um número (campo 'server.port'); valor recebido: "abc"`, no lugar de `Field 'port' (from PORT): expected a number (got: "abc")` (#174). O texto vem do `@fluxstack/config` seguinte ao 1.1.0, que também põe um código em cada erro. A tela de erro e o terminal do dev reconhecem o erro por esse código, e não mais pelo texto, e continuam dizendo o que escrever no `.env`. Com o 1.1.0, que projetos já criados podem ter, o erro é reconhecido pelo texto em inglês, como antes. A variável que falta em dois campos aparece uma vez só na lista do `.env`.
+- `bun run check:speed` (neste repositório): cria um projeto com este código e outro com a última versão do npm e mede os dois lado a lado, build e páginas, para uma versão não ficar mais lenta sem ninguém ver (#175).
 
 ### Configuração
 
@@ -60,6 +61,11 @@ All notable changes to FluxStack will be documented in this file.
 ### Testes
 
 - O teste de `/auth` no navegador entra com `admin-token` e confere que o painel protegido montou e que a ação com permissão roda; o anterior só achava um rótulo da própria tela (#176). A tela de produção é conferida num Chrome, com páginas no servidor e no SPA, em `tests/integration/live/auth-demo-production.test.ts`; o CI instala o Chromium do Playwright, e sem ele esse teste falha em vez de ser pulado.
+
+### Desempenho
+
+- Com o Bun 1.4, o build leva cerca de metade do tempo da 1.26.0 (#175); com o 1.5, em que a compressão máxima já era rápida, o ganho é pequeno, de 0 a 8%. Num projeto novo, no Linux com o Bun 1.4: de 6,8 s para 3,8 s com páginas no servidor, e de 5,5 s para 2,4 s no modo SPA. A tela do `/swagger` era compactada no máximo a cada build, o que com o Bun 1.4 levava segundos, sem aparecer no tempo das fases. Agora usa um nível mais baixo, umas 15 vezes mais rápido; o arquivo dela, que só quem abre a tela baixa, passa de 368 KB para 402 KB. Os arquivos do site continuam na compressão máxima. O build também diz quanto levou em "Arquivos do Docker".
+- Página montada para quem entrou: a que já está pronta e não tem parte pessoal, que é o caso comum, sai sem passar pelo stream que junta as partes no fim (#175). É pouco, menos de 0,1 ms por página.
 
 ## [1.26.0]
 

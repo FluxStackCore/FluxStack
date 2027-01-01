@@ -23,7 +23,8 @@ export async function copyScreen(outDir: string): Promise<void> {
   const target = join(outDir, FOLDER)
   mkdirSync(target, { recursive: true })
   for (const file of FILES) copyFileSync(join(source, file), join(target, file))
-  await compressFiles(target)
+  // É refeito a cada build e só quem programa abre esta tela: a compressão máxima levava segundos (#175).
+  await compressFiles(target, 9)
 }
 
 /** Serve os dois arquivos. No servidor pronto, os que o build pôs ao lado dele; sem build, os do pacote. */
