@@ -16,7 +16,7 @@ All notable changes to FluxStack will be documented in this file.
 ### `upgrade`
 
 - No fim (e no `--dry-run`), o `upgrade` lista o que saiu nesta versão e o projeto ainda usa, com o arquivo e a linha: os scripts do `package.json` que chamam `make:component`, já com o comando trocado, e as chamadas de `clientHooks.register` em `plugins/`, `app/` e `config/` (#173). Com algum na lista, ele não diz "Pronto": nos dois casos tipos, testes e build passam.
-- As marcas das notas ganharam `script=texto`: a linha só aparece para quem tem, no `package.json` já atualizado, um script com o texto (#173). `lista=texto` vale para quem tem o texto na lista do fim: a nota e a lista aparecem juntas. E `usa=texto` não conta mais linhas de comentário.
+- As marcas das notas ganharam `script=texto`: a linha só aparece para quem tem, no `package.json` já atualizado, um script com o texto (#173). `lista=texto` vale para quem tem o texto na lista do fim: a nota e a lista aparecem juntas. E `usa=texto` não conta mais a linha que é só comentário.
 
 ## [1.26.0]
 

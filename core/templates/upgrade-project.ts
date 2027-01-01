@@ -514,7 +514,7 @@ function rehearse(
             (line) =>
               line.startsWith('+') &&
               !line.startsWith('+++') &&
-              !/^\+\s*(\/\/|\/\*|\*(\s|\/|$))/.test(line),
+              !/^\+\s*(\/\/|\/\*(?!.*\*\/\s*\S)|\*(\s|\/(?!\s*\S)|$))/.test(line),
           )
           .join('\n')
   const scripts = Object.values(isJsonObject(merged.scripts) ? merged.scripts : {}).map(String)

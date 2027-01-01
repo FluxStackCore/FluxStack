@@ -359,6 +359,19 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     )
   })
 
+  it('nota com usa=: a linha que é só comentário não conta; a que tem código depois do comentário, sim', async () => {
+    const changelog = `## [1.24.0]
+### Mudanças que pedem atenção ao atualizar
+- \`antigo()\` saiu. <!-- upgrade: precisa; usa=antigo( -->`
+    const shown = async (code: string) => {
+      const { run, output } = upgrade(project({ 'app/meu.ts': code }), { dryRun: true, changelog })
+      await run()
+      return output.join('\n').includes('`antigo()` saiu.')
+    }
+    expect(await shown('/* antigo() */\n// antigo()\n')).toBe(false)
+    expect(await shown('/* avisa */ antigo()\n')).toBe(true)
+  })
+
   it('o que saiu na 1.27.0: script que chama make:component e plugin que registra texto são pendências, com arquivo e linha (#173)', async () => {
     const pkg = (scripts: Record<string, string>) => JSON.stringify({ name: 'loja', scripts }, null, 2)
     const live = { 'make:live': 'bun run core/cli/index.ts make:live' }
