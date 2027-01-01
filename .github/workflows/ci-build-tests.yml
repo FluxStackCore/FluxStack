@@ -89,8 +89,8 @@ jobs:
 
   # Cria um projeto a partir do pacote deste commit, antes de ele ir para o npm, e o usa como um dev e um visitante.
   projeto:
-    name: Projeto criado (${{ matrix.mode }} ${{ matrix.flags }})
-    runs-on: ubuntu-latest
+    name: Projeto criado (${{ matrix.mode }} ${{ matrix.flags }}${{ matrix.os && ', Windows' }})
+    runs-on: ${{ matrix.os || 'ubuntu-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -110,6 +110,18 @@ jobs:
             flags: --empty --db sqlite
           - mode: spa
             flags: --empty
+          # Com o framework em node_modules/fluxstack, e sem a pasta core/ (#116).
+          - mode: ssr
+            flags: --package --db sqlite
+            image: true
+          - mode: spa
+            flags: --package
+          - mode: ssr
+            flags: --package --db sqlite
+            os: windows-latest
+          - mode: spa
+            flags: --package
+            os: windows-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -124,9 +136,12 @@ jobs:
         if: matrix.image
         run: |
           if [ "$GITHUB_REF" = refs/heads/main ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] ||
-            git diff --name-only HEAD^1 HEAD | grep -qE '^(core/build/|core/templates/|scripts/check-project\.ts|package\.json)'; then
+            git diff --name-only HEAD^1 HEAD | grep -qE '^(core/build/|core/templates/|scripts/check-project\.ts|(core/)?package\.json)'; then
             echo 'flag=--docker' >> "$GITHUB_OUTPUT"
           fi
+      # O ensaio do pacote abre as páginas num navegador: o Playwright vem daqui, e o Chrome já está na máquina.
+      - if: contains(matrix.flags, '--package')
+        run: bun install --frozen-lockfile
       - run: bun scripts/check-project.ts --mode ${{ matrix.mode }} ${{ matrix.flags }} ${{ steps.imagem.outputs.flag }}
 
   docker:

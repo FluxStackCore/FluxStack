@@ -8,6 +8,7 @@
 //   bun run check:project --db postgres --database-url postgres://u:s@host:5432/banco   # sem Docker: um Postgres seu
 //   bun run check:project --empty                      # sem os exemplos
 //   bun run check:project --mode spa --port 4610
+//   bun run check:project --package                    # com o framework em node_modules/fluxstack, e sem a pasta core/
 //   bun run check:project --packages ../pacotes        # .tgz de pacotes @fluxstack/* que ainda não estão no npm
 //   bun run check:project --keep                       # não apaga o projeto no fim (diz onde ele ficou)
 
@@ -15,10 +16,13 @@ import { spawn } from 'child_process'
 import {
   appendFileSync,
   copyFileSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -27,6 +31,7 @@ import { createServer } from 'net'
 import { tmpdir } from 'os'
 import { basename, dirname, join, resolve } from 'path'
 import { parseArgs } from 'util'
+import type { Browser } from '@playwright/test'
 
 const ROOT = join(import.meta.dir, '..')
 const { values: options } = parseArgs({
@@ -37,6 +42,7 @@ const { values: options } = parseArgs({
     empty: { type: 'boolean', default: false },
     docker: { type: 'boolean', default: false },
     port: { type: 'string', default: '3000' },
+    package: { type: 'boolean', default: false },
     packages: { type: 'string' },
     keep: { type: 'boolean', default: false },
   },
@@ -45,9 +51,12 @@ const port = Number(options.port)
 const site = `http://localhost:${port}`
 
 const composeName = process.env.COMPOSE_PROJECT_NAME ?? 'fluxstack-ensaio'
-const work = mkdtempSync(join(tmpdir(), 'fluxstack-ensaio-'))
+// No Windows do CI a pasta temporária vem com o nome curto (`RUNNER~1`), que nenhum projeto de verdade tem.
+const work = mkdtempSync(join(realpathSync.native(tmpdir()), 'fluxstack-ensaio-'))
 const project = join(work, 'projeto')
 const startedAt = Date.now()
+/** Onde o projeto tem o framework. */
+const FRAMEWORK = options.package ? 'node_modules/fluxstack' : 'core'
 
 // ─── Processos ───────────────────────────────────────────────────────────────
 
@@ -73,11 +82,16 @@ async function run(cwd: string, cmd: string[], env: Record<string, string> = {})
 }
 
 /** Liga um comando do projeto, usa enquanto ele roda e o desliga, com os processos que ele abriu. */
-async function whileRunning(cmd: string[], env: Record<string, string>, use: () => Promise<void>): Promise<void> {
+async function whileRunning(
+  cmd: string[],
+  env: Record<string, string>,
+  use: () => Promise<void>,
+  cwd = project,
+): Promise<void> {
   const windows = process.platform === 'win32'
   await portMustBeFree()
   const child = spawn(cmd[0] ?? '', cmd.slice(1), {
-    cwd: project,
+    cwd,
     env: { ...process.env, PORT: String(port), ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: !windows,
@@ -213,6 +227,48 @@ async function until(done: () => boolean, problem: string): Promise<void> {
   }
 }
 
+/** O Chromium do Playwright ou, sem ele, o Chrome ou o Edge da máquina: as do CI já trazem um. */
+async function openBrowser(): Promise<Browser> {
+  const { chromium } = await import('@playwright/test')
+  const problems: string[] = []
+  for (const channel of [undefined, 'chrome', 'msedge']) {
+    try {
+      return await chromium.launch(channel ? { channel } : {})
+    } catch (error) {
+      problems.push(reason(error).split('\n')[0] ?? '')
+    }
+  }
+  throw new Error(`nenhum navegador abriu (bunx playwright install chromium):\n${problems.join('\n')}`)
+}
+
+/** A página num navegador: sem erro no console, com o CSS, e com o Live Component respondendo ao clique. */
+async function inBrowser(): Promise<void> {
+  const browser = await openBrowser()
+  try {
+    const tab = await browser.newPage()
+    const errors: string[] = []
+    tab.on('pageerror', (error) => errors.push(error.message))
+    tab.on('console', (message) => {
+      if (message.type() === 'error') errors.push(`${message.text()} ${message.location().url}`)
+    })
+    await tab.goto(`${site}${PAGES.at(-1)}`, { timeout: 60_000 })
+    await tab.locator('h1').first().waitFor()
+    if (!options.empty) {
+      const more = tab.getByRole('button', { name: 'Aumentar' })
+      const number = tab.locator('span.tabular-nums')
+      await tab.locator('button[aria-label="Aumentar"]:enabled').waitFor({ timeout: 30_000 })
+      const color = await more.evaluate((button) => getComputedStyle(button).backgroundColor)
+      expect(color !== 'rgba(0, 0, 0, 0)', 'o botão do contador veio sem o CSS')
+      const before = Number(await number.innerText())
+      await more.click()
+      await tab.getByText(String(before + 1), { exact: true }).waitFor({ timeout: 15_000 })
+    }
+    expect(errors.length === 0, `erros no navegador:\n${errors.join('\n')}`)
+  } finally {
+    await browser.close()
+  }
+}
+
 // O servidor confere se o começo do arquivo é mesmo do tipo declarado.
 const FILE_TEXT = '%PDF-1.4 arquivo do ensaio'
 const file = async (url: string) => expect((await get(url)) === FILE_TEXT, `${url} não é mais o arquivo enviado`)
@@ -302,6 +358,68 @@ async function create(): Promise<void> {
   if (options.empty) flags.push('--empty')
   await run(work, ['bun', command, 'projeto', ...flags])
   besideLiveMonorepo()
+}
+
+/** Troca em um arquivo do projeto, e para se não houver o que trocar: o ensaio passaria sem testar nada. */
+function replaceIn(file: string, from: string, to: string): void {
+  const path = join(project, file)
+  const text = readFileSync(path, 'utf-8')
+  expect(text.includes(from), `${file} do projeto não tem mais ${from}`)
+  writeFileSync(path, text.replaceAll(from, to))
+}
+
+/**
+ * O framework como pacote (#116): sai a pasta `core/`, entra o .tgz dela em node_modules. O gerador ainda não faz isso;
+ * estas trocas são as que ele e o `upgrade` farão. Nenhum arquivo de `app/` muda.
+ */
+async function usePackage(): Promise<void> {
+  await run(join(ROOT, 'core'), ['bun', 'pm', 'pack', '--destination', project])
+  const packed = readdirSync(project).find((name) => /^fluxstack-.*\.tgz$/.test(name))
+  expect(packed, 'bun pm pack não gerou o pacote de core/')
+  rmSync(join(project, 'core'), { recursive: true })
+
+  replaceIn('package.json', 'bun run core/cli/index.ts', 'flux')
+  replaceIn('package.json', '"dependencies": {', `"dependencies": {\n    "fluxstack": "file:./${packed}",`)
+  replaceIn('tsconfig.json', '"./core/', '"./node_modules/fluxstack/')
+  // `@/core/client`, que o modelo usa, cairia em `@/*`.
+  replaceIn('tsconfig.json', '"@/*": ["./*"]', '"@/core/*": ["./node_modules/fluxstack/*"],\n      "@/*": ["./*"]')
+  // Pelo nome do pacote, e não por `@core`: quem carrega o vite.config.ts é o Vite, que ignora o tsconfig.json.
+  replaceIn('vite.config.ts', "'./core/", "'fluxstack/")
+  for (const name of readdirSync(join(project, 'config', 'system'))) {
+    if (name !== 'swagger.config.ts') replaceIn(`config/system/${name}`, "'../../core/", "'fluxstack/")
+  }
+}
+
+/** Duas cópias de uma destas quebram calado: hooks do React, tipos do Elysia, salas do Live. */
+function oneCopyOfEach(): void {
+  for (const name of ['elysia', 'react', 'react-dom', 'vite', '@sinclair/typebox', '@fluxstack/live', 'fluxstack']) {
+    const copies = [...new Bun.Glob(`**/node_modules/${name}/package.json`).scanSync({ cwd: project, dot: true })]
+    expect(copies.length === 1, `${copies.length} cópias de ${name}: ${copies.join(', ')}`)
+  }
+}
+
+/** Só o que o build gerou, noutra pasta e sem o projeto por perto, com as dependências que a imagem instala. */
+async function productionAlone(): Promise<void> {
+  const alone = join(work, 'producao')
+  cpSync(join(project, 'dist'), alone, { recursive: true })
+  const { dependencies = {} } = JSON.parse(readFileSync(join(alone, 'package.json'), 'utf-8')) as Manifest
+  expect(!('fluxstack' in dependencies), 'o servidor pronto pede o pacote fluxstack, que já devia estar dentro dele')
+  await run(alone, ['bun', 'install', '--production'])
+  renameSync(project, `${project}-fora`)
+  try {
+    // `--no-install`: sem ele, o Bun baixaria calado um pacote que faltasse.
+    await whileRunning(
+      ['bun', '--no-install', 'index.js'],
+      { NODE_ENV: 'production' },
+      async () => {
+        await visit()
+        await inBrowser()
+      },
+      alone,
+    )
+  } finally {
+    renameSync(`${project}-fora`, project)
+  }
 }
 
 /** Uma pasta vizinha com o nome do monorepo não é do projeto (#170): se ele ler o código dela, quebra. */
@@ -398,9 +516,9 @@ export class LiveEnsaio extends LiveComponent<typeof LiveEnsaio.defaultState> {
   )
 }
 
-/** Cada arquivo de core/ do projeto, com a hora da última gravação e o tamanho. */
-function coreFiles(): Map<string, string> {
-  const core = join(project, 'core')
+/** Cada arquivo do framework no projeto, com a hora da última gravação e o tamanho. */
+function frameworkFiles(): Map<string, string> {
+  const core = join(project, FRAMEWORK)
   const files = new Map<string, string>()
   for (const name of readdirSync(core, { recursive: true, encoding: 'utf8' })) {
     const stat = statSync(join(core, name))
@@ -410,12 +528,12 @@ function coreFiles(): Map<string, string> {
 }
 
 /** O framework vai virar um pacote em node_modules: usar o projeto não pode gravar na pasta dele (#116). */
-function coreIsUntouched(before: Map<string, string>): void {
-  const after = coreFiles()
+function frameworkIsUntouched(before: Map<string, string>): void {
+  const after = frameworkFiles()
   const written = [...new Set([...before.keys(), ...after.keys()])].filter(
     (name) => before.get(name) !== after.get(name),
   )
-  expect(written.length === 0, `gravados em core/ do projeto: ${written.join(', ')}`)
+  expect(written.length === 0, `gravados em ${FRAMEWORK}/ do projeto: ${written.join(', ')}`)
 }
 
 async function docker(): Promise<void> {
@@ -474,7 +592,7 @@ async function docker(): Promise<void> {
 
 /** A imagem do Dockerfile da raiz, montada do código do projeto, como uma plataforma que publica a partir do Git. */
 async function rootImage(): Promise<void> {
-  if (options.packages) {
+  if (options.packages || options.package) {
     const manifest = join(project, 'package.json')
     const pkg = JSON.parse(readFileSync(manifest, 'utf-8')) as Manifest
     const inImage: Record<string, string> = {}
@@ -483,8 +601,10 @@ async function rootImage(): Promise<void> {
       inImage[name] = `file:./${basename(path)}`
       if (pkg.dependencies?.[name]) pkg.dependencies[name] = inImage[name]
     }
-    writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
-    rmSync(join(project, 'bun.lock'), { force: true })
+    if (options.packages) {
+      writeFileSync(manifest, JSON.stringify({ ...pkg, overrides: inImage }))
+      rmSync(join(project, 'bun.lock'), { force: true })
+    }
     const dockerfile = join(project, 'Dockerfile')
     const original = readFileSync(dockerfile, 'utf-8')
     // O resto do caminho é o de qualquer projeto: o build leva os pacotes locais em dist/vendor.
@@ -547,9 +667,11 @@ async function rootImage(): Promise<void> {
 let failed = false
 try {
   await step('empacota e cria o projeto', create)
+  if (options.package) await step('troca core/ pelo pacote fluxstack', usePackage)
   pointToLocalPackages(join(project, 'package.json'))
   await step('bun install', () => run(project, ['bun', 'install']))
-  const core = coreFiles()
+  if (options.package) await step('uma cópia só de elysia, react, vite e @fluxstack/live', async () => oneCopyOfEach())
+  const framework = frameworkFiles()
   if (postgres) await step('liga o Postgres do projeto', startDatabase)
   if (options.empty) {
     await step('ainda sem nenhum Live Component: build, bunx tsc --noEmit e a página inicial', async () => {
@@ -559,12 +681,14 @@ try {
     })
   }
   addUploadComponent()
+  if (options.package) await step('bun run make:live', () => run(project, ['bun', 'run', 'make:live', 'Gerado']))
   await step('bunx tsc --noEmit', () => run(project, ['bunx', 'tsc', '--noEmit']))
   await step('bun test', () => run(project, ['bun', 'test']))
   await step('bun run lint', () => run(project, ['bun', 'run', 'lint']))
   await step('bun run dev: página, CSS e JavaScript', () =>
     whileRunning(['bun', 'run', 'dev'], { VITE_PORT: String(port + 1) }, async () => {
       for (const path of [...PAGES, '/src/index.css', '/@vite/client']) await get(path)
+      if (options.package) await inBrowser()
     }),
   )
   await step('bun run build', () => run(project, ['bun', 'run', 'build']))
@@ -577,8 +701,9 @@ try {
   await step('ligado de novo: conta e arquivo continuam lá', () =>
     whileRunning(['bun', 'run', 'start'], {}, () => comeBack(url)),
   )
-  await step('core/ do projeto ficou como veio: tipos, testes, dev, build e produção não gravam nele', async () =>
-    coreIsUntouched(core),
+  if (options.package) await step('produção só com o resultado do build, também no navegador', productionAlone)
+  await step(`${FRAMEWORK}/ ficou como veio: tipos, testes, dev, build e produção não gravam nele`, async () =>
+    frameworkIsUntouched(framework),
   )
   if (options.docker) {
     await docker()
