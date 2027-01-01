@@ -1085,6 +1085,30 @@ describe('upgradeProject', { timeout: 120_000 }, () => {
     },
   )
 
+  it.each([false, true])('a mesma lista guardada no Git sai dele, e a árvore fica limpa (com conflito: %s)', async (conflict) => {
+    const list = 'app/server/live/auto-generated-components.ts'
+    const dir = project({ [list]: 'gerado\n', ...(conflict && { 'core/saiu.ts': lines('meu') }) })
+    const { run, options } = upgrade(dir)
+    expect(await run()).toBe(conflict ? 'conflicts' : 'done')
+    if (conflict) {
+      git(dir, 'rm', '-q', 'core/saiu.ts')
+      expect(continueUpgrade(options)).toBe('done')
+    }
+    expect(existsSync(join(dir, list))).toBe(false)
+    expect(git(dir, 'ls-files', list)).toBe('')
+    expect(git(dir, 'status', '--porcelain')).toBe('')
+  })
+
+  it('README reescrito pelo dono: fica o dele, sem conflito', async () => {
+    const dir = project({ 'README.md': '# Minha loja\n' })
+    const { run } = upgrade(dir, {
+      createOld: ({ path }) => write(path, { ...OLD, 'README.md': '# App\n\nantigo\n' }),
+      createNew: ({ path }) => write(path, { ...NEXT, 'README.md': '# App\n\nnovo\n' }),
+    })
+    expect(await run()).toBe('done')
+    expect(read(dir, 'README.md')).toBe('# Minha loja\n')
+  })
+
   it('arquivo novo que usa um exemplo apagado pelo dono não vem', async () => {
     const dir = project({}, ['app/demo.tsx'])
     const { run, output } = upgrade(dir, {

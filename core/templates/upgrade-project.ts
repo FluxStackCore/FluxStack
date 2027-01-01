@@ -456,10 +456,10 @@ function pick(cwd: string, commit: string, prefix = ''): Picked {
       else rmSync(join(root, fullPath), { force: true })
       continue
     }
-    if (mine && theirs && PAGE.test(path)) {
+    if (mine && theirs && (PAGE.test(path) || path === 'README.md')) {
       git(root, ['checkout', '--ours', '--', fullPath])
       git(root, ['add', '-f', '--', fullPath])
-      picked.kept.push({ path, reason: 'os dois lados mudaram, e a página é sua' })
+      picked.kept.push({ path, reason: `os dois lados mudaram, e ${PAGE.test(path) ? 'a página é sua' : 'o texto é seu'}` })
       continue
     }
     if (mine && theirs && joinConflict(root, fullPath)) continue
@@ -1062,6 +1062,7 @@ export async function upgradeProject(options: UpgradeOptions): Promise<UpgradeSt
     const { conflicts } = pick(projectPath, plan.commit, source?.prefix)
     // Já: o .gitignore novo não as conhece, e o `git add` de quem resolve os conflitos as levaria.
     removeLeftovers(projectPath, branch, plan.leavesCore, temp, log)
+    untrackLists(projectPath, conflicts.length > 0)
     if (conflicts.length > 0) {
       log(`\n${conflicts.length} arquivo(s) para você resolver:`)
       const before = symbolic || origin
@@ -1131,6 +1132,18 @@ export function continueUpgrade(options: UpgradeOptions): UpgradeStatus {
     throw new UpgradeError(interruptedLines(path, pending).join('\n'))
   }
   return finish(path, options, log)
+}
+
+/**
+ * As listas geradas que o projeto guardava no Git: o build da versão nova as apaga, e cada um deixaria a árvore suja, o
+ * que barra o próximo `upgrade`. Com conflitos a resolver, entram no commit que o `--continue` faz.
+ */
+function untrackLists(path: string, picking: boolean): void {
+  const lists = GENERATED_LISTS.filter((file) => isTracked(path, file))
+  if (lists.length === 0) return
+  git(path, ['rm', '-q', '-f', '--', ...lists])
+  if (!picking)
+    git(path, ['commit', '-q', '-m', 'chore: as listas geradas do Live saem do Git', '--', ...lists])
 }
 
 const isTracked = (path: string, file: string) => tryGit(path, ['ls-files', '--error-unmatch', '--', file]).ok
