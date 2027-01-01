@@ -44,6 +44,7 @@ O framework começa a sair de dentro do projeto: o `core/` deixou de depender da
 - Erro de configuração ao ligar em português, dizendo a variável e o que se espera dela: `PORT precisa ser um número (campo 'server.port'); valor recebido: "abc"`, no lugar de `Field 'port' (from PORT): expected a number (got: "abc")` (#174). O texto vem do `@fluxstack/config` seguinte ao 1.1.0, que também põe um código em cada erro. A tela de erro e o terminal do dev reconhecem o erro por esse código, e não mais pelo texto, e continuam dizendo o que escrever no `.env`. Com o 1.1.0, que projetos já criados podem ter, o erro é reconhecido pelo texto em inglês, como antes. A variável que falta em dois campos aparece uma vez só na lista do `.env`.
 - `bun run check:speed` (neste repositório): cria um projeto com este código e outro com a última versão do npm e mede os dois lado a lado, build e páginas, para uma versão não ficar mais lenta sem ninguém ver (#175).
 - Com uma página aberta, o `bun run dev` às vezes não voltava depois de uma mudança no servidor: o site parava de responder, sem nada no terminal, até você salvar outro arquivo. Já era assim na 1.26.0. Para saber se a porta está livre, o Vite liga nela um servidor de teste e espera ele fechar; o navegador, que tenta voltar sem parar, conectava nele e o prendia. Agora o FluxStack abre a porta do Vite direto.
+- Projeto aberto por uma junção do Windows: o `bun run dev` vê arquivo criado e alterado no servidor. Antes (também na 1.26.0) ligava e nunca religava, sem aviso.
 
 ### Configuração
 
