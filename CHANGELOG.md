@@ -4,8 +4,11 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.27.0]
 
+O framework começa a sair de dentro do projeto: o `core/` deixou de depender da pasta em que está e da configuração do projeto, passo para ele virar o pacote `fluxstack` e uma correção chegar com `bun update` (#116). Nesta versão ele ainda é copiado, e no uso nada muda. O build ficou mais rápido, e saiu o que a 1.26.0 avisou que sairia.
+
 ### Mudanças que pedem atenção ao atualizar
 
+- Se você mudou um arquivo de `core/` perto dos `import`, o `upgrade` aponta conflito nele: dentro de `core/` os imports trocaram o apelido `@core/...` por caminho relativo (#116). Fique com o lado novo e refaça só a sua linha. No seu código (`app/`, `config/`, `plugins/`), `@core/...` continua valendo. <!-- upgrade: saber; mudou=core/ -->
 - Se o seu código importa `core/server/live/auto-generated-components` ou `auto-generated-rooms`, troque por `loadLiveLists()`, de `@core/server/live/registry`: os dois arquivos saíram de `core/` (#116). O `bunx tsc` acusa o import. <!-- upgrade: precisa; usa=auto-generated-components,auto-generated-rooms -->
 - Se um script seu monta o servidor por conta própria (`bun build app/server/index.ts`), passe a usar `bun run build`, ou entre pelo `.fluxstack/index.ts` que ele escreve: é essa entrada que leva os Live Components e as salas para dentro do pacote (#116). Montado do jeito antigo, o servidor não liga: para com uma mensagem que diz isso. <!-- upgrade: saber; usa=Bun.build(,bun build -->
 - Se você pôs um plugin no `vite.config.ts`, saiba que o `bun run build` passou a rodar o Vite no Bun também em máquina com Node.js instalado, como o `dev` e o Docker já faziam (#116). Um plugin que só funciona no Node.js falha no build. <!-- upgrade: saber; mudou=vite.config.ts -->
@@ -24,7 +27,7 @@ All notable changes to FluxStack will be documented in this file.
 - As listas de Live Components e de salas, que o dev e o build geram, saíram de `core/server/live/` e passaram para `.fluxstack/`, na raiz do projeto, junto dos links tipados (#116). O framework deixa de escrever na própria pasta e de importar o projeto pelo lugar em que ele próprio está: é um dos passos para o `core/` virar um pacote, atualizado com `bun update`. Nada muda no uso: criar, editar ou apagar um componente ou uma sala continua valendo ao salvar, e o build continua levando todos para o servidor pronto. O `upgrade` apaga as listas antigas que ficaram na pasta do projeto, e o primeiro `bun run dev` ou `bun run build` faz o mesmo para quem só recebeu a atualização pelo Git.
 - Saíram os dois `.d.ts` que faziam as vezes das listas na conferência de tipos de um clone novo: as listas de `.fluxstack/` não entram nela, e uma lista desatualizada deixa de ser erro de tipo.
 - O pacote publicado e o projeto criado a partir do repositório não levam mais as listas geradas na máquina de quem publica ou cria: a 1.26.0 saiu no npm com as três. O `.gitignore`, o `.dockerignore` e o `biome.json` do projeto conhecem a `.fluxstack/`.
-- Salvar uma migração com o `bun run dev` ligado religa o servidor por um arquivo de `.fluxstack/`, e não mais regravando um arquivo de `core/`; no repositório do framework, o build só regrava `core/utils/version.ts` quando a versão muda (#116). Com isso, usar o projeto (dev, build, testes e produção) não grava mais nada em `core/`: a suíte e o ensaio do projeto criado (`bun run check:project`) passam a falhar se algo gravar.
+- No repositório do framework, o build só regrava `core/utils/version.ts` quando a versão muda (#116). Com isso, usar o projeto (dev, build, testes e produção) não grava mais nada em `core/`: a suíte e o ensaio do projeto criado (`bun run check:project`) passam a falhar se algo gravar.
 
 ### Desenvolvimento
 
