@@ -255,6 +255,143 @@ export function replacedConfigPending(root: string): string[] {
   ]
 }
 
+const OLD_GENERATOR = /\bmake:component\b/g
+
+/** Scripts do `package.json` que ainda chamam o gerador pelo nome que saiu na 1.27.0: só o dono sabe que os usa. */
+export function generatorNamePending(root: string): string[] {
+  const file = join(root, 'package.json')
+  const text = existsSync(file) ? readFileSync(file, 'utf-8') : '{}'
+  let scripts: unknown
+  try {
+    scripts = (JSON.parse(text) as { scripts?: unknown } | null)?.scripts
+  } catch {
+    return []
+  }
+  const lines = text.split('\n')
+  const start = lines.findIndex((line) => /^\s*"scripts"\s*:/.test(line))
+  const found: string[] = []
+  for (const [name, command] of Object.entries(scripts && typeof scripts === 'object' ? scripts : {})) {
+    if (typeof command !== 'string' || !command.match(OLD_GENERATOR)) continue
+    const key = `${JSON.stringify(name)}:`
+    const at = lines.findIndex((line, i) => i > start && line.trimStart().startsWith(key))
+    // Arquivo numa linha só: fica a linha dos scripts
+    const line = (at < 0 ? Math.max(start, 0) : at) + 1
+    found.push(
+      `  package.json:${line}  ${key} ${JSON.stringify(command)}`,
+      `    ${key} ${JSON.stringify(command.replace(OLD_GENERATOR, 'make:live'))}`,
+    )
+  }
+  if (found.length === 0) return []
+  return [
+    'O comando make:component saiu: quem cria um Live Component é o make:live. Troque nos seus scripts:',
+    ...found,
+  ]
+}
+
+/** Comentário, texto, expressão regular ou o que abre e fecha um trecho de código dentro de um texto com crase. */
+const TOKEN =
+  /\/\/.*|\/\*[\s\S]*?(?:\*\/|$)|'(?:\\[\s\S]|[^'\\\n])*'?|"(?:\\[\s\S]|[^"\\\n])*"?|\/(?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n[])+\/|[`{}]/g
+const TEMPLATE_TEXT = /(?:\\[\s\S]|\$(?!\{)|[^`\\$])*(?:`|\$\{|$)/y
+/** O que vem antes de uma expressão regular. Depois de um nome, de `)` ou de `}`, a barra é divisão ou tag. */
+const BEFORE_REGEX =
+  /(?:^|[(,=:[!&|?{;+\-*%~^]|=>|\b(?:return|typeof|case|in|of|void|delete|do|else|throw|await|yield))$/
+
+/**
+ * O código com espaços no lugar de comentários e textos, sem mudar posições nem linhas. Fica o nome entre colchetes de
+ * `contexto['campo']`.
+ */
+function codeOnly(text: string): string {
+  const out = text.split('')
+  const blank = (from: number, to: number) => {
+    for (let i = from; i < to; i++) if (out[i] !== '\n' && out[i] !== '\r') out[i] = ' '
+  }
+  const before = (index: number) => {
+    let end = index
+    while (end > 0 && /\s/.test(out[end - 1] ?? '')) end--
+    return out.slice(Math.max(0, end - 12), end).join('')
+  }
+  const open: string[] = []
+  let at = 0
+  const template = () => {
+    TEMPLATE_TEXT.lastIndex = at
+    const found = TEMPLATE_TEXT.exec(text)?.[0] ?? ''
+    blank(at, at + found.length)
+    at += found.length
+    if (found.endsWith('${')) open.push('${')
+  }
+  while (at < text.length) {
+    TOKEN.lastIndex = at
+    const match = TOKEN.exec(text)
+    if (!match) break
+    const [token] = match
+    at = match.index + token.length
+    if (token === '{') open.push(token)
+    else if (token === '`') template()
+    else if (token === '}') {
+      if (open.pop() === '${') template()
+    } else if (/^\/(?![/*])/.test(token) && !BEFORE_REGEX.test(before(match.index))) at = match.index + 1
+    else if (!/^(['"])\w+\1$/.test(token) || !before(match.index).endsWith('[')) blank(match.index, at)
+  }
+  return out.join('')
+}
+
+const TEXT_CODE = /\bclientHooks(?:['"]\s*\])?\s*[!?]?\.\s*register\b/g
+/**
+ * Sem a chamada direta, quem pega `clientHooks` do contexto para usar de outro jeito: `const hooks = context.clientHooks`,
+ * `{ clientHooks: hooks }`, `{ clientHooks: { register } }`. Só o tipo não conta: `clientHooks: PluginClientHooksAPI`,
+ * `PluginContext['clientHooks']`.
+ */
+const TEXT_CODE_ALIAS = new RegExp(
+  [
+    /\.\s*clientHooks\b/,
+    /(?<=[\w$)\]]\s*|\?\.\s*)(?<!\b[A-Z]\w*[a-z]\w*)\[\s*['"]clientHooks['"]\s*\]/,
+    /=\s*clientHooks\b/,
+    /\bclientHooks\s*[,}]/,
+    /\bclientHooks\s*:\s*(?!(?:unknown|any|object|never|undefined|null)\b)[a-z_$][\w$]*\s*[,}=]/,
+    /\bclientHooks\s*:\s*\{\s*register\s*(?::\s*[a-z_$][\w$]*\s*)?[,}]/,
+  ]
+    .map(({ source }) => source)
+    .join('|'),
+  'g',
+)
+/** O registro do plugin de CSRF, numa cópia dele no projeto: o servidor o ignora sem aviso, e não há o que migrar. */
+const CSRF_PLUGIN = /\bname\s*:\s*['"]csrf-protection['"]/
+const CSRF_CALL = /^[^(]*\(\s*['"]onEdenInit['"]/
+
+/**
+ * Chamadas de `clientHooks.register` nos plugins do projeto: a função continua aceita, então tipos e build passam, e o
+ * que o texto fazia na página para sem erro na tela.
+ */
+export function textCodePending(root: string): string[] {
+  const found: string[] = []
+  const files = ['app', 'config', 'plugins']
+    .flatMap((dir) => sourceFiles(root, dir, /(?<!\.d)\.[cm]?[jt]sx?$/))
+    .filter((path) => !path.includes('/dist/') && !path.startsWith('app/client/'))
+  for (const file of files.sort()) {
+    const text = readFileSync(join(root, file), 'utf-8')
+    if (!text.includes('clientHooks')) continue
+    const code = codeOnly(text)
+    const calls = [...code.matchAll(TEXT_CODE)]
+    for (const match of calls.length > 0 ? calls : code.matchAll(TEXT_CODE_ALIAS)) {
+      if (CSRF_PLUGIN.test(text) && CSRF_CALL.test(text.slice(match.index))) continue
+      const lineStart = text.lastIndexOf('\n', match.index) + 1
+      const lineEnd = text.indexOf('\n', match.index)
+      const line = text.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim()
+      const number = text.slice(0, match.index).split('\n').length
+      found.push(`  ${file}:${number}  ${line.length > 100 ? `${line.slice(0, 99)}…` : line}`)
+    }
+  }
+  if (found.length === 0) return []
+  return [
+    'Código de plugin mandado para o navegador como texto (clientHooks.register) não chega mais lá, e o servidor diz',
+    'isso a cada vez que liga. O que cada chamada mandava vira uma função de um módulo do plugin, que o projeto importa:',
+    ...found,
+    "  Apague a chamada, exporte a função de plugins/<nome>/client e chame-a de um arquivo 'use client' usado em",
+    '  app/client/src/pages/_layout.tsx (com RSC_ENABLED=false, importe-a em app/client/src/main.tsx).',
+    '  Guia: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+  ]
+}
+
 /** Os que vêm no modelo; só o primeiro existe em todo projeto. */
 const MODEL_PROVIDERS = ['InMemoryUserProvider', 'SqliteUserProvider', 'PostgresUserProvider']
 

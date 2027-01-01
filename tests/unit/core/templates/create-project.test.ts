@@ -332,7 +332,6 @@ describe('createProject', () => {
       'index.css',
       'lib/eden-api.ts',
       'lib/login-cookie.ts',
-      'lib/plugin-hooks.ts',
       'main.tsx',
       'pages/_layout.tsx',
       'pages/index.tsx',

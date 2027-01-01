@@ -312,7 +312,7 @@ export const createLiveComponentCommand: CliCommand = {
   description:
     'Cria um Live Component: a classe do servidor e o componente React dela (React comum: generate component)',
   category: 'Live Components',
-  aliases: ['make:component', 'create:live'],
+  aliases: ['create:live'],
   usage: 'flux make:live <Nome> [opções]',
   examples: [
     'flux make:live Counter --type=counter',

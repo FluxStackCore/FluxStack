@@ -10,7 +10,9 @@
  * Âmbito (todos precisam valer): `banco=sqlite,postgres`, `alvo=1.25.0` (só para quem para nessa versão).
  * Evidência (basta uma; sem nenhuma, a linha vale para todos):
  *   `mudou=trecho`  o dono mudou, criou ou apagou um arquivo cujo caminho tem o trecho;
- *   `usa=texto`     o código que o dono mudou ou criou tem o texto;
+ *   `usa=texto`     o código que o dono mudou ou criou tem o texto, fora de linhas de comentário;
+ *   `script=texto`  um script do `package.json` do projeto, como fica depois de atualizar, tem o texto;
+ *   `lista=texto`   o que falta o dono fazer, listado no fim (`upgrade-pending.ts`), tem o texto;
  *   `env=NOME`      o `.env` do projeto define a variável (`PREFIXO_*`, e `NOME=valor` para um valor);
  *   `tem=caminho`   o arquivo existe no projeto.
  * `frases=2` mostra mais que a primeira frase. Linha sem marca é `precisa` para todos.
@@ -42,7 +44,7 @@ const ONLY_FOR: Record<string, RenderMode> = { 'páginas no servidor': 'ssr', SP
 
 const KINDS = ['precisa', 'saber', 'acusa', 'nunca'] as const
 type Kind = (typeof KINDS)[number]
-const CONDITIONS = ['banco', 'alvo', 'mudou', 'usa', 'env', 'tem'] as const
+const CONDITIONS = ['banco', 'alvo', 'mudou', 'usa', 'script', 'lista', 'env', 'tem'] as const
 type Condition = (typeof CONDITIONS)[number]
 
 interface Note {
@@ -112,6 +114,10 @@ export interface ProjectFacts {
   changed: string[]
   /** O texto dos arquivos de código que ele mudou ou criou. */
   code: string
+  /** Os comandos dos scripts do `package.json`, já sem os que a versão nova tira. */
+  scripts: string[]
+  /** As linhas do fim do `upgrade`, com o que falta o dono fazer. */
+  pending: string[]
   /** Variáveis do `.env` do projeto. */
   env: Map<string, string>
   exists: (path: string) => boolean
@@ -143,6 +149,8 @@ function applies({ mode, conditions, unknown }: Note, facts: ProjectFacts): bool
   const evidence = [
     conditions.mudou?.some((part) => facts.changed.some((path) => path.includes(part))),
     conditions.usa?.some((text) => facts.code.includes(text)),
+    conditions.script?.some((text) => facts.scripts.some((command) => command.includes(text))),
+    conditions.lista?.some((text) => facts.pending.some((line) => line.includes(text))),
     conditions.env?.some((wanted) => envMatches(facts.env, wanted)),
     conditions.tem?.some((path) => facts.exists(path)),
   ].filter((result) => result !== undefined)

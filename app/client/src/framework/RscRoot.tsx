@@ -101,7 +101,6 @@ const FALLBACK_TITLE = {
 interface DocumentProps {
   page: ResolvedPage
   outcome: Outcome
-  pluginHooksHash?: string
 }
 
 /** Documento completo. Controle client (navegação) vive no
@@ -114,10 +113,7 @@ export function RscDocument(props: DocumentProps) {
   return fixed ? draw(fixed) : readMetadata(page.route, page.params).then(draw)
 }
 
-function drawDocument(
-  { page, outcome, pluginHooksHash }: DocumentProps,
-  metadata: ReturnType<typeof withLanguages>,
-): ReactNode {
+function drawDocument({ page, outcome }: DocumentProps, metadata: ReturnType<typeof withLanguages>): ReactNode {
   const lang = metadata.lang ?? page.lang ?? appConfig.lang
   const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
   return (
@@ -128,8 +124,6 @@ function drawDocument(
         {/* CSRF token NÃO vai no HTML (model Next): fica só no cookie XSRF-TOKEN,
             que o client lê. Assim o HTML é user-agnostic e cacheável em CDN.
             O cookie é setado por-request pelo rscPlugin / entry.rsc. */}
-        {/* SRI-style integrity for plugin client-hooks — estável, pode cachear. */}
-        {pluginHooksHash && <meta name="plugin-hooks-hash" content={pluginHooksHash} />}
         <MetadataTags {...metadata} title={metadata.title ?? fallbackTitle} />
       </head>
       <body {...document.body}>

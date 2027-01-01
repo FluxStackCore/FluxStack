@@ -3,7 +3,6 @@ import { Elysia } from 'elysia'
 import type { FluxStack, PluginContext } from '../../types'
 import { getElysiaApp } from '../../host-app'
 import { appConfig, csrfConfig, serverConfig, pluginsConfig } from '../../../config/system/index'
-import { pluginClientHooks } from '../../../server/plugin-client-hooks'
 import { completeDocument, type OpenApiDocument } from './document'
 import { screenFiles, screenHtml, screenStart } from './screen'
 
@@ -61,7 +60,7 @@ export function documentation(config: NonNullable<Parameters<typeof swagger>[0]>
     `${path}/start.js`,
     () => {
       const options = { ...config.swaggerOptions, url: json }
-      const code = screenStart(options, csrfConfig.cookieName, pluginClientHooks.getHook('onEdenInit'))
+      const code = screenStart(options, csrfConfig.cookieName)
       return new Response(code, { headers: { 'content-type': 'text/javascript; charset=utf-8' } })
     },
     hidden,

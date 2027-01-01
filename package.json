@@ -34,7 +34,6 @@
     "create": "bun run core/cli/index.ts create",
     "cli": "bun run core/cli/index.ts",
     "make:live": "bun run core/cli/index.ts make:live",
-    "make:component": "bun run core/cli/index.ts make:component",
     "sync-version": "bun run core/utils/sync-version.ts",
     "test": "vitest",
     "test:ui": "vitest --ui",

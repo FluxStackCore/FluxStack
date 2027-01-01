@@ -309,10 +309,12 @@ export function MyPlugin() {
 
 With `RSC_ENABLED=false`, import it in `app/client/src/main.tsx`. What needs the Live connection reads it from `useLiveComponents()`.
 
-**Deprecated:** `context.clientHooks.register('onEdenInit' | 'onLiveConnect', code)`, which sends the code as text. It still runs in
-1.26, with a warning at startup that names the plugin, and is removed in the next version. The text runs with `new Function`, so a
-Content-Security-Policy without `'unsafe-eval'` blocks it; the browser console says so. Inside the text, `eden` was the API client:
-import `api` from `@client/src/lib/eden-api` in the project instead and pass it to the plugin.
+**Removed in 1.27:** `context.clientHooks.register('onEdenInit' | 'onLiveConnect', code)`, which sent the code as text and ran it with
+`new Function`. The call is still accepted, so an old plugin does not stop the server, but nothing reaches the browser: at startup the
+server logs an error that names the plugin. The route `/api/__plugins/client-hooks` and `app/client/src/lib/plugin-hooks.ts` are gone.
+To move a plugin, turn the text into a function exported from its `./client` and call it from the project, as above. Inside the text,
+`eden` was the API client: import `api` from `@client/src/lib/eden-api` in the project and pass it to the plugin. `upgrade` lists
+every call it finds in `plugins/` and `app/server/`, with file and line.
 
 The CSRF token needs none of this: every `fetch` that writes to this site already carries it (`core/client/csrf-fetch.ts`).
 

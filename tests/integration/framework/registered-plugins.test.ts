@@ -38,7 +38,6 @@ import { swaggerPlugin } from '@core/plugins/built-in/swagger'
 import { liveComponentsPlugin, liveServer, registerAuthProvider } from '@core/server/live'
 import { DevAuthProvider } from '@server/auth/DevAuthProvider'
 import { csrfProtectionPlugin } from '@fluxstack/plugin-csrf-protection'
-import { pluginClientHooks } from '@core/server/plugin-client-hooks'
 import { logger } from '@core/utils/logger'
 import type { Plugin, PluginContext } from '@core/plugins'
 
@@ -49,6 +48,7 @@ registerAuthProvider(new DevAuthProvider())
 describe('Registered plugins — hook injection', () => {
   let framework: FluxStackFramework
   let warnings: string[]
+  let errors: string[]
   let left: string | undefined
 
   beforeAll(async () => {
@@ -87,9 +87,12 @@ describe('Registered plugins — hook injection', () => {
       })
 
     const warn = vi.spyOn(logger, 'warn')
+    const error = vi.spyOn(logger, 'error')
     await framework.start()
     warnings = warn.mock.calls.map(([message]) => String(message))
+    errors = error.mock.calls.map(([message]) => String(message))
     warn.mockRestore()
+    error.mockRestore()
   })
 
   afterAll(async () => {
@@ -196,12 +199,24 @@ describe('Registered plugins — hook injection', () => {
     expect(left).toBe('x')
   })
 
-  describe('código de plugin para o navegador, em texto', () => {
-    it('o de terceiros continua, com um aviso que diz quem é; o do CSRF não vai mais como texto', () => {
-      expect(pluginClientHooks.getHooks()).toEqual({ onEdenInit: ['um()'], onLiveConnect: ['dois()'] })
-      const notices = warnings.filter((message) => message.includes('clientHooks.register'))
+  describe('código de plugin para o navegador, em texto (saiu na 1.27.0)', () => {
+    it('o plugin que ainda o registra não impede o servidor de ligar, e o servidor diz qual é, uma vez', () => {
+      const notices = errors.filter((message) => message.includes('clientHooks.register'))
       expect(notices).toHaveLength(1)
-      expect(notices[0]).toContain("'de-terceiro'")
+      expect(notices[0]).toContain("O plugin 'de-terceiro'")
+      expect(notices[0]).toContain('saiu na 1.27.0')
+      expect(notices[0]).toContain('plugins-external.md#browser-code')
+      // O plugin de CSRF publicado ainda registra o dele, para os frameworks antigos: não é citado
+      expect(csrfProtectionPlugin.setup?.toString()).toMatch(/clientHooks\.register\(['"]onEdenInit['"]/)
+      expect([...errors, ...warnings].join('\n')).not.toContain("'csrf-protection'")
+    })
+
+    it('o que foi registrado não vai para a tela do Swagger', async () => {
+      const start = await framework.getApp().handle(new Request('http://localhost/swagger/start.js'))
+      expect(start.status).toBe(200)
+      const code = await start.text()
+      expect(code).toContain('SwaggerUIBundle')
+      expect(code).not.toContain('um()')
     })
   })
 

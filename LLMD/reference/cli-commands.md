@@ -279,6 +279,10 @@ conflicts: the fields moved to `core/config/system/`. Keep the new file, put the
 the old file. It also warns when your `config/index.ts` exports one of the framework's parts (`pluginsConfig`, for example) from
 a file of yours: the framework no longer reads `@config`, so that value has to go to `.env`.
 
+At the end, and in `--dry-run`, it lists what no check catches, with file and line (`core/templates/upgrade-pending.ts`): Live
+Components without `static updatableFields`, scripts in `package.json` that still call `make:component` (removed in 1.27), and
+calls to `clientHooks.register` in `plugins/`, `app/` and `config/` (it sends nothing since 1.27).
+
 Exit code 1 means conflicts to solve or a failed check; the output says which, and how to give up.
 
 ### make:plugin
@@ -315,7 +319,7 @@ Create a Live Component: the server class in `app/server/live/` and a React comp
 
 ```bash
 bun run cli make:live Counter --type=counter
-# Alias: create:live. make:component still works in 1.26, with a warning, and goes away in the next version
+# Alias: create:live. make:component was removed in 1.27
 ```
 
 | Option        | Short | Description                                    |

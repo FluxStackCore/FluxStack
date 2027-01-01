@@ -67,7 +67,8 @@ O `proxy` do projeto (`defineProxy`, `core/server/proxy.ts`) tem prioridade 1000
 - `onPluginRegister`/`onPluginUnregister` e os hooks de build existem nos tipos, mas nada os dispara para plugins
   registrados com `.use()`.
 
-`PluginContext`: `{ config, logger, app, utils, clientHooks }`. Prioridade: `highest` 1000, `high` 750, `normal` 500,
+`PluginContext`: `{ config, logger, app, utils, clientHooks }` (`clientHooks.register` saiu na 1.27.0: não manda nada e registra
+um erro com o nome do plugin). Prioridade: `highest` 1000, `high` 750, `normal` 500,
 `low` 250, `lowest` 0 ou um número; dependências ordenadas por topological sort, e dependência ausente aborta o boot.
 Lista completa: `LLMD/reference/plugin-hooks.md`.
 

@@ -5,12 +5,7 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { prerenderPages, type RscBundle } from '@core/build/prerender'
 import { MemoryPageStore, PAGE_CACHE_PREFIX, type RscCacheStore } from '@core/plugins/built-in/rsc/cache'
-import {
-  HOOKS_HASH_PLACEHOLDER,
-  createBuildStore,
-  prerenderDir,
-  readPrerenderManifest,
-} from '@core/plugins/built-in/rsc/prerender'
+import { createBuildStore, prerenderDir, readPrerenderManifest } from '@core/plugins/built-in/rsc/prerender'
 import { PageCacheRegistry, pageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, reportRenderError } from '@core/plugins/built-in/rsc/scope'
 import { producePage, servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
@@ -18,7 +13,6 @@ import { WHOLE_HEADER } from '@core/utils/rsc-action'
 import { notFoundError } from '@core/utils/control-flow'
 import { cached } from '@server/cache'
 
-const HASH = `sha256-${'a'.repeat(64)}`
 let rscDir: string
 let db: string
 let renders: number
@@ -28,7 +22,7 @@ const getPosts = cached(async () => db, { key: 'prerender-posts', tags: ['posts'
 const handler = async (request: Request) => {
   renders++
   const { pathname } = new URL(request.url)
-  const body = `${pathname} ${await getPosts()} ${request.headers.get('x-plugin-hooks-hash')}`
+  const body = `${pathname} ${await getPosts()}`
   return new Response(body, { status, headers: { 'Content-Type': 'text/html' } })
 }
 const bundle = (over: Partial<RscBundle> = {}): RscBundle => ({
@@ -41,7 +35,7 @@ const build = (over?: Partial<RscBundle>, timeoutMs?: number) =>
 
 /** Liga um "servidor" sobre o build atual. */
 function boot(driver: RscCacheStore = new MemoryPageStore()) {
-  const store = createBuildStore(driver, { rscDir, manifest: readPrerenderManifest(rscDir), hooksHash: () => HASH })
+  const store = createBuildStore(driver, { rscDir, manifest: readPrerenderManifest(rscDir) })
   const opts: ServePageOptions = {
     store,
     registry: pageCacheRegistry,
@@ -51,7 +45,6 @@ function boot(driver: RscCacheStore = new MemoryPageStore()) {
     browserMaxAge: 0,
     maxEntryBytes: 1000,
     sessionCookie: 's',
-    handlerHeaders: { 'x-plugin-hooks-hash': HASH },
   }
   pageCacheRegistry.configure({
     store: () => store,
@@ -94,7 +87,7 @@ describe('build', () => {
     const { manifest } = await build({ default: withPart, prerenderPaths: async () => ['/loja'] })
     expect(manifest.pages.map(({ parts }) => parts)).toEqual([[part], [part]])
 
-    const store = createBuildStore(new MemoryPageStore(), { rscDir, manifest, hooksHash: () => HASH })
+    const store = createBuildStore(new MemoryPageStore(), { rscDir, manifest })
     const response = await servePage(new Request('http://localhost/loja', { headers: { cookie: 's=ana' } }), withPart, {
       store,
       registry: new PageCacheRegistry(),
@@ -203,14 +196,13 @@ describe('build', () => {
 })
 
 describe('produção', () => {
-  it('responde sem render, com o hash real dos hooks', async () => {
+  it('responde sem render, com a página como o build a gravou', async () => {
     await build()
     const visit = boot()
     db = 'v2'
     const html = await visit('/blog/a')
-    expect(html).toBe(`/blog/a v1 ${HASH}`)
-    expect(html).not.toContain(HOOKS_HASH_PLACEHOLDER)
-    expect(await visit('/blog/a.rsc')).toBe(`/blog/a.rsc v1 ${HASH}`)
+    expect(html).toBe('/blog/a v1')
+    expect(await visit('/blog/a.rsc')).toBe('/blog/a.rsc v1')
     expect(renders).toBe(0)
   })
 
@@ -220,7 +212,7 @@ describe('produção', () => {
     const visit = boot()
     await visit('/')
     await pageCacheRegistry.idle()
-    expect(await visit('/')).toBe(`/ v2 ${HASH}`)
+    expect(await visit('/')).toBe('/ v2')
     expect(renders).toBe(1)
   })
 
@@ -302,11 +294,7 @@ describe('produção', () => {
     db = 'v2'
     pageCacheRegistry.configure({
       store: () =>
-        createBuildStore(new MemoryPageStore(), {
-          rscDir,
-          manifest: { buildId: 'x', pages: [] },
-          hooksHash: () => HASH,
-        }),
+        createBuildStore(new MemoryPageStore(), { rscDir, manifest: { buildId: 'x', pages: [] } }),
     })
     expect(await old('/')).toContain('v2')
   })

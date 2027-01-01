@@ -13,7 +13,6 @@ import { createTimer, formatBytes, isProduction, isDevelopment } from '../utils/
 import { createHash } from 'crypto'
 import { existsSync } from 'fs'
 import { createPluginUtils } from '@fluxstack/plugin-kit'
-import { pluginClientHooks } from '../server/plugin-client-hooks'
 import { buildCorsHeaders, isPreflight } from './cors'
 import { resolveClientIP, trustedProxyHops } from '../utils/client-ip'
 import { csrfCookieOptions } from '../utils/csrf-cookie'
@@ -94,6 +93,28 @@ async function readJsonBody(request: Request): Promise<unknown> {
 function isUnforgeable(path: string, request: Request): boolean {
   if (/^bearer /i.test(request.headers.get('authorization') ?? '')) return !request.headers.has('cookie')
   return /^\/api\/live\/(sse\/send|http\/(send|close))$/.test(path) && request.headers.has('x-live-session')
+}
+
+/**
+ * `context.clientHooks.register(gancho, código)` mandava texto para o navegador rodar com `new Function`, e saiu na
+ * 1.27.0. A função continua no contexto para o plugin antigo não quebrar ao ligar: nada é enviado, e o servidor diz
+ * qual plugin é. As versões publicadas do plugin de CSRF ainda a chamam, para os frameworks antigos; aqui quem põe o
+ * token é core/client/csrf-fetch.ts.
+ */
+function refuseClientCode(pluginName: () => string | undefined): PluginContext['clientHooks'] {
+  const told = new Set<string | undefined>()
+  return {
+    register: (hookName) => {
+      const name = pluginName()
+      if ((name === 'csrf-protection' && hookName === 'onEdenInit') || told.has(name)) return
+      told.add(name)
+      logger.error(
+        `${name ? `O plugin '${name}'` : 'Um plugin'} manda código para o navegador como texto (clientHooks.register). ` +
+          'Isso saiu na 1.27.0: o código não foi enviado, e o que ele fazia na página parou. Quem mantém o plugin deve ' +
+          'publicar esse código como módulo, e o projeto o importa: https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/plugins-external.md#browser-code',
+      )
+    },
+  }
 }
 
 /** No terminal do dev, ao lado do pedido recusado. */
@@ -223,28 +244,23 @@ export class FluxStackFramework {
       framework: (message: string, meta?: unknown) => logger.framework(message, meta),
     }
 
+    const clientHooks = refuseClientCode(() => this.settingUp)
     this.pluginContext = {
       config: fullConfig,
       logger: pluginLogger,
       app: this.app,
       utils: pluginUtils,
-      clientHooks: {
-        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode, this.settingUp),
-      },
+      clientHooks,
     }
 
     // Initialize plugin manager.
     // The plugin-kit's PluginManager requires `settings` (plugin-related
-    // config slice) and `clientHooks` (registry impl) to be passed
-    // explicitly — it no longer reaches into the full config or imports
-    // the client hooks singleton.
+    // config slice) and `clientHooks` to be passed explicitly.
     this.pluginManager = new PluginManager<FluxStackConfig>({
       config: fullConfig,
       settings: fullConfig.plugins,
       logger: pluginLogger,
-      clientHooks: {
-        register: (hookName: string, jsCode: string) => pluginClientHooks.register(hookName, jsCode),
-      },
+      clientHooks,
       app: this.app,
     })
 

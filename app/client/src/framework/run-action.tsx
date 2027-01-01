@@ -22,7 +22,6 @@ import { addressOf, resolvePage, type ResolvedPage } from './routes'
 
 export interface ActionCaller {
   ip: string
-  pluginHooksHash?: string
 }
 
 type Action = (...args: unknown[]) => unknown
@@ -165,7 +164,7 @@ async function answerForm(
     : new Response(result.body, { status: result.status, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
 }
 
-export async function handleAction(request: Request, { ip, pluginHooksHash }: ActionCaller): Promise<Response> {
+export async function handleAction(request: Request, { ip }: ActionCaller): Promise<Response> {
   const url = new URL(request.url)
   const id = request.headers.get(ACTION_HEADER)
   const prepared = id === null ? await prepareForm(request) : await prepareCall(request, id)
@@ -186,8 +185,8 @@ export async function handleAction(request: Request, { ip, pluginHooksHash }: Ac
   const { form, temporaryReferences } = prepared
   const { visitor } = action
   const response = form
-    ? await answerForm(settled, form, page, base, { variant: 'html', pluginHooksHash, visitor })
-    : await answerCall(settled, page, base, { variant: 'rsc', pluginHooksHash, visitor, temporaryReferences })
+    ? await answerForm(settled, form, page, base, { variant: 'html', visitor })
+    : await answerCall(settled, page, base, { variant: 'rsc', visitor, temporaryReferences })
 
   for (const cookie of action.setCookies()) response.headers.append('Set-Cookie', cookie)
   return response

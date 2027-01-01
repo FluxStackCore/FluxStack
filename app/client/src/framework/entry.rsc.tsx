@@ -64,9 +64,6 @@ export default async function handler(request: Request): Promise<Response> {
     variant: isRscNav ? 'rsc' : 'html',
     whole: request.headers.has(WHOLE_HEADER),
     visitor: pageVisitor(request),
-    // O hash dos plugin client-hooks (SRI) é estável e vem via header do rscPlugin
-    // (o entry roda em ambiente isolado onde o singleton de hooks está vazio).
-    pluginHooksHash: request.headers.get('x-plugin-hooks-hash') ?? undefined,
   })
 
   if ('redirect' in result) {

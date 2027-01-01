@@ -18,12 +18,7 @@ import { MemoryPageStore, normalizeCacheKey, type CachedPage, type RscCacheStore
 import { pageCacheRegistry } from '../plugins/built-in/rsc/revalidate'
 import { newScope, runInScope } from '../plugins/built-in/rsc/scope'
 import { producePage, type RscHandler } from '../plugins/built-in/rsc/serve'
-import {
-  HOOKS_HASH_PLACEHOLDER,
-  prerenderDir,
-  type PrerenderedPage,
-  type PrerenderManifest,
-} from '../plugins/built-in/rsc/prerender'
+import { prerenderDir, type PrerenderedPage, type PrerenderManifest } from '../plugins/built-in/rsc/prerender'
 
 /** O que o entry RSC buildado exporta. */
 export interface RscBundle {
@@ -140,7 +135,6 @@ export async function prerenderPages(
           browserMaxAge: 0,
           maxEntryBytes: Infinity,
           sessionCookie: '',
-          handlerHeaders: { 'x-plugin-hooks-hash': HOOKS_HASH_PLACEHOLDER },
         }),
         timeoutMs,
       ),

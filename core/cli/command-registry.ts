@@ -10,8 +10,8 @@ import { createPluginUtils } from '@fluxstack/plugin-kit'
 /** `passOptions`: o próprio comando lê as opções da linha de comando; as que não conhecemos não são erro. */
 export type CLICommand = CliCommand & { passOptions?: boolean }
 
-/** Nomes antigos, que ainda funcionam e avisam. Saem na versão seguinte. */
-const OLD_NAMES = new Set(['make:component'])
+/** Nomes que saíram, com o que usar no lugar: a lista de todos os comandos esconderia a resposta. */
+const REMOVED_NAMES = new Map([['make:component', 'saiu na 1.27.0: use make:live']])
 
 const TRUE_WORDS = new Set(['true', '1', 'yes', 'on'])
 const FALSE_WORDS = new Set(['false', '0', 'no', 'off'])
@@ -101,6 +101,12 @@ export class CliCommandRegistry {
     return undefined
   }
 
+  /** O que dizer de um comando que já existiu. */
+  removedMessage(name: string): string | undefined {
+    const instead = REMOVED_NAMES.get(name)
+    return instead && `${name} ${instead}`
+  }
+
   has(name: string): boolean {
     return this.commands.has(name) || this.aliases.has(name)
   }
@@ -129,13 +135,14 @@ export class CliCommandRegistry {
     const command = this.get(commandName)
 
     if (!command) {
+      const removed = this.removedMessage(commandName)
+      if (removed) {
+        buildLogger.error(`❌ ${removed}`)
+        return 1
+      }
       buildLogger.error(`❌ Comando desconhecido: ${commandName}`)
       this.showHelp()
       return 1
-    }
-
-    if (OLD_NAMES.has(commandName)) {
-      buildLogger.warn(`${commandName} vai sair na próxima versão: use ${command.name}`)
     }
 
     // Um comando que lê as próprias opções e não declara nenhuma tem a sua ajuda.

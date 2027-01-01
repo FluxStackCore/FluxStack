@@ -29,9 +29,7 @@ import { compressResponse, withPlainEtag } from '../../../server/http/compressio
 import type { ViteDevServer } from 'vite'
 import { dirname, join } from 'path'
 import { existsSync } from 'fs'
-import { createHash } from 'crypto'
 import type { Elysia } from 'elysia'
-import { pluginClientHooks } from '../../../server/plugin-client-hooks'
 // O contrato do cache de página mora no core; o app injeta o storage via setRscCacheDriver().
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
@@ -60,19 +58,6 @@ export {
   MemoryPageStore,
   PAGE_CACHE_PREFIX,
 } from './cache'
-
-/**
- * Hash of the registered plugin client-hooks, computed HERE in the Elysia
- * process where the hooks are actually registered. The RSC entry runs in an
- * isolated Vite environment with a SEPARATE module instance of pluginClientHooks
- * (empty there), so we pass the trusted hash via a request header instead of
- * letting the RSC entry read the singleton. Must match the client's
- * computeHooksHash (sha256 of JSON.stringify(hooks)).
- */
-function pluginHooksHash(): string {
-  const canonical = JSON.stringify(pluginClientHooks.getHooks())
-  return 'sha256-' + createHash('sha256').update(canonical).digest('hex')
-}
 
 type Plugin = FluxStack.Plugin
 
@@ -126,7 +111,6 @@ function pageStore(): RscCacheStore {
   return (buildStore ??= createBuildStore(driver, {
     rscDir: dirname(PROD_RSC_HANDLER),
     manifest: buildManifest(),
-    hooksHash: pluginHooksHash,
   }))
 }
 
@@ -166,7 +150,7 @@ interface RscEntry {
   renderParts?: ServePageOptions['renderParts']
   pagePattern?: (path: string) => string | undefined
   clientBuild?: () => Promise<string | undefined>
-  handleAction?: (request: Request, caller: { ip: string; pluginHooksHash: string }) => Promise<Response>
+  handleAction?: (request: Request, caller: { ip: string }) => Promise<Response>
 }
 
 /** Compactar aqui ou deixar com o proxy (HTTP_COMPRESSION). Em dev, não: é tudo local. */
@@ -290,9 +274,7 @@ async function respondToAction(ctx: RequestContext): Promise<Response> {
     request,
     async (action) => {
       const handle = (await getEntry())?.handleAction
-      return handle
-        ? handle(action, { ip, pluginHooksHash: pluginHooksHash() })
-        : refuse(503, 'Servidor iniciando. Tente de novo.')
+      return handle ? handle(action, { ip }) : refuse(503, 'Servidor iniciando. Tente de novo.')
     },
     actionGate(),
   )
@@ -309,9 +291,6 @@ function pageOptions(): ServePageOptions {
     browserMaxAge: BROWSER_MAX_AGE,
     maxEntryBytes: MAX_ENTRY_BYTES,
     sessionCookie: SESSION_COOKIE,
-    // Hash confiável dos plugin client-hooks (calculado NESTE processo, onde
-    // os hooks são registrados) — o entry RSC roda em ambiente isolado.
-    handlerHeaders: { 'x-plugin-hooks-hash': pluginHooksHash() },
     // Cold-start (dev): a 1ª render pode suspender enquanto o grafo client
     // carrega; um retry cobre. Em prod o handler já está pronto.
     attempts: IS_DEV ? 2 : 1,

@@ -86,7 +86,7 @@ export interface ServePageOptions {
   maxEntryBytes: number
   /** Nome do cookie de sessão do app. */
   sessionCookie: string
-  /** Headers extras repassados ao handler (ex.: x-plugin-hooks-hash). */
+  /** Headers extras repassados ao handler (o IP de quem pediu). */
   handlerHeaders?: Record<string, string>
   /** Ninguém está esperando (build, remontagem): HTML completo de uma vez, que se lê sem JavaScript. */
   whole?: boolean
