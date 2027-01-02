@@ -6,7 +6,7 @@ import { splitLanguage } from '../../../utils/page-language'
 const pt = {
   otherSite: 'Envio recusado: ele não veio deste site.',
   format: 'Formato de envio não aceito.',
-  tooLarge: 'O envio passou do tamanho permitido.',
+  tooLarge: 'O envio passou do tamanho permitido. Escolha um arquivo menor.',
   serverError: 'Erro interno do servidor',
   starting: 'Servidor iniciando. Tente de novo.',
   outdated: 'Esta página está desatualizada. Recarregue e tente de novo.',
@@ -18,7 +18,7 @@ const pt = {
 const en: typeof pt = {
   otherSite: 'Refused: it was not sent from this site.',
   format: 'This format is not accepted.',
-  tooLarge: 'What was sent is larger than allowed.',
+  tooLarge: 'What was sent is larger than allowed. Choose a smaller file.',
   serverError: 'Internal server error',
   starting: 'The server is starting. Try again.',
   outdated: 'This page is out of date. Reload it and try again.',

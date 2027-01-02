@@ -295,7 +295,7 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 
   const packageName = toPackageName(basename(projectPath))
   const frameworkPkg = readJson(join(frameworkRoot, 'package.json'))
-  const repoUrl = typeof frameworkPkg.homepage === 'string' ? frameworkPkg.homepage : undefined
+  const repoUrl = /https:\/\/[^#]+?(?=\.git$|$)/.exec(repositoryUrl(frameworkPkg))?.[0]
   const liveVersion = dependencyVersion(frameworkPkg, '@fluxstack/live')
 
   try {
@@ -417,6 +417,9 @@ export async function createProject(options: CreateProjectOptions): Promise<Crea
 }
 
 // ─── Passos de customização ──────────────────────────────────────────────────
+
+const repositoryUrl = ({ repository }: JsonObject): string =>
+  isJsonObject(repository) && typeof repository.url === 'string' ? repository.url : ''
 
 export function readJson(path: string): JsonObject {
   if (!existsSync(path)) return {}
@@ -604,13 +607,12 @@ function connectDatabase(entry: string, { label, prefix, imports, open, check }:
   const wired = source
     .replace(
       /\/\/ Contas e sessões ficam na memória.*\n.*\ninitAuth\(\)\n/,
-      () =>
-        `${open}\ninitAuth({ provider: new ${prefix}UserProvider(), sessionStore: new ${prefix}SessionStore() })\njobs.use(new ${prefix}JobStore())\n`,
+      () => `${open}\ninitAuth({ provider: new ${prefix}UserProvider(), sessionStore: new ${prefix}SessionStore() })\n`,
     )
     .replace(
       /^import \{ initAuth \} from '@server\/auth'\n/m,
       (line) =>
-        `${line}import { ${imports} } from '@server/db'\nimport { ready } from '@server/ready'\nimport { ${prefix}UserProvider } from '@server/db/accounts'\nimport { ${prefix}SessionStore } from '@server/db/sessions'\nimport { ${prefix}JobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n`,
+        `${line}import { ${imports} } from '@server/db'\nimport { ready } from '@server/ready'\nimport { ${prefix}UserProvider } from '@server/db/accounts'\nimport { ${prefix}SessionStore } from '@server/db/sessions'\n`,
     )
     .replace(
       "//   ready.check('banco', () => db().query('SELECT 1').get())",
@@ -625,6 +627,17 @@ function connectDatabase(entry: string, { label, prefix, imports, open, check }:
     throw new CreateProjectError(`Não foi possível ligar o ${label} em app/server/index.ts`)
   }
   writeFileSync(entry, wired)
+
+  // Na entrada, um script que criasse uma tarefa usaria a fila da memória, e ela sumiria com ele.
+  const background = join(dirname(entry), 'background.ts')
+  const queue = readFileSync(background, 'utf-8').replace(/\r\n/g, '\n')
+  const linked = queue.replace(
+    /\/\/ A fila fica na memória.*\n\/\/ .*\n/,
+    () =>
+      `import { ${prefix}JobStore } from '@server/db/jobs'\nimport { jobs } from '@core/server/jobs'\n\n// A fila fica no ${label}. Ligada aqui, e não na entrada: um script que cria uma tarefa também passa por aqui.\njobs.use(new ${prefix}JobStore())\n\n`,
+  )
+  if (linked === queue) throw new CreateProjectError(`Não foi possível ligar a fila do ${label} em ${background}`)
+  writeFileSync(background, linked)
 }
 
 const connectSqlite = (entry: string) => connectDatabase(entry, SQLITE)
@@ -807,6 +820,8 @@ export function renderClaudeMd(input: ClaudeMdInput): string {
 
 Projeto criado com FluxStack ${line}. Modo de renderização: ${modeLine}
 
+Guias, tutorial e demonstrações: https://fluxstack.marcosbrendon.com
+
 ## Stack
 - **Runtime:** Bun (>= 1.4)
 - **Backend:** Elysia (HTTP + WebSocket), Swagger em \`/swagger\`
@@ -949,7 +964,8 @@ export function renderReadme(packageName: string, repoUrl?: string): string {
   const fluxSpecs = specsUrl(repoUrl, 'README.md')
   return `# ${packageName}
 
-⚡ **FluxStack Application** - Modern full-stack TypeScript framework
+⚡ **FluxStack Application** - Modern full-stack TypeScript framework. Guides, tutorial and live demos:
+[English](https://fluxstack.marcosbrendon.com/en) · [português](https://fluxstack.marcosbrendon.com)
 
 ## 🚀 Getting Started
 

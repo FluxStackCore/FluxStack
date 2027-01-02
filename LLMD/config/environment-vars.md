@@ -159,6 +159,7 @@ In MB. A component can ask for less with `static upload = { maxSize }`, never fo
 
 | Variable                      | Type   | Default | Description                                                             | Config File       |
 | ----------------------------- | ------ | ------- | ----------------------------------------------------------------------- | ----------------- |
+| `LIVE_MESSAGES_PER_SECOND`    | number | `150`   | Messages a second from one connection, with twice that saved up. Above it, `RATE_LIMITED` | plugins.config.ts |
 | `LIVE_UPLOAD_MAX_FILE_MB`     | number | `50`    | Size of one file, up to 1024                                             | plugins.config.ts |
 | `LIVE_UPLOAD_USER_MB_PER_DAY` | number | `500`   | Total per day of each logged-in user. `0` accepts nothing                | plugins.config.ts |
 | `LIVE_UPLOAD_IP_MB_PER_DAY`   | number | `500`   | Total per day of each IP that is not logged in. `0`: only who logs in sends | plugins.config.ts |
@@ -177,6 +178,8 @@ In MB. A component can ask for less with `static upload = { maxSize }`, never fo
 | ------------------------------- | ------ | ----------- | -------------------------------------------- | -------------- |
 | `AUTH_DEFAULT_GUARD`            | enum   | `'session'` | Auth guard: `session`, `token`               | auth.config.ts |
 | `AUTH_REGISTRATION`             | enum   | `'open'`    | `closed`: nobody signs up. The first account comes from `bun run cli make:admin <email>` | auth.config.ts |
+| `AUTH_ADMIN_EMAIL`              | string | `''`        | First administrator, created or promoted when the server starts. Remove it after the first login | auth.config.ts |
+| `AUTH_ADMIN_PASSWORD`           | string | `''`        | Their password, used only to create the account or to take over one nobody confirmed | auth.config.ts |
 | `AUTH_EMAILS_PER_HOUR`          | number | `5`         | "Forgot password" and confirmation messages per hour to one address, each kind. One IP can ask 10x that | auth.config.ts |
 | `AUTH_HASH_ALGORITHM`           | enum   | `'bcrypt'`  | Hash algorithm: `bcrypt`, `argon2id`         | auth.config.ts |
 | `AUTH_BCRYPT_ROUNDS`            | number | `10`        | Bcrypt cost rounds, 4 to 31                  | auth.config.ts |
@@ -284,6 +287,7 @@ Pages and `GET /api/__csrf` write the same cookie (`@core/utils/csrf-cookie.ts`)
 | ----------------------- | ------- | ----------- | --------------------------- | ----------------- |
 | `STATIC_FILES_ENABLED`  | boolean | `true`      | Enable static file serving  | plugins.config.ts |
 | `STATIC_PUBLIC_DIR`     | string  | `'public'`  | Public files directory      | plugins.config.ts |
+| `PRIVATE_UPLOADS_DIR`   | string  | `'data/private'` | Files from `savePrivateUpload`, which only a route of yours gives out | plugins.config.ts |
 | `STATIC_UPLOADS_DIR`    | string  | `'uploads'` | Uploads directory. In tests, a temporary one, deleted at the end | plugins.config.ts |
 | `STATIC_CACHE_MAX_AGE`  | number  | `31536000`  | Cache max age (seconds)     | plugins.config.ts |
 | `STATIC_ENABLE_UPLOADS` | boolean | `true`      | Enable uploads serving      | plugins.config.ts |

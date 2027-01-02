@@ -91,10 +91,14 @@ Guarde o que já foi feito, ou use a chave de idempotência do serviço.
   a transação terminar. Com o banco fora do ar a fila espera, e volta a andar sozinha em até 5 s depois que ele volta.
 - **Memória** (sem banco): funciona igual, mas **o que estiver na fila se perde quando o servidor reinicia**. O servidor avisa no log, na primeira tarefa.
 - **Outro banco:** implemente `JobStore` (`@core/server/jobs/store.ts`; parta de `app/server/db/jobs.ts`) e, em
-  `app/server/index.ts`, `jobs.use(new MinhaFila())`.
+  `app/server/background.ts`, `jobs.use(new MinhaFila())`.
 
 Num projeto que já tem `app/server/db/`, traga `jobs.ts`, crie a tabela `jobs` numa migração (copie-a de `migrations/0001_contas_sessoes_tarefas.sql`) e ponha
-`jobs.use(new SqliteJobStore())` depois do `initAuth()`.
+`jobs.use(new SqliteJobStore())` em `app/server/background.ts`.
+
+**Num script ou comando** (`bun scripts/importar.ts`), a tarefa entra na mesma fila, e o servidor a pega em até um minuto. Para isso a fila é ligada em
+`app/server/background.ts`, que todo `defineJob` importa. Num projeto criado antes da 1.29 ela está em `app/server/index.ts`: mude a linha de lugar. Com a
+fila na memória, a tarefa some com o script: ele termina com erro e diz quantas se perderam.
 
 ### Queda, desligamento e limite
 

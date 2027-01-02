@@ -384,6 +384,43 @@ CounterRoom + 'global' -> 'counter:global'
 
 This allows multiple instances of the same room type. The `RoomRegistry` resolves the class from the compound ID automatically.
 
+### Saving the Room in the Database
+
+The state of a room lives in the memory of the server: when it restarts, the people come back by themselves, and the room comes back empty. To keep it, read it
+in `onCreate`, which runs before the first person enters, and write to the database before changing the state:
+
+```typescript
+import { LiveRoom } from '@fluxstack/live'
+import { db } from '@server/db'
+
+interface Card { id: number; text: string }
+
+export class BoardRoom extends LiveRoom<{ cards: Card[] }> {
+  static override roomName = 'board'
+  static override defaultState = { cards: [] as Card[] }
+
+  override async onCreate() {
+    this.setState({ cards: db().query<Card, [string]>('SELECT id, text FROM cards WHERE board = ?').all(this.id) })
+  }
+
+  add(text: string) {
+    const { lastInsertRowid } = db().query('INSERT INTO cards (board, text) VALUES (?, ?)').run(this.id, text)
+    this.setState({ cards: [...this.state.cards, { id: Number(lastInsertRowid), text }] })
+  }
+}
+```
+
+For what changes many times a second, like the position of a card being dragged, write only when the person lets go.
+
+### Reading the Room on the Screen
+
+A component that has joined a room does not need to copy its state. The screen reads it directly, and renders again when it changes:
+
+```tsx
+const board = Live.use(LiveBoard)
+const { cards } = board.$room<BoardRoom>('board:main').state
+```
+
 ### Room Auto-Discovery
 
 Room classes in `app/server/live/rooms/` are auto-discovered on startup. Any exported class that extends `LiveRoom` is registered automatically.

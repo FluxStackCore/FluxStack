@@ -77,6 +77,8 @@ const withServers = (between: BetweenServers): Plugin => ({
       sse: pluginsConfig.liveSseEnabled ? { path: '/api/live/sse', getRemoteAddress } : false,
       // Transporte HTTP puro (long-polling): passa em qualquer rede.
       http: pluginsConfig.liveHttpEnabled ? { path: '/api/live/http', getRemoteAddress } : false,
+      rateLimitRefillRate: pluginsConfig.liveMessagesPerSecond,
+      rateLimitMaxTokens: pluginsConfig.liveMessagesPerSecond * 2,
       fileUpload: {
         // A pasta e o endereço em que o staticFilesPlugin serve os arquivos recebidos
         uploadsDir: pluginsConfig.staticUploadsDir,

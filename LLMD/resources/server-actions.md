@@ -158,8 +158,8 @@ export function ProfileForm() {
   `\` são recusados com erro.
 - **Onde fica:** na pasta de envios (`uploads/`, ou `STATIC_UPLOADS_DIR`), servida em `/api/uploads/*`. No Docker, é o volume
   `/app/uploads`. Trocar a foto não apaga a antiga: guarde o endereço e apague o arquivo você mesmo.
-- **Limite do envio inteiro:** acima de `RSC_ACTIONS_MAX_BODY_BYTES` (1 MB por padrão) o servidor para de ler e responde 413, com a
-  tela de erro no lugar do formulário; a ação nem roda. Defina a variável como o maior arquivo aceito mais uma folga
+- **Limite do envio inteiro:** acima de `RSC_ACTIONS_MAX_BODY_BYTES` (1 MB por padrão) o servidor para de ler e responde 413. A ação nem
+  roda, e a pessoa vê um aviso, com o formulário ainda preenchido. Defina a variável como o maior arquivo aceito mais uma folga
   (`RSC_ACTIONS_MAX_BODY_BYTES=3145728` para arquivos de até 2 MB) e deixe o `maxSize` do schema abaixo dela: assim o arquivo
   um pouco grande vira erro no campo.
 - **O tipo é o que o navegador declarou**, e pode ser mentira. O servidor entrega os envios com `nosniff` e força o download de
@@ -167,6 +167,32 @@ export function ProfileForm() {
   de imagem antes de aceitar.
 - **Cota:** `saveUpload` não conta o que cada pessoa já enviou. Em formulário público, limite as tentativas na ação, como acima;
   em formulário de quem entrou, use o id da conta na chave (`perfil:${user.getAuthId()}`).
+- **Anexo que nem todos podem ver** (contrato, documento): grave com `savePrivateUpload`, fora da pasta pública (`data/private`, ou `PRIVATE_UPLOADS_DIR`).
+  Ele devolve uma chave, para guardar no banco, e o arquivo só sai por uma rota sua:
+
+```ts
+const key = await savePrivateUpload(input.data.contract, { folder: 'contratos' })
+
+// app/server/routes/contracts.ts
+import { Elysia, t } from 'elysia'
+import { privateUpload } from '@server/action'
+import { auth } from '@server/auth'
+
+export const contractRoutes = new Elysia().use(auth()).get(
+  '/contracts/:id/file',
+  async ({ params, user, status }) => {
+    const contract = findContract(params.id)
+    if (!contract || contract.ownerId !== user.getAuthId()) return status(404, { success: false, error: 'NOT_FOUND' })
+    return (await privateUpload(contract.file)) ?? status(404, { success: false, error: 'NOT_FOUND' })
+  },
+  {
+    params: t.Object({ id: t.Numeric() }),
+    response: { 200: t.File(), 404: t.Object({ success: t.Literal(false), error: t.String() }) },
+    detail: { summary: 'Baixar o contrato', description: 'Só para o dono.', tags: ['Contratos'] },
+  },
+)
+```
+
 - Arquivo grande, com barra de progresso: [envio pelo Live](./live-upload.md).
 
 ## Sem JavaScript

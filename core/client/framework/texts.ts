@@ -16,6 +16,7 @@ const pt = {
   noAnswer: 'Não deu para confirmar o envio: o servidor não respondeu. Confira sua conexão.',
   noAnswerBig: 'Não deu para confirmar o envio: o arquivo pode ser grande demais, ou a conexão caiu.',
   sendAgain: 'Enviar de novo',
+  understood: 'Entendi',
   notSent: 'O site foi atualizado e o envio não foi feito. Copie o que escreveu e recarregue a página.',
   actionFailed: 'Não foi possível concluir a ação',
 }
@@ -33,6 +34,7 @@ const en: typeof pt = {
   noAnswer: 'Could not confirm that it was sent: the server did not answer. Check your connection.',
   noAnswerBig: 'Could not confirm that it was sent: the file may be too large, or the connection dropped.',
   sendAgain: 'Send again',
+  understood: 'OK',
   notSent: 'The site was updated and nothing was sent. Copy what you wrote and reload the page.',
   actionFailed: 'The action could not be completed',
 }

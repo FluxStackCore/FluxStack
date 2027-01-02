@@ -114,6 +114,18 @@ describe('formulário', () => {
     expect([notice(), request.mock.calls.length]).toEqual([null, 1])
   })
 
+  it('arquivo acima do limite: avisa, e o formulário continua na tela com o que foi escrito', async () => {
+    request.mockResolvedValueOnce(
+      new Response('Escolha um arquivo menor.', { status: 413, headers: { 'content-type': 'text/plain' } }),
+    )
+    const result = callAction('id', ['antes', new FormData()])
+    await flush()
+    expect(notice()?.textContent).toContain('Escolha um arquivo menor.')
+    accept()
+    expect(await result).toBe('antes')
+    expect(request).toHaveBeenCalledOnce()
+  })
+
   it('ação que não existe mais no servidor: avisa e só recarrega se a pessoa quiser', async () => {
     request.mockResolvedValueOnce(
       new Response('desatualizada', { status: 404, headers: { 'content-type': 'text/plain' } }),

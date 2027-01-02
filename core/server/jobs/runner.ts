@@ -86,11 +86,14 @@ export class JobRunner {
   private looking: Promise<void> = Promise.resolve()
   private again = false
   private warned = false
+  /** Guardadas na memória sem um servidor para rodá-las: num script, somem quando ele termina. */
+  private stranded: string[] = []
 
   constructor(private readonly options: { concurrency: number; retrySeconds: number }) {}
 
-  /** Onde guardar. Antes de o servidor ligar. */
+  /** Onde guardar. Com o servidor ligado não troca: a cópia das páginas carrega o mesmo arquivo de novo. */
   use(store: JobStore): void {
+    if (this.state === 'on' && this.store.durable) return
     this.store = store
   }
 
@@ -115,6 +118,7 @@ export class JobRunner {
         // No banco ela viraria uma tarefa sem hora, que nunca roda e não aparece entre as que falharam.
         if (!Number.isFinite(runAt)) throw new Error(`Tarefa ${name}: \`at\` ou \`delay\` inválido`)
         this.warnVolatile(name)
+        this.watchStranded(name)
         // Até o `add` sem nenhum `await`: dentro de uma transação do SQLite, a tarefa entra junto com os dados.
         const id = await this.store.add(name, JSON.stringify(payload ?? null), runAt)
         // Só agora: num banco em rede, quem olhasse a fila antes de a gravação chegar dormiria até a próxima volta.
@@ -127,6 +131,7 @@ export class JobRunner {
   start(): void {
     if (this.state === 'on') return
     this.state = 'on'
+    this.stranded = []
     if (this.definitions.size === 0) return
     for (const name of this.definitions.keys()) void this.schedule(name)
   }
@@ -185,6 +190,20 @@ export class JobRunner {
     serverLog.warn(
       `Tarefa ${name} guardada só na memória: as que estiverem na fila se perdem quando o servidor reinicia. Para guardar no SQLite: jobs.use(new SqliteJobStore()).`,
     )
+  }
+
+  private watchStranded(name: string): void {
+    if (this.store.durable || this.state !== 'off' || process.env.NODE_ENV === 'test') return
+    if (this.stranded.push(name) > 1) return
+    process.once('exit', () => {
+      const count = this.stranded.length
+      if (count === 0) return
+      process.exitCode ||= 1
+      serverLog.error(
+        `${count} tarefa(s) não vão rodar (${[...new Set(this.stranded)].join(', ')}): este processo terminou, e a fila dele era a da memória. ` +
+          'Guarde as tarefas no banco em app/server/background.ts: jobs.use(new SqliteJobStore()).',
+      )
+    })
   }
 
   private async schedule(name: string): Promise<void> {

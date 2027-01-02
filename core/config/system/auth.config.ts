@@ -21,6 +21,10 @@ const defaultsSchema = {
 const accountsSchema = {
   /** `closed`: ninguém cria conta pelo site. A primeira sai de `bun run cli make:admin <email>`. */
   registration: config.enum('AUTH_REGISTRATION', ['open', 'closed'] as const, 'open'),
+  /** O primeiro administrador, criado ou promovido ao ligar: um contêiner não tem a linha de comando. */
+  adminEmail: config.string('AUTH_ADMIN_EMAIL', ''),
+  /** A senha dele, só para criar a conta. Depois do primeiro login, troque-a no site e tire as duas do ambiente. */
+  adminPassword: config.string('AUTH_ADMIN_PASSWORD', ''),
 } as const
 
 // ===== Password Hashing =====

@@ -1,7 +1,7 @@
 // Roda no Bun (ver tests/integration/uploads/save-upload.test.ts): o formulário inteiro, do FormData ao arquivo servido.
 import { readdirSync } from 'node:fs'
 import { Elysia } from 'elysia'
-import { parseInput, saveUpload, t } from '@server/action'
+import { parseInput, privateUpload, savePrivateUpload, saveUpload, t } from '@server/action'
 import { staticFilesPlugin } from '@core/server/plugins/static-files-plugin'
 
 const Profile = t.Object({
@@ -43,6 +43,40 @@ for (const folder of ['..', '../fora', '/etc', 'a/../b', 'a\\b', 'C:/x', 'a//b',
   )
 }
 
+// Anexo privado: a pasta pública não o tem, e ele sai por uma rota do app, com o tipo declarado.
+const key = await savePrivateUpload(new File(['contrato'], 'c.pdf', { type: 'application/pdf' }), {
+  folder: 'contratos',
+})
+const owner = new Elysia().get(
+  '/contrato',
+  async ({ query, status }) => (await privateUpload(query.key ?? '')) ?? status(404, 'não existe'),
+  { query: t.Object({ key: t.Optional(t.String()) }), response: { 200: t.File(), 404: t.String() } },
+)
+const ask = async (wanted: string) => {
+  const response = await owner.handle(new Request(`http://app.test/contrato?key=${encodeURIComponent(wanted)}`))
+  return [response.status, await response.text()]
+}
+const { pluginsConfig } = await import('@core/config/system')
+const apart = pluginsConfig.privateUploadsDir
+const into = async (dir: string) => {
+  Object.assign(pluginsConfig, { privateUploadsDir: dir })
+  const answer = await savePrivateUpload(new File(['x'], 'x')).then(
+    () => 'gravou',
+    (error: Error) => error.message,
+  )
+  Object.assign(pluginsConfig, { privateUploadsDir: apart })
+  return answer
+}
+const privately = {
+  samePlace: await into(pluginsConfig.staticUploadsDir),
+  insidePublic: await into(`${pluginsConfig.staticUploadsDir}/interno`),
+  key,
+  owner: await ask(key),
+  outside: await ask('../../package.json'),
+  missing: await ask(`contratos/${'0'.repeat(32)}.pdf`),
+  publicly: (await app.handle(new Request(`http://app.test/api/uploads/${key}`))).status,
+}
+
 console.log(
   JSON.stringify({
     url,
@@ -50,6 +84,7 @@ console.log(
     sameBytes: Buffer.from(await served.arrayBuffer()).equals(Buffer.from(PNG)),
     nosniff: served.headers.get('x-content-type-options'),
     onDisk: readdirSync(`${process.env.STATIC_UPLOADS_DIR}/fotos`),
+    privately,
     refused: refused.ok ? null : refused.errors,
     folders,
     // Tipo fora da lista, ou com texto a mais: a extensão não sai do que o navegador mandou.

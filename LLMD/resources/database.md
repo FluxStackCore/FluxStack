@@ -39,7 +39,7 @@ O projeto já vem ligado a `app/server/db/`, sem dependência nova (é o `bun:sq
 | `jobs.ts`     | `SqliteJobStore`: a fila das [tarefas em segundo plano](./background-jobs.md) |
 
 Num projeto que já existe, copie essa pasta do repositório do FluxStack, troque o `initAuth()` e ponha
-`jobs.use(new SqliteJobStore())` depois dele. O resto (`migrate()`, `SQLITE_FILE`) já vem no pacote `fluxstack`.
+`jobs.use(new SqliteJobStore())` em `app/server/background.ts`. O resto (`migrate()`, `SQLITE_FILE`) já vem no pacote `fluxstack`.
 
 ```tsx
 // Em rotas, Live Components, Server Actions e páginas:

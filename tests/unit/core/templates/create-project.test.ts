@@ -268,7 +268,12 @@ describe('createProject', () => {
     expect(tsconfig).not.toContain('typeRoots')
 
     // O `upgrade` gera o modelo numa pasta temporária, para comparar com o projeto
-    const { projectPath: copy } = await createProject({ projectName: 'copia', cwd: tmpRoot, home: projectPath, ...options })
+    const { projectPath: copy } = await createProject({
+      projectName: 'copia',
+      cwd: tmpRoot,
+      home: projectPath,
+      ...options,
+    })
     expect(readFileSync(join(copy, 'tsconfig.json'), 'utf-8')).toBe(tsconfig)
   })
 
@@ -304,7 +309,11 @@ describe('createProject', () => {
     expect(entry(plain)).toMatch(/^initAuth\(\)$/m)
     // O banco abre ao ligar: uma migração com erro não pode esperar o primeiro pedido para aparecer.
     expect(entry(stored)).toContain(
-      'db()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\njobs.use(new SqliteJobStore())',
+      'db()\ninitAuth({ provider: new SqliteUserProvider(), sessionStore: new SqliteSessionStore() })\n',
+    )
+    // Na entrada, a fila de um script seria a da memória, e a tarefa dele sumiria.
+    expect(readFileSync(join(stored, 'app/server/background.ts'), 'utf-8')).toMatch(
+      /^jobs\.use\(new SqliteJobStore\(\)\)$/m,
     )
     expect(entry(stored)).toContain("import { db } from '@server/db'\n")
     // `runAction` cria a conta na tabela `users`: sem isso, uma tabela que aponta para ela recusa o que a ação grava.
@@ -349,8 +358,10 @@ describe('createProject', () => {
     const entry = read('app/server/index.ts')
     // As migrações rodam ao ligar: sem o banco, o servidor não pode ligar e atender pela metade.
     expect(entry).toContain(
-      'await migrate()\ninitAuth({ provider: new PostgresUserProvider(), sessionStore: new PostgresSessionStore() })\njobs.use(new PostgresJobStore())',
+      'await migrate()\ninitAuth({ provider: new PostgresUserProvider(), sessionStore: new PostgresSessionStore() })\n',
     )
+    // Na entrada, a fila de um script seria a da memória, e a tarefa dele sumiria.
+    expect(read('app/server/background.ts')).toMatch(/^jobs\.use\(new PostgresJobStore\(\)\)$/m)
     expect(entry).toContain("import { migrate, sql } from '@server/db'\n")
     expect(entry).toMatch(/^ready\.check\('banco', \(\) => sql`SELECT 1`\)$/m)
     expect(entry).not.toMatch(/^initAuth\(\)$|na memória|Sqlite|db\(\)/m)

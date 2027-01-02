@@ -40,6 +40,11 @@ export const pluginsConfig = defineConfig({
   staticPublicDir: config.string('STATIC_PUBLIC_DIR', 'public'),
   /** Nos testes, uma pasta temporária: eles não deixam arquivo em `uploads/`. */
   staticUploadsDir: config.string('STATIC_UPLOADS_DIR', process.env.NODE_ENV === 'test' ? TEST_UPLOADS_DIR : 'uploads'),
+  /** Anexos de `savePrivateUpload`: nenhuma rota do framework os serve. Em `data/`, que no Docker já é um volume. */
+  privateUploadsDir: config.string(
+    'PRIVATE_UPLOADS_DIR',
+    process.env.NODE_ENV === 'test' ? `${TEST_UPLOADS_DIR}-private` : 'data/private',
+  ),
   staticCacheMaxAge: config.number('STATIC_CACHE_MAX_AGE', 31536000),
   staticEnableUploads: config.boolean('STATIC_ENABLE_UPLOADS', true),
   staticEnablePublic: config.boolean('STATIC_ENABLE_PUBLIC', true),
@@ -68,6 +73,8 @@ export const pluginsConfig = defineConfig({
 
   // Limites do envio de arquivos pelos Live Components, em MB. O `static upload` de cada componente pode pedir menos.
   // 0 numa cota não aceita nada dela. O arquivo não passa de 1024 porque fica na memória enquanto chega.
+  // Mensagens por segundo de cada conexão, com o dobro de folga. Acima disso, a action é recusada com RATE_LIMITED.
+  liveMessagesPerSecond: integerBetween('LIVE_MESSAGES_PER_SECOND', 150, 1),
   liveUploadMaxFileMb: integerBetween('LIVE_UPLOAD_MAX_FILE_MB', 50, 1, 1024),
   liveUploadUserMbPerDay: integerBetween('LIVE_UPLOAD_USER_MB_PER_DAY', 500, 0), // quem entrou
   liveUploadIpMbPerDay: integerBetween('LIVE_UPLOAD_IP_MB_PER_DAY', 500, 0), // quem não entrou, por IP

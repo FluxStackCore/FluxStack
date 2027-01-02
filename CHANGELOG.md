@@ -4,6 +4,49 @@ All notable changes to FluxStack will be documented in this file.
 
 ## [1.29.0]
 
+O tempo real aguenta rede de verdade: arrastar algo na tela não fica para trás numa conexão lenta.
+
+### Mudanças que pedem atenção ao atualizar
+
+- **Com banco, a fila é ligada em `app/server/background.ts`**, e não em `app/server/index.ts`. O `upgrade` faz a troca; se você mudou a entrada, confira: muda de lugar a linha `jobs.use(new SqliteJobStore())` (ou `PostgresJobStore`) e os dois imports dela. Uma tarefa criada num script, ou num comando do `flux`, ia para a fila da memória e sumia com ele. <!-- upgrade: saber; banco=sqlite,postgres; mudou=app/server/index.ts -->
+
+### Tempo real
+
+- Live 0.16: no SSE, que é o padrão, e no HTTP, o navegador mandava uma mensagem por ida e volta da rede. Agora o que espera vai junto. Arrastando a 60 mensagens por segundo, numa rede com 100 ms de ida e volta, cada uma chega em cerca de 100 ms, e não em 1,5 s.
+- Uma action que passou do prazo ainda na fila não é mais enviada depois: quem tentava de novo a executava duas vezes.
+- Cada conexão pode mandar 150 mensagens por segundo, e não 50, e `LIVE_MESSAGES_PER_SECOND` muda isso. Arrastar sem parar passava do limite em segundos.
+- Guia novo: [guardar a sala no banco](./LLMD/resources/live-rooms.md#saving-the-room-in-the-database), para ela não voltar vazia quando o servidor reinicia.
+
+### Segurança
+
+- Com contas no SQLite, o link de desfazer uma troca de e-mail não vale mais para outra conta. O banco pode dar o número de uma conta apagada à próxima. Vale para os links enviados a partir desta versão.
+- Entrar em outra conta sem sair da primeira começa uma sessão nova: a segunda recebia o que a da primeira guardava.
+
+### Contas e arquivos
+
+- **O primeiro administrador de um site no ar:** `AUTH_ADMIN_EMAIL` e `AUTH_ADMIN_PASSWORD` no ambiente. O contêiner não tem a linha de comando, e a saída era um `UPDATE` à mão. [Como usar](./LLMD/resources/account-emails.md#no-contêiner).
+- `savePrivateUpload` e `privateUpload`, de `@server/action`: anexo que só sai por uma rota sua, que confere quem pede.
+- Arquivo acima do limite num formulário mostra um aviso, e o que foi escrito continua lá. Antes a tela de erro tomava o lugar do formulário. Acima de 10 MB, o aviso fala do tamanho, e não da conexão.
+- Dois logins ao mesmo tempo, logo depois de mudar `AUTH_BCRYPT_ROUNDS`, valem os dois.
+
+### Tarefas em segundo plano
+
+- Um script que cria tarefas com a fila na memória termina com erro e diz quantas se perderam.
+- Desligar no meio da entrega de uma tarefa a devolve à fila, e um banco fora do ar não corta o resto do desligamento.
+
+### Páginas e cache
+
+- Com o Redis ou o disco do cache fora do ar, as páginas saem sem cache, e não com erro 500.
+- Uma página grande demais para o cache (1 MB, `RSC_CACHE_MAX_ENTRY_BYTES`) avisa no log. Antes ela só ficava lenta.
+- No Windows, gravar no cache em disco não falha mais quando a mesma página está sendo lida.
+- Quem fecha a página antes da parte pessoal não conta mais como erro do servidor.
+
+### Desenvolvimento
+
+- O README do projeto novo, o do GitHub e a página no npm levam ao [site](https://fluxstack.marcosbrendon.com), com os guias e as demonstrações.
+- Mudar um arquivo do servidor recarrega a página, e agora o que estava digitado nos formulários volta. Senha não é guardada, e recarregar à mão continua limpando tudo.
+- `throw new Response(...)` numa rota responde com ela, e não com erro 500.
+
 ### Servidor
 
 - `PORT=0` usa uma porta livre, também no `bun run dev`. A que saiu aparece no terminal e em `serverConfig.server.port`. Antes, o servidor não ligava.

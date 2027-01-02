@@ -32,9 +32,11 @@ import { DevAuthProvider, shouldEnableDevAuth } from './auth/DevAuthProvider'
 
 // Auth system (Guard + Provider, Laravel-inspired)
 import { initAuth } from '@server/auth'
+import { firstAdmin } from '@server/auth/firstAdmin'
 import { SessionLiveAuth } from '@server/auth/live'
 
 // Tarefas em segundo plano. Na fila só da memória, somem ao reiniciar: ver app/server/background.ts
+import '@server/background'
 import '@server/jobs'
 
 // Provider de desenvolvimento (tokens estáticos admin-token/user-token/mod-token).
@@ -48,6 +50,8 @@ if (shouldEnableDevAuth()) {
 // Contas e sessões ficam na memória e somem ao reiniciar. Para guardar: initAuth({ provider, sessionStore })
 // https://github.com/FluxStackCore/FluxStack/blob/main/LLMD/resources/database.md
 initAuth()
+// O primeiro administrador, com AUTH_ADMIN_EMAIL e AUTH_ADMIN_PASSWORD no ambiente
+await firstAdmin()
 
 // Do que o site precisa para atender (GET /api/ready): ver app/server/ready.ts
 //   ready.check('banco', () => db().query('SELECT 1').get())

@@ -34,7 +34,7 @@ it('formulário com arquivo: grava com nome sorteado, na pasta que o servidor l�
   const output = execFileSync('bun', ['tests/fixtures/save-upload.ts'], {
     encoding: 'utf-8',
     timeout: 50_000,
-    env: { ...process.env, NODE_ENV: 'test', STATIC_UPLOADS_DIR: folder },
+    env: { ...process.env, NODE_ENV: 'test', STATIC_UPLOADS_DIR: folder, PRIVATE_UPLOADS_DIR: join(root, 'privado') },
   })
   const result = JSON.parse(output.trim().split('\n').at(-1) ?? '{}')
 
@@ -42,6 +42,16 @@ it('formulário com arquivo: grava com nome sorteado, na pasta que o servidor l�
   expect(result).toMatchObject({ status: 200, sameBytes: true, nosniff: 'nosniff' })
   expect(result.onDisk).toEqual([result.url.split('/').at(-1)])
   expect(result.refused).toEqual({ photo: 'Envie uma imagem de até 2 MB.' })
+
+  expect(result.privately.key).toMatch(/^contratos\/[0-9a-f]{32}\.pdf$/)
+  expect(result.privately).toMatchObject({
+    owner: [200, 'contrato'],
+    outside: [404, 'não existe'],
+    missing: [404, 'não existe'],
+    publicly: 404,
+  })
+  for (const answer of [result.privately.samePlace, result.privately.insidePublic])
+    expect(answer).toContain('que é pública')
 
   expect(new Set(Object.values(result.folders))).toEqual(new Set(['recusada']))
   expect(existsSync(join(root, 'fora'))).toBe(false)

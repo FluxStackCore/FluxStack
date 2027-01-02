@@ -153,14 +153,22 @@ bun run cli make:admin ana@meusite.com
 O papel vale em
 `static auth = { roles: ['admin'] }` dos Live Components e em `user.getRoles?.()`; um servidor ligado o vê em até um minuto.
 
-O contêiner não tem a linha de comando. Com Postgres, rode o comando na sua máquina com o `DATABASE_URL` de produção. Com SQLite, crie a conta pelo site,
-**confirme o e-mail** (feche o cadastro depois) e rode:
+### No contêiner
+
+Ele não tem a linha de comando. Ponha as duas variáveis no ambiente e reinicie:
 
 ```bash
-docker exec meu-app bun -e "console.log(new (require('bun:sqlite').Database)('data/app.sqlite').run('UPDATE users SET role = ? WHERE email = ? AND email_verified_at IS NOT NULL', ['admin', 'ana@meusite.com']).changes)"
+AUTH_ADMIN_EMAIL=ana@meusite.com
+AUTH_ADMIN_PASSWORD=uma-senha-so-para-entrar
 ```
 
-`1`: feito. `0`: não há conta com esse e-mail, ou ele não foi confirmado. Não tire essa condição: sem ela, o papel pode ir para a conta que um estranho criou.
+- **Não há conta com esse e-mail:** ela é criada, já confirmada, com essa senha.
+- **Há, sem o e-mail confirmado:** a senha passa a ser essa, e a de quem a criou deixa de valer.
+- **Há, confirmada:** ganha o papel e continua com a senha que tinha.
+
+O log diz quando deu certo. Entre, troque a senha no site e **tire as duas do ambiente**: com `AUTH_ADMIN_EMAIL` ali, tirar o papel dessa conta só vale até o
+próximo reinício. Um erro (senha curta, banco fora do ar) sai no log, e o site liga do mesmo jeito. Com Postgres, também dá para rodar o `make:admin` na sua
+máquina com o `DATABASE_URL` de produção.
 
 ## Com outro banco
 

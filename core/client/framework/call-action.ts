@@ -70,6 +70,15 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
 
   const type = response.headers.get('content-type') ?? ''
   if (!type.startsWith('text/x-component')) {
+    if (isForm && response.status === 413) {
+      // Um erro trocaria o formulário pela tela de erro, com o que foi escrito nele. A pessoa só precisa de outro arquivo.
+      const reason = type.startsWith('text/plain') ? await response.text() : pageTexts().actionFailed
+      call.ask = async () => {
+        await showNotice(reason, pageTexts().understood, signal)
+        return false
+      }
+      return null
+    }
     if (isForm && response.status === 404) {
       // A ação não existe neste build. Recarregar já apagaria o texto.
       call.ask = async () => {
