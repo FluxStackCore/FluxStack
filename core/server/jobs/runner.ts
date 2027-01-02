@@ -82,6 +82,8 @@ export class JobRunner {
   private timer: ReturnType<typeof setTimeout> | undefined
   private renewal: ReturnType<typeof setInterval> | undefined
   private filling = false
+  /** A olhada na fila em andamento. */
+  private looking: Promise<void> = Promise.resolve()
   private again = false
   private warned = false
 
@@ -135,17 +137,30 @@ export class JobRunner {
     this.state = 'stopping'
     clearTimeout(this.timer)
     const all = () => Promise.all([...this.running.values()].map(({ done }) => done))
-    await Promise.race([all(), sleep(waitMs)])
+    // Num banco em rede, uma tarefa pode estar sendo entregue agora: quem a recebe a devolve (ver `fill`).
+    await Promise.race([this.looking.then(all), sleep(waitMs)])
     if (this.running.size > 0) {
       for (const { controller } of this.running.values()) controller.abort(new Error('O servidor está desligando'))
       await Promise.race([all(), sleep(LAST_CALL_MS)])
-      for (const { job } of this.running.values()) await this.store.release(job, Date.now(), job.attempts - 1)
+      for (const { job } of this.running.values()) await this.giveBack(job)
     }
     clearInterval(this.renewal)
-    const { waiting } = await this.store.counts(Date.now())
-    if (!this.store.durable && waiting > 0)
-      serverLog.warn(`${waiting} tarefa(s) na memória se perderam no desligamento`)
+    if (!this.store.durable) {
+      const { waiting } = await this.store.counts(Date.now())
+      if (waiting > 0) serverLog.warn(`${waiting} tarefa(s) na memória se perderam no desligamento`)
+    }
     this.state = 'off'
+  }
+
+  /** Devolve à fila sem contar a vez. Com o banco fora do ar, ela volta sozinha; o resto do desligamento continua. */
+  private async giveBack(job: ClaimedJob): Promise<void> {
+    await this.store
+      .release(job, Date.now(), job.attempts - 1)
+      .catch((error) => reportError(error, { source: 'job', name: job.name }))
+  }
+
+  private isOn(): boolean {
+    return this.state === 'on'
   }
 
   failed(limit = 100): Promise<FailedJob[]> {
@@ -191,7 +206,10 @@ export class JobRunner {
   private sleepFor(ms: number): void {
     clearTimeout(this.timer)
     if (this.state !== 'on') return
-    this.timer = setTimeout(() => void outsideRequests(() => this.fill()), Math.min(Math.max(ms, 0), MAX_SLEEP_MS))
+    this.timer = setTimeout(
+      () => void outsideRequests(() => (this.looking = this.fill())),
+      Math.min(Math.max(ms, 0), MAX_SLEEP_MS),
+    )
     this.timer.unref?.()
   }
 
@@ -206,10 +224,15 @@ export class JobRunner {
         // Se o processo ficou travado, as entregas em andamento venceram: renova antes de olhar a fila.
         await this.renew()
         let looked = Date.now()
-        while (this.state === 'on' && this.running.size < this.options.concurrency) {
+        while (this.isOn() && this.running.size < this.options.concurrency) {
           looked = Date.now()
           const job = await this.claim(looked)
           if (!job) break
+          // O desligamento começou enquanto o banco respondia.
+          if (!this.isOn()) {
+            await this.giveBack(job)
+            break
+          }
           this.launch(job)
         }
         const next = await this.store.nextAt([...this.definitions.keys()])
@@ -275,8 +298,7 @@ export class JobRunner {
       if (definition.every === undefined || job.cron === null) await this.store.finish(job)
       else await this.repeat(job, definition.every)
     } catch (error) {
-      if (this.state === 'stopping' && signal.aborted)
-        return await this.store.release(job, Date.now(), job.attempts - 1)
+      if (this.state === 'stopping' && signal.aborted) return await this.giveBack(job)
       this.measure(job, 'error', scope.startedAt)
       await runInScope(scope, () => this.failure(job, definition, error))
     } finally {

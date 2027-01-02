@@ -250,6 +250,48 @@ describe('fila de tarefas', () => {
     )
   })
 
+  // Num banco em rede. Com uma tentativa só, ela ia para a lista das que falharam sem nunca ter rodado.
+  it('parada no meio de uma entrega: a tarefa volta para a fila, sem rodar nem contar a tentativa', async () => {
+    const claim = store.claim.bind(store)
+    vi.spyOn(store, 'claim').mockImplementation(async (request) => {
+      const job = await claim(request)
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      return job
+    })
+    const run = vi.fn()
+    const job = runner.define({ name: 'cobrar', attempts: 1, run })
+    runner.start()
+    await job.enqueue()
+    await settle()
+    const stopped = runner.stop(1000)
+    await vi.advanceTimersByTimeAsync(60)
+    await stopped
+    expect(run).not.toHaveBeenCalled()
+    expect(await claim({ names: ['cobrar'], singles: [], now: Date.now(), until: Date.now() + 1 })).toMatchObject({
+      attempts: 1,
+    })
+  })
+
+  it('parada com o banco fora do ar: avisa e termina', async () => {
+    Object.assign(store, { durable: true })
+    const down = async () => {
+      throw new Error('banco fora do ar')
+    }
+    const seen = vi.fn()
+    const off = onError(seen)
+    const job = runner.define({ name: 'eterna', run: () => new Promise(() => {}) })
+    runner.start()
+    await job.enqueue()
+    await settle()
+    vi.spyOn(store, 'release').mockImplementation(down)
+    vi.spyOn(store, 'counts').mockImplementation(down)
+    const stopped = runner.stop(1000)
+    await vi.advanceTimersByTimeAsync(2000)
+    await stopped
+    off()
+    expect(seen).toHaveBeenCalledOnce()
+  })
+
   it('ocioso não fica consultando a fila', async () => {
     const claim = vi.spyOn(store, 'claim')
     runner.define({ name: 'nada', run: () => {} })
