@@ -38,7 +38,9 @@ it('não guarda nada: cada pessoa recebe o que a função calcula para ela, e um
   expect(await render('Ana', runs)).toBe('pedidos de Ana')
   expect(runs.count).toBe(3)
   expect(warn).toHaveBeenCalledTimes(1)
-  expect(String(warn.mock.calls[0]?.[0])).toContain("cached('no-render:pedidos') foi criado durante o render de uma pessoa")
+  expect(String(warn.mock.calls[0]?.[0])).toContain(
+    "cached('no-render:pedidos') foi criado durante o render de uma pessoa",
+  )
 })
 
 it('criado no topo do módulo continua guardando, também quando chamado do render de uma pessoa', async () => {

@@ -293,8 +293,7 @@ describe('produção', () => {
     await build({ default: async () => new Response('build 2') })
     db = 'v2'
     pageCacheRegistry.configure({
-      store: () =>
-        createBuildStore(new MemoryPageStore(), { rscDir, manifest: { buildId: 'x', pages: [] } }),
+      store: () => createBuildStore(new MemoryPageStore(), { rscDir, manifest: { buildId: 'x', pages: [] } }),
     })
     expect(await old('/')).toContain('v2')
   })

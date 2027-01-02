@@ -61,11 +61,12 @@ import {
   type RscCacheStore,
 } from './cache'
 import { BroadcastBoard, PageBroadcast } from './broadcast'
-import { PageCacheRegistry, type Produced } from './revalidate'
+import { PageCacheRegistry, pathOf, type Produced } from './revalidate'
 import { currentScope, newScope, runInScope, type CacheScope, type PagePart } from './scope'
 import { takeReady } from '../../../server/http/ready-body'
 import { newCsrfCookie } from '../../../utils/csrf-cookie'
 import { untilSent } from '../../../utils/request-scope'
+import { serverLog } from '../../../utils/server-log'
 import { reportError } from '../../../server/monitoring/errors'
 import { NEARBY_HEADER, WHOLE_HEADER } from '../../../utils/rsc-action'
 
@@ -337,6 +338,20 @@ function decodeText(bytes: Uint8Array): string | null {
   }
 }
 
+const tooBig = new Set<string>()
+
+/** Sem isto o site só fica lento: a página que pede `cache` é montada em toda visita. Uma vez por endereço. */
+function warnTooBig(key: string, bytes: number, limit: number): void {
+  const path = pathOf(key)
+  if (tooBig.has(path) || tooBig.size >= 100) return
+  tooBig.add(path)
+  const mb = (size: number) => (size / 1e6).toFixed(1).replace('.', ',')
+  serverLog.warn(
+    `[cache] ${path} tem ${mb(bytes)} MB e não é guardada: cada visita a monta de novo. O limite é ` +
+      `${mb(limit)} MB (RSC_CACHE_MAX_ENTRY_BYTES). Aumente-o, ou divida a página.`,
+  )
+}
+
 /**
  * Monta uma página pública e guarda no cache (visita sem cópia ou remontagem).
  * Resolve com ela completa; para receber antes, ver `openPage`. `alreadyServed`: o
@@ -384,11 +399,13 @@ export function producePage(
     const provisional = !opts.whole && !isRscNav && text.includes(LATE_PART)
     const page: CachedPage = { ...makeCachedPage(text, contentType), tags, ttl: pageTtl, provisional }
     if (scope.parts.size > 0) page.parts = parts()
+    const fits = bytes.byteLength <= opts.maxEntryBytes
+    if (!fits) warnTooBig(key, bytes.byteLength, opts.maxEntryBytes)
     return {
       page,
       // Com tags e sem `revalidate`: sem prazo (0), só sai por invalidação.
       ttl: pageTtl ?? (tags.length > 0 ? 0 : opts.ttl),
-      store: bytes.byteLength <= opts.maxEntryBytes,
+      store: fits,
       swr: opts.swr,
     }
   }

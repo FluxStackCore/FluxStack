@@ -10,6 +10,7 @@ import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { keepCookiePrivate } from '@core/server/http/cookie-cache'
 import { MemoryPageStore, isRequestCacheable } from '@core/plugins/built-in/rsc/cache'
 import { CSRF_COOKIE } from '@core/utils/csrf'
+import { serverLog } from '@core/utils/server-log'
 
 function html(status = 200, extra: Record<string, string> = {}) {
   return vi.fn(
@@ -135,6 +136,18 @@ describe('servePage', () => {
     expect(res.status).toBe(404)
     expect(setSpy).not.toHaveBeenCalled()
     expect(res.headers.get('cache-control')).toBe('private, no-store')
+  })
+
+  // Uma página de 3 MB caía de 210 para 5 visitas por segundo, e nada dizia por quê.
+  it('maior que o limite: não é guardada, e o log diz qual página e o que fazer, uma vez só', async () => {
+    const warn = vi.spyOn(serverLog, 'warn').mockImplementation(() => {})
+    const handler = html()
+    const o = opts({ maxEntryBytes: 5 })
+    for (let i = 0; i < 3; i++) await (await servePage(req('/enorme'), handler, o)).text()
+    expect(handler).toHaveBeenCalledTimes(3)
+    expect(warn).toHaveBeenCalledOnce()
+    expect(warn.mock.calls[0]?.[0]).toMatch(/\/enorme .*RSC_CACHE_MAX_ENTRY_BYTES/)
+    warn.mockRestore()
   })
 
   it('diretiva off da página: não cacheia', async () => {
