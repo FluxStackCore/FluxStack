@@ -37,6 +37,17 @@ function contractSuite(name: string, make: () => CacheDriver) {
       expect(await d.has('k')).toBe(true)
       expect(await d.has('x')).toBe(false)
     })
+    // No Windows, trocar um arquivo que alguém está lendo dá EPERM: o revalidateTag de um site com visitas falhava.
+    it('grava uma chave que está sendo lida e gravada ao mesmo tempo', async () => {
+      const value = 'x'.repeat(200_000)
+      await d.set('k', value)
+      const many = (count: number, run: () => Promise<unknown>) =>
+        Array.from({ length: count }, async () => {
+          for (let i = 0; i < 20; i++) await run()
+        })
+      await Promise.all([...many(4, () => d.set('k', value)), ...many(12, () => d.get('k'))])
+      expect(await d.get('k')).toBe(value)
+    })
     it('delete removes a key', async () => {
       await d.set('k', 1)
       expect(await d.delete('k')).toBe(true)

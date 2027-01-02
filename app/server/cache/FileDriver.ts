@@ -12,12 +12,13 @@
  * É só um EXEMPLO do contrato — cada dev escolhe/implementa o que quiser.
  */
 
-import { createHash, randomBytes } from 'crypto'
+import { createHash } from 'crypto'
 import { join } from 'path'
 import { mkdirSync } from 'fs'
-import { readFile, writeFile, rename, unlink, readdir, rm } from 'fs/promises'
+import { readFile, unlink, readdir, rm } from 'fs/promises'
 import type { CacheDriver } from './contracts'
 import { KeyedQueue } from './KeyedQueue'
+import { writeAtomic } from './writeAtomic'
 
 interface FileEntry<T = unknown> {
   value: T
@@ -76,17 +77,7 @@ export class FileCacheDriver implements CacheDriver {
   }
 
   private async writeEntry(key: string, entry: FileEntry): Promise<void> {
-    const data = JSON.stringify(entry)
-    const file = this.pathFor(key)
-    // Escrita atômica: grava num tmp único e renomeia (rename é atômico no SO).
-    const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
-    try {
-      await writeFile(tmp, data, 'utf8')
-      await rename(tmp, file)
-    } catch (err) {
-      await unlink(tmp).catch(() => {})
-      throw err
-    }
+    await writeAtomic(this.pathFor(key), JSON.stringify(entry))
   }
 
   async has(key: string): Promise<boolean> {

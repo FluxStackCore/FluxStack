@@ -20,14 +20,15 @@
  * Só um EXEMPLO do contrato — cada dev escolhe/implementa o que quiser.
  */
 
-import { createHash, randomBytes } from 'crypto'
+import { createHash } from 'crypto'
 import { join } from 'path'
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'fs'
-import { readFile, writeFile, rename, unlink, rm } from 'fs/promises'
+import { readFile, unlink, rm } from 'fs/promises'
 import { cacheConfig } from '@config/system/cache.config'
 import type { CacheDriver } from './contracts'
 import { KeyedQueue } from './KeyedQueue'
 import { LruMap } from './LruMap'
+import { writeAtomic } from './writeAtomic'
 
 interface DiskEntry<T = unknown> {
   value: T
@@ -174,16 +175,7 @@ export class HybridCacheDriver implements CacheDriver {
   }
 
   private async writeEntry(h: string, { value, expiresAt }: DiskEntry): Promise<void> {
-    const data = JSON.stringify({ value, expiresAt })
-    const file = this.pathForHash(h)
-    const tmp = `${file}.${randomBytes(6).toString('hex')}.tmp`
-    try {
-      await writeFile(tmp, data, 'utf8')
-      await rename(tmp, file) // atômico
-    } catch (err) {
-      await unlink(tmp).catch(() => {})
-      throw err
-    }
+    await writeAtomic(this.pathForHash(h), JSON.stringify({ value, expiresAt }))
     // Regravada, volta para o fim da fila: o teto tira primeiro quem foi gravada há mais tempo.
     this.index.delete(h)
     this.index.set(h, expiresAt)
