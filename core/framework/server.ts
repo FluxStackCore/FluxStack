@@ -349,8 +349,13 @@ export class FluxStackFramework {
               received,
               () => {
                 devTools.current?.began(received, this.showsDetails(received))
-                const answer = handle(received)
                 const scope = currentScope()
+                // `throw null` e o que mais o Elysia não souber tratar: sem resposta, o pedido ficaria fora do log.
+                const broken = (error: unknown) => {
+                  reportError(error, { source: 'route' })
+                  this.logEarlyResponse(received, this.parseRequestURL(received).pathname, 500)
+                  return this.unexpected(received, error)
+                }
                 // Depois de tudo: o Elysia já juntou à resposta o que o caminho pôs em `set.headers`.
                 const finish = (response: unknown) => {
                   if (!(response instanceof Response)) return response
@@ -358,7 +363,12 @@ export class FluxStackFramework {
                   const page = policy ? applyPolicy(ruled, policy) : ruled
                   return keepCookiePrivate(scope ? cutOnFailure(page, scope) : page)
                 }
-                return answer instanceof Promise ? answer.then(finish) : finish(answer)
+                try {
+                  const answer = handle(received)
+                  return answer instanceof Promise ? answer.catch(broken).then(finish) : finish(answer)
+                } catch (error) {
+                  return finish(broken(error))
+                }
               },
               (response) => this.logMissed(received, response),
             )) as unknown as Parameters<Elysia['wrap']>[0])
@@ -368,6 +378,20 @@ export class FluxStackFramework {
       const scope = currentScope()
       if (scope && route !== '*') scope.route ??= route
     })
+  }
+
+  /** O 500 de um erro que ninguém esperava. */
+  private unexpected(request: Request, error: unknown): Response {
+    const message = error instanceof Error ? error.message : String(error)
+    return Response.json(
+      {
+        success: false,
+        error: 'INTERNAL_SERVER_ERROR',
+        message: this.showsDetails(request) ? message : 'Aconteceu um erro inesperado',
+        requestId: currentScope()?.id,
+      },
+      { status: 500 },
+    )
   }
 
   /** Mensagem de erro inteira na resposta: só em desenvolvimento, e para quem está nesta máquina. */
@@ -797,6 +821,12 @@ export class FluxStackFramework {
         })
       }
 
+      // `throw new Response(...)`, e quem lança uma por dentro: a resposta é ela, como no Elysia.
+      if (failure instanceof Response) {
+        this.logEarlyResponse(request, url.pathname, failure.status)
+        return failure
+      }
+
       // Erro do app que sabe a própria resposta.
       if (hasOwnResponse(failure)) {
         const response = failure.toResponse()
@@ -807,16 +837,8 @@ export class FluxStackFramework {
       reportError(failure, { source: 'route' })
 
       this.logEarlyResponse(request, url.pathname, 500)
-      return answerError(500, {
-        success: false,
-        error: 'INTERNAL_SERVER_ERROR',
-        message: this.showsDetails(request)
-          ? failure instanceof Error
-            ? failure.message
-            : String(failure)
-          : 'Aconteceu um erro inesperado',
-        requestId: scope?.id,
-      })
+      set.status = 500
+      return this.unexpected(request, failure)
     })
   }
 

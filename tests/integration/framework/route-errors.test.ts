@@ -42,6 +42,12 @@ beforeAll(() => {
       .get('/texto', () => {
         throw 'interno-7'
       })
+      .get('/resposta', () => {
+        throw new Response('sem café', { status: 418, headers: { 'X-Motivo': 'chaleira' } })
+      })
+      .get('/nada', async () => {
+        await Promise.reject()
+      })
       .post('/foto', () => 'ok', { body: t.Object({ foto: t.File({ type: 'image/*' }) }) })
       .get('/fora-do-schema', () => ({ nome: 42 as unknown as string, senha: 'segredo-123' }), {
         response: t.Object({ nome: t.String() }),
@@ -109,6 +115,26 @@ it('erro com `toResponse()` responde o que ele diz', async () => {
   expect(response.status).toBe(418)
   expect(await response.json()).toEqual({ success: false, error: 'chaleira' })
   expect(seen).toEqual([])
+})
+
+it('lançar uma `Response` responde com ela, e não conta como falha do servidor', async () => {
+  const response = await send('/resposta')
+  expect([response.status, response.headers.get('X-Motivo'), await response.text()]).toEqual([
+    418,
+    'chaleira',
+    'sem café',
+  ])
+  expect(seen).toEqual([])
+})
+
+// O tratamento de erros do Elysia quebra com `null` e `undefined`: o pedido saía do servidor sem log nem aviso.
+it('rejeitar sem motivo é 500 no formato dos outros, com aviso', async () => {
+  const log = vi.spyOn(serverLog, 'error').mockImplementation(() => {})
+  const response = await send('/nada')
+  expect(response.status).toBe(500)
+  expect(await response.json()).toMatchObject({ success: false, error: 'INTERNAL_SERVER_ERROR' })
+  expect(seen).toHaveLength(1)
+  log.mockRestore()
 })
 
 it('arquivo que não é do tipo que o nome diz: 422 com o campo', async () => {
