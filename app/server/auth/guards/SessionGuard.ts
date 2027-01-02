@@ -103,7 +103,13 @@ export class SessionGuard implements Guard {
     const config = this.sessions.getConfig()
 
     // 1. Regenerar sessão (ou criar nova) para prevenir session fixation
-    const existingSessionId = await this.activeSessionId()
+    let existingSessionId = await this.activeSessionId()
+    // Trocou de conta sem sair: o que a sessão guardava era da outra pessoa.
+    const before = existingSessionId && (await this.sessions.read(existingSessionId))?.userId
+    if (existingSessionId && before && String(before) !== String(user.getAuthId())) {
+      await this.sessions.destroy(existingSessionId)
+      existingSessionId = null
+    }
     for (const id of this.sessionIds()) {
       if (id !== existingSessionId) await this.sessions.destroy(id)
     }

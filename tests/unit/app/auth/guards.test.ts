@@ -132,6 +132,21 @@ describe('SessionGuard', () => {
     })
   })
 
+  it('entrar em outra conta sem sair não leva o que a sessão da primeira guardava', async () => {
+    const [ana, bia] = await Promise.all(
+      ['ana', 'bia'].map((name) => provider.createUser({ name, email: `${name}@test.com`, password: 'secret123' })),
+    )
+    const keep = async () => (await sessions.read((await guard.sessionId()) ?? ''))?.carrinho
+    guard.setRequest(createMockRequestContext())
+    await guard.login(ana!)
+    await sessions.put((await guard.sessionId()) ?? '', 'carrinho', ['livro'])
+    await guard.login(ana!)
+    expect(await keep()).toEqual(['livro'])
+    await guard.login(bia!)
+    expect(await keep()).toBeUndefined()
+    expect(await guard.id()).toBe(bia!.getAuthId())
+  })
+
   describe('logout', () => {
     it('should clear the session', async () => {
       const created = await provider.createUser({ name: 'John', email: 'john@test.com', password: 'secret123' })
