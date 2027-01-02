@@ -7,7 +7,14 @@ import { openAction } from '@core/plugins/built-in/rsc/action-context'
 import { jobs, MemoryJobStore } from '@core/server/jobs'
 import { parseRedirect } from '@core/utils/control-flow'
 import { authConfig } from '@config/system/auth.config'
-import { getAccountLinks, getAuthManager, getRateLimiter, getSessionManager, initAuth } from '@server/auth'
+import {
+  getAccountLinks,
+  getAuthManager,
+  getRateLimiter,
+  getSessionManager,
+  initAuth,
+  type InMemoryUserProvider,
+} from '@server/auth'
 import {
   linkWorks,
   requestEmailVerification,
@@ -102,6 +109,18 @@ it('endereço antigo nunca confirmado: só o aviso, sem link, sem reserva e sem 
   // Quem é mesmo dono do endereço pode abrir a conta dele.
   const context = { headers: {}, cookie: {}, setCookie: () => {}, removeCookie: () => {}, ip: '10.0.0.9' }
   expect((await registerUser(ana, context, 'session')).ok).toBe(true)
+})
+
+it('a conta foi apagada, e outra recebeu o id dela: o link não vale para a nova', async () => {
+  const undo = await move(ana.email, 'nova@exemplo.com')
+  const gone = await account('nova@exemplo.com')
+  const provider = accounts() as InMemoryUserProvider
+  provider.reset()
+  await new Promise((resolve) => setTimeout(resolve, 5))
+  const caio = await provider.createUser({ ...ana, name: 'Caio', email: 'caio@exemplo.com' })
+  expect(caio.getAuthId()).toBe(gone.getAuthId())
+  expect(await undoEmailChange(undo)).toEqual({ ok: false, reason: 'invalid' })
+  expect((await account('caio@exemplo.com')).getAuthPassword()).toBe(caio.getAuthPassword())
 })
 
 it('as outras sessões caem; fica a de quem abriu o link logado na mesma conta, e só ela', async () => {

@@ -253,7 +253,8 @@ export async function verifyEmail(token: string, visitor?: Visitor): Promise<Ver
     const user = await redeem('verify', token, () => ({ email, emailVerified: true }))
     if (!user) return { ok: false, reason: 'invalid' }
     if (isHere && visitor) await enter(visitor, user)
-    if (canReturn) await notify({ kind: 'undo', userId, email: from, changedAt })
+    if (canReturn)
+      await notify({ kind: 'undo', userId, email: from, changedAt, accountCreatedAt: user.toJSON().createdAt })
     else if (moves) await notify({ kind: 'moved', email: from, newEmail: masked(email) })
     return { ok: true, email }
   } catch (error) {

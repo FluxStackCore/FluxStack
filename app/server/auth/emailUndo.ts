@@ -20,6 +20,8 @@ export interface EmailChange {
   /** O endereço de antes, para onde o link vai. */
   email: string
   changedAt: number
+  /** Quando a conta foi criada: o SQLite pode dar o id de uma conta apagada à próxima. Falta nos links de antes da 1.29. */
+  accountCreatedAt?: string | undefined
 }
 
 /** Uma volta já feita: anula as trocas entre a que ela desfez e a hora em que foi feita. */
@@ -46,6 +48,9 @@ export async function canUndo({ userId, changedAt }: EmailChange): Promise<boole
   return !(await undone(userId)).some(({ from, until }) => from < changedAt && changedAt <= until)
 }
 
+const isSameOwner = ({ accountCreatedAt }: EmailChange, user: Authenticatable) =>
+  accountCreatedAt === undefined || accountCreatedAt === user.toJSON().createdAt
+
 const ATTEMPTS = 3
 const queue = processSingleton('email-undo', () => new KeyedQueue())
 
@@ -63,7 +68,7 @@ export function undoChange(change: EmailChange, take: () => Promise<boolean>): P
     for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
       const user = await accountUpdater().retrieveById(userId)
       // Conferido depois de ler a conta: outro servidor pode ter desfeito uma troca anterior.
-      if (!user || !(await canUndo(change))) return null
+      if (!user || !isSameOwner(change, user) || !(await canUndo(change))) return null
       const password = randomBytes(32).toString('base64url')
       if (await accountUpdater().updateAccount(user, { email, emailVerified: true, password })) {
         await getAccountLinks().delete(reservedKey(email))
