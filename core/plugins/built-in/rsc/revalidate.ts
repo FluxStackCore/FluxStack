@@ -72,6 +72,7 @@ const MAX_EAGER_REBUILDS = 200
 const MAX_TRACKED = 10_000
 /** Renders seguidos se o dado mudar durante o render. */
 const MAX_ATTEMPTS = 3
+const DRIVER_DOWN_EVERY_MS = 60_000
 /** Prazo (s) do dado sem `tags` nem `revalidate`, se o rscPlugin não informar outro. */
 const DEFAULT_TTL = 60
 
@@ -153,6 +154,7 @@ export class PageCacheRegistry {
   private readonly ownStore = new MemoryPageStore()
   private options: RegistryOptions | null = null
   private lastTime = 0
+  private driverDownAt = 0
   private readonly listeners = new Set<Listener>()
   private listenerTimer: ReturnType<typeof setTimeout> | null = null
   private listenersRunning = 0
@@ -196,9 +198,27 @@ export class PageCacheRegistry {
     return marks.some((mark) => mark !== null && mark > (entry.createdAt ?? 0)) ? null : entry
   }
 
+  /** O site continua no ar sem o cache, só mais lento. Um aviso por minuto: todo pedido passa por aqui. */
+  private warnDriverDown(err: unknown): void {
+    if (this.isDriverDown()) return
+    this.driverDownAt = Date.now()
+    serverLog.error(`[cache] driver indisponível, montando sem cache (um aviso por minuto): ${describeError(err)}`)
+  }
+
+  /** Já avisado há pouco. */
+  private isDriverDown(): boolean {
+    return Date.now() - this.driverDownAt < DRIVER_DOWN_EVERY_MS
+  }
+
   /** Lê a página guardada; null se não existe ou se foi invalidada depois dela. */
   async read(store: RscCacheStore, key: string): Promise<CachedPage | null> {
-    const page = await this.readFresh<CachedPage>(store, key, PATH_MARK_PREFIX + pathOf(key))
+    let page: CachedPage | null
+    try {
+      page = await this.readFresh<CachedPage>(store, key, PATH_MARK_PREFIX + pathOf(key))
+    } catch (err) {
+      this.warnDriverDown(err)
+      return null
+    }
     // Página gravada antes de um restart (driver em disco/Redis): passa a ser conhecida.
     if (page && !this.tracked.has(key)) this.track(key, page.tags ?? [])
     if (!page) return null
@@ -290,7 +310,7 @@ export class PageCacheRegistry {
       const entry = await this.readFresh<DataEntry>(store, key)
       if (entry && !entry.tags?.some((tag) => track.tags.has(tag))) return { entry, stored: true }
     } catch (err) {
-      serverLog.error(`[cache] driver indisponível, calculando sem cache: ${describeError(err)}`)
+      this.warnDriverDown(err)
       // Dividido com quem pediu junto. As tags continuam indo para o render de quem chamou.
       const scope = { ...(currentScope() ?? newScope()), data: true }
       const data = await forEveryone(() => runInScope(scope, run))
@@ -360,7 +380,7 @@ export class PageCacheRegistry {
           if (grace > 0) entry.staleAt = Date.now() + ttl * 1000
           await store.set<E>(key, entry, ttl + grace)
         } catch (err) {
-          serverLog.error(`[cache] não foi possível guardar ${key}: ${describeError(err)}`)
+          if (!this.isDriverDown()) serverLog.error(`[cache] não foi possível guardar ${key}: ${describeError(err)}`)
           return { entry, stored: false }
         }
         if (!changed()) return { entry, stored: true }

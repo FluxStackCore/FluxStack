@@ -150,6 +150,19 @@ describe('servePage', () => {
     warn.mockRestore()
   })
 
+  // O Redis caía e o site inteiro respondia 500, mesmo sem precisar dele para montar as páginas.
+  it('driver fora do ar: a página é montada sem cache, com um aviso só', async () => {
+    const log = vi.spyOn(serverLog, 'error').mockImplementation(() => {})
+    const down = () => Promise.reject(new Error('fora do ar'))
+    const o = opts({ store: { get: down, set: down, delete: down }, registry: new PageCacheRegistry() })
+    for (let i = 0; i < 2; i++) {
+      const response = await servePage(req('/'), html(), o)
+      expect([response.status, await response.text()]).toEqual([200, '<html>page</html>'])
+    }
+    expect(log.mock.calls.filter(([message]) => message.includes('driver indisponível'))).toHaveLength(1)
+    log.mockRestore()
+  })
+
   it('diretiva off da página: não cacheia', async () => {
     const store = new MemoryPageStore()
     const setSpy = vi.spyOn(store, 'set')
