@@ -37,6 +37,34 @@ const busyPort = () =>
     )
   })
 
+const DEV = { NODE_ENV: 'development' }
+
+it('no dev, a PORT ocupada não atrapalha o plugin que pede outra, ou qualquer uma livre', async () => {
+  const { port: taken, free } = await busyPort()
+  const other = await busyPort()
+  await other.free()
+  const asked = await run({
+    ...DEV,
+    PORT: String(taken),
+    DESEJO: JSON.stringify({ hostname: '127.0.0.1', port: other.port }),
+  })
+  expect([asked.port, asked.self]).toEqual([other.port, 'oi'])
+  const moved = await run({ ...DEV, PORT: String(taken), DESEJO: JSON.stringify({ orAnyPort: true }) })
+  expect(moved.told?.moved).toBe(true)
+  await expect(run({ ...DEV, PORT: String(taken) })).rejects.toThrow('EADDRINUSE')
+  await free()
+}, 60_000)
+
+// `localhost` são dois endereços: o Bun abria o que estava livre, e quem chamava falava com o programa antigo.
+it('localhost ocupado num dos dois endereços está ocupado', async () => {
+  const { port: taken, free } = await busyPort()
+  const wish = { hostname: 'localhost', port: taken }
+  const moved = await run({ PORT: '0', DESEJO: JSON.stringify({ ...wish, orAnyPort: true }) })
+  expect([moved.told?.moved, moved.port === taken]).toEqual([true, false])
+  await expect(run({ PORT: '0', DESEJO: JSON.stringify(wish) })).rejects.toThrow('EADDRINUSE')
+  await free()
+}, 60_000)
+
 it('PORT=0: uma porta livre, e quem lê a configuração vê a que saiu', async () => {
   const { port, config, context, self } = await run({ PORT: '0' })
   expect(port).toBeGreaterThan(0)

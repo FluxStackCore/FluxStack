@@ -994,11 +994,12 @@ export class FluxStackFramework {
       const loadOrder = this.pluginRegistry.getLoadOrder()
 
       // Call setup hooks for all plugins
-      for (const pluginName of loadOrder) {
+      for (const pluginName of this.setupOrder(loadOrder)) {
         const plugin = this.pluginRegistry.get(pluginName)!
 
         // Call setup hook if it exists and hasn't been called
         if (plugin.setup) {
+          if (pluginName === 'vite') await this.stopIfPortTaken()
           this.settingUp = pluginName
           await plugin.setup(this.pluginContext)
         }
@@ -1054,6 +1055,37 @@ export class FluxStackFramework {
     }
   }
 
+  /**
+   * No dev, o Vite por último: a porta é conferida antes de ligá-lo, e quem diz qual é ela pode ser um plugin, no
+   * `setup`. Se algum depende dele, fica a ordem de carga.
+   */
+  private setupOrder(loadOrder: string[]): string[] {
+    const needed = loadOrder.some((name) => this.pluginRegistry.get(name)?.dependencies?.includes('vite'))
+    if (!isDevelopment() || needed || !loadOrder.includes('vite')) return loadOrder
+    return [...loadOrder.filter((name) => name !== 'vite'), 'vite']
+  }
+
+  /** Onde atender: o que um plugin pediu, ou `PORT` e `HOST`. */
+  private whereToListen() {
+    const { orAnyPort = false, port = this.cfg.server.port, hostname } = this.listenWish
+    // Dev: respeita HOST (padrão localhost). Sem hostname o Bun escuta em todas as
+    // interfaces e expõe o dev server do Vite na rede. Em produção continua em
+    // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
+    return { orAnyPort, port, address: hostname ?? (isDevelopment() ? this.cfg.server.host || 'localhost' : undefined) }
+  }
+
+  private async stopIfPortTaken(): Promise<void> {
+    const { orAnyPort, port, address } = this.whereToListen()
+    if (orAnyPort || !address || port === 0) return
+    try {
+      await assertPortFree(port, address)
+    } catch (error) {
+      // Com exit: num erro comum, o `bun --watch` fica vivo esperando um arquivo mudar.
+      logger.error(error instanceof Error ? error.message : String(error))
+      process.exit(1)
+    }
+  }
+
   /** `drained`: espera os pedidos em andamento, que ainda podem precisar dos plugins. */
   async stop(drained?: () => Promise<void>): Promise<void> {
     if (!this.isStarted) {
@@ -1105,28 +1137,12 @@ export class FluxStackFramework {
     for (const warning of deploySecretWarnings()) logger.warn(warning)
     if (this.context.isProduction) checkPackages()
 
-    // Dev: respeita HOST (padrão localhost). Sem hostname o Bun escuta em todas as
-    // interfaces e expõe o dev server do Vite na rede. Em produção continua em
-    // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
-    const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
-
-    if (hostname && this.cfg.server.port !== 0) {
-      try {
-        await assertPortFree(this.cfg.server.port, hostname)
-      } catch (error) {
-        // Antes de ligar o Vite, e com exit: num erro comum, o `bun --watch` fica vivo esperando um arquivo mudar.
-        logger.error(error instanceof Error ? error.message : String(error))
-        process.exit(1)
-      }
-    }
-
     // Start the framework (load plugins)
     await this.start()
 
     // Só agora: um plugin pode ter dito onde atender.
-    const { orAnyPort = false, ...wish } = this.listenWish
-    const wantedPort = wish.port ?? this.cfg.server.port
-    const address = wish.hostname ?? hostname
+    await this.stopIfPortTaken()
+    const { orAnyPort, port: wantedPort, address } = this.whereToListen()
     const moved = orAnyPort && (await isPortTaken(wantedPort, address))
 
     const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
