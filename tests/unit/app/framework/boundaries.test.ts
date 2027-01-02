@@ -3,7 +3,8 @@
 import { createElement as h, type ReactNode } from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { ErrorBoundary, NotFoundBoundary, RedirectBoundary } from '@core/client/framework/boundaries'
+import { AddressProvider } from '@core/client/framework/address'
+import { DefaultErrorPage, ErrorBoundary, NotFoundBoundary, RedirectBoundary } from '@core/client/framework/boundaries'
 import { notFoundError, redirect } from '@core/client/framework/control-flow'
 import type { ErrorPageProps } from '@core/client/framework/route-table'
 
@@ -39,6 +40,18 @@ it('erro já tratado no servidor aparece direto e some quando chega página nova
   expect(view.container.textContent).toBe('erro: falhou abc')
   view.rerender(tree('página boa'))
   expect(view.container.textContent).toBe('página boa')
+})
+
+it('a tela de erro que vem com o framework sai no idioma da página, e em produção não conta o que falhou', () => {
+  vi.stubEnv('DEV', false)
+  const text = (lang: string) => {
+    const broken = h(Throw, { error: () => Object.assign(new Error('senha do banco'), { digest: 'abc' }) })
+    const screen = h(ErrorBoundary, { ErrorPage: DefaultErrorPage }, broken)
+    return render(h(AddressProvider, { pathname: '/', params: {}, lang }, screen)).container.textContent
+  }
+  expect(text('pt-BR')).toBe('Algo deu erradoNão foi possível montar esta página.Código: abcTentar de novo')
+  expect(text('en')).toBe('Something went wrongThis page could not be built.Code: abcTry again')
+  vi.unstubAllEnvs()
 })
 
 it('redirect() tardio navega substituindo a entrada atual', () => {

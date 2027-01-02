@@ -16,7 +16,7 @@ import type { OpenPage } from './nearby'
 import { readEmbeddedParts, readEmbeddedPayload, type RscPayload } from './payload'
 import { showNotice } from './notice'
 import { createRouter, NoAnswer, type Loaded, type PageParts } from './router'
-import { UPDATED } from './new-version'
+import { pageTexts } from './texts'
 import { isOutdated, mayReload, reloadWhenOutdated } from './version'
 import { onLoginChange } from '../login-cookie'
 
@@ -123,9 +123,9 @@ async function main() {
     loadParts,
     initial,
     onForget: dataChanged,
-    onOutdated: () => void offerReload(UPDATED),
+    onOutdated: () => void offerReload(pageTexts().updated),
     onNoAnswer: async () => {
-      const again = await showNotice('Sem conexão: a página não foi atualizada.', 'Tentar de novo')
+      const again = await showNotice(pageTexts().offline, pageTexts().retry)
       if (again) window.__rscRouter?.refresh()
     },
     show: (payload, search, onCommit, now) => showView({ payload, search, onCommit }, now),

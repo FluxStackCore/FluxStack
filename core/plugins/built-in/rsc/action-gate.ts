@@ -15,6 +15,7 @@
 import { reportError } from '../../../server/monitoring/errors'
 import { isPageRoute } from '../../../utils/page-route'
 import { ACTION_HEADER } from '../../../utils/rsc-action'
+import { actionTexts } from './action-texts'
 import { serveDynamic } from './serve'
 
 export interface ActionGateOptions {
@@ -90,18 +91,19 @@ async function readBody(request: Request, limit: number): Promise<Uint8Array<Arr
 }
 
 export async function serveAction(request: Request, run: ActionRunner, options: ActionGateOptions): Promise<Response> {
-  if (!isSameOrigin(request, options)) return refuse(403, 'Envio recusado: ele não veio deste site.')
+  const texts = actionTexts(request)
+  if (!isSameOrigin(request, options)) return refuse(403, texts.otherSite)
   const type = mediaType(request)
   if (type !== 'multipart/form-data' && !(type === 'text/plain' && request.headers.has(ACTION_HEADER))) {
-    return refuse(415, 'Formato de envio não aceito.')
+    return refuse(415, texts.format)
   }
   try {
     const body = await readBody(request, options.maxBodyBytes)
-    if (!body) return refuse(413, 'O envio passou do tamanho permitido.')
+    if (!body) return refuse(413, texts.tooLarge)
     const { url, headers } = request
     return await serveDynamic(request, await run(new Request(url, { method: 'POST', headers, body })))
   } catch (error) {
     reportError(error, { source: 'action' })
-    return refuse(500, 'Erro interno do servidor')
+    return refuse(500, texts.serverError)
   }
 }

@@ -10,6 +10,7 @@ import type { RouteParams } from './routes'
 export { useParams } from './params-context'
 
 const PathContext = createContext('')
+const LangContext = createContext<string | undefined>(undefined)
 /** A busca da página na tela, depois da primeira navegação (entry.browser). */
 export const SearchContext = createContext<string | undefined>(undefined)
 /** O link em volta, para useLinkStatus(). */
@@ -18,18 +19,25 @@ export const LinkContext = createContext<RefObject<Element | null> | null>(null)
 export function AddressProvider({
   pathname,
   params,
+  lang,
   children,
 }: {
   pathname: string
   params: RouteParams
+  lang?: string | undefined
   children: ReactNode
 }) {
   return (
     <PathContext.Provider value={pathname}>
-      <ParamsContext.Provider value={params}>{children}</ParamsContext.Provider>
+      <ParamsContext.Provider value={params}>
+        <LangContext.Provider value={lang}>{children}</LangContext.Provider>
+      </ParamsContext.Provider>
     </PathContext.Provider>
   )
 }
+
+/** O idioma da página, também num site de um só: para as telas que vêm com o framework. */
+export const usePageLang = (): string | undefined => useContext(LangContext)
 
 const nothing = () => {}
 const subscribe = (notify: () => void) => window.__rscRouter?.subscribe(notify) ?? nothing

@@ -1,6 +1,7 @@
 // Porta de entrada das Server Actions: origem, tipo e tamanho do corpo, e respostas.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claimsAction, isSameOrigin, serveAction, type ActionGateOptions } from '@core/plugins/built-in/rsc/action-gate'
+import { setLanguages } from '@core/utils/page-language'
 import { ACTION_HEADER } from '@core/utils/rsc-action'
 
 const opts = (over: Partial<ActionGateOptions> = {}): ActionGateOptions => ({
@@ -84,6 +85,17 @@ describe('serveAction', () => {
     expect(response.status).toBe(403)
     expect(run).not.toHaveBeenCalled()
     expect(pull).not.toHaveBeenCalled()
+  })
+
+  it('a recusa sai no idioma da página de onde veio o envio', async () => {
+    setLanguages(['pt-BR', 'en'])
+    const refused = async (path: string) => {
+      const request = new Request(`http://localhost${path}`, { method: 'POST', headers: { origin: 'https://mau.com' } })
+      return (await serveAction(request, ok(), opts())).text()
+    }
+    expect(await refused('/blog')).toBe('Envio recusado: ele não veio deste site.')
+    expect(await refused('/en/blog')).toBe('Refused: it was not sent from this site.')
+    setLanguages([])
   })
 
   it.each(['application/json', 'application/x-www-form-urlencoded', 'text/html', 'text/plainx', ''])(

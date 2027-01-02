@@ -6,10 +6,9 @@ import { browserLoad } from './navigation'
 import type { ActionFailure, RscPayload } from './payload'
 import { showNotice } from './notice'
 import type { ActionReply } from './router'
+import { pageTexts } from './texts'
 import { isOutdated } from './version'
 
-const NO_ANSWER = 'Não deu para confirmar o envio: o servidor não respondeu. Confira sua conexão.'
-const NOT_SENT = 'O site foi atualizado e o envio não foi feito. Copie o que escreveu e recarregue a página.'
 /** Respostas do proxy enquanto o servidor não atende. */
 const UNAVAILABLE = new Set([502, 503, 504])
 
@@ -27,7 +26,7 @@ export const dataChanged = (): void => {
 export const pageCacheMode = (): RequestCache => (changed ? 'no-cache' : 'default')
 
 export async function offerReload(message: string, signal?: AbortSignal): Promise<void> {
-  if (await showNotice(message, 'Recarregar', signal)) browserLoad.reload()
+  if (await showNotice(message, pageTexts().reload, signal)) browserLoad.reload()
 }
 
 interface Call {
@@ -46,9 +45,9 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
   // O token CSRF é posto pelo `fetch` (core/client/csrf-fetch.ts).
   const response = await fetch(rscUrl, { method: 'POST', body, headers: { [ACTION_HEADER]: id } }).catch(() => null)
   if (!response || (isForm && UNAVAILABLE.has(response.status))) {
-    if (!isForm) throw new Error(NO_ANSWER)
+    if (!isForm) throw new Error(pageTexts().noAnswer)
     // Pode ter chegado ao servidor: só a pessoa decide enviar de novo.
-    call.ask = () => showNotice(NO_ANSWER, 'Enviar de novo', signal)
+    call.ask = () => showNotice(pageTexts().noAnswer, pageTexts().sendAgain, signal)
     return null
   }
   const redirect = response.headers.get(REDIRECT_HEADER)
@@ -59,14 +58,14 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
     if (isForm && response.status === 404) {
       // A ação não existe neste build. Recarregar já apagaria o texto.
       call.ask = async () => {
-        await offerReload(NOT_SENT, signal)
+        await offerReload(pageTexts().notSent, signal)
         return false
       }
       return null
     }
     // As recusas do servidor são texto simples, feito para ser mostrado.
     const reason = type.startsWith('text/plain') ? await response.text() : ''
-    throw new Error(reason || `Não foi possível concluir a ação (${response.status}).`)
+    throw new Error(reason || `${pageTexts().actionFailed} (${response.status}).`)
   }
   const payload = await createFromFetch<RscPayload | ActionFailure>(Promise.resolve(response), { temporaryReferences })
   if ('error' in payload) {

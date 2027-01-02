@@ -11,6 +11,7 @@ import {
 } from '@vitejs/plugin-rsc/rsc'
 import { openAction, requestRules } from '../../plugins/built-in/rsc/action-context'
 import { refuse } from '../../plugins/built-in/rsc/action-gate'
+import { actionTexts } from '../../plugins/built-in/rsc/action-texts'
 import { onPage } from '../../utils/page-language'
 import { isPageRoute } from '../../utils/page-route'
 import { ACTION_HEADER, LOCATION_HEADER, REDIRECT_HEADER } from '../../utils/rsc-action'
@@ -35,25 +36,22 @@ interface Prepared {
 
 type Settled = { value: unknown } | { thrown: unknown }
 
-const UNKNOWN_ACTION = 'Esta página está desatualizada. Recarregue e tente de novo.'
-const INVALID_INPUT = 'Não foi possível ler os dados enviados.'
-const GENERIC_ERROR = 'Não foi possível concluir a ação.'
-
 /** A função, ou a recusa: 404 se ela não existe, 500 se o arquivo dela não carrega. */
-async function findAction(id: string): Promise<Action | Response> {
+async function findAction(request: Request, id: string): Promise<Action | Response> {
+  const texts = actionTexts(request)
   try {
     const action: unknown = await loadServerAction(id)
-    return typeof action === 'function' ? (action as Action) : refuse(404, UNKNOWN_ACTION)
+    return typeof action === 'function' ? (action as Action) : refuse(404, texts.outdated)
   } catch (error) {
-    if (/server reference/.test(String(error))) return refuse(404, UNKNOWN_ACTION)
+    if (/server reference/.test(String(error))) return refuse(404, texts.outdated)
     logError(error, 'carregar uma ação', 'action')
-    return refuse(500, GENERIC_ERROR)
+    return refuse(500, texts.failed)
   }
 }
 
 /** Chamada feita pelo JavaScript: id no header, argumentos no corpo. */
 async function prepareCall(request: Request, id: string): Promise<Prepared | Response> {
-  const action = await findAction(id)
+  const action = await findAction(request, id)
   if (action instanceof Response) return action
   const temporaryReferences = createTemporaryReferenceSet()
   try {
@@ -63,7 +61,7 @@ async function prepareCall(request: Request, id: string): Promise<Prepared | Res
   } catch {
     // argumentos que o React não reconhece
   }
-  return refuse(400, INVALID_INPUT)
+  return refuse(400, actionTexts(request).unreadable)
 }
 
 /** Formulário enviado sem JavaScript: o React pôs a ação em campos escondidos. */
@@ -78,11 +76,11 @@ async function prepareForm(request: Request): Promise<Prepared | Response> {
     })) as (() => unknown) | null
     if (run) return { run, form }
   } catch {
-    const found = wanted === undefined ? undefined : await findAction(wanted)
+    const found = wanted === undefined ? undefined : await findAction(request, wanted)
     if (found instanceof Response) return found
-    return refuse(400, INVALID_INPUT)
+    return refuse(400, actionTexts(request).unreadable)
   }
-  return refuse(404, 'Não encontrado')
+  return refuse(404, actionTexts(request).notFound)
 }
 
 /** Página de destino do redirect(), se for uma daqui. */
@@ -99,6 +97,7 @@ async function answerCall(
   page: ResolvedPage,
   base: string,
   options: RenderOptions,
+  failed: string,
 ): Promise<Response> {
   if ('thrown' in settled) {
     const target = parseRedirect(settled.thrown)
@@ -114,7 +113,7 @@ async function answerCall(
         : new Response(null, { status: 204, headers: { [REDIRECT_HEADER]: location } })
     }
     if (!isControlFlow(settled.thrown)) {
-      const { message } = publicError(settled.thrown, GENERIC_ERROR)
+      const { message } = publicError(settled.thrown, failed)
       const failure: ActionFailure = {
         error: { message, digest: logError(settled.thrown, page.route?.path ?? page.pathname, 'action') },
       }
@@ -141,6 +140,7 @@ async function answerForm(
   page: ResolvedPage,
   base: string,
   options: RenderOptions,
+  failed: string,
 ): Promise<Response> {
   // Sempre 303: um 307 faria o navegador repetir o POST no destino.
   const seeOther = (url: string) =>
@@ -154,7 +154,7 @@ async function answerForm(
     if (target) return seeOther(target.url)
     state.failure = isControlFlow(settled.thrown)
       ? settled.thrown
-      : Object.assign(new Error(publicError(settled.thrown, GENERIC_ERROR).message), {
+      : Object.assign(new Error(publicError(settled.thrown, failed).message), {
           digest: logError(settled.thrown, page.route?.path ?? page.pathname, 'action'),
         })
   }
@@ -184,9 +184,10 @@ export async function handleAction(request: Request, { ip }: ActionCaller): Prom
   const base = new URL(addressOf(page), url).href
   const { form, temporaryReferences } = prepared
   const { visitor } = action
+  const { failed } = actionTexts(request)
   const response = form
-    ? await answerForm(settled, form, page, base, { variant: 'html', visitor })
-    : await answerCall(settled, page, base, { variant: 'rsc', visitor, temporaryReferences })
+    ? await answerForm(settled, form, page, base, { variant: 'html', visitor }, failed)
+    : await answerCall(settled, page, base, { variant: 'rsc', visitor, temporaryReferences }, failed)
 
   for (const cookie of action.setCookies()) response.headers.append('Set-Cookie', cookie)
   return response

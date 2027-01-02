@@ -46,6 +46,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   leave.abort()
+  document.documentElement.lang = ''
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -114,6 +115,23 @@ describe('formulário', () => {
     await flush()
     expect(browserLoad.reload).toHaveBeenCalledOnce()
   })
+})
+
+it('os avisos saem no idioma da página, e em inglês nos que o framework não fala', async () => {
+  for (const [lang, text, button] of [
+    ['pt-BR', 'o servidor não respondeu', 'Enviar de novo'],
+    ['en', 'the server did not answer', 'Send again'],
+    ['es', 'the server did not answer', 'Send again'],
+  ] as const) {
+    document.documentElement.lang = lang
+    request.mockRejectedValueOnce(new TypeError('Failed to fetch')).mockResolvedValueOnce(ok())
+    const result = callAction('id', ['antes', new FormData()])
+    await flush()
+    expect(notice()?.textContent).toContain(text)
+    expect(notice()?.querySelector('button')?.textContent).toBe(button)
+    accept()
+    await result
+  }
 })
 
 it('chamada direta (sem formulário) rejeita, para quem chamou tratar', async () => {

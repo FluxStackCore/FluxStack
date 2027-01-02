@@ -6,9 +6,11 @@
 // ou no próprio navegador.
 import { Component, useEffect, type ComponentType, type ReactNode } from 'react'
 import type { Href } from '../../utils/href'
+import { usePageLang, usePathname } from './address'
 import { errorDigest, isControlFlow, isNotFound, parseRedirect } from './control-flow'
 import { navigate, refresh } from './navigation'
 import type { ErrorPageProps } from './route-table'
+import { textsIn } from './texts'
 
 /** Erro já tratado no servidor, em forma serializável. */
 export interface ServerError {
@@ -52,13 +54,10 @@ class Catch extends Component<CatchProps, CatchState> {
   }
 }
 
-/** Texto mostrado em produção no lugar da mensagem de um erro do servidor. */
-export const GENERIC_MESSAGE = 'Não foi possível montar esta página.'
-
-function toError(error: unknown): ErrorPageProps['error'] {
+function toError(error: unknown, lang: string | undefined): ErrorPageProps['error'] {
   const digest = errorDigest(error)
   // Com digest, veio do servidor: em produção o React troca a mensagem por um código dele.
-  if (digest && !import.meta.env.DEV) return Object.assign(new Error(GENERIC_MESSAGE), { digest })
+  if (digest && !import.meta.env.DEV) return Object.assign(new Error(textsIn(lang).notBuilt), { digest })
   if (error instanceof Error) return error
   const { message } = error as Partial<ServerError>
   return Object.assign(new Error(message ?? String(error)), digest ? { digest } : {})
@@ -75,11 +74,12 @@ export function ErrorBoundary({
   serverError?: ServerError | undefined
   children?: ReactNode
 }) {
+  const pageLang = usePageLang()
   return (
     <Catch
       initialError={serverError}
       handles={(error) => !isControlFlow(error)}
-      render={(error) => <ErrorPage error={toError(error)} reset={refresh} lang={lang} />}
+      render={(error) => <ErrorPage error={toError(error, pageLang)} reset={refresh} lang={lang} />}
     >
       {children}
     </Catch>
@@ -131,13 +131,18 @@ export function PartBoundary({ fallback, children }: { fallback?: ReactNode; chi
 
 /** Tela de erro usada quando nenhum `_error.tsx` cobre a página. O estilo das duas está em ./default-screen.css. */
 export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
+  const texts = textsIn(usePageLang())
   return (
     <div className="fluxstack-screen">
-      <h1>Algo deu errado</h1>
+      <h1>{texts.failed}</h1>
       <p>{error.message}</p>
-      {error.digest && <p className="fluxstack-screen-code">Código: {error.digest}</p>}
+      {error.digest && (
+        <p className="fluxstack-screen-code">
+          {texts.code}: {error.digest}
+        </p>
+      )}
       <button type="button" onClick={reset}>
-        Tentar de novo
+        {texts.retry}
       </button>
     </div>
   )
@@ -145,11 +150,14 @@ export function DefaultErrorPage({ error, reset }: ErrorPageProps) {
 
 /** Sem um `_not-found.tsx`. Daqui, do navegador: vai em toda página, e como server component iria inteira no HTML de cada uma. */
 export function DefaultNotFound() {
+  const lang = usePageLang()
+  const texts = textsIn(lang)
+  const inLanguage = usePathname().split('/')[1] === lang
   return (
     <div className="fluxstack-screen">
       <h1 className="fluxstack-screen-404">404</h1>
-      <p>Esta página não existe.</p>
-      <a href="/">Voltar ao início</a>
+      <p>{texts.missing}</p>
+      <a href={inLanguage ? `/${lang}` : '/'}>{texts.home}</a>
     </div>
   )
 }

@@ -33,6 +33,7 @@ import type { Elysia } from 'elysia'
 // O contrato do cache de página mora no core; o app injeta o storage via setRscCacheDriver().
 import { MemoryPageStore, normalizeCacheKey, PAGE_CACHE_PREFIX, type RscCacheStore } from './cache'
 import { claimsAction, isSameOrigin, refuse, serveAction, type ActionGateOptions } from './action-gate'
+import { actionTexts } from './action-texts'
 import { actionKeyId, assertActionKey } from './action-key'
 import { hasRoute, ownsPath } from './app-routes'
 import { producePage, servePage, type RscHandler, type ServePageOptions } from './serve'
@@ -274,7 +275,7 @@ async function respondToAction(ctx: RequestContext): Promise<Response> {
     request,
     async (action) => {
       const handle = (await getEntry())?.handleAction
-      return handle ? handle(action, { ip }) : refuse(503, 'Servidor iniciando. Tente de novo.')
+      return handle ? handle(action, { ip }) : refuse(503, actionTexts(action).starting)
     },
     actionGate(),
   )

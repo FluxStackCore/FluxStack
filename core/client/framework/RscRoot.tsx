@@ -4,6 +4,7 @@ import '/src/index.css' // o do projeto, a partir da raiz do Vite (app/client)
 import './default-screen.css'
 import { Fragment, Suspense, type ReactNode } from 'react'
 import { appConfig } from '../../config/system/index'
+import { ownLanguage } from '../../utils/own-language'
 import { AddressProvider } from './address'
 import {
   DefaultErrorPage,
@@ -83,7 +84,7 @@ function renderSegments(page: ResolvedPage, outcome: Outcome): ReactNode {
 /** Conteúdo da rota. */
 export function RscPage({ page, outcome }: { page: ResolvedPage; outcome: Outcome }) {
   return (
-    <AddressProvider pathname={addressOf(page)} params={page.params}>
+    <AddressProvider pathname={addressOf(page)} params={page.params} lang={page.lang ?? appConfig.lang}>
       <RedirectBoundary>{renderSegments(page, outcome)}</RedirectBoundary>
     </AddressProvider>
   )
@@ -111,7 +112,7 @@ export function RscDocument(props: DocumentProps) {
 
 function drawDocument({ page, outcome }: DocumentProps, metadata: ReturnType<typeof withLanguages>): ReactNode {
   const lang = metadata.lang ?? page.lang ?? appConfig.lang
-  const fallbackTitle = FALLBACK_TITLE[lang.startsWith('pt') ? 'pt' : 'en'][outcome.status]
+  const fallbackTitle = FALLBACK_TITLE[ownLanguage(lang)][outcome.status]
   // Extensões do navegador (LanguageTool, Grammarly) põem atributos no <html> e no <body> antes de o React ligar, e ele
   // culparia o projeto. Vale só para os atributos destes dois: uma diferença dentro da página continua aparecendo.
   return (

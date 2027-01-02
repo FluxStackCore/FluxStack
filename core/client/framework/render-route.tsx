@@ -2,6 +2,7 @@
 // começar a enviar, para o status HTTP sair certo.
 import * as React from 'react'
 import { renderToReadableStream } from '@vitejs/plugin-rsc/rsc'
+import { appConfig } from '../../config/system/index'
 import { LOGIN_COOKIE } from '../../utils/login-cookie'
 import { outsideAction, pageRequest, pageVisitor, type Visitor } from '../../plugins/built-in/rsc/action-context'
 import { onPage } from '../../utils/page-language'
@@ -13,6 +14,7 @@ import { embedPayload, rowScript, type PageParts, type RscPayload } from './payl
 import { partElement } from './personal'
 import { RscDocument, segmentChain, type Outcome } from './RscRoot'
 import { resolvePage, type ResolvedPage } from './routes'
+import { textsIn } from './texts'
 
 export interface RenderOptions {
   /** 'rsc' = navegação do client: só o payload, sem HTML. */
@@ -39,13 +41,14 @@ function outcomeFor(page: ResolvedPage, error: unknown, from: number): Outcome {
   const chain = segmentChain(page)
   for (let level = from; level >= 0; level--) {
     if (missing && chain[level]?.NotFound) return { status: 404, level }
-    if (!missing && chain[level]?.ErrorPage) return { status: 500, level, error: publicError(error) }
+    if (!missing && chain[level]?.ErrorPage)
+      return { status: 500, level, error: publicError(error, textsIn(page.lang ?? appConfig.lang).notBuilt) }
   }
   throw error
 }
 
 /** O que o navegador pode saber de um erro do servidor. */
-export function publicError(error: unknown, generic = 'Não foi possível montar esta página.') {
+export function publicError(error: unknown, generic: string) {
   const detail = import.meta.env.DEV && error instanceof Error ? error.message : ''
   return { message: detail || generic, digest: errorDigest(error) }
 }

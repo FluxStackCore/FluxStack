@@ -1,8 +1,7 @@
 // Entrou outra versão no ar com esta aba aberta? Usado pela conexão Live e pela tela de erro dela, que não passam pelas
 // respostas `.rsc` (ver ./version.ts). Vale também no modo SPA.
 import { showNotice } from './notice'
-
-export const UPDATED = 'O site foi atualizado. Recarregue para ver a página nova.'
+import { pageTexts } from './texts'
 
 /** O arquivo de entrada desta aba. Quem diz é ./version.ts, que fica dentro dele; em dev, ninguém diz. */
 let script: string | null = null
@@ -25,5 +24,7 @@ export async function siteUpdated(): Promise<boolean> {
 
 /** Oferece recarregar, se outra versão entrou no ar. A pessoa escolhe a hora: o que ela digitou continua na tela. */
 export async function offerNewVersion(): Promise<void> {
-  if ((await siteUpdated()) && (await showNotice(UPDATED, 'Recarregar'))) window.location.reload()
+  if (!(await siteUpdated())) return
+  const { updated, reload } = pageTexts()
+  if (await showNotice(updated, reload)) window.location.reload()
 }

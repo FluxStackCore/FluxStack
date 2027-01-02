@@ -17,6 +17,7 @@ O Live Components virou um pacote só: o projeto pede `@fluxstack/live`, e cada 
 - Depois de uma queda, a tela volta assim que a conexão volta, sem os 100 ms de espera de antes, e `onRehydrate` roda uma vez por volta, e não duas.
 - Vários servidores: `.use(liveComponentsPlugin.with({ cluster, roomPubSub, relayRoomEvents, shareRoomState }))`, com os adaptadores de `@fluxstack/live/redis`, liga as salas e os singletons de um servidor aos dos outros (#178). Sem isso, nada muda, e o Redis só entra no projeto de quem o usa. É experimental: [Vários servidores](./LLMD/resources/several-servers.md).
 - Os exemplos de contador e de latência leem a sala depois do `join()`. Antes, com vários servidores, quem chegava via zero.
+- Ler `$room('sala:x').state`, um campo dela ou `joined` na tela passa a redesenhá-la quando muda, no React e no Vue. Antes o valor chegava, e a tela ficava com o antigo.
 - Um singleton que entra numa sala fala com todas as pessoas que o usam, e não só com a primeira (fluxstack-live#83).
 - `static publicActions` aceita partes espalhadas e `as const` dentro da lista (`[...['abrir'], 'salvar'] as const`): o build parava com um erro que falava de outra coisa (fluxstack-live#85).
 
@@ -27,6 +28,8 @@ O Live Components virou um pacote só: o projeto pede `@fluxstack/live`, e cada 
 ### Páginas
 
 - Extensão do navegador que mexe no `<html>` ou no `<body>` (LanguageTool, Grammarly) não abre mais a tela de erro do `bun run dev` com "A tela do navegador saiu diferente do HTML do servidor". Uma diferença dentro da página continua aparecendo.
+
+- Os avisos e as telas que vêm com o framework saem no idioma da página: sem conexão, site atualizado, envio sem resposta, erro, 404 e as recusas de uma Server Action. Antes eram sempre em português. Com a página em português, nada muda; nos outros idiomas, saem em inglês. Os textos das telas de login e dos exemplos são do seu projeto e continuam como estão.
 
 ### `upgrade`
 

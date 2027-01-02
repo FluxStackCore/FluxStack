@@ -16,6 +16,8 @@ const ADDRESSES = [
   '/en/produto/caneca',
   '/en/produto/camisa',
   '/lei',
+  '/nada',
+  '/en/nada',
 ]
 
 let site: {
@@ -82,6 +84,13 @@ it('página que só existe em alguns idiomas não aponta para os outros', () => 
   expect(page('/lei')).toContain('hrefLang="pt-BR" href="https://site.com/lei"')
   expect(page('/lei')).toContain('hrefLang="x-default" href="https://site.com/lei"')
   expect(page('/lei')).not.toContain('<link rel="alternate" hrefLang="en"')
+})
+
+it('a tela de "não encontrado" que vem com o framework sai no idioma da página', () => {
+  expect(page('/nada')).toContain('Esta página não existe.')
+  expect(page('/nada')).toContain('<a href="/">Voltar ao início</a>')
+  expect(page('/en/nada')).toContain('This page does not exist.')
+  expect(page('/en/nada')).toContain('<a href="/en">Back to the home page</a>')
 })
 
 it('o título de "não encontrado" sai no idioma da página', () => {
