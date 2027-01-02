@@ -1,0 +1,83 @@
+# Publica no npm quando uma tag de versão chega: `git tag v1.2.3 && git push origin v1.2.3`.
+#
+# O npm confia neste arquivo e no ambiente `npm` deste repositório (Trusted Publishing): não há senha guardada. Antes de
+# publicar, o GitHub espera a aprovação de quem está no ambiente `npm`. Mudar o nome deste arquivo ou do ambiente exige
+# mudar também a configuração de cada pacote no npm (`npm trust list <pacote>`).
+name: Publicar no npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-${{ github.ref }}
+
+jobs:
+  testes:
+    name: Testes
+    uses: ./.github/workflows/ci-build-tests.yml
+
+  montar:
+    name: Montar os pacotes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile
+      - name: Empacotar, conferindo a versão com a tag
+        run: |
+          pacotes="$RUNNER_TEMP/pacotes" && mkdir -p "$pacotes"
+          n=10
+          for dir in core .; do
+            version=$(node -p "require('./$dir/package.json').version")
+            if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::$dir está na $version, e a tag é $GITHUB_REF_NAME"
+              exit 1
+            fi
+            file=$(cd "$dir" && npm pack --ignore-scripts --silent --pack-destination "$pacotes")
+            # O número guarda a ordem: o pacote de que os outros dependem sai primeiro.
+            mv "$pacotes/$file" "$pacotes/$n-$file"
+            n=$((n + 1))
+          done
+          ls -l "$pacotes"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacotes
+          path: ${{ runner.temp }}/pacotes/
+          if-no-files-found: error
+
+  # Só este pode falar com o npm, e por isso não instala nem roda nada do projeto: publica o que o outro montou.
+  publicar:
+    name: Publicar no npm
+    needs: [testes, montar]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm install --global npm@11.21.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: pacotes
+          path: pacotes
+      - name: Publicar o que ainda não está lá
+        run: |
+          for file in ./pacotes/*.tgz; do
+            id=$(tar -xOzf "$file" package/package.json | node -p 'const p = JSON.parse(require("fs").readFileSync(0)); p.name + "@" + p.version')
+            if npm view "$id" version > /dev/null 2>&1; then
+              echo "$id já está no npm"
+              continue
+            fi
+            npm publish "$file" --access public
+          done
