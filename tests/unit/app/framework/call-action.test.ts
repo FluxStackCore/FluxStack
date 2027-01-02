@@ -70,6 +70,17 @@ describe('formulário', () => {
     expect(notice()).toBeNull()
   })
 
+  // O servidor corta a conexão de um envio acima do limite, e o aviso mandava conferir a internet.
+  it('sem resposta e com um arquivo grande: o aviso fala do tamanho', async () => {
+    request.mockRejectedValue(new TypeError('Failed to fetch'))
+    const form = new FormData()
+    form.append('foto', new File([new Uint8Array(6_000_000)], 'foto.jpg'))
+    void callAction('id', ['antes', form])
+    await flush()
+    expect(notice()?.textContent).toContain('o arquivo pode ser grande demais')
+    await expect(callAction('id', [form.get('foto')])).rejects.toThrow('o arquivo pode ser grande demais')
+  })
+
   it('enquanto o aviso espera, as outras ações da tela continuam saindo', async () => {
     let queue: Promise<unknown> = Promise.resolve()
     const direct = window.__rscRouter!.act

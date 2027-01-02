@@ -29,8 +29,21 @@ export async function offerReload(message: string, signal?: AbortSignal): Promis
   if (await showNotice(message, pageTexts().reload, signal)) browserLoad.reload()
 }
 
+/**
+ * Acima do limite do servidor (MAX_REQUEST_BODY_BYTES, 10 MB por padrão) ele corta a conexão no meio do envio, e o
+ * navegador só diz que não houve resposta.
+ */
+const BIG_BYTES = 5_000_000
+
+const filesIn = (value: unknown): number => {
+  if (value instanceof Blob) return value.size
+  return value instanceof FormData ? [...value.values()].reduce((sum, item) => sum + filesIn(item), 0) : 0
+}
+
 interface Call {
   id: string
+  /** Leva arquivos que podem passar do limite do servidor. */
+  isBig: boolean
   body: BodyInit
   temporaryReferences: unknown
   /** Veio de um formulário: enquanto a ação não termina, o React mantém o que foi digitado. */
@@ -45,9 +58,11 @@ async function send(rscUrl: string, call: Call, signal: AbortSignal): Promise<Ac
   // O token CSRF é posto pelo `fetch` (core/client/csrf-fetch.ts).
   const response = await fetch(rscUrl, { method: 'POST', body, headers: { [ACTION_HEADER]: id } }).catch(() => null)
   if (!response || (isForm && UNAVAILABLE.has(response.status))) {
-    if (!isForm) throw new Error(pageTexts().noAnswer)
+    const { noAnswer, noAnswerBig, sendAgain } = pageTexts()
+    const text = call.isBig && !response ? noAnswerBig : noAnswer
+    if (!isForm) throw new Error(text)
     // Pode ter chegado ao servidor: só a pessoa decide enviar de novo.
-    call.ask = () => showNotice(pageTexts().noAnswer, pageTexts().sendAgain, signal)
+    call.ask = () => showNotice(text, sendAgain, signal)
     return null
   }
   const redirect = response.headers.get(REDIRECT_HEADER)
@@ -94,7 +109,8 @@ export async function callAction(id: string, args: unknown[]): Promise<unknown> 
   const body = await encodeReply(args, { temporaryReferences })
   const router = window.__rscRouter
   if (!router) return browserLoad.reload()
-  const call: Call = { id, body, temporaryReferences, isForm: args.at(-1) instanceof FormData }
+  const isBig = args.reduce((sum: number, arg) => sum + filesIn(arg), 0) > BIG_BYTES
+  const call: Call = { id, body, temporaryReferences, isBig, isForm: args.at(-1) instanceof FormData }
   for (;;) {
     call.ask = undefined
     const result = await router.act((rscUrl, signal) => send(rscUrl, call, signal))
