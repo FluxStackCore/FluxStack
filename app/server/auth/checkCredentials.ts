@@ -21,9 +21,12 @@ export async function checkCredentials(
   }
   if (!Hash.needsRehash(user.getAuthPassword())) return user
   try {
-    const saved = await provider.updateAccount?.(user, { password: String(credentials.password) })
+    if (!provider.updateAccount) return user
+    const saved = await provider.updateAccount(user, { password: String(credentials.password) })
     // Quem entra leva a conta com o hash novo: a sessão guarda uma marca dele.
-    return (saved && (await provider.retrieveById(user.getAuthId()))) || user
+    const now = (await provider.retrieveById(user.getAuthId())) ?? user
+    // Não gravou porque a conta mudou no meio: outro login já pôs o hash novo, ou a senha é outra.
+    return saved || (await provider.validateCredentials(now, credentials)) ? now : null
   } catch (error) {
     // Fica para o próximo login: a senha está certa.
     reportError(error, { source: 'route', name: 'login' })

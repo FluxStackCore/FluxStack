@@ -42,6 +42,31 @@ it('o login certo regrava o hash uma vez, e a sessão que nasce vale', async () 
   expect(update).toHaveBeenCalledTimes(1)
 })
 
+// Dois cliques no botão, ou dois aparelhos: o segundo entrava com a marca do hash antigo, e já saía no pedido seguinte.
+it('dois logins juntos numa conta antiga: as duas sessões valem', async () => {
+  const provider = accounts()
+  const find = provider.retrieveByCredentials.bind(provider)
+  // Num banco, cada leitura é uma cópia da conta.
+  vi.spyOn(provider, 'retrieveByCredentials').mockImplementation(async (credentials) => {
+    const user = await find(credentials)
+    return user && Object.assign(Object.create(Object.getPrototypeOf(user)), user)
+  })
+  const ids: string[] = []
+  const browser = () => ({
+    ...context(),
+    setCookie: (name: string, value: string) => {
+      if (name === 'fluxstack_session') ids.push(value)
+    },
+  })
+  const login = () => attemptLogin({ email: ana.email, password: ana.password }, browser(), 'session')
+  expect((await Promise.all([login(), login()])).map(({ ok }) => ok)).toEqual([true, true])
+  const check = (value: string) =>
+    getAuthManager()
+      .freshGuard('session', { ...context(), cookie: { fluxstack_session: { value, set: () => {} } } })
+      .check()
+  expect(await Promise.all(ids.map(check))).toEqual([true, true])
+})
+
 it('conferir a senha de quem já está logado não regrava, ou a sessão dele cairia', async () => {
   rounds(4)
   await enter()
