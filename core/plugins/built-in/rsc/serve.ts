@@ -49,6 +49,7 @@
  *    partes (`serveParts`). Página guardada que tem parte não sai `public` nem vira 304. Quais partes montar, e com
  *    que props, vem sempre da cópia do servidor, nunca do pedido.
  */
+import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   normalizeCacheKey,
   makeCachedPage,
@@ -200,29 +201,43 @@ function appendParts(
   find: () => PagePart[],
   render: (parts: PagePart[]) => ReadableStream<Uint8Array> | Promise<ReadableStream<Uint8Array>>,
 ): ReadableStream<Uint8Array> {
-  let tail: Uint8Array = new Uint8Array()
-  return html.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        const bytes = Buffer.concat([tail, chunk])
-        const cut = Math.max(0, bytes.length - TRAILER.length)
-        tail = bytes.subarray(cut)
-        if (cut > 0) controller.enqueue(bytes.subarray(0, cut))
-      },
-      async flush(controller) {
-        const closing = Buffer.compare(tail, TRAILER) === 0
-        if (!closing) controller.enqueue(tail)
-        try {
-          const parts = find()
-          if (parts.length > 0) for await (const row of await render(parts)) controller.enqueue(row)
-        } catch (error) {
-          // A página já saiu inteira. O navegador vê que as partes não vieram e as pede de novo.
-          reportError(error, { source: 'page', name: 'parte pessoal' })
-        }
-        if (closing) controller.enqueue(tail)
-      },
-    }),
-  )
+  const reader = html.getReader()
+  let gone = false
+  async function* rows(): AsyncGenerator<Uint8Array> {
+    let tail: Uint8Array = new Uint8Array()
+    for (let next = await reader.read(); !next.done; next = await reader.read()) {
+      const bytes = Buffer.concat([tail, next.value])
+      const cut = Math.max(0, bytes.length - TRAILER.length)
+      tail = bytes.subarray(cut)
+      if (cut > 0) yield bytes.subarray(0, cut)
+    }
+    const closing = Buffer.compare(tail, TRAILER) === 0
+    if (!closing) yield tail
+    try {
+      const parts = find()
+      if (parts.length > 0) for await (const row of await render(parts)) yield row
+    } catch (error) {
+      // A página já saiu inteira. O navegador vê que as partes não vieram e as pede de novo.
+      if (!gone) reportError(error, { source: 'page', name: 'parte pessoal' })
+    }
+    if (closing) yield tail
+  }
+  const sending = rows()
+  const inRequest = AsyncLocalStorage.snapshot()
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      const { done, value } = await inRequest(() => sending.next())
+      if (gone) return
+      if (done) controller.close()
+      else controller.enqueue(value)
+    },
+    // Quem pediu foi embora: nada mais é montado para ele.
+    async cancel(reason) {
+      gone = true
+      void sending.return(undefined).catch(() => {})
+      await reader.cancel(reason)
+    },
+  })
 }
 
 /**

@@ -5,6 +5,7 @@ import { MemoryPageStore, PAGE_CACHE_PREFIX, type CachedPage } from '@core/plugi
 import { PageCacheRegistry } from '@core/plugins/built-in/rsc/revalidate'
 import { currentScope, type PagePart } from '@core/plugins/built-in/rsc/scope'
 import { servePage, type ServePageOptions } from '@core/plugins/built-in/rsc/serve'
+import { onError } from '@core/server/monitoring/errors'
 
 const NO_STORE = 'private, no-store'
 const CART: PagePart = { id: 'cart:1', name: 'cart', props: '{}' }
@@ -162,6 +163,34 @@ describe('no HTML', () => {
     expect(response.cache).toBe(NO_STORE)
   })
 
+  it('quem foi embora antes da parte não é um erro do servidor, e a parte para de ser montada', async () => {
+    const seen = vi.fn()
+    const off = onError(seen)
+    let stopped = false
+    const { visit, options } = setup()
+    await visit(session('ana'))
+    const slow = () =>
+      new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await new Promise((resolve) => setTimeout(resolve, 20))
+          controller.enqueue(new TextEncoder().encode('<script>parte</script>'))
+        },
+        cancel: () => void (stopped = true),
+      })
+    const response = await servePage(
+      new Request('http://x/p', { headers: session('bia') }),
+      async () => new Response(null, { status: 500 }),
+      { ...options, renderParts: slow },
+    )
+    const reader = response.body!.getReader()
+    await reader.read()
+    await reader.cancel()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    off()
+    expect(seen).not.toHaveBeenCalled()
+    expect(stopped).toBe(true)
+  })
+
   it('página sem parte continua saindo `public`, com ETag', async () => {
     const { visit } = setup({ page: { parts: [] } })
     await visit(session('ana'))
@@ -173,16 +202,16 @@ describe('no HTML', () => {
   it('página de quem entrou, pronta e sem parte: sai inteira, sem passar pelo stream que junta as partes (#175)', async () => {
     const { options, visit } = setup({ shared: false, page: { parts: [] } })
     const renderParts = vi.spyOn(options, 'renderParts')
-    const streams = vi.spyOn(globalThis, 'TransformStream')
+    const streams = vi.spyOn(Blob.prototype, 'stream')
     try {
       const ana = await visit(session('ana'))
       expect(ana).toMatchObject({ text: '<html><body>produto</body></html>', cache: NO_STORE, etag: null })
       expect(streams).not.toHaveBeenCalled()
       expect(renderParts).not.toHaveBeenCalled()
-      // Controle: com a parte, é por ele que ela entra.
+      // Controle: com a parte, a página pronta volta a ser um stream, para ela entrar no fim.
       const withPart = await setup({ shared: false }).visit(session('ana'))
       expect(withPart.text).toContain('cart:1 de ')
-      expect(streams).toHaveBeenCalledTimes(1)
+      expect(streams).toHaveBeenCalled()
     } finally {
       streams.mockRestore()
     }
