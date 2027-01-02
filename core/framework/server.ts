@@ -2,7 +2,7 @@ import { Elysia, ElysiaCustomStatusResponse, StatusMap, type AnyElysia } from 'e
 import type { FluxStackConfig, FluxStackContext } from '../types/index'
 import type { FluxStack, PluginContext, PluginUtils, PluginConfigSchema, PluginHook } from '../plugins/types'
 import { PluginRegistry, PluginManager } from '@fluxstack/plugin-kit'
-import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig } from '../config/system/index'
+import { csrfConfig, fluxStackConfig, pluginsConfig, securityConfig, serverConfig } from '../config/system/index'
 import { getEnvironmentInfo } from '../config/index'
 import { removedVariableNotices } from '../config/removed-variables'
 import { logger, type Logger, flushRequestLog } from '../utils/logger/index'
@@ -21,6 +21,7 @@ import { describeError } from '../utils/describe-error'
 import { devTools } from '../utils/dev-tools'
 import { isHttps } from '../utils/is-https'
 import { isLocalVisitor } from '../utils/local-visitor'
+import { isPortTaken, type Listening, type ListenOn, type ListenWish } from './listen-on'
 import { assertPortFree } from './port'
 import { handleProcessLifecycle } from './process-lifecycle'
 import { compressApiResponse } from '../server/http/api-compression'
@@ -135,7 +136,9 @@ export class FluxStackFramework {
   private context: FluxStackContext
   private pluginRegistry: PluginRegistry
   private pluginManager: PluginManager
-  private pluginContext: PluginContext
+  private pluginContext: PluginContext & { listenOn: ListenOn }
+  private listenWish: ListenWish = {}
+  private readonly listening = Promise.withResolvers<Listening>()
   /** O plugin cujo `setup` está rodando: o contexto é um só para todos, e os plugins guardam coisas nele. */
   private settingUp: string | undefined
   private isStarted: boolean = false
@@ -252,6 +255,10 @@ export class FluxStackFramework {
       app: this.app,
       utils: pluginUtils,
       clientHooks,
+      listenOn: (wish) => {
+        this.listenWish = { ...this.listenWish, ...wish }
+        return this.listening.promise
+      },
     }
 
     // Initialize plugin manager.
@@ -1098,16 +1105,14 @@ export class FluxStackFramework {
     for (const warning of deploySecretWarnings()) logger.warn(warning)
     if (this.context.isProduction) checkPackages()
 
-    const port = this.cfg.server.port
-
     // Dev: respeita HOST (padrão localhost). Sem hostname o Bun escuta em todas as
     // interfaces e expõe o dev server do Vite na rede. Em produção continua em
     // todas as interfaces, porque Docker/proxy precisam alcançar a porta.
     const hostname = isDevelopment() ? this.cfg.server.host || 'localhost' : undefined
 
-    if (hostname) {
+    if (hostname && this.cfg.server.port !== 0) {
       try {
-        await assertPortFree(port, hostname)
+        await assertPortFree(this.cfg.server.port, hostname)
       } catch (error) {
         // Antes de ligar o Vite, e com exit: num erro comum, o `bun --watch` fica vivo esperando um arquivo mudar.
         logger.error(error instanceof Error ? error.message : String(error))
@@ -1118,16 +1123,28 @@ export class FluxStackFramework {
     // Start the framework (load plugins)
     await this.start()
 
+    // Só agora: um plugin pode ter dito onde atender.
+    const { orAnyPort = false, ...wish } = this.listenWish
+    const wantedPort = wish.port ?? this.cfg.server.port
+    const address = wish.hostname ?? hostname
+    const moved = orAnyPort && (await isPortTaken(wantedPort, address))
+
     const maxRequestBodySize = this.cfg.server.maxRequestBodyBytes ?? 10_485_760
     this.app.listen(
       {
-        port,
+        port: moved ? 0 : wantedPort,
         maxRequestBodySize,
         idleTimeout: this.cfg.server.idleTimeoutSeconds ?? 120,
         reusePort: this.cfg.server.reusePort ?? false,
-        ...(hostname && { hostname }),
+        ...(address && { hostname: address }),
       },
       () => {
+        // Com a porta 0, a que saiu. Quem monta um endereço com a configuração precisa dela.
+        const port = this.app.server?.port ?? wantedPort
+        this.cfg.server.port = port
+        Object.assign(serverConfig.server, { port }) // a que o app importa é outra cópia
+        this.listening.resolve({ port, hostname: address ?? null, moved })
+
         // Em JSON, uma linha que não é JSON atrapalha quem lê o log.
         const showBanner = this.cfg.server.showBanner !== false && this.cfg.logging.format !== 'json'
         const vitePluginActive = this.pluginRegistry.has('vite')

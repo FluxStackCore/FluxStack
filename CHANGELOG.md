@@ -2,6 +2,13 @@
 
 All notable changes to FluxStack will be documented in this file.
 
+## [1.29.0]
+
+### Servidor
+
+- `PORT=0` usa uma porta livre, também no `bun run dev`. A que saiu aparece no terminal e em `serverConfig.server.port`. Antes, o servidor não ligava.
+- Um plugin pode dizer onde o servidor atende, com `context.listenOn({ hostname, port, orAnyPort })` no `setup`. É o que o `@fluxstack/desktop` usa para o app de janela atender só o próprio computador e não parar por causa de uma porta ocupada. Sem isso, nada muda: em produção, a `PORT`, em todos os endereços da máquina.
+
 ## [1.28.0]
 
 O Live Components virou um pacote só: o projeto pede `@fluxstack/live`, e cada parte é uma entrada dele (`@fluxstack/live/react`, `@fluxstack/live/client`). Antes eram quatro pacotes, que podiam ficar em versões diferentes. O `upgrade` troca os imports do seu código.

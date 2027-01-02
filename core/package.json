@@ -1,6 +1,6 @@
 {
   "name": "fluxstack",
-  "version": "1.28.0",
+  "version": "1.29.0",
   "description": "FluxStack framework: Elysia server, React pages rendered on the server, Live Components, build and CLI, on Bun",
   "keywords": [
     "framework",

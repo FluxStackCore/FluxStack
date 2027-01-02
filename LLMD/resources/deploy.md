@@ -37,7 +37,7 @@ responde 503.
 
 | O quê               | Valor                                                                                                          |
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Porta               | A de `PORT`; 3000 se ninguém definir                                                                             |
+| Porta               | A de `PORT`; 3000 se ninguém definir. Com `PORT=0`, uma livre, que aparece no terminal e em `serverConfig.server.port` |
 | Pronto para visitas | `/api/ready`. É por ele que a plataforma decide se a versão nova entra ([detalhes](./monitoring.md#pronto-para-receber-visitas)) |
 | Processo vivo       | `/api/health`                                                                                                  |
 | Volumes             | `/app/data` (banco SQLite) e `/app/uploads` (arquivos recebidos). Com Postgres, [só o segundo](#com-postgres)     |

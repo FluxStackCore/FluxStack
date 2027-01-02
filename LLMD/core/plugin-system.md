@@ -320,6 +320,21 @@ Every hook receives appropriate context:
 }
 ```
 
+`context.listenOn(wish)` (1.29) tells the framework where to listen, for an app that knows better than `PORT` and `HOST`, such as a
+desktop one. Call it in `setup`:
+
+```typescript
+setup(context) {
+  // 127.0.0.1: only this computer. With the port taken, another free one instead of stopping.
+  const listening = context.listenOn({ hostname: '127.0.0.1', port: 4100, orAnyPort: true })
+  // It arrives after every hook has run: awaiting it here would stop the server from starting.
+  void listening.then(({ port, hostname, moved }) => context.logger.info(`On ${port}`))
+}
+```
+
+Without `port`, it is the one of `PORT`; `0` is any free one. Once listening, `config.server.port` is the real port. The type is
+`ListenOn`, in `@core/framework/listen-on`.
+
 ### RequestContext (Request Hooks)
 
 ```typescript

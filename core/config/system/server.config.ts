@@ -27,8 +27,9 @@ const serverSchema = {
     default: 3000,
     required: true,
     validate: (value: number) => {
-      if (value < 1 || value > 65535) {
-        return 'PORT precisa estar entre 1 e 65535'
+      // 0: uma livre, que o sistema escolhe. Depois de ligar, é ela que está aqui.
+      if (!Number.isInteger(value) || value < 0 || value > 65535) {
+        return 'PORT precisa estar entre 1 e 65535, ou ser 0 para usar uma livre'
       }
       return true
     },
