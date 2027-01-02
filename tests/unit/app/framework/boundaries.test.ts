@@ -46,8 +46,8 @@ it('a tela de erro que vem com o framework sai no idioma da página, e em produ�
   vi.stubEnv('DEV', false)
   const text = (lang: string) => {
     const broken = h(Throw, { error: () => Object.assign(new Error('senha do banco'), { digest: 'abc' }) })
-    const screen = h(ErrorBoundary, { ErrorPage: DefaultErrorPage }, broken)
-    return render(h(AddressProvider, { pathname: '/', params: {}, lang }, screen)).container.textContent
+    const children = h(ErrorBoundary, { ErrorPage: DefaultErrorPage }, broken)
+    return render(h(AddressProvider, { pathname: '/', params: {}, lang, children })).container.textContent
   }
   expect(text('pt-BR')).toBe('Algo deu erradoNão foi possível montar esta página.Código: abcTentar de novo')
   expect(text('en')).toBe('Something went wrongThis page could not be built.Code: abcTry again')

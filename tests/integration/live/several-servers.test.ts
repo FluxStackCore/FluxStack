@@ -92,7 +92,8 @@ describe.skipIf(!hasRedis)('dois servidores', () => {
       const people = ana.room<ChatRoom>('chat:geral').presence.map(({ name }) => name)
       expect([...people].sort()).toEqual(['Ana', 'Bia', 'Caio'])
     }, 10_000)
-  })
+    // O primeiro liga os dois servidores do zero, com a suíte inteira rodando junto. Cada espera acima tem o seu limite.
+  }, 60_000)
 
   it('o contador de sala é um só, também para quem chega depois', async () => {
     const [a, b] = await both()
